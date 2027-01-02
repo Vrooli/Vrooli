@@ -1,0 +1,291 @@
+syntax = "proto3";
+
+package vrooli.tunnel_manager.v1.access;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/tunnel-manager/v1/access;access_v1";
+
+import "google/protobuf/timestamp.proto";
+
+// =============================================================================
+// ACCESS DOMAIN — does every published address ask for the sign-in?
+// =============================================================================
+//
+// @stability stable
+//
+// Wire contract for AccessService. Every address Tunnel Manager publishes asks
+// for the Cloudflare Access sign-in on every path except /public. Two signals
+// say whether that holds: the Access applications and their policies, and a
+// request from outside that carries no proof of identity.
+//
+// Consumed by:
+//   - API: handlers/access/connect_handler.go implements AccessServiceHandler.
+//   - CLI: cli/domains/access/ (access audit).
+// =============================================================================
+
+service AccessService {
+  // AuditAccess checks every address and changes nothing.
+  rpc AuditAccess(AuditAccessRequest) returns (AuditAccessResponse);
+
+  // RepairAccess closes proven open doors with the smallest step that works.
+  // A door counts as proven when two looks at least a minute apart found it
+  // open, so a first call may only record what it saw.
+  rpc RepairAccess(RepairAccessRequest) returns (RepairAccessResponse);
+
+  // RestoreAccess puts a saved application back exactly as it was. It refuses
+  // when that would open an address to everyone that isn't declared public.
+  rpc RestoreAccess(RestoreAccessRequest) returns (RestoreAccessResponse);
+
+  // DeclarePublic records a person's decision that a whole address is meant
+  // for everyone, or takes it back.
+  rpc DeclarePublic(DeclarePublicRequest) returns (DeclarePublicResponse);
+
+  // GetAccessHistory returns the last look, the saved applications, the closed
+  // addresses and what was done. It asks neither Cloudflare nor the outside.
+  rpc GetAccessHistory(GetAccessHistoryRequest) returns (GetAccessHistoryResponse);
+}
+
+// SignInState is the answer to "does this ask a stranger to sign in?".
+enum SignInState {
+  SIGN_IN_STATE_UNSPECIFIED = 0;
+  // A stranger is led to the sign-in of our own team.
+  SIGN_IN_STATE_ASKS = 1;
+  // Open to everyone: a stranger gets in, or everyone who signs in does.
+  SIGN_IN_STATE_OPEN = 2;
+  // It could not be established. Never a reason to change anything.
+  SIGN_IN_STATE_NOT_KNOWN = 3;
+  // Some get in without signing in, by their network, country or device, or
+  // for a reason the setup doesn't show. Told, and never repaired by itself.
+  SIGN_IN_STATE_OPEN_TO_SOME = 4;
+}
+
+// AccessApplication names one Cloudflare Access application.
+message AccessApplication {
+  string id = 1;
+  string name = 2;
+  // The address pattern through which it applies, e.g. "*.example.com".
+  string address = 3;
+  // True when the pattern names exactly this host rather than a wildcard.
+  bool own = 4;
+  // Its policies in plain words, in the order Access applies them.
+  repeated string policies = 5;
+}
+
+// OpenPath is a path that an application opens to strangers.
+message OpenPath {
+  string path = 1;
+  AccessApplication application = 2;
+  string reason = 3;
+}
+
+// SetupSignal is what the Access applications and their policies say.
+message SetupSignal {
+  SignInState state = 1;
+  string detail = 2;
+  // The application that decides about "/"; unset when none covers it.
+  AccessApplication application = 3;
+  // Paths other than /public that are open although "/" may not be.
+  repeated OpenPath open_paths = 4;
+}
+
+// OutsideCheck is one request made from outside, without any proof.
+message OutsideCheck {
+  string path = 1;
+  SignInState state = 2;
+  string detail = 3;
+  // HTTP status of the answer; 0 without one.
+  int32 status = 4;
+  // Cloudflare's identifier of the request (cf-ray).
+  string ray = 5;
+  // HTTP status of the same request to the app on this computer; 0 when it
+  // wasn't asked or didn't answer.
+  int32 local_status = 6;
+  // True when the outside got the app's own answer.
+  bool same_as_local = 7;
+}
+
+// StrangerProof shows that the requests really came from outside.
+message StrangerProof {
+  // The public resolver that was asked for the name.
+  string resolver = 1;
+  // The address it named, to which every request went.
+  string address = 2;
+  // "off" when no WARP client and no Gateway stood in between.
+  string warp = 3;
+  string gateway = 4;
+  // Why the requests don't count as a stranger's; empty when they do.
+  string missing = 5;
+}
+
+// OutsideSignal is what a stranger sees.
+message OutsideSignal {
+  SignInState state = 1;
+  repeated OutsideCheck checks = 2;
+  StrangerProof proof = 3;
+}
+
+// AddressFinding is the verdict on one address.
+message AddressFinding {
+  string hostname = 1;
+  string scenario = 2;
+  // False for a route that is switched off: only its setup is judged, and the
+  // state says what would happen if it were switched on.
+  bool published = 3;
+  // False for an address on the tunnel that has no route of ours.
+  bool in_manifest = 4;
+  SignInState state = 5;
+  // One sentence for a person.
+  string detail = 6;
+  SetupSignal setup = 7;
+  // Unset when the address is not published.
+  OutsideSignal outside = 8;
+  // Set when /public should be open here and was asked. OPEN is what it
+  // should be.
+  OutsideCheck public_path = 9;
+  // True when the setup and a proven stranger both say open to everyone. Only
+  // such a finding is ever acted on.
+  bool proven = 10;
+  // Set when a person declared the whole address public.
+  PublicDeclaration declared_public = 11;
+  // Set while the address is taken off the tunnel because it was open.
+  Closure closure = 12;
+}
+
+// PublicDeclaration is a person's decision to leave an address open.
+message PublicDeclaration {
+  string hostname = 1;
+  string reason = 2;
+  google.protobuf.Timestamp declared_at = 3;
+}
+
+// Closure is an address taken off the tunnel. It leaves the route's own switch
+// as the person set it.
+message Closure {
+  string hostname = 1;
+  string reason = 2;
+  // What has to be true before it comes back by itself.
+  string comes_back = 3;
+  google.protobuf.Timestamp closed_at = 4;
+}
+
+message AuditAccessRequest {}
+
+message AuditAccessResponse {
+  google.protobuf.Timestamp checked_at = 1;
+  // Open addresses first, then not known, then the rest; by name within each.
+  repeated AddressFinding findings = 2;
+  // Counts of published addresses only.
+  int32 asks_count = 3;
+  int32 open_count = 4;
+  int32 not_known_count = 5;
+  // Routes that are switched off and would be open if switched on.
+  int32 would_open_count = 6;
+  // Published addresses that are open to some.
+  int32 open_to_some_count = 7;
+}
+
+// RepairAction is one kind of step.
+enum RepairAction {
+  REPAIR_ACTION_UNSPECIFIED = 0;
+  // Remove an application for exactly this address, after saving it.
+  REPAIR_ACTION_REMOVE_APPLICATION = 1;
+  // Put the saved wildcard application back.
+  REPAIR_ACTION_PUT_BACK_WILDCARD = 2;
+  // Take the address off the tunnel.
+  REPAIR_ACTION_CLOSE_ADDRESS = 3;
+  // Put a closed address back on the tunnel.
+  REPAIR_ACTION_REOPEN_ADDRESS = 4;
+}
+
+// RepairOutcome is how far a step got.
+enum RepairOutcome {
+  REPAIR_OUTCOME_UNSPECIFIED = 0;
+  // It would be done; this was a dry run.
+  REPAIR_OUTCOME_PLANNED = 1;
+  // Seen open once; it takes a second look, not before again_at.
+  REPAIR_OUTCOME_WAITING = 2;
+  REPAIR_OUTCOME_DONE = 3;
+  // It was tried and failed; detail says why.
+  REPAIR_OUTCOME_FAILED = 4;
+}
+
+message RepairStep {
+  // Empty for the wildcard, which concerns many addresses.
+  string hostname = 1;
+  RepairAction action = 2;
+  RepairOutcome outcome = 3;
+  string detail = 4;
+  AccessApplication application = 5;
+  // The saved copy that undoes the step with RestoreAccess.
+  string saved_id = 6;
+  google.protobuf.Timestamp again_at = 7;
+}
+
+message RepairAccessRequest {
+  // Say what would be done and change nothing.
+  bool dry_run = 1;
+  // Look at this address only; empty means all.
+  string hostname = 2;
+}
+
+message RepairAccessResponse {
+  repeated RepairStep steps = 1;
+  // The look after the last step, or the only one when nothing was done.
+  AuditAccessResponse audit = 2;
+}
+
+// SavedApplication is an Access application kept whole, policies included.
+message SavedApplication {
+  string id = 1;
+  AccessApplication application = 2;
+  // Why it was saved: before it was removed, or as the good wildcard.
+  string reason = 3;
+  google.protobuf.Timestamp saved_at = 4;
+  // Set once it was put back.
+  google.protobuf.Timestamp restored_at = 5;
+}
+
+message RestoreAccessRequest {
+  string saved_id = 1;
+}
+
+message RestoreAccessResponse {
+  SavedApplication saved = 1;
+  // The address after the application was put back.
+  AddressFinding finding = 2;
+}
+
+message DeclarePublicRequest {
+  string hostname = 1;
+  // True declares it public; false takes the declaration back.
+  bool open_to_everyone = 2;
+  // Required when declaring it public.
+  string reason = 3;
+}
+
+message DeclarePublicResponse {
+  // Unset after taking it back.
+  PublicDeclaration declaration = 1;
+}
+
+// AccessEvent is one thing found or done.
+message AccessEvent {
+  google.protobuf.Timestamp at = 1;
+  string hostname = 2;
+  string text = 3;
+  // Unset for something that was only found.
+  RepairStep step = 4;
+}
+
+message GetAccessHistoryRequest {
+  // How many events to return, newest first; 0 means 50.
+  int32 limit = 1;
+}
+
+message GetAccessHistoryResponse {
+  // Unset before the first look.
+  AuditAccessResponse last_audit = 1;
+  repeated SavedApplication saved = 2;
+  repeated Closure closed = 3;
+  repeated AccessEvent events = 4;
+  repeated PublicDeclaration declared_public = 5;
+}

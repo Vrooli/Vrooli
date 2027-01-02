@@ -1,0 +1,6 @@
+{
+  "schema_version": 1,
+  "channel": "dev",
+  "protocol_versions": ["1"],
+  "capabilities": []
+}

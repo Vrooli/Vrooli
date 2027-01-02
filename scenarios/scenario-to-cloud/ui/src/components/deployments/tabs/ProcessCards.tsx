@@ -1,3 +1,4 @@
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 import {
   Activity,
   Database,
@@ -15,6 +16,7 @@ import {
 import { useRestartProcess, useKillProcess, useProcessControl, formatUptime } from "../../../hooks/useLiveState";
 import type { ProcessState, ScenarioProcess, ResourceProcess, UnexpectedProcess, ExpectedProcess } from "../../../lib/api";
 import { cn } from "../../../lib/utils";
+import { StatusBadge as RclStatusBadge } from "@vrooli/react-component-library/StatusBadge/1";
 
 interface ProcessCardsProps {
   deploymentId: string;
@@ -34,12 +36,12 @@ export function ProcessCards({ deploymentId, processes, expected }: ProcessCards
     <div className="space-y-6">
       {/* Scenarios */}
       <div>
-        <h3 className="text-sm font-medium text-slate-400 mb-3 flex items-center gap-2">
+        <h3 className="text-sm font-medium text-[color:var(--color-neutral-slate-400)] mb-3 flex items-center gap-2">
           <Activity className="h-4 w-4" />
           Scenarios ({processes.scenarios.length})
         </h3>
         {processes.scenarios.length === 0 ? (
-          <p className="text-sm text-slate-500">No scenarios running</p>
+          <p className="text-sm text-[color:var(--color-neutral-slate-500)]">No scenarios running</p>
         ) : (
           <div className="grid gap-3">
             {processes.scenarios.map((scenario) => (
@@ -56,12 +58,12 @@ export function ProcessCards({ deploymentId, processes, expected }: ProcessCards
 
       {/* Resources */}
       <div>
-        <h3 className="text-sm font-medium text-slate-400 mb-3 flex items-center gap-2">
+        <h3 className="text-sm font-medium text-[color:var(--color-neutral-slate-400)] mb-3 flex items-center gap-2">
           <Database className="h-4 w-4" />
           Resources ({processes.resources.length})
         </h3>
         {processes.resources.length === 0 ? (
-          <p className="text-sm text-slate-500">No resources running</p>
+          <p className="text-sm text-[color:var(--color-neutral-slate-500)]">No resources running</p>
         ) : (
           <div className="grid gap-3">
             {processes.resources.map((resource) => (
@@ -79,7 +81,7 @@ export function ProcessCards({ deploymentId, processes, expected }: ProcessCards
       {/* Missing Dependencies */}
       {missingProcesses.length > 0 && (
         <div>
-          <h3 className="text-sm font-medium text-amber-400 mb-3 flex items-center gap-2">
+          <h3 className="text-sm font-medium text-[color:var(--color-warning-amber-400)] mb-3 flex items-center gap-2">
             <AlertTriangle className="h-4 w-4" />
             Missing Dependencies ({missingProcesses.length})
           </h3>
@@ -99,7 +101,7 @@ export function ProcessCards({ deploymentId, processes, expected }: ProcessCards
       {/* Unexpected Processes */}
       {processes.unexpected.length > 0 && (
         <div>
-          <h3 className="text-sm font-medium text-amber-400 mb-3 flex items-center gap-2">
+          <h3 className="text-sm font-medium text-[color:var(--color-warning-amber-400)] mb-3 flex items-center gap-2">
             <AlertTriangle className="h-4 w-4" />
             Unexpected Processes ({processes.unexpected.length})
           </h3>
@@ -134,8 +136,8 @@ function ScenarioCard({ deploymentId, scenario, controlMutation }: ScenarioCardP
       className={cn(
         "border rounded-lg p-4",
         isRunning
-          ? "border-emerald-500/30 bg-emerald-500/5"
-          : "border-red-500/30 bg-red-500/5"
+          ? "border-[color:var(--color-success-emerald-500)]/30 bg-[color:var(--color-success-emerald-500)]/5"
+          : "border-[color:var(--color-danger-red-500)]/30 bg-[color:var(--color-danger-red-500)]/5"
       )}
     >
       <div className="flex items-start justify-between">
@@ -143,23 +145,23 @@ function ScenarioCard({ deploymentId, scenario, controlMutation }: ScenarioCardP
           <div
             className={cn(
               "p-2 rounded-lg",
-              isRunning ? "bg-emerald-500/20" : "bg-red-500/20"
+              isRunning ? "bg-[color:var(--color-success-emerald-500)]/20" : "bg-[color:var(--color-danger-red-500)]/20"
             )}
           >
             <Activity
               className={cn(
                 "h-5 w-5",
-                isRunning ? "text-emerald-400" : "text-red-400"
+                isRunning ? "text-[color:var(--color-success-emerald-400)]" : "text-[color:var(--color-danger-red-400)]"
               )}
             />
           </div>
           <div>
-            <h4 className="font-medium text-white">{scenario.id}</h4>
+            <h4 className="font-medium text-[color:var(--color-contrast-light)]">{scenario.id}</h4>
             <div className="flex items-center gap-2 mt-1">
-              <StatusBadge status={scenario.status} />
-              <span className="text-xs text-slate-500">PID: {scenario.pid}</span>
+              <ProcessStatus status={scenario.status} />
+              <span className="text-xs text-[color:var(--color-neutral-slate-500)]">PID: {scenario.pid}</span>
               {scenario.uptime_seconds > 0 && (
-                <span className="text-xs text-slate-500">
+                <span className="text-xs text-[color:var(--color-neutral-slate-500)]">
                   Uptime: {formatUptime(scenario.uptime_seconds)}
                 </span>
               )}
@@ -170,50 +172,50 @@ function ScenarioCard({ deploymentId, scenario, controlMutation }: ScenarioCardP
         <div className="flex items-center gap-2">
           {isRunning ? (
             <>
-              <button
+              <RclButton
                 onClick={() => controlMutation.mutate({ action: "restart", type: "scenario", id: scenario.id })}
                 disabled={isPending}
                 className={cn(
                   "flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium",
-                  "border border-blue-500/30 bg-blue-500/10 text-blue-400 hover:bg-blue-500/20 transition-colors",
+                  "border border-[color:var(--color-primary-blue-500)]/30 bg-[color:var(--color-primary-blue-500)]/10 text-[color:var(--color-primary-blue-400)] hover:bg-[color:var(--color-primary-blue-500)]/20 transition-colors",
                   isPending && "opacity-50 cursor-not-allowed"
                 )}
               >
                 {isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : <RefreshCw className="h-3 w-3" />}
                 Restart
-              </button>
-              <button
+              </RclButton>
+              <RclButton
                 onClick={() => controlMutation.mutate({ action: "stop", type: "scenario", id: scenario.id })}
                 disabled={isPending}
                 className={cn(
                   "flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium",
-                  "border border-red-500/30 bg-red-500/10 text-red-400 hover:bg-red-500/20 transition-colors",
+                  "border border-[color:var(--color-danger-red-500)]/30 bg-[color:var(--color-danger-red-500)]/10 text-[color:var(--color-danger-red-400)] hover:bg-[color:var(--color-danger-red-500)]/20 transition-colors",
                   isPending && "opacity-50 cursor-not-allowed"
                 )}
               >
                 {isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : <Square className="h-3 w-3" />}
                 Stop
-              </button>
+              </RclButton>
             </>
           ) : (
-            <button
+            <RclButton
               onClick={() => controlMutation.mutate({ action: "start", type: "scenario", id: scenario.id })}
               disabled={isPending}
               className={cn(
                 "flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium",
-                "border border-emerald-500/30 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 transition-colors",
+                "border border-[color:var(--color-success-emerald-500)]/30 bg-[color:var(--color-success-emerald-500)]/10 text-[color:var(--color-success-emerald-400)] hover:bg-[color:var(--color-success-emerald-500)]/20 transition-colors",
                 isPending && "opacity-50 cursor-not-allowed"
               )}
             >
               {isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : <Play className="h-3 w-3" />}
               Start
-            </button>
+            </RclButton>
           )}
         </div>
       </div>
 
       {/* Resource usage */}
-      <div className="flex items-center gap-4 mt-3 text-xs text-slate-400">
+      <div className="flex items-center gap-4 mt-3 text-xs text-[color:var(--color-neutral-slate-400)]">
         <div className="flex items-center gap-1.5">
           <Cpu className="h-3 w-3" />
           <span>CPU: {scenario.resources.cpu_percent.toFixed(1)}%</span>
@@ -226,7 +228,7 @@ function ScenarioCard({ deploymentId, scenario, controlMutation }: ScenarioCardP
 
       {/* Ports */}
       {scenario.ports && scenario.ports.length > 0 && (
-        <div className="flex items-center gap-2 mt-2 text-xs text-slate-400">
+        <div className="flex items-center gap-2 mt-2 text-xs text-[color:var(--color-neutral-slate-400)]">
           <span>Ports:</span>
           {scenario.ports.map((port) => (
             <span
@@ -234,8 +236,8 @@ function ScenarioCard({ deploymentId, scenario, controlMutation }: ScenarioCardP
               className={cn(
                 "px-1.5 py-0.5 rounded",
                 port.responding
-                  ? "bg-emerald-500/20 text-emerald-400"
-                  : "bg-slate-500/20 text-slate-400"
+                  ? "bg-[color:var(--color-success-emerald-500)]/20 text-[color:var(--color-success-emerald-400)]"
+                  : "bg-[color:var(--color-neutral-slate-500)]/20 text-[color:var(--color-neutral-slate-400)]"
               )}
             >
               {port.port}
@@ -262,8 +264,8 @@ function ResourceCard({ deploymentId, resource, controlMutation }: ResourceCardP
       className={cn(
         "border rounded-lg p-4",
         isRunning
-          ? "border-purple-500/30 bg-purple-500/5"
-          : "border-red-500/30 bg-red-500/5"
+          ? "border-[color:var(--color-accent-purple-500)]/30 bg-[color:var(--color-accent-purple-500)]/5"
+          : "border-[color:var(--color-danger-red-500)]/30 bg-[color:var(--color-danger-red-500)]/5"
       )}
     >
       <div className="flex items-start justify-between">
@@ -271,26 +273,26 @@ function ResourceCard({ deploymentId, resource, controlMutation }: ResourceCardP
           <div
             className={cn(
               "p-2 rounded-lg",
-              isRunning ? "bg-purple-500/20" : "bg-red-500/20"
+              isRunning ? "bg-[color:var(--color-accent-purple-500)]/20" : "bg-[color:var(--color-danger-red-500)]/20"
             )}
           >
             <Database
               className={cn(
                 "h-5 w-5",
-                isRunning ? "text-purple-400" : "text-red-400"
+                isRunning ? "text-[color:var(--color-accent-purple-400)]" : "text-[color:var(--color-danger-red-400)]"
               )}
             />
           </div>
           <div>
-            <h4 className="font-medium text-white capitalize">{resource.id}</h4>
+            <h4 className="font-medium text-[color:var(--color-contrast-light)] capitalize">{resource.id}</h4>
             <div className="flex items-center gap-2 mt-1">
-              <StatusBadge status={resource.status} />
-              <span className="text-xs text-slate-500">PID: {resource.pid}</span>
+              <ProcessStatus status={resource.status} />
+              <span className="text-xs text-[color:var(--color-neutral-slate-500)]">PID: {resource.pid}</span>
               {resource.port && (
-                <span className="text-xs text-slate-500">Port: {resource.port}</span>
+                <span className="text-xs text-[color:var(--color-neutral-slate-500)]">Port: {resource.port}</span>
               )}
               {resource.uptime_seconds > 0 && (
-                <span className="text-xs text-slate-500">
+                <span className="text-xs text-[color:var(--color-neutral-slate-500)]">
                   Uptime: {formatUptime(resource.uptime_seconds)}
                 </span>
               )}
@@ -301,44 +303,44 @@ function ResourceCard({ deploymentId, resource, controlMutation }: ResourceCardP
         <div className="flex items-center gap-2">
           {isRunning ? (
             <>
-              <button
+              <RclButton
                 onClick={() => controlMutation.mutate({ action: "restart", type: "resource", id: resource.id })}
                 disabled={isPending}
                 className={cn(
                   "flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium",
-                  "border border-blue-500/30 bg-blue-500/10 text-blue-400 hover:bg-blue-500/20 transition-colors",
+                  "border border-[color:var(--color-primary-blue-500)]/30 bg-[color:var(--color-primary-blue-500)]/10 text-[color:var(--color-primary-blue-400)] hover:bg-[color:var(--color-primary-blue-500)]/20 transition-colors",
                   isPending && "opacity-50 cursor-not-allowed"
                 )}
               >
                 {isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : <RefreshCw className="h-3 w-3" />}
                 Restart
-              </button>
-              <button
+              </RclButton>
+              <RclButton
                 onClick={() => controlMutation.mutate({ action: "stop", type: "resource", id: resource.id })}
                 disabled={isPending}
                 className={cn(
                   "flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium",
-                  "border border-red-500/30 bg-red-500/10 text-red-400 hover:bg-red-500/20 transition-colors",
+                  "border border-[color:var(--color-danger-red-500)]/30 bg-[color:var(--color-danger-red-500)]/10 text-[color:var(--color-danger-red-400)] hover:bg-[color:var(--color-danger-red-500)]/20 transition-colors",
                   isPending && "opacity-50 cursor-not-allowed"
                 )}
               >
                 {isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : <Square className="h-3 w-3" />}
                 Stop
-              </button>
+              </RclButton>
             </>
           ) : (
-            <button
+            <RclButton
               onClick={() => controlMutation.mutate({ action: "start", type: "resource", id: resource.id })}
               disabled={isPending}
               className={cn(
                 "flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium",
-                "border border-emerald-500/30 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 transition-colors",
+                "border border-[color:var(--color-success-emerald-500)]/30 bg-[color:var(--color-success-emerald-500)]/10 text-[color:var(--color-success-emerald-400)] hover:bg-[color:var(--color-success-emerald-500)]/20 transition-colors",
                 isPending && "opacity-50 cursor-not-allowed"
               )}
             >
               {isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : <Play className="h-3 w-3" />}
               Start
-            </button>
+            </RclButton>
           )}
         </div>
       </div>
@@ -358,62 +360,62 @@ function MissingProcessCard({ deploymentId, process, controlMutation }: MissingP
   const isResource = process.type === "resource";
 
   return (
-    <div className="border border-amber-500/30 bg-amber-500/5 rounded-lg p-4">
+    <div className="border border-[color:var(--color-warning-amber-500)]/30 bg-[color:var(--color-warning-amber-500)]/5 rounded-lg p-4">
       <div className="flex items-start justify-between">
         <div className="flex items-center gap-3">
-          <div className="p-2 rounded-lg bg-amber-500/20">
+          <div className="p-2 rounded-lg bg-[color:var(--color-warning-amber-500)]/20">
             {process.type === "scenario" ? (
-              <Activity className="h-5 w-5 text-amber-400" />
+              <Activity className="h-5 w-5 text-[color:var(--color-warning-amber-400)]" />
             ) : (
-              <Database className="h-5 w-5 text-amber-400" />
+              <Database className="h-5 w-5 text-[color:var(--color-warning-amber-400)]" />
             )}
           </div>
           <div>
-            <h4 className="font-medium text-white capitalize">{process.id}</h4>
+            <h4 className="font-medium text-[color:var(--color-contrast-light)] capitalize">{process.id}</h4>
             <div className="flex items-center gap-2 mt-1">
               <span
                 className={cn(
                   "inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-medium",
                   needsSetup
-                    ? "bg-amber-500/20 text-amber-400"
-                    : "bg-slate-500/20 text-slate-400"
+                    ? "bg-[color:var(--color-warning-amber-500)]/20 text-[color:var(--color-warning-amber-400)]"
+                    : "bg-[color:var(--color-neutral-slate-500)]/20 text-[color:var(--color-neutral-slate-400)]"
                 )}
               >
                 <AlertTriangle className="h-3 w-3" />
                 {needsSetup ? "needs setup" : "stopped"}
               </span>
-              <span className="text-xs text-slate-500 capitalize">{process.type}</span>
+              <span className="text-xs text-[color:var(--color-neutral-slate-500)] capitalize">{process.type}</span>
             </div>
           </div>
         </div>
 
         <div className="flex items-center gap-2">
           {needsSetup && isResource && (
-            <button
+            <RclButton
               onClick={() => controlMutation.mutate({ action: "setup", type: "resource", id: process.id })}
               disabled={isPending}
               className={cn(
                 "flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium",
-                "border border-amber-500/30 bg-amber-500/10 text-amber-400 hover:bg-amber-500/20 transition-colors",
+                "border border-[color:var(--color-warning-amber-500)]/30 bg-[color:var(--color-warning-amber-500)]/10 text-[color:var(--color-warning-amber-400)] hover:bg-[color:var(--color-warning-amber-500)]/20 transition-colors",
                 isPending && "opacity-50 cursor-not-allowed"
               )}
             >
               {isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : <Settings className="h-3 w-3" />}
               Setup
-            </button>
+            </RclButton>
           )}
-          <button
+          <RclButton
             onClick={() => controlMutation.mutate({ action: "start", type: process.type, id: process.id })}
             disabled={isPending}
             className={cn(
               "flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium",
-              "border border-emerald-500/30 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 transition-colors",
+              "border border-[color:var(--color-success-emerald-500)]/30 bg-[color:var(--color-success-emerald-500)]/10 text-[color:var(--color-success-emerald-400)] hover:bg-[color:var(--color-success-emerald-500)]/20 transition-colors",
               isPending && "opacity-50 cursor-not-allowed"
             )}
           >
             {isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : <Play className="h-3 w-3" />}
             Start
-          </button>
+          </RclButton>
         </div>
       </div>
     </div>
@@ -428,32 +430,32 @@ interface UnexpectedCardProps {
 
 function UnexpectedCard({ process, onKill, isKilling }: UnexpectedCardProps) {
   return (
-    <div className="border border-amber-500/30 bg-amber-500/5 rounded-lg p-4">
+    <div className="border border-[color:var(--color-warning-amber-500)]/30 bg-[color:var(--color-warning-amber-500)]/5 rounded-lg p-4">
       <div className="flex items-start justify-between">
         <div className="flex items-center gap-3">
-          <div className="p-2 rounded-lg bg-amber-500/20">
-            <AlertTriangle className="h-5 w-5 text-amber-400" />
+          <div className="p-2 rounded-lg bg-[color:var(--color-warning-amber-500)]/20">
+            <AlertTriangle className="h-5 w-5 text-[color:var(--color-warning-amber-400)]" />
           </div>
           <div>
-            <h4 className="font-medium text-white font-mono text-sm truncate max-w-md">
+            <h4 className="font-medium text-[color:var(--color-contrast-light)] font-mono text-sm truncate max-w-md">
               {process.command}
             </h4>
             <div className="flex items-center gap-2 mt-1">
-              <span className="text-xs text-slate-500">PID: {process.pid}</span>
-              <span className="text-xs text-slate-500">User: {process.user}</span>
+              <span className="text-xs text-[color:var(--color-neutral-slate-500)]">PID: {process.pid}</span>
+              <span className="text-xs text-[color:var(--color-neutral-slate-500)]">User: {process.user}</span>
               {process.port && (
-                <span className="text-xs text-amber-400">Port: {process.port}</span>
+                <span className="text-xs text-[color:var(--color-warning-amber-400)]">Port: {process.port}</span>
               )}
             </div>
           </div>
         </div>
 
-        <button
+        <RclButton
           onClick={onKill}
           disabled={isKilling}
           className={cn(
             "flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium",
-            "border border-red-500/30 text-red-400 hover:bg-red-500/10 transition-colors",
+            "border border-[color:var(--color-danger-red-500)]/30 text-[color:var(--color-danger-red-400)] hover:bg-[color:var(--color-danger-red-500)]/10 transition-colors",
             isKilling && "opacity-50 cursor-not-allowed"
           )}
         >
@@ -463,29 +465,22 @@ function UnexpectedCard({ process, onKill, isKilling }: UnexpectedCardProps) {
             <XCircle className="h-3 w-3" />
           )}
           Kill
-        </button>
+        </RclButton>
       </div>
     </div>
   );
 }
 
-function StatusBadge({ status }: { status: string }) {
+function ProcessStatus({ status }: { status: string }) {
   const isRunning = status === "running";
   return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-medium",
-        isRunning
-          ? "bg-emerald-500/20 text-emerald-400"
-          : "bg-red-500/20 text-red-400"
-      )}
-    >
+    <RclStatusBadge tone={isRunning ? "success" : "danger"} className="gap-1 text-xs">
       {isRunning ? (
         <CheckCircle2 className="h-3 w-3" />
       ) : (
         <XCircle className="h-3 w-3" />
       )}
       {status}
-    </span>
+    </RclStatusBadge>
   );
 }

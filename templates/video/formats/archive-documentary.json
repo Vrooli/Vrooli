@@ -1,0 +1,123 @@
+{
+  "schema_version": "vrooli.video.format/v1",
+  "id": "archive-documentary",
+  "name": "Archive / Public-Domain Documentary",
+  "category": "longform-education",
+  "description": "A long-form film built chiefly from archival, public-domain or agency footage and stills, with a host and animation to explain what the evidence shows and what it does not.",
+  "promise": "The viewer trusts the film because the primary evidence is shown and its limits are stated.",
+  "runtime_seconds": {
+    "min": 600,
+    "max": 1500,
+    "default": 900
+  },
+  "aspect_ratios": [
+    "16:9"
+  ],
+  "channels": [
+    "youtube"
+  ],
+  "hook": {
+    "archetype": "investigator",
+    "first_seconds": 12,
+    "guidance": "Open on the decisive archive moment itself, then ask the question the film answers."
+  },
+  "structure": [
+    {
+      "role": "the-moment",
+      "seconds": [
+        0,
+        30
+      ],
+      "guidance": "Show the archive moment or still; name what it is and why it matters."
+    },
+    {
+      "role": "best-evidence",
+      "seconds": [
+        30,
+        240
+      ],
+      "guidance": "Walk the strongest evidence in order; caption each source and its date."
+    },
+    {
+      "role": "expert-context",
+      "seconds": [
+        240,
+        540
+      ],
+      "guidance": "Host or interview plus animation to explain the mechanism the footage cannot show."
+    },
+    {
+      "role": "what-we-dont-know",
+      "seconds": [
+        540,
+        780
+      ],
+      "guidance": "State the gaps and the contested parts honestly."
+    },
+    {
+      "role": "stakes",
+      "seconds": [
+        780,
+        900
+      ],
+      "guidance": "Why it matters now; end on the open question, not a summary slide."
+    }
+  ],
+  "visual_grammar": "Archive footage and stills as the spine, with clean animated diagrams and a host presence; every archive asset carries an on-screen source and date; colour treated consistently.",
+  "typography": "Documentary lower-thirds for sources and dates; clear sans for data; captions always on.",
+  "motion": "Motivated moves on stills (slow push), diagrams that draw the mechanism, hard cuts on evidence; archive at native speed.",
+  "sound": "Original score under a measured host; archive audio preserved and ducked; ambience matched across clips.",
+  "design_aesthetics": [
+    "space-age",
+    "reference-seeds-nasa-graphics-standards-manual"
+  ],
+  "quality_rules": [
+    "First frame is never black or a bare logo; the first seconds name the subject, artefact or question.",
+    "Every factual claim traces to a cited source or a captured artefact, or is explicitly marked as a gap or an intuition.",
+    "No page chrome: no section labels, slide numbers, headers, footers, counters or progress bars ever appear in frame.",
+    "One idea per beat; every beat resolves before the next begins.",
+    "Type is legible at phone width and stays inside platform masks; captions are timed to the mix."
+  ],
+  "technologies": [
+    "clip-harvest",
+    "ffmpeg",
+    "html-film",
+    "audio-tools",
+    "video-studio"
+  ],
+  "skills": [
+    "video-research",
+    "video-sourcing",
+    "video-prose",
+    "video-capture",
+    "video-voice",
+    "video-edit",
+    "video-review",
+    "video-channel-pbs-space-time",
+    "video-channel-everyday-astronaut"
+  ],
+  "workflow": [
+    "Assemble the evidence pack first: archive clips, stills, documents, with rights and dates.",
+    "Check rights per asset; prefer public-domain/agency material and record terms.",
+    "Script around the strongest evidence, stating gaps explicitly.",
+    "Build the film: archive spine, animated diagrams, host and score.",
+    "Register the master with a full provenance inventory (source, date, licence)."
+  ],
+  "failure_modes": [
+    "Unattributed or unlicensed archive footage",
+    "Filling the gaps with unrelated stock",
+    "Presenting speculation as established fact",
+    "Treating 'public on the web' as 'cleared'",
+    "A wall of archival clips with no explanation"
+  ],
+  "skill_description": "Produce an archive/public-domain documentary that shows the primary evidence in order, states the gaps, and attributes every asset.",
+  "disclosure": "Attribute every archive asset with source and date; mark dramatised reconstructions and speculative claims on screen.",
+  "sources": [
+    "templates/video/channels/pbs-space-time.json",
+    "templates/video/channels/everyday-astronaut.json",
+    "templates/video/capabilities/sourcing.json"
+  ],
+  "evidence_grade": "directional",
+  "status": "active",
+  "generate_skill": true
+}

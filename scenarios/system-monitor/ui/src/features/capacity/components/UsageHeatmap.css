@@ -1,0 +1,17 @@
+/* A week of hours: a gutter for the day, then 24 equal columns that always fit. */
+.week-grid { width: 100%; margin-top: 14px; table-layout: fixed; border-collapse: separate; border-spacing: 2px; font-size: 12.5px; cursor: default; }
+.week-grid:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; border-radius: 4px; }
+.week-grid th { width: 38px; padding: 0; text-align: start; font-weight: 500; color: var(--color-text-secondary); }
+.week-grid th[data-now] { color: var(--color-text-heading); font-weight: 700; }
+.week-grid abbr { text-decoration: none; }
+.week-grid td { height: 17px; padding: 0; border-radius: 3px; cursor: pointer; background: color-mix(in srgb, var(--color-primary) calc(var(--week-use) * 78% + 4%), var(--vc-track, var(--color-surface-raised))); }
+.week-grid td[data-unknown] { background: repeating-linear-gradient(135deg, var(--color-border-strong) 0 1.5px, transparent 1.5px 5px); }
+.week-grid td[aria-selected="true"] { outline: 2px solid var(--color-text-heading); outline-offset: 1px; }
+.week-axis { display: flex; justify-content: space-between; margin: 2px 0 0; padding-inline-start: 40px; font-size: 12.5px; color: var(--color-text-secondary); }
+/* Kept open, so choosing an hour moves nothing. */
+.week-read { min-height: 1.5em; margin: 4px 0 0; color: var(--color-text-heading); }
+@media (max-width: 760px) {
+  .week-grid { border-spacing: 1px; }
+  .week-grid th { width: 32px; }
+  .week-axis { padding-inline-start: 34px; }
+}

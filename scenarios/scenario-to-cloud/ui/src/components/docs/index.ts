@@ -1,1 +1,1 @@
-export { DocsPage, DocsSidebar, MarkdownViewer } from "./DocsPage";
+export { DocsPage, DocsSidebar, DocumentViewer } from "./DocsPage";

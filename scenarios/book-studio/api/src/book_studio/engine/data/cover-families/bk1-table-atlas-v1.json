@@ -1,0 +1,38 @@
+{
+  "family_id": "bk1-table-atlas-v1",
+  "book_id": "BK1",
+  "composition": "table-atlas",
+  "palette": {
+    "paper": "#1D3936",
+    "ink": "#F3EEDF",
+    "accent": "#D27B52",
+    "rule": "#789189"
+  },
+  "type_pairing": {
+    "display": "Georgia, serif",
+    "text": "Arial, sans-serif"
+  },
+  "grid": {
+    "viewBox": "0 0 600 900",
+    "safeInset": 54,
+    "titleBand": [
+      58,
+      105,
+      484,
+      230
+    ],
+    "artSlot": [
+      245,
+      450,
+      330,
+      400
+    ],
+    "artScale": 1.24,
+    "displaySize": 56,
+    "titleAlign": "center"
+  },
+  "art_asset": "assets/covers/nb7/BK1/bk1-table-atlas-v1.svg",
+  "source_family": "families/BK1/table-atlas/family.json",
+  "art_sha256": "5618ba6266a305d028dfe2cce3778161bbc2110353ba4c5173af58fae0eb193f",
+  "rights": "Original vector geometry authored for this family; no external assets."
+}

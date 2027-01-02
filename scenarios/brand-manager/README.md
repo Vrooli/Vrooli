@@ -1,85 +1,43 @@
-# Brand Manager – Full Branding Lifecycle for All Scenarios
+# Brand Manager
 
-Manages the full branding lifecycle for all Vrooli scenarios — generating, storing, applying, and validating brand identity. Serves both human designers (via UI wizard) and autonomous agents (via CLI/API) equally.
+Design a brand, see how it reads at icon size, and deliver an approved version to an app. Open **Library** to start. A brand can stand on its own or appear in several apps.
 
-## Architecture
+## What You Get
 
-**Two-layer branding:**
-1. **Design Language File** (`docs/DESIGN_LANGUAGE.md` per scenario) — LLM-generated prose from structured brand data + user notes
-2. **Brand Manager DB + Assets** — SQLite for metadata, filesystem for binary assets
+- Search the library by name, app or description. Switch between covers and status columns. An app can appear here before anyone creates a brand for it.
+- Start with an idea, a file, a website or a discovered app. Compare logo rounds, separate a mark from its background, edit individual layers and check the result on a phone or browser tab.
+- Open **Guide** to edit the words, colours and type that go with the mark. Use **Get files** to choose a recipient and inspect the contents before downloading.
+- Approve a numbered version. **Use elsewhere** shows the intended app and files before changing them. Restoring an older version creates a draft.
+- **Checks** examines what each app actually serves. It asks about the icon, name, browser tab, shared link and approved version. Choose distributed apps under **Settings → Apps** before relying on release checks.
 
-**Three surfaces:** UI (React dashboard + wizard), CLI, REST API
+From the repository root, run the following commands and open the UI address they report.
 
-See [Architecture](docs/concepts/ARCHITECTURE.md) for detailed system design and data flow.
-
-## Tech Stack
-- **API**: Go with SQLite (WAL mode)
-- **UI**: React + Vite + Tailwind
-- **CLI**: Go
-- **AI**: Ollama-first with OpenRouter fallback (AIProviderChain pattern)
-- **Storage**: `~/.vrooli/brand-manager/brand-manager.db` + `~/.vrooli/brand-manager/assets/{brand_id}/`
-
-## Quick Start
-```bash
-cd scenarios/brand-manager
-make start    # Start via lifecycle
-make test     # Run tests
-make logs     # View logs
-make stop     # Stop
+```sh
+vrooli scenario start brand-manager
+vrooli scenario wait brand-manager
 ```
 
-See [Quick Start Guide](docs/QUICKSTART.md) for a complete walkthrough.
+## Documentation Map
 
-## CLI Commands
-```bash
-# Health
-brand-manager status                           # Check API health
+| Task | Read |
+|---|---|
+| Start a design or check a name | [Library guide](docs/guides/library.md) |
+| Work from a terminal | [CLI reference](docs/reference/cli-commands.md) |
+| Understand approvals and application files | [Asset pipeline](docs/concepts/BRAND-ASSET-PIPELINE.md) |
+| Back up or recover a library | [Runbook](docs/operations/RUNBOOK.md) |
+| Change or test Brand Manager | [Developer entry point](docs/START-HERE.md) |
+| Understand the visual system | [The Manual](DESIGN.md) |
 
-# Brand CRUD
-brand-manager create --name "Name"             # Create a new brand
-brand-manager list [--name FILTER] [--limit N] # List brands with filtering
-brand-manager get <id>                         # Get brand details
-brand-manager update <id> --name "New"         # Update a brand
-brand-manager delete <id>                      # Delete a brand
-brand-manager versions <id>                    # View version history
+## Customize Safely
 
-# Assignments
-brand-manager assign --brand <id> --scenario <name>  # Assign brand to scenario
-brand-manager unassign <assignment-id>               # Remove assignment
-brand-manager scenario-status <name>                 # Check scenario branding
+Use a draft to experiment. A display finish changes the presentation. The flat mark remains the source for app files. A site or name search can send the requested address or name to an external service. Review the configured sources before checking confidential work.
 
-# All commands support --json for machine-readable output
-```
+Brand Manager owns drafts, candidates and approvals. Keep the whole managed data directory when moving an installation. An app carries the delivered artwork, its brand reference and a lock with file hashes. A manual edit to one of those files can be detected even while Brand Manager is offline.
 
-See [CLI Reference](docs/reference/cli-commands.md) for full documentation.
+- [Approvals, guides and alerts](docs/guides/approvals.md)
 
-## API Endpoints
-- `GET/POST /api/v1/brands` — Brand CRUD
-- `GET/PUT/DELETE /api/v1/brands/{id}` — Single brand operations
-- `GET /api/v1/brands/{id}/versions` — Version history
-- `POST/DELETE /api/v1/assignments` — Brand-to-scenario assignments
-- `GET /api/v1/scenarios/{name}/status` — Per-scenario branding status
-- `POST /api/v1/contrast/check` — WCAG AA contrast ratio check (pair)
-- `POST /api/v1/contrast/brand` — WCAG AA contrast validation (full palette)
+- [Drawing and editing a logo](docs/guides/logo-bench.md)
 
-**Features:**
-- All mutating endpoints support `X-Dry-Run: true` header (runs validation without persisting)
-- Request IDs via `X-Request-ID` header (auto-generated if not provided)
-- Structured error responses: `{code, message, recovery}` on all errors
+- [Refine a logo idea](docs/guides/refining-ideas.md)
 
-See [API Reference](docs/reference/api-endpoints.md) for full documentation.
-
-## Documentation
-- [Quick Start](docs/QUICKSTART.md) — Get running in 5 minutes
-- [Architecture](docs/concepts/ARCHITECTURE.md) — System design and data flow
-- [API Reference](docs/reference/api-endpoints.md) — REST API documentation
-- [CLI Reference](docs/reference/cli-commands.md) — CLI commands
-- [Configuration](docs/reference/configuration.md) — Environment variables and settings
-- [PRD](PRD.md) — Product requirements and operational targets
-
-### Internal (Developer/Agent)
-- [Seams](docs/internal/SEAMS.md) — Module boundaries and testability zones
-- [Storage Audit](docs/internal/STORAGE_AUDIT.md) — SQLite architecture assessment
-- [Progress](docs/internal/PROGRESS.md) — Development history
-- [Problems](docs/internal/PROBLEMS.md) — Open issues and deferred ideas
-- [Research](docs/internal/RESEARCH.md) — Background research and references
+- [The Manual navigation](docs/reference/component-library-gaps.md)

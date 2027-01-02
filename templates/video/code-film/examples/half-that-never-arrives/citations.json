@@ -1,0 +1,43 @@
+{
+  "schema": "vrooli.video.citations/v1",
+  "film": "the half that never arrives",
+  "topic": "the half that never arrives",
+  "claims": [
+    {
+      "id": "claim-1",
+      "section": "goal",
+      "text": "The infinite series 1/2 + 1/4 + 1/8 + ... is convergent and its sum tends to 1.",
+      "citation": "Wikipedia, 'Geometric series' (revision 1392349069) \u2014 https://en.wikipedia.org/w/index.php?title=Geometric_series&oldid=1392349069 (retrieved 2026-12-22)",
+      "status": "sourced"
+    },
+    {
+      "id": "claim-2",
+      "section": "worked-example",
+      "text": "After n steps the filled fraction is 1 - (1/2)^n; after four steps it is 15/16.",
+      "citation": "Wikipedia, 'Geometric series' (revision 1392349069) \u2014 https://en.wikipedia.org/w/index.php?title=Geometric_series&oldid=1392349069 (retrieved 2026-12-22)",
+      "status": "sourced"
+    },
+    {
+      "id": "claim-3",
+      "section": "the-rule",
+      "text": "Each term is the previous term multiplied by the constant ratio r = 1/2 (a geometric series).",
+      "citation": "Wikipedia, 'Geometric series' (revision 1392349069) \u2014 https://en.wikipedia.org/w/index.php?title=Geometric_series&oldid=1392349069 (retrieved 2026-12-22)",
+      "status": "sourced"
+    },
+    {
+      "id": "claim-4",
+      "section": "practice-together",
+      "text": "For |r| < 1 the partial sums converge to a/(1 - r); for |r| = 1 and |r| > 1 the series does not converge.",
+      "citation": "Wikipedia, 'Geometric series' (revision 1392349069) \u2014 https://en.wikipedia.org/w/index.php?title=Geometric_series&oldid=1392349069 (retrieved 2026-12-22)",
+      "status": "sourced"
+    },
+    {
+      "id": "claim-5",
+      "section": "your-turn",
+      "text": "Convergence separates the number of steps (infinite) from the value of the sum (finite).",
+      "citation": "Wikipedia, 'Geometric series' (revision 1392349069) \u2014 https://en.wikipedia.org/w/index.php?title=Geometric_series&oldid=1392349069 (retrieved 2026-12-22)",
+      "status": "sourced"
+    }
+  ],
+  "uncited": 0
+}

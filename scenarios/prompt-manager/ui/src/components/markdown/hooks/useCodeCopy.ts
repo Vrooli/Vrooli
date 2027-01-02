@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react'
 import { copyToClipboard } from '@/lib/clipboard'
-import { toast } from '@/hooks/use-toast'
+import { useNotifications } from '@/lib/notifications'
 
 interface UseCodeCopyReturn {
   /** Whether the code was recently copied */
@@ -13,6 +13,7 @@ interface UseCodeCopyReturn {
  * Hook for copying code to clipboard with toast feedback.
  */
 export function useCodeCopy(code: string): UseCodeCopyReturn {
+  const toast = useNotifications()
   const [copied, setCopied] = useState(false)
 
   const copyCode = useCallback(() => {
@@ -33,7 +34,7 @@ export function useCodeCopy(code: string): UseCodeCopyReturn {
           variant: 'destructive',
         })
       })
-  }, [code])
+  }, [code, toast])
 
   return { copied, copyCode }
 }

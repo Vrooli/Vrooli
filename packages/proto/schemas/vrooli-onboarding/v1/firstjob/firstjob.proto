@@ -1,0 +1,181 @@
+syntax = "proto3";
+
+package vrooli.vrooli_onboarding.v1.firstjob;
+
+import "buf/validate/validate.proto";
+import "google/protobuf/timestamp.proto";
+import "vrooli-onboarding/v1/setup/setup.proto";
+import "vrooli-onboarding/v1/library/library.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/firstjob;firstjobv1";
+
+// FirstJobService runs a ready-made job on a copy, shows its work, and offers
+// keep and undo. The jobs are data. An app without one simply opens.
+service FirstJobService {
+  rpc GetJobForm(GetJobFormRequest) returns (GetJobFormResponse);
+  rpc StartJob(StartJobRequest) returns (StartJobResponse);
+  rpc GetJobRun(GetJobRunRequest) returns (GetJobRunResponse);
+  rpc DecideJob(DecideJobRequest) returns (DecideJobResponse);
+  rpc StopJob(StopJobRequest) returns (StopJobResponse);
+  rpc ListRepeats(ListRepeatsRequest) returns (ListRepeatsResponse);
+  rpc SaveRepeat(SaveRepeatRequest) returns (SaveRepeatResponse);
+  rpc RemoveRepeat(RemoveRepeatRequest) returns (RemoveRepeatResponse);
+}
+
+message GetJobFormRequest {
+  string target = 1;
+  string app_id = 2 [(buf.validate.field).string.min_len = 1];
+}
+
+message GetJobFormResponse {
+  // Empty when the app has no ready-made job.
+  string job_id = 1;
+  repeated setup.Piece paragraph = 2;
+  repeated setup.Rule rules = 3;
+  // Not empty: what is missing before it can start, for example a sign-in.
+  repeated string blockers = 4;
+  repeated setup.Helper helpers = 5;
+  // The computer this answer came from.
+  vrooli.vrooli_onboarding.v1.library.Computer computer = 6;
+}
+
+message StartJobRequest {
+  string target = 1;
+  string job_id = 2 [(buf.validate.field).string.min_len = 1];
+  map<string, string> choices = 3;
+  string idempotency_key = 4 [(buf.validate.field).string.min_len = 1];
+}
+message StartJobResponse {
+  string run_id = 1;
+  // The computer this answer came from.
+  vrooli.vrooli_onboarding.v1.library.Computer computer = 2;
+}
+
+enum JobState {
+  JOB_STATE_UNSPECIFIED = 0;
+  JOB_STATE_WORKING = 1;
+  // Finished on the copy. A person has not decided yet.
+  JOB_STATE_READY = 2;
+  JOB_STATE_KEPT = 3;
+  JOB_STATE_DISCARDED = 4;
+  JOB_STATE_UNDONE = 5;
+  JOB_STATE_FAILED = 6;
+  JOB_STATE_STOPPED = 7;
+}
+
+message WorkLine {
+  string text = 1;
+  google.protobuf.Timestamp at = 2;
+}
+
+message FileChange {
+  string path = 1;
+  int32 lines_added = 2;
+  int32 lines_removed = 3;
+  string diff = 4;
+}
+
+// Checks are counted by running the project's own tests, before and after.
+message Checks {
+  int32 passed = 1;
+  int32 failed = 2;
+}
+
+message GetJobRunRequest {
+  string target = 1;
+  string run_id = 2 [(buf.validate.field).string.min_len = 1];
+}
+
+message GetJobRunResponse {
+  string run_id = 1;
+  JobState state = 2;
+  repeated WorkLine work = 3;
+  string summary = 4;
+  repeated FileChange files = 5;
+  Checks before = 6;
+  Checks after = 7;
+  bool can_keep = 8;
+  bool can_undo = 9;
+  string error = 10;
+  string next_action = 11;
+  google.protobuf.Timestamp started_at = 12;
+  google.protobuf.Timestamp finished_at = 13;
+  // The computer this answer came from.
+  vrooli.vrooli_onboarding.v1.library.Computer computer = 14;
+}
+
+enum Decision {
+  DECISION_UNSPECIFIED = 0;
+  DECISION_KEEP = 1;
+  DECISION_DISCARD = 2;
+  DECISION_UNDO = 3;
+}
+
+message DecideJobRequest {
+  string target = 1;
+  string run_id = 2 [(buf.validate.field).string.min_len = 1];
+  Decision decision = 3 [(buf.validate.field).enum = {defined_only: true, not_in: [0]}];
+}
+message DecideJobResponse {
+  GetJobRunResponse run = 1;
+  // The computer this answer came from.
+  vrooli.vrooli_onboarding.v1.library.Computer computer = 2;
+}
+
+message StopJobRequest {
+  string target = 1;
+  string run_id = 2 [(buf.validate.field).string.min_len = 1];
+}
+message StopJobResponse {
+  GetJobRunResponse run = 1;
+  // The computer this answer came from.
+  vrooli.vrooli_onboarding.v1.library.Computer computer = 2;
+}
+
+// Repeat is a job on the shared clock. Local time. No days means every day.
+message Repeat {
+  string id = 1;
+  string app_id = 2;
+  string title = 3;
+  string at = 4;
+  repeated string days = 5;
+  bool on = 6;
+  google.protobuf.Timestamp next_at = 7;
+  google.protobuf.Timestamp last_at = 8;
+  string last_result = 9;
+  bool last_worked = 10;
+}
+
+message ListRepeatsRequest {
+  string target = 1;
+  string app_id = 2;
+}
+message ListRepeatsResponse {
+  repeated Repeat repeats = 1;
+  // The computer this answer came from.
+  vrooli.vrooli_onboarding.v1.library.Computer computer = 2;
+}
+
+message SaveRepeatRequest {
+  string target = 1;
+  string id = 2;
+  string job_id = 3 [(buf.validate.field).string.min_len = 1];
+  map<string, string> choices = 4;
+  string at = 5 [(buf.validate.field).string.pattern = "^([01][0-9]|2[0-3]):[0-5][0-9]$"];
+  repeated string days = 6;
+  bool on = 7;
+}
+message SaveRepeatResponse {
+  Repeat repeat = 1;
+  // The computer this answer came from.
+  vrooli.vrooli_onboarding.v1.library.Computer computer = 2;
+}
+
+message RemoveRepeatRequest {
+  string target = 1;
+  string id = 2 [(buf.validate.field).string.min_len = 1];
+}
+message RemoveRepeatResponse {
+  // The computer this answer came from.
+  vrooli.vrooli_onboarding.v1.library.Computer computer = 1;
+}

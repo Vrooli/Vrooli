@@ -1,0 +1,37 @@
+{
+  "$schema": "schemas/package.schema.json",
+  "version": "1.0.0",
+  "package": {
+    "name": "goal-brief",
+    "display_name": "@vrooli/goal-brief",
+    "description": "Canonical durable goal brief and stance validation rules.",
+    "kind": "js_runtime",
+    "language": "javascript",
+    "module_identifiers": ["@vrooli/goal-brief"],
+    "adoption": {
+      "scenario_adoptable": true,
+      "allowed_consumers": ["scenario_ui", "template_ui"],
+      "adoption_modes": ["file_dependency"]
+    },
+    "lifecycle": {
+      "build": [
+        {
+          "name": "build",
+          "run": ["node", "scripts/build.mjs"],
+          "outputs": ["dist/**"]
+        }
+      ],
+      "test": [
+        {
+          "name": "test",
+          "run": ["node", "--test", "test/goalBrief.test.mjs"]
+        }
+      ]
+    },
+    "refresh": {
+      "strategy": "scenario_setup",
+      "restart_running_consumers": false
+    },
+    "docs": ["packages/goal-brief/README.md"]
+  }
+}

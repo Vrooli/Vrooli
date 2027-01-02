@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vrooli.local/schemas/video-rule.schema.json",
+  "title": "Video floor rule",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "title",
+    "domain",
+    "detector",
+    "severity",
+    "threshold",
+    "description",
+    "fix",
+    "evidenceGrade",
+    "source",
+    "calibration"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 3
+    },
+    "domain": {
+      "enum": [
+        "film",
+        "text",
+        "audio",
+        "script",
+        "package",
+        "poster"
+      ]
+    },
+    "detector": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9]*$"
+    },
+    "severity": {
+      "enum": [
+        "info",
+        "warning",
+        "error"
+      ]
+    },
+    "threshold": {
+      "type": "object",
+      "minProperties": 1
+    },
+    "description": {
+      "type": "string",
+      "minLength": 10
+    },
+    "fix": {
+      "type": "string",
+      "minLength": 5
+    },
+    "evidenceGrade": {
+      "enum": [
+        "spec",
+        "ship",
+        "estimate",
+        "judgment",
+        "measured"
+      ]
+    },
+    "source": {
+      "type": "string",
+      "minLength": 5
+    },
+    "calibration": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+\\.json$"
+    },
+    "appliesTo": {
+      "type": "string"
+    }
+  }
+}

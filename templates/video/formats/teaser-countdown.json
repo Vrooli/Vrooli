@@ -1,0 +1,105 @@
+{
+  "schema_version": "vrooli.video.format/v1",
+  "id": "teaser-countdown",
+  "name": "Teaser Countdown",
+  "category": "product-launch",
+  "description": "A withheld-product film that sets a date or reveal moment and asks for one action, earning attention through a single ownable tease.",
+  "promise": "The viewer knows what is coming, when, and the one action to take.",
+  "runtime_seconds": {
+    "min": 10,
+    "max": 30,
+    "default": 18
+  },
+  "aspect_ratios": [
+    "16:9",
+    "9:16",
+    "1:1"
+  ],
+  "channels": [
+    "landing-page",
+    "youtube",
+    "x",
+    "linkedin"
+  ],
+  "hook": {
+    "archetype": "withheld-reveal-date",
+    "first_seconds": 2,
+    "guidance": "Open on one unexplained material, silhouette or number already moving; do not show the product or say 'coming soon'."
+  },
+  "structure": [
+    {
+      "role": "tease",
+      "seconds": [
+        0,
+        7
+      ],
+      "guidance": "One ownable detail or countdown already in motion with a single line of type."
+    },
+    {
+      "role": "escalate",
+      "seconds": [
+        7,
+        14
+      ],
+      "guidance": "A second detail or the date lands; withhold the full reveal."
+    },
+    {
+      "role": "close",
+      "seconds": [
+        14,
+        18
+      ],
+      "guidance": "Name, date and one action; stop."
+    }
+  ],
+  "visual_grammar": "One material, silhouette or object detail on a controlled ground; a bold date or number as the second visual; high contrast, one accent; no feature montage.",
+  "typography": "One display face; 1-4 word cards; the date/number is the visual peak; no paragraph copy.",
+  "motion": "Short rhythmic cuts or one continuous push-in; countdown ticks or frame strips; keep the reveal withheld until the last beat.",
+  "sound": "One strong rhythmic bed with a countdown or tick motif; sparse foley; no voice unless the teaser is a spoken announcement.",
+  "design_aesthetics": [
+    "reference-seeds-nasa-graphics-standards-manual",
+    "surfaces-materials-finishes-grainy-gradient",
+    "screen-internet-web-brutalism"
+  ],
+  "quality_rules": [
+    "Do not reveal the whole product or show a feature list; the tease is the contract.",
+    "Date, time and destination are real and supplied; never invent urgency or a deadline.",
+    "Card copy is <=6 words per beat and legible at phone width.",
+    "First frame is a designed detail or number, never black or a bare logo.",
+    "One action only; no competing links or QR stacks.",
+    "No fake countdown or resetting timer."
+  ],
+  "technologies": [
+    "hyperframes",
+    "remotion",
+    "threejs",
+    "ffmpeg",
+    "audio-tools",
+    "image-tools"
+  ],
+  "skills": [
+    "video-production"
+  ],
+  "generate_skill": true,
+  "skill_icon": "video",
+  "skill_description": "The viewer knows what is coming, when, and the one action to take.",
+  "workflow": [
+    "Confirm the real reveal date, destination and one action.",
+    "Choose one ownable detail that can carry the tease without showing everything.",
+    "Build the countdown/tease beat map and check the first frame.",
+    "Score the tick motif, render, and test muted comprehension on a phone.",
+    "Export with the exact date and destination verified."
+  ],
+  "failure_modes": [
+    "Showing the whole product in the first frame",
+    "Invented urgency or fake deadlines",
+    "'Coming soon' with no reason to care",
+    "Feature list in a 15-second teaser"
+  ],
+  "disclosure": "If any footage, voice or imagery is AI-generated, disclose at birth and apply the destination platform label.",
+  "sources": [
+    "docs/research/video/corpora/marketing-creative/lists/01-video-style-vocabulary.md#teaser-countdown"
+  ],
+  "evidence_grade": "E1",
+  "status": "active"
+}

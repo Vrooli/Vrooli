@@ -1,0 +1,18 @@
+{
+  "id": "article",
+  "title": "Blog / article",
+  "description": "Long-form blog post, article, explainer, essay or newsletter for a general reader.",
+  "instructions": "Write one complete, self-contained piece with a specific and useful angle, aimed at a named reader and the decision or understanding they came for. Lead with the single most valuable, concrete point; do not open with a definition, a greeting, or a restatement of the title. Structure the body so a busy reader can scan it: short paragraphs, descriptive subheadings where they help, and one idea per section. Keep the argument in the reader's order of questions, not the order you learned it. Tie every factual, numeric, date, named, quoted, or technical claim to the supplied evidence or a cited source, and where evidence is absent, say plainly what is unknown rather than smoothing it over; never invent facts, studies, statistics, quotes, people, or mechanisms. Prefer specific nouns and verbs over hedging adverbs, cut throat-clearing transitions, and remove filler openings, compliments to the reader, and summary sentences that repeat the last line. Use concrete examples and, when the piece describes a process, name the exact steps and the observable result. Close with the next action or open question the reader actually has, not a motivational summary. Keep any machine-generation disclosure required by the request. For two requested versions, change the angle or the opening while holding the audience, evidence, and length steady.",
+  "skills": [
+    "prose-studio"
+  ],
+  "examples": [
+    "Write a 700-word explainer for engineers on what changed and why it matters, grounded in the supplied sources.",
+    "Turn these release notes into a for-a-general-reader blog post with one concrete example per section.",
+    "Write an opinionated essay on this tradeoff for a technical audience; argue one position and cite the evidence."
+  ],
+  "sources": [
+    "https://www.plainlanguage.gov/guidelines/",
+    "https://www.gov.uk/guidance/content-design/writing-for-gov-uk"
+  ]
+}

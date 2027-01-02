@@ -1,3 +1,4 @@
+import { StartupFailure } from "./startup-failure";
 /**
  * Runtime Control Client
  *
@@ -66,10 +67,11 @@ export function createRuntimeControlClient(
             }
 
             // Build request options
-            const requestOpts: { method: string; headers: Record<string, string>; body?: string } = {
+            const requestOpts: { method: string; headers: Record<string, string>; body?: string; signal?: AbortSignal } = {
                 method: opts?.method ?? "GET",
                 headers,
             };
+            if (opts?.signal) requestOpts.signal = opts.signal;
 
             // Add content type and body for POST requests
             if (opts?.body !== undefined) {
@@ -91,15 +93,19 @@ export function createRuntimeControlClient(
             return response.json();
         },
 
-        async waitForHealth(timeoutMs: number): Promise<void> {
+        async waitForHealth(timeoutMs: number, ensureRunning?: () => void): Promise<void> {
             if (!config.enabled) return;
 
             const url = buildUrl("/healthz");
             const deadline = timer.now() + timeoutMs;
 
             while (timer.now() < deadline) {
+                ensureRunning?.();
                 try {
-                    const response = await http.request(url);
+                    const remaining = Math.max(1, Math.ceil(deadline - timer.now()));
+                    const response = await http.request(url, {
+                        signal: AbortSignal.timeout(Math.min(remaining, 1000)),
+                    });
                     if (response.ok) {
                         return;
                     }
@@ -110,6 +116,17 @@ export function createRuntimeControlClient(
             }
 
             throw new Error("Runtime control API did not respond before timeout");
+        },
+
+        async waitForReady(timeoutMs: number, criticalOnly = false): Promise<RuntimeReadyResponse> {
+            const boundedTimeout = Math.max(1, Math.min(120000, Math.floor(timeoutMs)));
+            const criticalQuery = criticalOnly ? "&critical_only=true" : "";
+            const result = await client.request<RuntimeReadyResponse>(
+                `/readyz/wait?timeout_ms=${boundedTimeout}${criticalQuery}`,
+                { signal: AbortSignal.timeout(boundedTimeout) },
+            );
+            if (typeof result === "string") return { ready: false };
+            return result;
         },
 
         async collectDiagnostics(serviceIds?: string[]): Promise<RuntimeDiagnostics> {
@@ -187,9 +204,10 @@ export function createRuntimeControlClient(
  */
 export function createFetchRuntimeHttpClient(): IRuntimeHttpClient {
     return {
-        async request<T>(url: string, opts?: { method?: string; headers?: Record<string, string>; body?: string }) {
+        async request<T>(url: string, opts?: { method?: string; headers?: Record<string, string>; body?: string; signal?: AbortSignal }) {
             const init: RequestInit = {
                 method: opts?.method ?? "GET",
+                ...(opts?.signal ? { signal: opts.signal } : {}),
             };
             if (opts?.headers) {
                 init.headers = opts.headers;
@@ -227,4 +245,32 @@ export function createNodeRuntimeFileSystem(fsPromises: typeof import("node:fs")
         access: (path) => fsPromises.access(path),
         stat: (path) => fsPromises.stat(path),
     };
+}
+
+/** Keep the complete desktop startup window while respecting the API's 120s request cap. */
+export async function waitForRuntimeStartup(
+    client: Pick<IRuntimeControlClient, "waitForReady">,
+    timeoutMs: number,
+    criticalOnly = false,
+    timer: ITimer = createRealTimer(),
+    ensureRunning?: () => void,
+): Promise<boolean> {
+    const deadline = timer.now() + Math.max(0, timeoutMs);
+    while (timer.now() < deadline) {
+        ensureRunning?.();
+        const remaining = deadline - timer.now();
+        let result: RuntimeReadyResponse | undefined;
+        try {
+            result = await client.waitForReady(Math.min(120000, Math.max(1, Math.ceil(remaining))), criticalOnly);
+        } catch {
+            // Transient control API failures do not reset the startup deadline.
+        }
+        ensureRunning?.();
+        if (result?.startup_failure) throw StartupFailure.fromExit(result.startup_failure);
+        if (result?.ready) return true;
+        const afterRequest = deadline - timer.now();
+        if (afterRequest <= 0) return false;
+        await timer.sleep(Math.min(200, afterRequest));
+    }
+    return false;
 }

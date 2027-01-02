@@ -1,0 +1,494 @@
+{
+  "schema": "vrooli.outreach.campaign/v1",
+  "id": "aquila-launch-partners",
+  "line": "O15",
+  "project": "vrooli-marketing",
+  "title": "Aquila / Vrooli launch partner and developer-channel outreach pack",
+  "offer": {
+    "name": "Aquila launch coverage",
+    "summary": "A truthful first look at Aquila (web-console scenario): a browser-based workspace for working with coding agents, with a pane-based terminal and message views. Reconnect-safe session continuity is a target in the repo and must be verified on the pinned build; no claim of users or revenue.",
+    "price_state": "no paid offer; launch promotion"
+  },
+  "audience": {
+    "who": "Developer newsletter editors, developer-tool directories, launch platforms, and technical communities",
+    "source": "O5/O15 launch brief + existing docs/marketing/strategy/CHANNELS.md"
+  },
+  "status": "prepared_not_approved",
+  "approval": {
+    "gate": "vrooli-mail exact draft revision + Notification Hub operator approval for any email; public community posts/submissions are operator-executed only",
+    "send_credential": "none",
+    "approved_count": 0,
+    "submitted_to_mail_count": 0,
+    "mail_account_status": "no agent account grant; request files staged only"
+  },
+  "sequence_ids": [
+    "aquila-launch-partner-email",
+    "aquila-community-launch-post"
+  ],
+  "leads": [
+    {
+      "lead_id": "AQ-001",
+      "organization": "Console.dev",
+      "url": "https://console.dev/",
+      "route_type": "curated newsletter / email pitch",
+      "public_contact": "hello@console.dev",
+      "source_date": "2026-12-15",
+      "fit_score": 95,
+      "tier": "A",
+      "strategy": "partner-email",
+      "notes": "Free weekly devtools newsletter; email displayed on homepage; pitch one tool with a concrete demo link.",
+      "status": "prepared_not_approved",
+      "origin": "public_business",
+      "source_family": "curated newsletter / email pitch"
+    },
+    {
+      "lead_id": "AQ-002",
+      "organization": "Cooperpress (JavaScript Weekly / Node Weekly)",
+      "url": "https://cooperpress.com/",
+      "route_type": "newsletter editor / email pitch",
+      "public_contact": "editor@cooperpress.com",
+      "source_date": "2026-12-15",
+      "fit_score": 92,
+      "tier": "A",
+      "strategy": "partner-email",
+      "notes": "Developer newsletter group; public editor email; link submission and sponsorship routes.",
+      "status": "prepared_not_approved",
+      "origin": "public_business",
+      "source_family": "newsletter editor / email pitch"
+    },
+    {
+      "lead_id": "AQ-003",
+      "organization": "Hacker Newsletter",
+      "url": "https://hackernewsletter.com/",
+      "route_type": "curated weekly newsletter / submit link",
+      "public_contact": "public submit form",
+      "source_date": "2026-12-15",
+      "fit_score": 88,
+      "tier": "A",
+      "strategy": "partner-email",
+      "notes": "Weekly Hacker News digest; public submission page; send with concise project summary and HN post once live.",
+      "status": "prepared_not_approved",
+      "origin": "public_business",
+      "source_family": "curated weekly newsletter / submit link"
+    },
+    {
+      "lead_id": "AQ-004",
+      "organization": "Web Tools Weekly",
+      "url": "https://webtoolsweekly.com/",
+      "route_type": "newsletter / submission page",
+      "public_contact": "public submit page",
+      "source_date": "2026-12-15",
+      "fit_score": 86,
+      "tier": "A",
+      "strategy": "partner-email",
+      "notes": "Web developer tools newsletter; public submission page; fits Aquila terminal/operator tool.",
+      "status": "prepared_not_approved",
+      "origin": "public_business",
+      "source_family": "newsletter / submission page"
+    },
+    {
+      "lead_id": "AQ-005",
+      "organization": "DevHunt",
+      "url": "https://devhunt.org/",
+      "route_type": "developer-tool launch directory",
+      "public_contact": "public submission form",
+      "source_date": "2026-12-15",
+      "fit_score": 86,
+      "tier": "A",
+      "strategy": "directory-launch",
+      "notes": "Launchpad and directory for new developer tools; direct fit.",
+      "status": "prepared_not_approved",
+      "origin": "public_business",
+      "source_family": "developer-tool launch directory"
+    },
+    {
+      "lead_id": "AQ-006",
+      "organization": "MicroLaunch",
+      "url": "https://microlaunch.net/",
+      "route_type": "indie launch platform",
+      "public_contact": "microlaunch@stimpack.io",
+      "source_date": "2026-12-15",
+      "fit_score": 82,
+      "tier": "B",
+      "strategy": "directory-launch",
+      "notes": "Tech product launch platform; public email displayed; submission route.",
+      "status": "prepared_not_approved",
+      "origin": "public_business",
+      "source_family": "indie launch platform"
+    },
+    {
+      "lead_id": "AQ-007",
+      "organization": "BetaList",
+      "url": "https://betalist.com/submissions/new",
+      "route_type": "startup directory",
+      "public_contact": "public submission form",
+      "source_date": "2026-12-15",
+      "fit_score": 80,
+      "tier": "B",
+      "strategy": "directory-launch",
+      "notes": "Early-stage startup listing; submission form returns 200.",
+      "status": "prepared_not_approved",
+      "origin": "public_business",
+      "source_family": "startup directory"
+    },
+    {
+      "lead_id": "AQ-008",
+      "organization": "Hacker News Show HN",
+      "url": "https://news.ycombinator.com/show",
+      "route_type": "community launch post",
+      "public_contact": "hn@ycombinator.com",
+      "source_date": "2026-12-15",
+      "fit_score": 90,
+      "tier": "A",
+      "strategy": "community-post",
+      "notes": "Show HN public post; follow community rules; no unsolicited email to individuals.",
+      "status": "prepared_not_approved",
+      "origin": "public_business",
+      "source_family": "community launch post"
+    },
+    {
+      "lead_id": "AQ-009",
+      "organization": "Product Hunt",
+      "url": "https://www.producthunt.com/posts/new",
+      "route_type": "product launch platform",
+      "public_contact": "public launch form",
+      "source_date": "2026-12-15",
+      "fit_score": 84,
+      "tier": "B",
+      "strategy": "directory-launch",
+      "notes": "Public launch platform; automated fetch returned 403, route is public browser submission.",
+      "status": "prepared_not_approved",
+      "origin": "public_business",
+      "source_family": "product launch platform"
+    },
+    {
+      "lead_id": "AQ-010",
+      "organization": "Peerlist Launchpad",
+      "url": "https://peerlist.io/launchpad",
+      "route_type": "launch platform",
+      "public_contact": "public launch form",
+      "source_date": "2026-12-15",
+      "fit_score": 80,
+      "tier": "B",
+      "strategy": "directory-launch",
+      "notes": "Professional network launchpad; browser submission.",
+      "status": "prepared_not_approved",
+      "origin": "public_business",
+      "source_family": "launch platform"
+    },
+    {
+      "lead_id": "AQ-011",
+      "organization": "AlternativeTo",
+      "url": "https://alternativeto.net/submit-app/",
+      "route_type": "software directory",
+      "public_contact": "public submission form",
+      "source_date": "2026-12-15",
+      "fit_score": 78,
+      "tier": "B",
+      "strategy": "directory-launch",
+      "notes": "Alternative software listing; browser submission; page 403 to scripted fetch.",
+      "status": "prepared_not_approved",
+      "origin": "public_business",
+      "source_family": "software directory"
+    },
+    {
+      "lead_id": "AQ-012",
+      "organization": "Indie Hackers",
+      "url": "https://www.indiehackers.com/",
+      "route_type": "founder community",
+      "public_contact": "public community post",
+      "source_date": "2026-12-15",
+      "fit_score": 76,
+      "tier": "B",
+      "strategy": "community-post",
+      "notes": "Founder community; share build story and practical lessons, not a drive-by promo.",
+      "status": "prepared_not_approved",
+      "origin": "public_business",
+      "source_family": "founder community"
+    },
+    {
+      "lead_id": "AQ-013",
+      "organization": "r/selfhosted",
+      "url": "https://www.reddit.com/r/selfhosted/",
+      "route_type": "community",
+      "public_contact": "public community post",
+      "source_date": "2026-12-15",
+      "fit_score": 82,
+      "tier": "B",
+      "strategy": "community-post",
+      "notes": "Self-hosted software community; read subreddit self-promotion rules first; operator posts.",
+      "status": "prepared_not_approved",
+      "origin": "public_business",
+      "source_family": "community"
+    },
+    {
+      "lead_id": "AQ-014",
+      "organization": "r/SideProject",
+      "url": "https://www.reddit.com/r/SideProject/",
+      "route_type": "community",
+      "public_contact": "public community post",
+      "source_date": "2026-12-15",
+      "fit_score": 74,
+      "tier": "B",
+      "strategy": "community-post",
+      "notes": "Indie project community; public post rules apply.",
+      "status": "prepared_not_approved",
+      "origin": "public_business",
+      "source_family": "community"
+    },
+    {
+      "lead_id": "AQ-015",
+      "organization": "Awesome Selfhosted",
+      "url": "https://github.com/awesome-selfhosted/awesome-selfhosted",
+      "route_type": "open-source directory / PR",
+      "public_contact": "public GitHub issue/PR",
+      "source_date": "2026-12-15",
+      "fit_score": 76,
+      "tier": "B",
+      "strategy": "directory-launch",
+      "notes": "Community-curated list; contribute via public issue/PR only if project meets inclusion criteria.",
+      "status": "prepared_not_approved",
+      "origin": "public_business",
+      "source_family": "open-source directory / PR"
+    },
+    {
+      "lead_id": "AQ-016",
+      "organization": "Lobsters",
+      "url": "https://lobste.rs/",
+      "route_type": "technical community",
+      "public_contact": "public community post",
+      "source_date": "2026-12-15",
+      "fit_score": 72,
+      "tier": "B",
+      "strategy": "community-post",
+      "notes": "Technical news community; invite/new-user constraints must be checked before posting.",
+      "status": "prepared_not_approved",
+      "origin": "public_business",
+      "source_family": "technical community"
+    },
+    {
+      "lead_id": "AQ-017",
+      "organization": "Dev Resources",
+      "url": "https://devresourc.es/",
+      "route_type": "developer resources directory",
+      "public_contact": "public submission form",
+      "source_date": "2026-12-15",
+      "fit_score": 74,
+      "tier": "B",
+      "strategy": "directory-launch",
+      "notes": "Collaborative list of developer resources; submit via site/GitHub route.",
+      "status": "prepared_not_approved",
+      "origin": "public_business",
+      "source_family": "developer resources directory"
+    },
+    {
+      "lead_id": "AQ-018",
+      "organization": "DevPages",
+      "url": "https://devpages.io/submit-a-tool",
+      "source_date": "2026-12-15",
+      "fit_score": 100,
+      "tier": "A",
+      "strategy": "directory-launch",
+      "status": "prepared_not_approved",
+      "origin": "public_business",
+      "source_family": "public developer channel page + web-search discovery",
+      "notes": "Submit your developer tool to the DevPages directory. Help fellow developers discover useful tools for AI, DevOps, APIs, databases, and more. [public contact/submission form on site]",
+      "score_components": {
+        "channel_fit": 30,
+        "audience_fit": 20,
+        "public_route": 20,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "score_basis": "channel_fit=30, audience_fit=20, public_route=20, page_accessible=15, service_clarity=15",
+      "gates": {
+        "public_business_page": "pass",
+        "reachability": "pass",
+        "source_terms": "unknown",
+        "manual_qualification": "unknown"
+      },
+      "route_type": "developer_tool_launch_directory",
+      "public_contact": "public submission/contact form"
+    },
+    {
+      "lead_id": "AQ-019",
+      "organization": "IndieNeed",
+      "url": "https://www.indieneed.com/submit",
+      "source_date": "2026-12-15",
+      "fit_score": 100,
+      "tier": "A",
+      "strategy": "directory-launch",
+      "status": "prepared_not_approved",
+      "origin": "public_business",
+      "source_family": "public developer channel page + web-search discovery",
+      "notes": "List your SaaS, AI tool or app on IndieNeed, the launch platform for indie makers. Submit free for review, or pay once to skip review and pick your launch date. [public business email displayed on site]",
+      "score_components": {
+        "channel_fit": 30,
+        "audience_fit": 20,
+        "public_route": 20,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "score_basis": "channel_fit=30, audience_fit=20, public_route=20, page_accessible=15, service_clarity=15",
+      "gates": {
+        "public_business_page": "pass",
+        "reachability": "pass",
+        "source_terms": "unknown",
+        "manual_qualification": "unknown"
+      },
+      "route_type": "developer_tool_launch_directory",
+      "public_contact": "hello@indieneed.com"
+    },
+    {
+      "lead_id": "AQ-020",
+      "organization": "DB Weekly (devtools.directory)",
+      "url": "https://devtools.directory/newsletters/db-weekly/",
+      "source_date": "2026-12-15",
+      "fit_score": 90,
+      "tier": "A",
+      "strategy": "partner-email",
+      "status": "excluded_channel_closed",
+      "origin": "public_business",
+      "source_family": "public developer channel page + web-search discovery",
+      "notes": "DB Weekly archive (dbweekly.com) states the newsletter is no longer published; excluded from outreach.",
+      "score_components": {
+        "channel_fit": 30,
+        "audience_fit": 20,
+        "public_route": 10,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "score_basis": "channel_fit=30, audience_fit=20, public_route=10, page_accessible=15, service_clarity=15",
+      "gates": {
+        "public_business_page": "pass",
+        "reachability": "unknown",
+        "source_terms": "unknown",
+        "manual_qualification": "unknown"
+      },
+      "route_type": "newsletter_or_editorial_contact",
+      "public_contact": "public site; route needs verification"
+    }
+  ],
+  "lead_count": 17,
+  "source_log": [
+    {
+      "tool": "web-search",
+      "level": "L0",
+      "date": "2026-12-15",
+      "query": "developer newsletter submit tool launch",
+      "result": "BetaList launch guide, developer newsletter lists, Aback Launch"
+    },
+    {
+      "tool": "web-search",
+      "level": "L0",
+      "date": "2026-12-15",
+      "query": "best directories to launch a developer tool 2026",
+      "result": "Dev Resources directory list, Tools.cafe, AgentLaunch directory list"
+    },
+    {
+      "tool": "web-search",
+      "level": "L0",
+      "date": "2026-12-15",
+      "query": "indie hacker launch directories newsletters submit",
+      "result": "Indie Hackers launch list, IdeaProof BetaList, LaunchList Indie Hackers"
+    },
+    {
+      "tool": "direct public-page retrieval",
+      "date": "2026-12-15",
+      "result": "Public pages fetched for status/title and public contact display; 403 pages recorded as browser-only routes."
+    },
+    {
+      "tool": "web-search research answer",
+      "level": "L0",
+      "date": "2026-12-15",
+      "query": "developer newsletter submit a tool",
+      "result": "5 rows parsed; 1 accepted candidates",
+      "discovery_receipt": "content-desk/outreach/discovery/aquila-launch-partners-2026-12-15-084732.json"
+    },
+    {
+      "tool": "web-search research answer",
+      "level": "L0",
+      "date": "2026-12-15",
+      "query": "launch directory for developer tools submit",
+      "result": "5 rows parsed; 0 accepted candidates",
+      "discovery_receipt": "content-desk/outreach/discovery/aquila-launch-partners-2026-12-15-084732.json"
+    },
+    {
+      "tool": "web-search research answer",
+      "level": "L0",
+      "date": "2026-12-15",
+      "query": "indie maker launch platform submit product",
+      "result": "5 rows parsed; 1 accepted candidates",
+      "discovery_receipt": "content-desk/outreach/discovery/aquila-launch-partners-2026-12-15-084732.json"
+    },
+    {
+      "tool": "web-search research answer",
+      "level": "L0",
+      "date": "2026-12-15",
+      "query": "developer community share side project",
+      "result": "5 rows parsed; 0 accepted candidates",
+      "discovery_receipt": "content-desk/outreach/discovery/aquila-launch-partners-2026-12-15-084732.json"
+    },
+    {
+      "tool": "web-search research answer",
+      "level": "L0",
+      "date": "2026-12-15",
+      "query": "devtools newsletter directory 2026",
+      "result": "5 rows parsed; 1 accepted candidates",
+      "discovery_receipt": "content-desk/outreach/discovery/aquila-launch-partners-2026-12-15-084732.json"
+    }
+  ],
+  "evidence_refs": [
+    "docs/marketing/evidence/outreach/2026-12-15/aquila-launch-partners.md",
+    "docs/marketing/evidence/outreach/2026-12-15/source-receipts.json"
+  ],
+  "proof_assets": [
+    {
+      "name": "Aquila launch fact sheet",
+      "path": "scenarios/content-desk/outreach/proof/aquila-launch/fact-sheet.md",
+      "status": "prepared_proof_claims_require_build_verification"
+    },
+    {
+      "name": "Developer Launch Channels directory (prepared, not published)",
+      "path": "scenarios/content-desk/outreach/proof/developer-launch-directory/index.html",
+      "status": "prepared_directory_proof_not_published"
+    },
+    {
+      "name": "Aquila remote-coding workspaces review-mining report",
+      "path": "scenarios/content-desk/outreach/review-mining/aquila-remote-coding-workspaces/report.md",
+      "status": "prepared_review_mining_public_evidence"
+    },
+    {
+      "name": "Aquila operator decision preview AQ-001 (static)",
+      "path": "scenarios/content-desk/outreach/proof/approval-preview-examples/AQ-001.html",
+      "status": "prepared_operator_decision_preview_not_live"
+    },
+    {
+      "name": "Proposed Aquila launch post (drafted for review)",
+      "path": "scenarios/content-desk/outreach/proof/proposed-posts/aquila-launch-post.md",
+      "status": "drafted_for_review_not_published"
+    },
+    {
+      "name": "Proposed reconnect-safe dev log (drafted for review)",
+      "path": "scenarios/content-desk/outreach/proof/proposed-posts/aquila-reconnect-devlog.md",
+      "status": "drafted_for_review_not_published"
+    }
+  ],
+  "rules_register": "scenarios/content-desk/outreach/rules/register.json",
+  "operator_setup": {
+    "example": "scenarios/content-desk/outreach/operator-setup.example.json",
+    "private_path": "~/private/marketing/operator-setup.json",
+    "status": "operator_action_required"
+  },
+  "origin_policy": "public_business_only",
+  "qualification": {
+    "required_gates": [
+      "public_business_page",
+      "reachability",
+      "channel_fit",
+      "manual_review"
+    ],
+    "note": "Public channel fit, reachable route, public page and manual review. Community/platform rules are still checked by the operator before any post.",
+    "evidence_store": "outreach.db lead_gate_evidence (DB authoritative; evidence refs required)"
+  }
+}

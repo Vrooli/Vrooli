@@ -1,0 +1,115 @@
+{
+  "metadata": {
+    "name": "device-control-onboarding-empty-state",
+    "description": "On a host with an empty authorized inventory, review managed browser setup without creating a browser.",
+    "requirement": "DVC-P1-008",
+    "version": "1",
+    "labels": {
+      "reset": "none",
+      "surface": "Devices",
+      "requires_confirmation": "true",
+      "routed_isolation": "true"
+    },
+    "execution_mode": "EXECUTION_MODE_MUTATING"
+  },
+  "id": "d2c2ce11-4e68-4ce7-9e58-f78f9bbd2c3b",
+  "project_id": "device-control",
+  "name": "device-control-onboarding-empty-state",
+  "folder_path": "/bas/cases/02-operator",
+  "description": "On a host with an empty authorized inventory, review managed browser setup without creating a browser.",
+  "version": 1,
+  "flow_definition": {
+    "settings": {
+      "viewport_width": 390,
+      "viewport_height": 844
+    },
+    "nodes": [
+      {
+        "id": "open-route",
+        "action": {
+          "type": "ACTION_TYPE_NAVIGATE",
+          "navigate": {
+            "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+            "scenario": "@scenario/self",
+            "scenario_path": "/",
+            "wait_until": "NAVIGATE_WAIT_EVENT_DOMCONTENTLOADED",
+            "timeout_ms": 30000
+          },
+          "metadata": {
+            "label": "Open Devices"
+          }
+        }
+      },
+      {
+        "id": "wait-welcome",
+        "action": {
+          "type": "ACTION_TYPE_WAIT",
+          "wait": {
+            "selector": "@selector/pages.welcome",
+            "state": "WAIT_STATE_VISIBLE",
+            "timeout_ms": 25000
+          },
+          "metadata": {
+            "label": "Show first connection options"
+          }
+        }
+      },
+      {
+        "id": "click-connect",
+        "action": {
+          "type": "ACTION_TYPE_CLICK",
+          "click": {
+            "selector": "@selector/pages.connect"
+          },
+          "metadata": {
+            "label": "Choose a connection"
+          }
+        }
+      },
+      {
+        "id": "click-choosebrowser",
+        "action": {
+          "type": "ACTION_TYPE_CLICK",
+          "click": {
+            "selector": "@selector/pages.chooseBrowser"
+          },
+          "metadata": {
+            "label": "Review a managed browser"
+          }
+        }
+      },
+      {
+        "id": "wait-openbrowser",
+        "action": {
+          "type": "ACTION_TYPE_WAIT",
+          "wait": {
+            "selector": "@selector/pages.openBrowser",
+            "state": "WAIT_STATE_VISIBLE",
+            "timeout_ms": 25000
+          },
+          "metadata": {
+            "label": "Offer an explicit browser launch"
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "source": "open-route",
+        "target": "wait-welcome"
+      },
+      {
+        "source": "wait-welcome",
+        "target": "click-connect"
+      },
+      {
+        "source": "click-connect",
+        "target": "click-choosebrowser"
+      },
+      {
+        "source": "click-choosebrowser",
+        "target": "wait-openbrowser"
+      }
+    ]
+  }
+}

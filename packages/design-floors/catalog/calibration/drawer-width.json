@@ -1,0 +1,1 @@
+{"rule":"drawer-width","broken":{"input":{"measurement":{"violations":1,"widthPx":600}},"expected":"fail"},"clean":{"input":{"measurement":{"violations":0,"widthPx":400}},"expected":"pass"}}

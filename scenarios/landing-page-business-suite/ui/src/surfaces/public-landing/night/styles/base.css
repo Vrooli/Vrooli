@@ -1,0 +1,459 @@
+
+/* Shared by every page: fonts, reset, the brand bar and the re-set type. */
+@font-face {
+  font-family:NightPark;
+  src:url(../fonts/park.woff2) format("woff2");
+  font-weight:200 800;
+  font-display:swap;
+}
+@font-face {
+  font-family:NightJakarta;
+  src:url(../fonts/jakarta.woff2) format("woff2");
+  font-weight:300 800;
+  font-display:swap;
+}
+@font-face {
+  font-family:NightArchivo;
+  src:url(../fonts/archivo.woff2) format("woff2");
+  font-weight:100 900;
+  font-stretch:62% 125%;
+  font-display:swap;
+}
+@font-face {
+  font-family:NightBaloo;
+  src:url(../fonts/baloo.woff2) format("woff2");
+  font-weight:400 800;
+  font-display:swap;
+}
+@font-face {
+  font-family:NightNunito;
+  src:url(../fonts/nunito.woff2) format("woff2");
+  font-weight:300 900;
+  font-display:swap;
+}
+.nx {
+  --gut:clamp(20px,5vw,84px);
+  --lamp:#ffd47c;
+  --bar:rgba(13,27,48,0);
+  --bar-ink:#fff;
+  --bar-line:rgba(255,255,255,0);
+  --act:#ffd47c;
+  --act-ink:#221a0c;
+  --round:14px;
+  --bar-round:18px;
+  --bar-size:17px;
+}
+:where(.nx) * {
+  box-sizing:border-box;
+}
+:where(.nx) [hidden] {
+  display:none!important;
+}
+html:has(.nx) {
+  overflow-x:clip;
+  -webkit-text-size-adjust:100%;
+}
+body:has(.nx) {
+  background:none;
+}
+.nx {
+  position:relative;
+  min-height:100svh;
+  margin:0;
+  overflow-x:clip;
+}
+:where(.nx) a {
+  color:inherit;
+}
+:where(.nx) button {
+  font:inherit;
+  color:inherit;
+  cursor:pointer;
+}
+:where(.nx) h1,
+:where(.nx) h2,
+:where(.nx) h3,
+:where(.nx) p {
+  margin:0;
+}
+:where(.nx) h1,
+:where(.nx) h2 {
+  text-wrap:balance;
+}
+:where(.nx) :focus-visible {
+  outline:3px solid var(--act);
+  outline-offset:3px;
+  border-radius:6px;
+}
+:where(.nx) [tabindex="-1"]:focus {
+  outline:0;
+}
+:where(.nx) .sr {
+  position:absolute;
+  width:1px;
+  height:1px;
+  overflow:hidden;
+  clip-path:inset(50%);
+  white-space:nowrap;
+}
+
+/* The brand bar. It belongs to whichever world is on screen. */
+:where(.nx) .bar {
+  position:fixed;
+  z-index:30;
+  top:max(12px,env(safe-area-inset-top));
+  left:clamp(10px,2.4vw,40px);
+  right:clamp(10px,2.4vw,40px);
+  display:flex;
+  align-items:center;
+  gap:6px;
+  min-height:60px;
+  padding:6px 8px 6px 18px;
+  color:var(--bar-ink);
+  background:var(--bar);
+  border:1.5px solid var(--bar-line);
+  border-radius:var(--bar-round);
+  font-size:var(--bar-size);
+  -webkit-backdrop-filter:blur(calc(var(--veil,0)*14px));
+  backdrop-filter:blur(calc(var(--veil,0)*14px));
+}
+:where(.nx) .brand {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  margin-right:auto;
+  min-height:44px;
+  text-decoration:none;
+  font-size:1.3em;
+  font-weight:800;
+}
+:where(.nx) .brand .rabbit {
+  width:34px;
+  height:27px;
+  flex:none;
+}
+:where(.nx) .bar nav {
+  display:flex;
+}
+:where(.nx) .bar nav a {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  min-height:44px;
+  min-width:44px;
+  padding:0 13px;
+  text-decoration:none;
+  border-radius:calc(var(--round)*.8);
+  position:relative;
+}
+:where(.nx) .bar nav a::after {
+  content:"";
+  position:absolute;
+  left:13px;
+  right:13px;
+  bottom:7px;
+  height:3px;
+  border-radius:calc(var(--round)*.2);
+  background:var(--act);
+  transform:scaleX(0);
+  transition:transform .35s;
+}
+:where(.nx) .bar nav a:hover::after,
+:where(.nx) .bar nav a[aria-current]::after,
+:where(.nx)[data-world=aquila] .bar nav a[data-for=aquila]::after,
+:where(.nx)[data-world=vega] .bar nav a[data-for=vega]::after,
+:where(.nx)[data-world=worlds] .bar nav a[data-for=worlds]::after {
+  transform:none;
+}
+:where(.nx) .get {
+  display:flex;
+  align-items:center;
+  min-height:46px;
+  padding:0 20px;
+  border-radius:var(--round);
+  background:var(--act);
+  color:var(--act-ink);
+  text-decoration:none;
+  font-weight:750;
+  white-space:nowrap;
+}
+:where(.nx) .bar details {
+  display:none;
+  position:relative;
+}
+:where(.nx) .bar summary {
+  list-style:none;
+  width:46px;
+  min-height:46px;
+  display:grid;
+  place-items:center;
+  cursor:pointer;
+}
+:where(.nx) .bar summary::-webkit-details-marker {
+  display:none;
+}
+:where(.nx) .bar summary i,
+:where(.nx) .bar summary i::before {
+  display:block;
+  width:22px;
+  height:2.5px;
+  border-radius:2px;
+  background:currentColor;
+  transition:transform .25s,translate .25s;
+}
+:where(.nx) .bar summary i {
+  transform:translateY(-3.5px);
+}
+:where(.nx) .bar summary i::before {
+  content:"";
+  transform:translateY(7px);
+}
+:where(.nx) .bar details[open] summary i {
+  transform:rotate(45deg);
+}
+:where(.nx) .bar details[open] summary i::before {
+  transform:rotate(-90deg);
+}
+:where(.nx) .bar details nav {
+  position:absolute;
+  right:-6px;
+  top:58px;
+  display:grid;
+  min-width:230px;
+  padding:10px;
+  background:#0d1b30;
+  color:#fff;
+  border-radius:18px;
+  box-shadow:0 18px 50px #0008;
+  transform-origin:92% 0;
+}
+:where(.nx) details[open] nav {
+  animation:night-drop .28s cubic-bezier(.3,1.3,.4,1);
+}
+@keyframes night-drop {
+  from { opacity:0;transform:scale(.86) translateY(-10px) }
+}
+:where(.nx) .bar details nav a {
+  justify-content:start;
+  gap:12px;
+  font-weight:650;
+  min-height:48px;
+  font-size:18px;
+}
+:where(.nx) .bar details nav img {
+  width:26px;
+  height:26px;
+  border-radius:7px;
+}
+@media(max-width:940px) {
+  :where(.nx) .bar>nav {
+    display:none;
+  }
+  :where(.nx) .bar details {
+    display:block;
+  }
+  :where(.nx) .bar {
+    min-height:56px;
+    padding:4px 4px 4px 14px;
+    gap:2px;
+  }
+  :where(.nx) .get {
+    padding:0 15px;
+    min-height:44px;
+  }
+}
+
+/* The visitor's own system shows its mark. A phone shows none. */
+:where(.nx) .osi {
+  display:block;
+  width:1.15em;
+  height:1.15em;
+  flex:none;
+}
+:where(.nx) .foot {
+  display:flex;
+  flex-wrap:wrap;
+  gap:2px 24px;
+  font-weight:650;
+}
+:where(.nx) .foot a {
+  min-width:44px;
+  min-height:44px;
+  display:flex;
+  align-items:center;
+  text-decoration:none;
+}
+:where(.nx) .foot a:hover {
+  text-decoration:underline;
+  text-underline-offset:4px;
+}
+
+/* Things that rise into place once. */
+:where(.nx).moves [data-rise] {
+  opacity:0;
+  transform:translateY(70px) scale(.975);
+  transform-origin:50% 0;
+  transition:opacity .7s,transform 1s cubic-bezier(.2,.9,.25,1);
+}
+:where(.nx).moves [data-rise].up {
+  opacity:1;
+  transform:none;
+}
+
+/* One label, set in every world's face. The letters change over when the world does. */
+:where(.nx) .m {
+  display:inline-grid;
+  justify-items:start;
+  white-space:pre;
+}
+:where(.nx) .m>span {
+  grid-area:1/1;
+  display:block;
+}
+:where(.nx) .m i {
+  display:inline-block;
+  font-style:normal;
+  white-space:pre;
+  opacity:0;
+  transform:translateY(.55em) scale(.8);
+  transition:opacity .2s,transform .34s cubic-bezier(.3,1.5,.5,1);
+  transition-delay:calc(var(--i)*17ms);
+}
+:where(.nx) .bar nav .m,
+:where(.nx) .get .m {
+  justify-items:center;
+}
+:where(.nx) .f-vrooli,
+:where(.nx) .f-morning {
+  font-family:NightPark,"Trebuchet MS",sans-serif;
+  font-weight:700;
+}
+:where(.nx) .f-aquila {
+  font-family:NightJakarta,system-ui,sans-serif;
+  font-weight:650;
+  letter-spacing:-.015em;
+}
+:where(.nx) .f-vega {
+  font-family:NightArchivo,system-ui,sans-serif;
+  font-weight:600;
+  font-stretch:108%;
+  letter-spacing:-.005em;
+}
+:where(.nx) .f-worlds {
+  font-family:NightBaloo,NightNunito,system-ui,sans-serif;
+  font-weight:750;
+}
+:where(.nx):is([data-world=vrooli],[data-world=morning]) .f-vrooli i,
+:where(.nx)[data-world=aquila] .f-aquila i,
+:where(.nx)[data-world=vega] .f-vega i,
+:where(.nx)[data-world=worlds] .f-worlds i {
+  opacity:1;
+  transform:none;
+}
+
+/* A heading arrives in the last world's face and is re-set in its own. */
+:where(.nx) .set {
+  display:inline-block;
+  white-space:nowrap;
+}
+:where(.nx) .set i {
+  display:inline-block;
+  position:relative;
+  font-style:normal;
+}
+:where(.nx) .set b {
+  font-weight:inherit;
+  display:inline-block;
+  transition:opacity .26s,transform .5s cubic-bezier(.25,1.35,.45,1);
+  transition-delay:calc(var(--i)*22ms);
+}
+:where(.nx) .set .was {
+  position:absolute;
+  left:0;
+  right:0;
+  top:0;
+  display:flex;
+  justify-content:center;
+  transition-duration:.2s,.36s;
+}
+:where(.nx) .set .now {
+  opacity:0;
+  transform:translateY(.32em) rotate(5deg);
+}
+:where(.nx) .arrived .set .now {
+  opacity:1;
+  transform:none;
+}
+:where(.nx) .arrived .set .was {
+  opacity:0;
+  transform:translateY(-.32em) rotate(-5deg);
+}
+
+/* Product pieces keep their place while they load. If one cannot load, its words stand in. */
+:where(.nx) [data-piece] {
+  display:block;
+  position:relative;
+  min-height:var(--tall,400px);
+}
+:where(.nx) [data-piece]:not([data-piece-ready])::before {
+  content:"";
+  position:absolute;
+  inset:0;
+  background:currentColor;
+  opacity:.06;
+  border-radius:inherit;
+}
+:where(.nx) .piece-at,
+:where(.nx) .piece-at > [data-piece] {
+  border-radius:inherit;
+}
+:where(.nx) .piece-words {
+  display:none;
+}
+:where(.nx) [data-piece-failed] .piece-words {
+  display:grid;
+  position:absolute;
+  inset:0;
+  place-content:center;
+  padding:24px;
+  text-align:center;
+}
+:where(.nx) .skip-link {
+  position:fixed;
+  z-index:60;
+  top:10px;
+  left:10px;
+  padding:14px 20px;
+  border-radius:12px;
+  background:#fffdf4;
+  color:#14233a;
+  font-weight:700;
+  transform:translateY(-200%);
+}
+:where(.nx) .skip-link:focus {
+  transform:none;
+}
+:where(.nx) .soon {
+  display:inline-flex;
+  align-items:center;
+  width:fit-content;
+  min-height:30px;
+  margin-top:14px;
+  padding:0 12px;
+  border:1.5px solid currentColor;
+  border-radius:var(--round);
+  font-size:15px;
+  font-weight:650;
+}
+/* A label on a page with one world: the same faces, without the change. */
+:where(.nx) .own {
+  font-weight:700;
+}
+@media(prefers-reduced-motion:reduce) {
+  :where(.nx) *,
+  :where(.nx) *::before,
+  :where(.nx) *::after {
+    animation:none!important;
+    transition:none!important;
+  }
+}

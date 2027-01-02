@@ -1,0 +1,56 @@
+{
+  "metadata": {
+    "name": "experience-runs-spec-smoke",
+    "description": "Open the Runs destination directly and check its route container.",
+    "requirement": "DVC-P1-008",
+    "version": "1",
+    "labels": {
+      "reset": "none",
+      "surface": "experience-runs",
+      "spec_entry_id": "runs"
+    },
+    "execution_mode": "EXECUTION_MODE_OBSERVER"
+  },
+  "settings": {
+    "viewport_width": 1440,
+    "viewport_height": 900
+  },
+  "nodes": [
+    {
+      "id": "open-route",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "@scenario/self",
+          "scenario_path": "/runs",
+          "wait_until": "NAVIGATE_WAIT_EVENT_DOMCONTENTLOADED",
+          "timeout_ms": 30000
+        },
+        "metadata": {
+          "label": "Open Runs"
+        }
+      }
+    },
+    {
+      "id": "wait-runs",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/pages.runs",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 25000
+        },
+        "metadata": {
+          "label": "Show Runs"
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source": "open-route",
+      "target": "wait-runs"
+    }
+  ]
+}

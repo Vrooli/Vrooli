@@ -1,0 +1,5 @@
+{
+  "loop_kind": "queue",
+  "external_producers": ["vrooli-memory"],
+  "raises_work_items": true
+}

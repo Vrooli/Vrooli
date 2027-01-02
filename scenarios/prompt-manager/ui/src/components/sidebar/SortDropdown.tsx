@@ -2,10 +2,10 @@
  * SortDropdown — Sort field selector with direction toggle.
  */
 
-import { useState, useRef } from 'react'
+import { useState } from 'react'
 import { ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { Popover } from '@/components/shared/Popover'
+import { Popover, PopoverContent, PopoverTrigger } from '@vrooli/react-component-library/Popover/1'
 import type { SortConfig, SortField, SortDirection } from '@/types/filterSort'
 
 interface SortDropdownProps {
@@ -25,7 +25,6 @@ const SORT_OPTIONS: { field: SortField; label: string; defaultDir: SortDirection
 
 export function SortDropdown({ sortConfig, onSortConfigChange }: SortDropdownProps) {
   const [isOpen, setIsOpen] = useState(false)
-  const buttonRef = useRef<HTMLButtonElement>(null)
 
   const current = SORT_OPTIONS.find((o) => o.field === sortConfig.field) ?? DEFAULT_SORT_OPTION
 
@@ -45,13 +44,12 @@ export function SortDropdown({ sortConfig, onSortConfigChange }: SortDropdownPro
     })
   }
 
-  const rect = buttonRef.current?.getBoundingClientRect()
   const DirectionIcon = sortConfig.direction === 'asc' ? ArrowUp : ArrowDown
 
   return (
-    <div className="relative">
-      <button
-        ref={buttonRef}
+    <Popover open={isOpen} onOpenChange={setIsOpen}>
+      <PopoverTrigger asChild>
+        <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
         className={cn(
@@ -66,16 +64,9 @@ export function SortDropdown({ sortConfig, onSortConfigChange }: SortDropdownPro
       >
         <ArrowUpDown className="h-3 w-3 flex-shrink-0" />
         <span>{current.label}</span>
-      </button>
-
-      <Popover
-        isOpen={isOpen}
-        onClose={() => setIsOpen(false)}
-        x={rect?.left}
-        y={rect ? rect.bottom + 4 : undefined}
-        className="w-44"
-        testId="sort-dropdown-menu"
-      >
+        </button>
+      </PopoverTrigger>
+      <PopoverContent placement="bottom-end" className="w-44" data-testid="sort-dropdown-menu">
         <div className="py-1">
           {SORT_OPTIONS.map(({ field, label, defaultDir }) => (
             <button
@@ -106,7 +97,7 @@ export function SortDropdown({ sortConfig, onSortConfigChange }: SortDropdownPro
             <span>{sortConfig.direction === 'asc' ? 'Ascending' : 'Descending'}</span>
           </button>
         </div>
-      </Popover>
-    </div>
+      </PopoverContent>
+    </Popover>
   )
 }

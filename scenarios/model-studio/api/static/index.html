@@ -1,0 +1,882 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Model Studio</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --color-background: Canvas;
+  --color-foreground: CanvasText;
+  --color-muted-foreground: color-mix(in srgb, CanvasText 62%, transparent);
+  --color-border: color-mix(in srgb, CanvasText 14%, transparent);
+  --color-surface: color-mix(in srgb, CanvasText 4%, Canvas);
+  --color-primary: #2f6fed;
+  --color-success: #1f7a3d;
+  --color-warning: #a15c00;
+  --color-danger: #b3261e;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; padding: 0 0 4rem;
+  font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: var(--color-background); color: var(--color-foreground);
+}
+header {
+  position: sticky; top: 0; z-index: 10;
+  display: flex; gap: 1rem; align-items: center; justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 1rem 1.5rem;
+  background: color-mix(in srgb, var(--color-background) 88%, transparent);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--color-border);
+}
+h1 { margin: 0; font-size: 1.35rem; letter-spacing: -.02em; }
+.sub { margin: .15rem 0 0; color: var(--color-muted-foreground); font-size: .85rem; }
+.sub code { font-size: .82em; }
+main { max-width: 84rem; margin: 0 auto; padding: 1.25rem 1.5rem; }
+section { margin-top: 1.6rem; }
+h2 { font-size: 1rem; text-transform: uppercase; letter-spacing: .06em; margin: 0 0 .55rem; color: var(--color-muted-foreground); }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .7rem; margin-top: 1rem; }
+.card { border: 1px solid var(--color-border); border-radius: .7rem; padding: .8rem 1rem; background: var(--color-surface); }
+.card .n { font-size: 1.6rem; font-weight: 650; letter-spacing: -.03em; }
+.card .l { color: var(--color-muted-foreground); font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; }
+.toolbar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-bottom: .6rem; }
+button, select, input, textarea {
+  font: inherit; color: inherit;
+  border: 1px solid var(--color-border); border-radius: .5rem;
+  background: var(--color-surface); padding: .42rem .7rem;
+}
+button { cursor: pointer; }
+button:hover { border-color: color-mix(in srgb, var(--color-primary) 55%, var(--color-border)); }
+button.primary { background: var(--color-primary); border-color: var(--color-primary); color: #fff; }
+button.secondary { background: transparent; }
+button.small { padding: .25rem .5rem; font-size: .82rem; }
+button:disabled { opacity: .5; cursor: default; }
+.badge { display: inline-block; border: 1px solid currentColor; border-radius: 999px; padding: .15rem .55rem; font-size: .78rem; }
+.badge.ok { color: var(--color-success); }
+.badge.warn { color: var(--color-warning); }
+.badge.bad { color: var(--color-danger); }
+.table-wrap { overflow-x: auto; border: 1px solid var(--color-border); border-radius: .7rem; }
+table { border-collapse: collapse; width: 100%; font-size: .88rem; }
+th, td { text-align: left; padding: .5rem .65rem; border-bottom: 1px solid var(--color-border); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+th { font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: var(--color-muted-foreground); background: var(--color-surface); white-space: nowrap; }
+td code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .86em; }
+.empty { color: var(--color-muted-foreground); padding: .9rem .7rem; }
+.attention { list-style: none; margin: 0; padding: 0; border: 1px solid var(--color-border); border-radius: .7rem; overflow: hidden; }
+.attention li { padding: .55rem .8rem; border-bottom: 1px solid var(--color-border); display: flex; gap: .55rem; }
+.attention li:last-child { border-bottom: 0; }
+.attention li::before { content: "!"; color: var(--color-warning); font-weight: 700; }
+.attention .none::before { content: "✓"; color: var(--color-success); }
+.grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: 1rem; }
+#action-body { width: 100%; min-height: 7.5rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .84rem; }
+pre { margin: .25rem 0 0; padding: .8rem; border: 1px solid var(--color-border); border-radius: .7rem; background: var(--color-surface); overflow: auto; max-height: 28rem; font-size: .82rem; }
+.muted { color: var(--color-muted-foreground); }
+.right { text-align: right; }
+.actions-cell { white-space: nowrap; display: flex; gap: .3rem; flex-wrap: wrap; }
+.lineage-wrap { overflow-x: auto; border: 1px solid var(--color-border); border-radius: .7rem; background: var(--color-surface); }
+.lineage-wrap svg { display: block; min-width: 100%; }
+dialog { border: 1px solid var(--color-border); border-radius: .8rem; padding: 0; width: min(96vw, 76rem); max-height: 92vh; background: var(--color-background); color: var(--color-foreground); box-shadow: 0 24px 80px rgba(0,0,0,.35); }
+dialog::backdrop { background: rgba(0,0,0,.45); }
+.dialog-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .9rem 1rem; border-bottom: 1px solid var(--color-border); background: var(--color-background); }
+.dialog-head h2 { margin: 0; font-size: 1rem; text-transform: none; letter-spacing: 0; color: var(--color-foreground); }
+.dialog-body { padding: 1rem; overflow: auto; max-height: calc(92vh - 4rem); }
+.case-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: .6rem; }
+.case-card { border: 1px solid var(--color-border); border-radius: .6rem; background: var(--color-surface); padding: .6rem; }
+.case-card h3 { margin: 0 0 .35rem; font-size: .82rem; }
+.case-card pre { max-height: 12rem; white-space: pre-wrap; word-break: break-word; }
+.case-card .notes { color: var(--color-muted-foreground); font-size: .8rem; margin-top: .35rem; }
+.case-block { border: 1px solid var(--color-border); border-radius: .7rem; padding: .7rem; margin: .7rem 0; }
+.case-block > header { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; margin-bottom: .5rem; }
+.legend { display: flex; gap: .7rem; flex-wrap: wrap; font-size: .78rem; color: var(--color-muted-foreground); margin: .35rem 0 .6rem; }
+.legend span { display: inline-flex; align-items: center; gap: .3rem; }
+.legend i { width: .7rem; height: .7rem; border-radius: .18rem; display: inline-block; }
+#watch-output { min-height: 14rem; max-height: 60vh; white-space: pre-wrap; word-break: break-word; }
+@media (max-width: 640px) {
+  header { padding: .8rem 1rem; }
+  main { padding: 1rem; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Model Studio</h1>
+    <p class="sub">Transformation plane · <span class="mono" id="root">loading…</span></p>
+  </div>
+  <div class="toolbar" style="margin:0">
+    <span class="badge" id="health">checking</span>
+    <button id="refresh" class="primary">Refresh</button>
+  </div>
+</header>
+<main>
+  <div class="cards" id="cards"></div>
+
+  <section>
+    <h2>Attention</h2>
+    <ul class="attention" id="attention"><li class="muted">Loading…</li></ul>
+  </section>
+
+  <section>
+    <h2>Lineage</h2>
+    <p class="muted">Base → dataset → recipe → job → evaluation/adapter/variant → serving. Click a job node to follow its progress.</p>
+    <div class="legend" id="lineage-legend"></div>
+    <div class="lineage-wrap" id="lineage"></div>
+  </section>
+
+  <section>
+    <h2>Jobs</h2>
+    <div class="table-wrap"><table id="jobs"></table></div>
+  </section>
+
+  <section>
+    <h2>Experiments</h2>
+    <div class="table-wrap"><table id="experiments"></table></div>
+  </section>
+
+  <section>
+    <h2>Adapters</h2>
+    <div class="toolbar">
+      <button class="secondary small" id="qualify">Qualify recipe…</button>
+      <button class="secondary small" id="verify-dataset">Verify dataset…</button>
+      <span class="muted">Promoted text adapters, their base digest, and target compatibility.</span>
+    </div>
+    <div class="table-wrap"><table id="adapters"></table></div>
+  </section>
+
+  <section>
+    <h2>Image adapters</h2>
+    <p class="muted">Model Forge handoffs waiting for the image-tools owner to import and prove them. Import never flips readiness.</p>
+    <div class="table-wrap"><table id="image-adapters"></table></div>
+  </section>
+
+  <section class="grid-2">
+    <div>
+      <h2>Current roles</h2>
+      <div class="table-wrap"><table id="roles"></table></div>
+    </div>
+    <div>
+      <h2>Serving plans</h2>
+      <div class="table-wrap"><table id="serving"></table></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Workers</h2>
+    <div class="grid-2">
+      <div>
+        <div class="table-wrap"><table id="workers"></table></div>
+      </div>
+      <div>
+        <div class="table-wrap"><table id="assignments"></table></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Runtimes</h2>
+    <p class="muted">Digest-pinned Python/engine environments a worker can materialize. A plan's <code>worker_runtime_sha256</code> restricts scheduling to a matching worker.</p>
+    <div class="table-wrap"><table id="runtimes"></table></div>
+  </section>
+
+  <section>
+    <h2>Action console</h2>
+    <p class="muted">Every action is a supported <code>resource-model-forge</code> command. This surface never trains inline or edits a serving policy itself.</p>
+    <div class="toolbar">
+      <select id="action-select" aria-label="Action"></select>
+      <button class="primary" id="run-action">Run action</button>
+    </div>
+    <textarea id="action-body" spellcheck="false" aria-label="Action JSON body"></textarea>
+    <pre id="action-output" aria-live="polite">No action run yet.</pre>
+  </section>
+</main>
+
+<dialog id="drilldown-dialog" aria-labelledby="drilldown-title">
+  <div class="dialog-head">
+    <h2 id="drilldown-title">Experiment drilldown</h2>
+    <button class="secondary small" id="close-drilldown">Close</button>
+  </div>
+  <div class="dialog-body" id="drilldown-body">
+    <p class="muted">Choose an experiment.</p>
+  </div>
+</dialog>
+
+<dialog id="watch-dialog" aria-labelledby="watch-title">
+  <div class="dialog-head">
+    <h2 id="watch-title">Job progress</h2>
+    <button class="secondary small" id="close-watch">Close</button>
+  </div>
+  <div class="dialog-body">
+    <pre id="watch-output" aria-live="polite">Connecting…</pre>
+  </div>
+</dialog>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let report = null;
+let actions = [];
+
+function node(tag, className, text) {
+  const el = document.createElement(tag);
+  if (className) el.className = className;
+  if (text !== undefined && text !== null) el.textContent = String(text);
+  return el;
+}
+
+function cell(text) { return node('td', '', text === undefined || text === null || text === '' ? '—' : text); }
+function codeCell(text) { const td = node('td'); td.append(node('code', '', text === undefined || text === null || text === '' ? '—' : text)); return td; }
+function actionCell(buttons) { const td = node('td'); const wrap = node('div', 'actions-cell'); buttons.forEach((b) => wrap.append(b)); td.append(wrap); return td; }
+
+function renderTable(id, labels, rows) {
+  const table = $(id);
+  table.replaceChildren();
+  const thead = node('thead');
+  const header = node('tr');
+  labels.forEach((label) => header.append(node('th', '', label)));
+  thead.append(header);
+  const tbody = node('tbody');
+  if (!rows.length) {
+    const tr = node('tr');
+    const td = node('td', 'empty', 'Nothing here yet.');
+    td.colSpan = labels.length;
+    tr.append(td);
+    tbody.append(tr);
+  } else {
+    rows.forEach((row) => tbody.append(row));
+  }
+  table.append(thead, tbody);
+}
+
+function metricText(primary) {
+  if (!primary) return '—';
+  return `${primary.name} ${Number(primary.base).toPrecision(4)} → ${Number(primary.candidate).toPrecision(4)}`;
+}
+
+function renderCards(r) {
+  const cards = [
+    ['Jobs', r.jobs.total],
+    ['Measured jobs', ((r.jobs && r.jobs.items) || []).filter((item) => item.measurement).length],
+    ['Experiments', r.experiments.items.length],
+    ['Adapters', (r.adapters && r.adapters.items ? r.adapters.items.length : 0)],
+    ['Image adapters', (r.image_adapters && r.image_adapters.items ? r.image_adapters.items.length : 0)],
+    ['Roles', Object.keys(r.variants.current || {}).length],
+    ['Serving plans', r.serving.items.length],
+    ['Workers', (r.workers && r.workers.items ? r.workers.items.length : 0)],
+    ['Runtimes', (r.runtimes && r.runtimes.items ? r.runtimes.items.length : 0)],
+    ['Attention', r.attention.length],
+  ];
+  $('cards').replaceChildren();
+  cards.forEach(([label, value]) => {
+    const card = node('div', 'card');
+    card.append(node('div', 'n', value), node('div', 'l', label));
+    $('cards').append(card);
+  });
+}
+
+function renderAttention(r) {
+  const list = $('attention');
+  list.replaceChildren();
+  if (!r.attention.length) {
+    const li = node('li', 'none', 'No pending repairs.');
+    list.append(li);
+    return;
+  }
+  r.attention.forEach((note) => list.append(node('li', '', note)));
+}
+
+function measurementText(m) {
+  if (!m) return '—';
+  const gib = (bytes) => (Number(bytes || 0) / (1024 ** 3)).toFixed(2) + ' GiB';
+  const parts = [`${Number(m.elapsed_seconds || 0).toFixed(1)}s`, gib(m.peak_vram_reserved_bytes)];
+  if (m.tokens_per_second) parts.push(`${Number(m.tokens_per_second).toFixed(0)} tok/s`);
+  if (m.strength) parts.push(`strength ${m.strength}`);
+  if (m.rows) parts.push(`${m.rows} rows`);
+  return parts.join(' · ');
+}
+
+function renderJobs(r) {
+  const assignments = new Map(((r.workers && r.workers.assignments) || []).map((item) => [item.job_id, item]));
+  const jobs = (r.jobs && r.jobs.items) || [];
+  const rows = jobs.map((item) => {
+    const assignment = assignments.get(item.job_id);
+    const tr = node('tr');
+    tr.append(
+      codeCell(item.job_id),
+      cell(item.state),
+      cell(item.recipe),
+      cell(item.gate),
+      cell(item.variant || '—'),
+      cell([item.experiment_id, item.arm_id].filter(Boolean).join(' / ') || '—'),
+      cell(metricText(item.primary)),
+      cell(measurementText(item.measurement)),
+      codeCell(item.updated_at ? item.updated_at.slice(0, 19).replace('T', ' ') : ''),
+      codeCell(assignment ? assignment.worker_id + ' (' + assignment.state + ')' : '—'),
+      actionCell([(() => { const b = node('button', 'small secondary', 'Watch'); b.onclick = () => openWatch(item.job_id); return b; })()]),
+    );
+    return tr;
+  });
+  renderTable('jobs', ['Job', 'State', 'Recipe', 'Gate', 'Variant', 'Experiment / arm', 'Primary', 'Measured', 'Updated', 'Worker', 'Actions'], rows);
+}
+
+function renderExperiments(r) {
+  const rows = r.experiments.items.map((item) => {
+    const compare = node('button', 'small secondary', 'Compare');
+    compare.onclick = () => runAction('experiments/compare', { id: item.id });
+    const promote = node('button', 'small primary', 'Promote');
+    promote.onclick = () => runAction('experiments/promote', { id: item.id });
+    promote.disabled = !item.winner;
+    const drill = node('button', 'small secondary', 'Drilldown');
+    drill.onclick = () => openDrilldown(item.id);
+    const tr = node('tr');
+    tr.append(
+      codeCell(item.id),
+      codeCell(item.role || '—'),
+      cell(item.arms),
+      codeCell(item.winner || '—'),
+      cell(item.primary),
+      cell(`${item.cases_won || 0}/${item.cases_lost || 0}/${item.cases_tied || 0}`),
+      cell(item.delta_ci95 && item.delta_ci95.length === 2 ? `[${Number(item.delta_ci95[0]).toPrecision(3)}, ${Number(item.delta_ci95[1]).toPrecision(3)}]` : '—'),
+      codeCell(item.digest ? item.digest.slice(0, 12) : '—'),
+      actionCell([compare, drill, promote]),
+    );
+    return tr;
+  });
+  renderTable('experiments', ['Experiment', 'Role', 'Arms', 'Winner', 'Primary', 'Cases W/L/T', 'Delta CI95', 'Digest', 'Actions'], rows);
+}
+
+function renderAdapters(r) {
+  const items = (r.adapters && r.adapters.items) || [];
+  const rows = items.map((item) => {
+    const check = node('button', 'small secondary', 'Check Ollama');
+    check.onclick = () => runAction('adapters/check', { id: item.id, target: 'ollama' });
+    const materialize = node('button', 'small primary', 'Materialize');
+    materialize.onclick = () => {
+      const base = prompt(`Base Ollama tag or absolute GGUF path for ${item.id}:`, item.base_model_id || '');
+      if (!base) return;
+      const target = base.startsWith('/') ? 'llama-cpp' : 'ollama';
+      runAction('adapters/materialize', { id: item.id, target, base_model: base });
+    };
+    const tr = node('tr');
+    tr.append(
+      codeCell(item.id),
+      cell(item.kind),
+      cell(item.format),
+      cell(item.ready ? 'ready' : 'not ready'),
+      codeCell(item.base_model_id + '@' + String(item.base_digest || '').slice(0, 12)),
+      cell((item.targets || []).join(', ') || '—'),
+      cell(item.pending || '—'),
+      actionCell([check, materialize]),
+    );
+    return tr;
+  });
+  renderTable('adapters', ['Adapter', 'Kind', 'Format', 'State', 'Base', 'Targets', 'Pending', 'Actions'], rows);
+}
+
+function renderImageAdapters(r) {
+  const items = (r.image_adapters && r.image_adapters.items) || [];
+  const rows = items.map((item) => {
+    const tr = node('tr');
+    tr.append(
+      codeCell(item.id),
+      cell(item.architecture),
+      cell(item.ready ? 'ready' : 'not ready'),
+      cell(item.imported ? 'yes' : 'no'),
+      cell(item.proof_present ? 'recorded' : 'missing'),
+      cell(item.proof_operator || '—'),
+      codeCell(item.variant_id),
+      cell((item.import_command || []).join(' ') || item.handoff_path),
+      cell(item.pending || '—'),
+    );
+    return tr;
+  });
+  renderTable('image-adapters', ['Adapter', 'Arch', 'Ready', 'Imported', 'GPU proof', 'Proof operator', 'Variant', 'Owner command', 'Pending'], rows);
+}
+
+function renderRoles(r) {
+  const current = r.variants.current || {};
+  const rows = Object.entries(current).map(([role, id]) => {
+    const tr = node('tr');
+    tr.append(codeCell(role), codeCell(id));
+    return tr;
+  });
+  renderTable('roles', ['Role', 'Variant'], rows);
+}
+
+function renderServing(r) {
+  const rows = r.serving.items.map((item) => {
+    const verify = node('button', 'small secondary', 'Verify');
+    verify.onclick = () => runAction('serving/verify', { plan: item.path });
+    const tr = node('tr');
+    tr.append(
+      cell(item.target),
+      codeCell(item.role),
+      codeCell(item.model || `${item.provider || ''}/${item.resource_role || ''}`),
+      cell(item.applied ? 'yes' : 'no'),
+      cell(item.rolled_back ? 'yes' : 'no'),
+      codeCell(item.path),
+      actionCell([verify]),
+    );
+    return tr;
+  });
+  renderTable('serving', ['Target', 'Role', 'Model', 'Applied', 'Rolled back', 'Plan', 'Actions'], rows);
+}
+
+const lineageColors = {
+  base: '#6b7280', dataset: '#7c3aed', recipe: '#0891b2', job: '#2f6fed',
+  evaluation: '#b45309', adapter: '#0f766e', variant: '#1f7a3d', serving: '#a21caf',
+};
+const lineageColumns = [['base', 'dataset', 'recipe'], ['job'], ['evaluation', 'adapter', 'variant'], ['serving']];
+const terminalStates = new Set(['qualified', 'rejected', 'cancelled', 'failed']);
+
+function svgNode(tag, attrs) {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  Object.entries(attrs || {}).forEach(([key, value]) => el.setAttribute(key, String(value)));
+  return el;
+}
+
+function truncate(value, limit) {
+  const text = String(value || '');
+  return text.length > limit ? text.slice(0, limit - 1) + '…' : text;
+}
+
+function renderLineage(lineage) {
+  const wrap = $('lineage');
+  const legend = $('lineage-legend');
+  wrap.replaceChildren();
+  legend.replaceChildren();
+  const nodes = lineage.nodes || [];
+  const edges = lineage.edges || [];
+  if (!nodes.length) {
+    wrap.append(node('div', 'empty', 'No lineage yet. Create a job or promote an adapter.'));
+    return;
+  }
+  const seenKinds = [...new Set(nodes.map((item) => item.kind))];
+  seenKinds.forEach((kind) => {
+    const item = node('span');
+    const swatch = node('i');
+    swatch.style.background = lineageColors[kind] || '#888';
+    item.append(swatch, document.createTextNode(kind));
+    legend.append(item);
+  });
+
+  const boxW = 176, boxH = 48, colGap = 46, rowGap = 16, margin = 20;
+  const positions = new Map();
+  let maxRows = 0;
+  lineageColumns.forEach((kinds, column) => {
+    const inColumn = nodes.filter((item) => kinds.includes(item.kind));
+    maxRows = Math.max(maxRows, inColumn.length);
+    inColumn.forEach((item, row) => {
+      positions.set(item.id, {
+        x: margin + column * (boxW + colGap),
+        y: margin + row * (boxH + rowGap),
+        item,
+      });
+    });
+  });
+  const unknown = nodes.filter((item) => !positions.has(item.id));
+  unknown.forEach((item, row) => {
+    positions.set(item.id, { x: margin + 3 * (boxW + colGap), y: margin + (maxRows + row) * (boxH + rowGap), item });
+  });
+  const width = margin * 2 + 4 * (boxW + colGap) - colGap;
+  const height = margin * 2 + (maxRows + unknown.length) * (boxH + rowGap) - rowGap;
+  const svg = svgNode('svg', { viewBox: `0 0 ${width} ${height}`, width, height, role: 'img', 'aria-label': 'Model lineage graph' });
+  const defs = svgNode('defs');
+  const marker = svgNode('marker', { id: 'lineage-arrow', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 6, markerHeight: 6, orient: 'auto-start-reverse' });
+  marker.append(svgNode('path', { d: 'M 0 0 L 10 5 L 0 10 z', fill: 'currentColor', opacity: .55 }));
+  defs.append(marker);
+  svg.append(defs);
+
+  edges.forEach((edge) => {
+    const from = positions.get(edge.from);
+    const to = positions.get(edge.to);
+    if (!from || !to) return;
+    const x1 = from.x + boxW, y1 = from.y + boxH / 2;
+    const x2 = to.x, y2 = to.y + boxH / 2;
+    const bend = Math.max(38, Math.abs(x2 - x1) / 2);
+    const path = svgNode('path', {
+      d: `M ${x1} ${y1} C ${x1 + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}`,
+      fill: 'none', stroke: 'currentColor', 'stroke-opacity': .28, 'stroke-width': 1.4,
+      'marker-end': 'url(#lineage-arrow)',
+    });
+    const title = svgNode('title');
+    title.textContent = edge.label;
+    path.append(title);
+    svg.append(path);
+    const label = svgNode('text', {
+      x: (x1 + x2) / 2, y: (y1 + y2) / 2 - 5, 'text-anchor': 'middle',
+      'font-size': 10, fill: 'currentColor', 'fill-opacity': .55,
+    });
+    label.textContent = edge.label;
+    svg.append(label);
+  });
+
+  positions.forEach(({ x, y, item }) => {
+    const group = svgNode('g', { tabindex: item.kind === 'job' ? 0 : -1, role: item.kind === 'job' ? 'button' : 'group' });
+    const color = lineageColors[item.kind] || '#888';
+    group.append(svgNode('rect', { x, y, width: boxW, height: boxH, rx: 9, fill: color, 'fill-opacity': .12, stroke: color, 'stroke-opacity': .65 }));
+    const label = svgNode('text', { x: x + 10, y: y + 18, 'font-size': 12, 'font-weight': 600, fill: 'currentColor' });
+    label.textContent = truncate(item.label, 24);
+    const sub = svgNode('text', { x: x + 10, y: y + 34, 'font-size': 10, fill: 'currentColor', 'fill-opacity': .62 });
+    sub.textContent = truncate(`${item.kind}${item.state ? ' · ' + item.state : ''}`, 30);
+    const title = svgNode('title');
+    title.textContent = `${item.id}${item.detail ? '\n' + item.detail : ''}`;
+    group.append(label, sub, title);
+    if (item.kind === 'job') {
+      group.style.cursor = 'pointer';
+      group.onclick = () => openWatch(item.id.replace(/^job:/, ''));
+      group.onkeydown = (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openWatch(item.id.replace(/^job:/, '')); } };
+    }
+    svg.append(group);
+  });
+  wrap.append(svg);
+}
+
+let watchSource = null;
+function closeWatch() {
+  if (watchSource) {
+    watchSource.close();
+    watchSource = null;
+  }
+  const dialog = $('watch-dialog');
+  if (dialog.open) dialog.close();
+}
+
+function appendWatch(text) {
+  const output = $('watch-output');
+  output.textContent += (output.textContent ? '\n' : '') + text;
+  output.scrollTop = output.scrollHeight;
+}
+
+function formatWatch(line) {
+  if (line.type === 'snapshot') return `snapshot ${line.job_id} state=${line.state} updated=${line.at || ''}`;
+  if (line.type === 'event') return `event ${line.event.from || '·'} → ${line.event.to}  ${line.event.reason}`;
+  if (line.type === 'progress') {
+    const percent = line.progress.percent ? line.progress.percent + '% ' : '';
+    const step = line.progress.step_id ? ` [${line.progress.step_id}]` : '';
+    return `progress ${percent}${line.progress.kind}${step}: ${line.progress.message}`;
+  }
+  return JSON.stringify(line);
+}
+
+function openWatch(jobID) {
+  closeWatch();
+  const dialog = $('watch-dialog');
+  $('watch-title').textContent = `Job progress · ${jobID}`;
+  $('watch-output').textContent = 'Connecting…';
+  dialog.showModal();
+  watchSource = new EventSource(`/api/jobs/${encodeURIComponent(jobID)}/events`);
+  watchSource.onmessage = (event) => {
+    let line;
+    try {
+      line = JSON.parse(event.data);
+    } catch (error) {
+      appendWatch(event.data);
+      return;
+    }
+    appendWatch(formatWatch(line));
+    if (line.type === 'event' && terminalStates.has(line.state)) {
+      setTimeout(closeWatch, 700);
+    }
+  };
+  watchSource.onerror = () => {
+    // The resource watch exits after a terminal state. Do not let EventSource
+    // reconnect and replay the same snapshot forever.
+    if (watchSource) {
+      appendWatch('[stream closed]');
+      watchSource.close();
+      watchSource = null;
+    }
+  };
+}
+
+function caseBadge(passed) {
+  return node('span', `badge ${passed ? 'ok' : 'bad'}`, passed ? 'pass' : 'fail');
+}
+
+function renderDrilldown(data) {
+  const body = $('drilldown-body');
+  body.replaceChildren();
+  $('drilldown-title').textContent = `Experiment drilldown · ${data.experiment_id}`;
+  const summary = node('p', 'muted');
+  summary.textContent = `Primary ${data.primary_metric} (lower is better: ${data.lower_is_better}). Comparison ${String(data.comparison_digest || '').slice(0, 12)}.`;
+  body.append(summary);
+  const table = node('table');
+  const head = node('tr');
+  ['Arm', 'Job', 'State', 'Primary', 'Cases W/L/T', 'Delta CI95', 'Eligible', 'Gate'].forEach((label) => head.append(node('th', '', label)));
+  const thead = node('thead');
+  thead.append(head);
+  const tbody = node('tbody');
+  (data.arms || []).forEach((arm) => {
+    const tr = node('tr');
+    tr.append(
+      codeCell(arm.arm_id),
+      codeCell(arm.job_id),
+      cell(arm.state || '—'),
+      cell(arm.metrics && arm.metrics[data.primary_metric] !== undefined ? Number(arm.metrics[data.primary_metric]).toPrecision(4) : '—'),
+      cell(arm.statistics ? `${arm.statistics.wins}/${arm.statistics.losses}/${arm.statistics.ties}` : '—'),
+      cell(arm.statistics && arm.statistics.delta_ci95 && arm.statistics.delta_ci95.length === 2 ? `[${Number(arm.statistics.delta_ci95[0]).toPrecision(3)}, ${Number(arm.statistics.delta_ci95[1]).toPrecision(3)}]` : '—'),
+      cell(arm.eligible ? 'yes' : 'no'),
+      cell(arm.gate && arm.gate.pass ? 'pass' : (arm.error || 'fail')),
+    );
+    tbody.append(tr);
+  });
+  table.append(thead, tbody);
+  const tableWrap = node('div', 'table-wrap');
+  tableWrap.append(table);
+  body.append(tableWrap);
+  if (!(data.cases || []).length) {
+    body.append(node('p', 'muted', 'No per-case evidence was recorded for these arms.'));
+    return;
+  }
+  (data.cases || []).forEach((evalCase) => {
+    const block = node('section', 'case-block');
+    const header = node('header');
+    header.append(node('code', '', evalCase.case_id), node('span', 'muted', 'base'), caseBadge(evalCase.base_passed));
+    block.append(header);
+    const grid = node('div', 'case-grid');
+    const baseCard = node('div', 'case-card');
+    baseCard.append(node('h3', '', 'Base'), (() => { const pre = node('pre'); pre.textContent = evalCase.base_output || '—'; return pre; })());
+    grid.append(baseCard);
+    (evalCase.arms || []).forEach((arm) => {
+      const card = node('div', 'case-card');
+      const title = node('h3');
+      title.append(document.createTextNode(arm.arm_id + ' '), caseBadge(arm.passed));
+      const pre = node('pre');
+      pre.textContent = arm.candidate_output || '—';
+      card.append(title, pre);
+      if (arm.notes) card.append(node('div', 'notes', arm.notes));
+      grid.append(card);
+    });
+    block.append(grid);
+    body.append(block);
+  });
+}
+
+async function openDrilldown(experimentID) {
+  const dialog = $('drilldown-dialog');
+  $('drilldown-title').textContent = `Experiment drilldown · ${experimentID}`;
+  $('drilldown-body').replaceChildren(node('p', 'muted', 'Loading case evidence…'));
+  if (!dialog.open) dialog.showModal();
+  try {
+    const response = await fetch(`/api/experiments/${encodeURIComponent(experimentID)}/drilldown`, { cache: 'no-store' });
+    const body = await response.json();
+    if (!response.ok) throw new Error(body.error || `HTTP ${response.status}`);
+    renderDrilldown(body);
+  } catch (error) {
+    $('drilldown-body').replaceChildren(node('p', 'bad', `Drilldown failed: ${error.message}`));
+  }
+}
+
+$('close-drilldown').onclick = () => $('drilldown-dialog').close();
+$('close-watch').onclick = closeWatch;
+$('watch-dialog').addEventListener('close', () => { if (watchSource) { watchSource.close(); watchSource = null; } });
+
+function renderWorkers(r) {
+  const workers = (r.workers && r.workers.items) || [];
+  const workerRows = workers.map((item) => {
+    const dispatch = node('button', 'small secondary', 'Dispatch');
+    dispatch.onclick = () => {
+      const job = prompt(`Job id to assign to ${item.id}:`);
+      if (!job) return;
+      runAction('workers/dispatch', { job, worker: item.id });
+    };
+    const tr = node('tr');
+    tr.append(
+      codeCell(item.id),
+      cell(item.state),
+      cell(item.platform),
+      cell(item.gpu_count || 0),
+      cell(item.slots || 1),
+      codeCell(item.runtime ? item.runtime.slice(0, 12) : '—'),
+      codeCell(item.expires_at ? item.expires_at.slice(0, 19).replace('T', ' ') : ''),
+      actionCell([dispatch]),
+    );
+    return tr;
+  });
+  renderTable('workers', ['Worker', 'State', 'Platform', 'GPUs', 'Slots', 'Runtime', 'Expires', 'Actions'], workerRows);
+
+  const assignments = (r.workers && r.workers.assignments) || [];
+  const assignmentRows = assignments.map((item) => {
+    const release = node('button', 'small secondary', 'Release');
+    release.onclick = () => runAction('workers/release', { job: item.job_id });
+    const tr = node('tr');
+    tr.append(
+      codeCell(item.job_id),
+      codeCell(item.worker_id),
+      cell(item.state),
+      codeCell(item.role || '—'),
+      codeCell(item.claimed_at ? item.claimed_at.slice(0, 19).replace('T', ' ') : '—'),
+      actionCell([release]),
+    );
+    return tr;
+  });
+  renderTable('assignments', ['Job', 'Worker', 'State', 'Role', 'Claimed', 'Actions'], assignmentRows);
+
+  const runtimes = (r.runtimes && r.runtimes.items) || [];
+  const runtimeRows = runtimes.map((item) => {
+    const tr = node('tr');
+    tr.append(
+      codeCell(item.sha256 ? item.sha256.slice(0, 12) : ''),
+      cell(item.python),
+      cell(item.platform),
+      cell((item.packages || []).join(', ') || '—'),
+      cell((item.engines || []).join(', ') || '—'),
+      cell(item.archive_bytes ? `${(Number(item.archive_bytes) / (1024 ** 3)).toFixed(2)} GiB` : '—'),
+      codeCell(item.created_at ? item.created_at.slice(0, 19).replace('T', ' ') : ''),
+    );
+    return tr;
+  });
+  renderTable('runtimes', ['Digest', 'Python', 'Platform', 'Packages', 'Engines', 'Archive', 'Created'], runtimeRows);
+}
+
+function renderReport(r) {
+  report = r;
+  $('root').textContent = r.root;
+  renderCards(r);
+  renderAttention(r);
+  renderLineage(r.lineage || { nodes: [], edges: [] });
+  renderJobs(r);
+  renderExperiments(r);
+  renderAdapters(r);
+  renderImageAdapters(r);
+  renderRoles(r);
+  renderServing(r);
+  renderWorkers(r);
+}
+
+async function loadReport() {
+  try {
+    const response = await fetch('/api/report', { cache: 'no-store' });
+    const body = await response.json();
+    if (!response.ok) throw new Error(body.error || `HTTP ${response.status}`);
+    renderReport(body);
+  } catch (error) {
+    $('action-output').textContent = `Report failed: ${error.message}`;
+    const badge = $('health');
+    badge.textContent = 'report failed';
+    badge.className = 'badge bad';
+  }
+}
+
+async function checkHealth() {
+  try {
+    const response = await fetch('/api/health', { cache: 'no-store' });
+    const body = await response.json();
+    const badge = $('health');
+    if (response.ok && body.forge_available) {
+      badge.textContent = 'forge ready';
+      badge.className = 'badge ok';
+    } else if (response.ok) {
+      badge.textContent = 'forge unavailable';
+      badge.className = 'badge warn';
+    } else {
+      badge.textContent = `HTTP ${response.status}`;
+      badge.className = 'badge bad';
+    }
+  } catch (error) {
+    const badge = $('health');
+    badge.textContent = 'offline';
+    badge.className = 'badge bad';
+  }
+}
+
+async function runAction(name, payload) {
+  const output = $('action-output');
+  output.textContent = `Running ${name}…`;
+  try {
+    const response = await fetch(`/api/actions/${name}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload || {}),
+    });
+    const body = await response.json();
+    output.textContent = JSON.stringify(body, null, 2);
+    if (response.ok && body.ok) {
+      await loadReport();
+    }
+  } catch (error) {
+    output.textContent = `Action failed: ${error.message}`;
+  }
+}
+
+function defaultBody(name) {
+  switch (name) {
+    case 'experiments/create': return { job: 'job-id', description: 'why this comparison exists' };
+    case 'experiments/compare': return { id: 'exp-id' };
+    case 'experiments/promote': return { id: 'exp-id' };
+    case 'variants/promote': return { job: 'job-id' };
+    case 'variants/rollback': return { role: 'code.local', reason: 'why the change is being reverted' };
+    case 'adapters/check': return { id: 'adapter-id', target: 'ollama' };
+    case 'adapters/register': return { job: 'job-id' };
+    case 'adapters/materialize': return { id: 'adapter-id', target: 'ollama', base_model: 'qwen3:1.7b', model_id: 'model-forge/code-local:lora-1' };
+    case 'engines/qualify': return { recipe: 'lora-sft', allow_unqualified: true };
+    case 'datasets/verify': return { file: '/abs/path/dataset.json' };
+    case 'serving/verify': return { plan: '/abs/path/serving-plan.json' };
+    case 'plans/pin-tools': return { file: '/abs/path/plan.json', out: '/abs/path/pinned-plan.json' };
+    case 'workers/register': return { id: 'worker-a', platform: 'linux/amd64', labels: ['gpu'], gpu_count: 1 };
+    case 'workers/dispatch': return { job: 'job-id', worker: 'worker-a' };
+    case 'workers/release': return { job: 'job-id' };
+    default: return {};
+  }
+}
+
+function renderActionCatalog() {
+  const select = $('action-select');
+  select.replaceChildren();
+  actions.forEach((action) => {
+    const option = node('option', '', action.name);
+    option.value = action.name;
+    option.title = action.description;
+    select.append(option);
+  });
+  select.onchange = () => {
+    $('action-body').value = JSON.stringify(defaultBody(select.value), null, 2);
+  };
+  if (actions.length) {
+    $('action-body').value = JSON.stringify(defaultBody(actions[0].name), null, 2);
+  }
+}
+
+async function loadActions() {
+  try {
+    const response = await fetch('/api/actions', { cache: 'no-store' });
+    const body = await response.json();
+    actions = body.actions || [];
+    renderActionCatalog();
+  } catch (error) {
+    $('action-output').textContent = `Action catalog failed: ${error.message}`;
+  }
+}
+
+$('refresh').onclick = () => { checkHealth(); loadReport(); };
+$('run-action').onclick = () => {
+  const name = $('action-select').value;
+  let payload = {};
+  try {
+    payload = JSON.parse($('action-body').value || '{}');
+  } catch (error) {
+    $('action-output').textContent = `Invalid JSON: ${error.message}`;
+    return;
+  }
+  runAction(name, payload);
+};
+$('qualify').onclick = () => {
+  const recipe = prompt('Recipe id to qualify:', 'lora-sft');
+  if (!recipe) return;
+  runAction('engines/qualify', { recipe, allow_unqualified: true });
+};
+$('verify-dataset').onclick = () => {
+  const file = prompt('Absolute dataset.json path:');
+  if (!file) return;
+  runAction('datasets/verify', { file });
+};
+
+checkHealth();
+loadActions();
+loadReport();
+setInterval(() => { checkHealth(); loadReport(); }, 60000);
+</script>
+</body>
+</html>

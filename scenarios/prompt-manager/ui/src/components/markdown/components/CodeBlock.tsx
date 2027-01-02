@@ -121,8 +121,8 @@ export const CodeBlock = memo(function CodeBlock({
         >
           {copied ? (
             <>
-              <Check className="h-3.5 w-3.5 text-green-500" />
-              <span className="text-green-500">Copied</span>
+              <Check className="h-3.5 w-3.5 text-app-success" />
+              <span className="text-app-success">Copied</span>
             </>
           ) : (
             <>

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -124,6 +125,10 @@ func TestAnalyzeScenario_WithServiceJSON(t *testing.T) {
 		"api": {EnvVar: "API_PORT", Range: "4000-4010"},
 		"ui":  {EnvVar: "UI_PORT", Range: "5000-5010"},
 	}
+	serviceJSON.Dependencies.Resources = make(map[string]ResourceDependency)
+	for _, name := range []string{"wails", "qdrant", "postgres", "openrouter", "ollama", "kale", "ffmpeg", "browser"} {
+		serviceJSON.Dependencies.Resources[name] = ResourceDependency{Enabled: true, Required: true}
+	}
 
 	data, _ := json.Marshal(serviceJSON)
 	if err := os.WriteFile(filepath.Join(vrooliDir, "service.json"), data, 0o644); err != nil {
@@ -162,6 +167,16 @@ func TestAnalyzeScenario_WithServiceJSON(t *testing.T) {
 	}
 	if len(metadata.Tags) != 2 {
 		t.Errorf("expected 2 tags, got %d", len(metadata.Tags))
+	}
+	wantResources := []string{"browser", "ffmpeg", "kale", "ollama", "openrouter", "postgres", "qdrant", "wails"}
+	for attempt := 0; attempt < 32; attempt++ {
+		metadata, err := analyzer.AnalyzeScenario(scenarioName)
+		if err != nil {
+			t.Fatalf("AnalyzeScenario attempt %d: %v", attempt, err)
+		}
+		if !slices.Equal(metadata.RequiredResources, wantResources) {
+			t.Fatalf("required resources = %v, want stable order %v", metadata.RequiredResources, wantResources)
+		}
 	}
 }
 
@@ -332,6 +347,19 @@ func TestCreateDesktopConfigFromMetadata_StaticServer(t *testing.T) {
 	if config.TemplateType != "basic" {
 		t.Errorf("expected TemplateType 'basic', got %q", config.TemplateType)
 	}
+	for key, want := range map[string]string{
+		"splashBackgroundStart": "#17162f",
+		"splashBackgroundEnd":   "#242043",
+		"splashTextColor":       "#f8f6ff",
+		"splashAccentColor":     "#ffcf70",
+	} {
+		if got := config.Styling[key]; got != want {
+			t.Errorf("%s = %v, want %s", key, got, want)
+		}
+	}
+	if config.Window["background"] != config.Styling["splashBackgroundStart"] {
+		t.Error("window background should match the splash on first paint")
+	}
 }
 
 func TestCreateDesktopConfigFromMetadata_ExternalServer(t *testing.T) {
@@ -458,5 +486,16 @@ func TestScenarioMetadata_Fields(t *testing.T) {
 	}
 	if metadata.Ports["api"].Port != 3000 {
 		t.Errorf("expected Ports[api].Port 3000")
+	}
+}
+
+func TestDesktopInstallerCarriesApplicationLicense(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "LICENSE"), []byte("Application terms\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := NewAnalyzer(dir).CreateDesktopConfigFromMetadata(&ScenarioMetadata{ScenarioPath: dir, HasUI: true, License: "AGPL-3.0-only"}, "basic")
+	if err != nil || cfg.LicenseText != "Application terms\n" || cfg.License != "AGPL-3.0-only" {
+		t.Fatalf("application license lost: %+v err %v", cfg, err)
 	}
 }

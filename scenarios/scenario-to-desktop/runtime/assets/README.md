@@ -53,53 +53,31 @@ if err := verifier.EnsureAssets(service); err != nil {
 }
 ```
 
-## Playwright Conventions
+## Playwright conventions
 
-Services using Playwright need browser binaries. The package:
+Device Control declares a [managed browser package](../../../device-control/bundle/README.md#transfer-interactive-desktop-browser-assets)
+and a dedicated `playwright_driver` port. At startup
+`ApplyPlaywrightConventions` checks the generated service bindings,
+the package digest and the allocated port. Embedded services use the
+owning peer's resource prefix. Conflicting executable paths, driver URLs,
+ports or changed files stop startup before the driver runs.
 
-1. Detects Playwright usage via `service.playwright_browsers`
-2. Sets `PLAYWRIGHT_BROWSERS_PATH` to bundle's browser directory
-3. Allocates debug port if needed
-4. Falls back to system Chromium if bundled browsers missing
+| Environment | Authoritative value |
+| --- | --- |
+| `PLAYWRIGHT_DRIVER_PORT` | Dedicated allocation for this service |
+| `PLAYWRIGHT_DRIVER_DIR` and `PLAYWRIGHT_DRIVER_SCRIPT` | Verified driver directory and entry point |
+| `PLAYWRIGHT_BROWSERS_PATH` | Absolute path to the packaged runtime |
+| `PLAYWRIGHT_NODE_PATH` | Packaged Node interpreter |
+| `BROWSER_EXECUTABLE_PATH` | Verified Chrome executable |
 
-### Environment Variables Set
-
-| Variable | Description |
-|----------|-------------|
-| `PLAYWRIGHT_BROWSERS_PATH` | Path to browser binaries |
-| `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` | Fallback Chromium path |
-| `PWDEBUG_PORT` | Debug protocol port (if allocated) |
-
-### Fallback Detection
-
-If bundled browsers aren't found, the package searches for system Chromium:
-
-```
-/usr/bin/chromium-browser
-/usr/bin/chromium
-/snap/bin/chromium
-/Applications/Chromium.app/Contents/MacOS/Chromium
-```
-
-## Usage
+The scenario also verifies its compiled browser pin. Provisioning happens
+before the desktop build. Runtime verification does not install a browser or
+consult a developer cache. For a standalone executable service, the runtime
+checks the explicit package-relative executable against the bundle root.
 
 ```go
-// Asset verification
-verifier := assets.NewVerifier(bundlePath, fs, telemetry)
-err := verifier.EnsureAssets(service)
-
-// Playwright setup
-cfg := assets.PlaywrightConfig{
-    BundlePath: bundlePath,
-    FS:         fs,
-    EnvReader:  envReader,
-    Ports:      portAllocator,
-    Telemetry:  telemetry,
+cfg := assets.PlaywrightConfig{BundlePath: bundlePath, FS: fs, Ports: portAllocator}
+if err := assets.ApplyPlaywrightConventions(cfg, service, envMap); err != nil {
+    return err
 }
-err := assets.ApplyPlaywrightConventions(cfg, service, envMap)
 ```
-
-## Dependencies
-
-- **Depends on**: `manifest`, `infra` (FileSystem, EnvReader), `ports`, `telemetry`
-- **Depended on by**: `bundleruntime`

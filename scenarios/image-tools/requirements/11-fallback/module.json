@@ -1,0 +1,67 @@
+{
+  "_metadata": {
+    "schema_version": "1.0.0",
+    "module": "fallback"
+  },
+  "requirements": [
+    {
+      "id": "IMG-P0-011",
+      "title": "Recovery",
+      "status": "complete",
+      "prd_ref": "OT-P0-011",
+      "category": "core",
+      "description": "A local failure explains what is safe. Changing cost or sending inputs elsewhere requires a fresh choice.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/backends/backends_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/safety/decision_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/jobs/spending_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/ai/route_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/handlers/ai/spending_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/handlers/safety/decisions_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/house/Usage.test.tsx",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "scripts/browser/continuity.py",
+          "phase": "integration",
+          "status": "implemented"
+        }
+      ],
+      "criticality": "P0"
+    }
+  ]
+}

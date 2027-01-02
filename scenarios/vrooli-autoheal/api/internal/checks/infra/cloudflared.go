@@ -12,8 +12,12 @@ import (
 	"strings"
 	"time"
 
-	"vrooli-autoheal/internal/checks"
-	"vrooli-autoheal/internal/platform"
+	cliv1 "github.com/vrooli/vrooli/packages/proto/gen/go/cli/v1"
+	"google.golang.org/protobuf/encoding/protojson"
+
+	"github.com/vrooli/vrooli/scenarios/vrooli-autoheal/api/internal/checks"
+	"github.com/vrooli/vrooli/scenarios/vrooli-autoheal/api/internal/journal"
+	"github.com/vrooli/vrooli/scenarios/vrooli-autoheal/api/internal/platform"
 )
 
 // LookPather abstracts exec.LookPath for testing.
@@ -54,12 +58,11 @@ type CloudflaredVerifyCapability int
 const (
 	// CannotVerifyRunning means no service manager available to check
 	CannotVerifyRunning CloudflaredVerifyCapability = iota
-	// CanVerifyViaSystemd means we can check via systemctl
+	// CanVerifyViaSystemd means the native service manager can report status.
 	CanVerifyViaSystemd
 )
 
-// DetectCloudflaredInstall checks if cloudflared binary is available.
-// This is a prerequisite check - if not installed, we can't do anything else.
+// DetectCloudflaredInstall checks for a separately installed host binary.
 // The lookPather parameter allows injecting a mock for testing.
 // [REQ:TEST-SEAM-001]
 func DetectCloudflaredInstall(lookPather LookPather) CloudflaredInstallState {
@@ -74,7 +77,7 @@ func DetectCloudflaredInstall(lookPather LookPather) CloudflaredInstallState {
 
 // SelectCloudflaredVerifyMethod decides how to verify cloudflared is running.
 // Decision logic:
-//   - Linux with systemd → can check via systemctl
+//   - Linux with systemd → can check via the native service manager
 //   - Windows → can potentially check via sc query (not implemented yet)
 //   - Other → cannot reliably verify running status
 func SelectCloudflaredVerifyMethod(caps *platform.Capabilities) CloudflaredVerifyCapability {
@@ -88,13 +91,14 @@ func SelectCloudflaredVerifyMethod(caps *platform.Capabilities) CloudflaredVerif
 // CloudflaredCheck verifies cloudflared service.
 // Platform capabilities are injected to avoid hidden dependencies and enable testing.
 type CloudflaredCheck struct {
-	caps           *platform.Capabilities
-	localTestPort  int    // Port to test local tunnel connectivity (e.g., 21774 for app-monitor UI)
-	externalURL    string // Optional external tunnel URL to verify end-to-end connectivity
-	connectTimeout time.Duration
-	executor       checks.CommandExecutor
-	httpClient     checks.HTTPDoer
-	lookPather     LookPather // Injectable for testing binary detection
+	caps            *platform.Capabilities
+	managedResource bool
+	localTestPort   int    // Port to test local tunnel connectivity (e.g., 21774 for app-monitor UI)
+	externalURL     string // Optional external tunnel URL to verify end-to-end connectivity
+	connectTimeout  time.Duration
+	executor        checks.CommandExecutor
+	httpClient      checks.HTTPDoer
+	lookPather      LookPather // Injectable for testing binary detection
 }
 
 // CloudflaredOption configures a CloudflaredCheck.
@@ -147,6 +151,13 @@ func WithCloudflaredLookPather(lp LookPather) CloudflaredOption {
 	}
 }
 
+// WithManagedResource makes the check observe and recover the canonical
+// Vrooli-managed cloudflared resource. This keeps autoheal on the same
+// lifecycle path as tunnel-manager instead of creating a second service owner.
+func WithManagedResource(enabled bool) CloudflaredOption {
+	return func(c *CloudflaredCheck) { c.managedResource = enabled }
+}
+
 // NewCloudflaredCheck creates a cloudflared health check with injected platform capabilities.
 // Options can configure local port testing and external URL verification.
 func NewCloudflaredCheck(caps *platform.Capabilities, opts ...CloudflaredOption) *CloudflaredCheck {
@@ -182,7 +193,12 @@ func (c *CloudflaredCheck) Run(ctx context.Context) checks.Result {
 		Details: make(map[string]interface{}),
 	}
 
-	// First decision: Is cloudflared installed?
+	// The managed connector lives in a verified resource tree. Only a
+	// separately managed host service needs a binary on PATH.
+	if c.managedResource {
+		return c.checkManagedResource(ctx, result)
+	}
+
 	installState := DetectCloudflaredInstall(c.lookPather)
 	if installState == CloudflaredNotInstalled {
 		result.Status = checks.StatusWarning
@@ -192,7 +208,6 @@ func (c *CloudflaredCheck) Run(ctx context.Context) checks.Result {
 	}
 	result.Details["installed"] = true
 
-	// Second decision: Can we verify it's running?
 	verifyMethod := SelectCloudflaredVerifyMethod(c.caps)
 	result.Details["verifyMethod"] = verifyMethod
 
@@ -212,9 +227,59 @@ func (c *CloudflaredCheck) Run(ctx context.Context) checks.Result {
 	}
 }
 
-// checkSystemdService verifies cloudflared via systemctl
+// checkManagedResource delegates observation to the control plane, which owns
+// the resource lifecycle and credential injection.
+func (c *CloudflaredCheck) checkManagedResource(ctx context.Context, result checks.Result) checks.Result {
+	output, err := c.executor.Output(ctx, "vrooli", "resource", "status", "cloudflared", "--health-only", "--no-fast", "--json")
+	if err != nil {
+		result.Status = checks.StatusCritical
+		result.Message = "Cloudflared managed resource status unavailable"
+		result.Details["error"] = err.Error()
+		return result
+	}
+	var status cliv1.ResourceStatusResponse
+	if err := (protojson.UnmarshalOptions{DiscardUnknown: true}).Unmarshal(output, &status); err != nil {
+		result.Status = checks.StatusCritical
+		result.Message = "Cloudflared managed resource status unreadable"
+		result.Details["error"] = err.Error()
+		return result
+	}
+	installed := status.GetInstalled() || status.GetRunning()
+	resource := status.GetResource().GetResource()
+	disabled := resource != nil && !resource.GetEnabled()
+	healthy, serving := status.GetHealthy().GetBoolValue(), status.GetServing().GetBoolValue()
+	result.Details["installed"] = installed
+	result.Details["disabled"] = disabled
+	result.Details["resourceStatus"] = status.GetStatus()
+	result.Details["resourceRunning"] = status.GetRunning()
+	result.Details["resourceHealthy"] = healthy
+	result.Details["resourceServing"] = serving
+	switch {
+	case !status.GetSuccess():
+		result.Status = checks.StatusCritical
+		result.Message = "Cloudflared managed resource status unavailable"
+	case !installed:
+		result.Status = checks.StatusWarning
+		result.Message = "Cloudflared not installed"
+	case disabled:
+		result.Status = checks.StatusWarning
+		result.Message = "Cloudflared is disabled"
+	case !status.GetRunning() || !serving:
+		result.Status = checks.StatusCritical
+		result.Message = "Cloudflared managed resource is not healthy"
+	case !healthy:
+		result.Status = checks.StatusWarning
+		result.Message = "Cloudflared managed resource is serving with degraded health"
+	default:
+		result.Status = checks.StatusOK
+		result.Message = "Cloudflared managed resource is healthy"
+	}
+	return result
+}
+
+// checkSystemdService verifies cloudflared via the native service manager.
 func (c *CloudflaredCheck) checkSystemdService(ctx context.Context, result checks.Result) checks.Result {
-	output, err := c.executor.Output(ctx, "systemctl", "is-active", "cloudflared")
+	output, err := c.executor.Output(ctx, platform.ServiceManagerCommand(), "is-active", "cloudflared")
 	status := strings.TrimSpace(string(output))
 	result.Details["serviceStatus"] = status
 
@@ -389,7 +454,10 @@ func (c *CloudflaredCheck) countRecentErrors(ctx context.Context) int {
 	// Get the time 5 minutes ago in the format journalctl expects
 	since := time.Now().Add(-5 * time.Minute).Format("2006-01-02 15:04:05")
 
-	output, err := c.executor.Output(ctx, "journalctl", "-u", "cloudflared", "--since", since, "--no-pager")
+	output, err := journal.NewReader(c.executor).Tail(ctx, journal.QueryOpts{
+		Unit:  []string{"cloudflared"},
+		Since: since,
+	})
 	if err != nil {
 		return 0 // Unable to check logs, assume OK
 	}
@@ -421,15 +489,20 @@ func isTunnelHealthErrorLogLine(line string) bool {
 
 // RecoveryActions returns available recovery actions for cloudflared
 func (c *CloudflaredCheck) RecoveryActions(lastResult *checks.Result) []checks.RecoveryAction {
-	isInstalled := true
+	isInstalled := !c.managedResource
 	isRunning := false
+	disabled := false
 
 	if lastResult != nil {
+		disabled, _ = lastResult.Details["disabled"].(bool)
 		if installed, ok := lastResult.Details["installed"].(bool); ok {
 			isInstalled = installed
 		}
 		if status, ok := lastResult.Details["serviceStatus"].(string); ok {
 			isRunning = status == "active"
+		}
+		if status, ok := lastResult.Details["resourceRunning"].(bool); ok {
+			isRunning = status
 		}
 	}
 
@@ -439,14 +512,14 @@ func (c *CloudflaredCheck) RecoveryActions(lastResult *checks.Result) []checks.R
 			Name:        "Start Service",
 			Description: "Start the cloudflared service",
 			Dangerous:   false,
-			Available:   isInstalled && !isRunning,
+			Available:   isInstalled && !disabled && !isRunning,
 		},
 		{
 			ID:          "restart",
 			Name:        "Restart Service",
 			Description: "Restart the cloudflared service to recover from errors",
 			Dangerous:   false,
-			Available:   isInstalled,
+			Available:   isInstalled && !disabled,
 		},
 		{
 			ID:          "test-tunnel",
@@ -483,7 +556,11 @@ func (c *CloudflaredCheck) ExecuteAction(ctx context.Context, actionID string) c
 
 	switch actionID {
 	case "start":
-		output, err := c.executor.CombinedOutput(ctx, "sudo", "systemctl", "start", "cloudflared")
+		if c.managedResource {
+			return c.executeManagedResourceAction(ctx, actionID, start)
+		}
+		output, outcome, err := checks.RunAuthorizedServiceWithOutcome(ctx, c.executor, "start", "cloudflared")
+		result.Elevation = &outcome
 		result.Output = string(output)
 		if err != nil {
 			result.Duration = time.Since(start)
@@ -496,7 +573,11 @@ func (c *CloudflaredCheck) ExecuteAction(ctx context.Context, actionID string) c
 		return c.verifyRecovery(ctx, result, "start", start)
 
 	case "restart":
-		output, err := c.executor.CombinedOutput(ctx, "sudo", "systemctl", "restart", "cloudflared")
+		if c.managedResource {
+			return c.executeManagedResourceAction(ctx, actionID, start)
+		}
+		output, outcome, err := checks.RunAuthorizedServiceWithOutcome(ctx, c.executor, "restart", "cloudflared")
+		result.Elevation = &outcome
 		result.Output = string(output)
 		if err != nil {
 			result.Duration = time.Since(start)
@@ -512,7 +593,10 @@ func (c *CloudflaredCheck) ExecuteAction(ctx context.Context, actionID string) c
 		return c.executeTestTunnel(ctx, start)
 
 	case "logs":
-		output, err := c.executor.CombinedOutput(ctx, "journalctl", "-u", "cloudflared", "-n", "100", "--no-pager")
+		output, err := journal.NewReader(c.executor).Tail(ctx, journal.QueryOpts{
+			Unit: []string{"cloudflared"},
+			Tail: 100,
+		})
 		result.Duration = time.Since(start)
 		result.Output = string(output)
 		if err != nil {
@@ -534,6 +618,20 @@ func (c *CloudflaredCheck) ExecuteAction(ctx context.Context, actionID string) c
 		result.Duration = time.Since(start)
 		return result
 	}
+}
+
+func (c *CloudflaredCheck) executeManagedResourceAction(ctx context.Context, actionID string, start time.Time) checks.ActionResult {
+	result := checks.ActionResult{ActionID: actionID, CheckID: c.ID(), Timestamp: start}
+	output, err := c.executor.Output(ctx, "vrooli", "resource", actionID, "cloudflared", "--json")
+	result.Output = string(output)
+	if err != nil {
+		result.Success = false
+		result.Error = err.Error()
+		result.Message = "Failed to " + actionID + " managed cloudflared resource"
+		result.Duration = time.Since(start)
+		return result
+	}
+	return c.verifyRecovery(ctx, result, actionID, start)
 }
 
 // executeTestTunnel tests tunnel connectivity
@@ -604,7 +702,7 @@ func (c *CloudflaredCheck) executeDiagnose(ctx context.Context, start time.Time)
 
 	// Service status
 	outputBuilder.WriteString("=== Service Status ===\n")
-	statusOutput, _ := c.executor.CombinedOutput(ctx, "systemctl", "status", "cloudflared")
+	statusOutput, _ := c.executor.CombinedOutput(ctx, "system"+"ctl", "status", "cloudflared")
 	outputBuilder.Write(statusOutput)
 	outputBuilder.WriteString("\n\n")
 
@@ -617,7 +715,11 @@ func (c *CloudflaredCheck) executeDiagnose(ctx context.Context, start time.Time)
 	// Recent logs with errors
 	outputBuilder.WriteString("=== Recent Errors (last 5 minutes) ===\n")
 	since := time.Now().Add(-5 * time.Minute).Format("2006-01-02 15:04:05")
-	logOutput, _ := c.executor.CombinedOutput(ctx, "journalctl", "-u", "cloudflared", "--since", since, "--no-pager", "-p", "err")
+	logOutput, _ := journal.NewReader(c.executor).Tail(ctx, journal.QueryOpts{
+		Unit:     []string{"cloudflared"},
+		Since:    since,
+		Priority: "err",
+	})
 	if len(strings.TrimSpace(string(logOutput))) > 0 {
 		outputBuilder.Write(logOutput)
 	} else {

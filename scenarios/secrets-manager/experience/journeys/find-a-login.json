@@ -1,0 +1,34 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-journey",
+  "schemaVersion": "1.0.0",
+  "journey": {
+    "id": "find-a-login",
+    "title": "Find and maintain a login",
+    "purpose": "Find one saved login without revealing its password.",
+    "prd_refs": [
+      "OT-P0-022",
+      "OT-P0-020"
+    ]
+  },
+  "steps": [
+    {
+      "page": "home",
+      "state": "default",
+      "intent": "Open Find with the keyboard.",
+      "via": "direct route"
+    },
+    {
+      "page": "vault",
+      "state": "default",
+      "intent": "Type a login name and select a matching item.",
+      "via": "Find"
+    },
+    {
+      "page": "checkup",
+      "state": "default",
+      "intent": "Inspect maintenance suggestions for saved logins.",
+      "via": "Checkup"
+    }
+  ]
+}

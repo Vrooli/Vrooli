@@ -3,7 +3,7 @@ import * as React from 'react';
 
 import type { ChartType } from '../../lib/chart-engine';
 import { cn } from '../../lib/utils';
-import { Card } from '../ui/card';
+import { Card } from '@vrooli/react-component-library/Card/1';
 
 const chartTypeIconMap: Record<ChartType, React.ReactNode> = {
   bar: <ChartBar className="h-5 w-5" />,

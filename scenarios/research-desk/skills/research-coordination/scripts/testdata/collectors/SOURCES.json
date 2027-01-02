@@ -1,0 +1,80 @@
+{
+ "image-tools-jobs.json": {
+  "from": "image-tools jobs list --limit 100000 --json (2026-12-04), the jobs the copied records cite"
+ },
+ "research/cohorts/device-fast-control-20261201/LAUNCH.json": {
+  "from": "~/.vrooli/research/cohorts/device-fast-control-20261201/LAUNCH.json"
+ },
+ "research/cohorts/device-fast-control-20261201/PACKET.json": {
+  "from": "~/.vrooli/research/cohorts/device-fast-control-20261201/PACKET.json"
+ },
+ "research/cohorts/device-fast-control-20261201/SETTLEMENT.json": {
+  "from": "~/.vrooli/research/cohorts/device-fast-control-20261201/SETTLEMENT.json"
+ },
+ "research/topics/ai-video-production-and-funnels/model/MODEL.json": {
+  "from": "~/.vrooli/research/topics/ai-video-production-and-funnels/model/MODEL.json"
+ },
+ "research/topics/ai-video-production-and-funnels/runs/riemann-feature-20261128/AV1/opening-revised/timing.json": {
+  "from": "~/.vrooli/research/topics/ai-video-production-and-funnels/runs/riemann-feature-20261128/opening-revised/timing.json"
+ },
+ "research/topics/ai-video-production-and-funnels/runs/riemann-feature-20261128/AV1/opening-stamped/timing.json": {
+  "from": "~/.vrooli/research/topics/ai-video-production-and-funnels/runs/riemann-feature-20261128/opening-revised/timing.json",
+  "stamped": "motion-desk render.stamp_render, started 42.5 s before"
+ },
+ "research/topics/ai-video-production-and-funnels/runs/riemann-proof-20261128/AV1/voice/the-contradiction-02.provider.json": {
+  "from": "~/.vrooli/research/topics/ai-video-production-and-funnels/runs/riemann-proof-20261128/voice/the-contradiction-02.provider.json",
+  "placed": "under an AV1 folder: real voice runs name no workstream"
+ },
+ "research/topics/ai-video-production-and-funnels/runs/riemann-proof-20261128/AV1/voice/the-contradiction-02.wav": {
+  "from": "~/.vrooli/research/topics/ai-video-production-and-funnels/runs/riemann-proof-20261128/voice/the-contradiction-02.wav",
+  "placed": "under an AV1 folder: real voice runs name no workstream"
+ },
+ "research/topics/device-control-and-ambient-devices/model/MODEL.json": {
+  "from": "~/.vrooli/research/topics/device-control-and-ambient-devices/model/MODEL.json"
+ },
+ "research/topics/device-control-and-ambient-devices/model/readings.jsonl": {
+  "from": "~/.vrooli/research/topics/device-control-and-ambient-devices/model/readings.jsonl"
+ },
+ "research/topics/device-control-and-ambient-devices/runs/device-fast-control-20261201/evidence/DC7-v04-api36-route-matrix-20261202.csv": {
+  "from": "~/.vrooli/research/topics/device-control-and-ambient-devices/runs/device-fast-control-20261201/evidence/DC7-v04-api36-route-matrix-20261202.csv"
+ },
+ "research/topics/niche-book-production/model/MODEL.json": {
+  "from": "~/.vrooli/research/topics/niche-book-production/model/MODEL.json"
+ },
+ "research/topics/niche-book-production/runs/book-system-20261124/evidence/NB9/art/preset-poststep-r3/receipt.json": {
+  "from": "~/.vrooli/research/topics/niche-book-production/runs/book-system-20261124/evidence/NB9/art/preset-poststep-r3/receipt.json"
+ },
+ "research/topics/niche-book-production/runs/book-system-20261124/evidence/NB9/renderer-parity/packages/a-season-we-can-hold/0.6.12-nb9-trim-parity/trade/source.json": {
+  "from": "~/.vrooli/research/topics/niche-book-production/runs/book-system-20261124/evidence/NB9/renderer-parity/packages/a-season-we-can-hold/0.6.12-nb9-trim-parity/trade/source.json"
+ },
+ "research/topics/niche-book-production/runs/video-and-book-production-20261202/evidence/NB4/edition-comparison-v1/evaluator/seeded-defects-v1/ad9b26911d66504bab34337c59eaaad648290a1f8269d68a1b057bbb453d22d2/source-seeded-unconfirmed-fact.json": {
+  "from": "~/.vrooli/research/topics/niche-book-production/runs/video-and-book-production-20261202/evidence/NB4/edition-comparison-v1/evaluator/seeded-defects-v1/ad9b26911d66504bab34337c59eaaad648290a1f8269d68a1b057bbb453d22d2/source-seeded-unconfirmed-fact.json"
+ },
+ "state/vrooli/web-console/sessions/codex/39c1e6dd-b21f-4981-888c-1711d067a7e8/sessions/2026/12/01/rollout-2026-12-01T14-18-31-01a2330b-5887-7121-b5cc-63f54a15a4fd.jsonl": {
+  "from": "~/.vrooli/state/vrooli/web-console/sessions/codex/39c1e6dd-b21f-4981-888c-1711d067a7e8/sessions/2026/12/01/rollout-2026-12-01T14-18-31-01a2330b-5887-7121-b5cc-63f54a15a4fd.jsonl",
+  "trimmed": "output strings cut to 3000 characters (tool inputs, commands and patch changes kept whole), base_instructions and token_count lines dropped, first 40 lines"
+ },
+ "state/vrooli/web-console/sessions/codex/39c1e6dd-b21f-4981-888c-1711d067a7e8/sessions/2026/12/01/rollout-2026-12-01T14-21-21-01a2330d-efdc-7490-97cb-f06610df8bde.jsonl": {
+  "from": "~/.vrooli/state/vrooli/web-console/sessions/codex/39c1e6dd-b21f-4981-888c-1711d067a7e8/sessions/2026/12/01/rollout-2026-12-01T14-21-21-01a2330d-efdc-7490-97cb-f06610df8bde.jsonl",
+  "trimmed": "output strings cut to 3000 characters (tool inputs, commands and patch changes kept whole), base_instructions and token_count lines dropped"
+ },
+ "state/vrooli/web-console/sessions/codex/39c1e6dd-b21f-4981-888c-1711d067a7e8/sessions/2026/12/03/rollout-2026-12-03T10-07-45-01a23c72-7b49-73f0-997b-e842b59bb703.jsonl": {
+  "from": "~/.vrooli/state/vrooli/web-console/sessions/codex/39c1e6dd-b21f-4981-888c-1711d067a7e8/sessions/2026/12/03/rollout-2026-12-03T10-07-45-01a23c72-7b49-73f0-997b-e842b59bb703.jsonl",
+  "trimmed": "output strings cut to 3000 characters (tool inputs, commands and patch changes kept whole), base_instructions and token_count lines dropped"
+ },
+ "state/vrooli/web-console/sessions/codex/39c1e6dd-b21f-4981-888c-1711d067a7e8/sessions/2026/12/03/rollout-2026-12-03T10-07-55-01a23c72-a13d-7400-91af-ef79ed4ba320.jsonl": {
+  "from": "~/.vrooli/state/vrooli/web-console/sessions/codex/39c1e6dd-b21f-4981-888c-1711d067a7e8/sessions/2026/12/03/rollout-2026-12-03T10-07-55-01a23c72-a13d-7400-91af-ef79ed4ba320.jsonl",
+  "trimmed": "output strings cut to 3000 characters (tool inputs, commands and patch changes kept whole), base_instructions and token_count lines dropped"
+ },
+ "state/vrooli/web-console/sessions/codex/39c1e6dd-b21f-4981-888c-1711d067a7e8/sessions/2026/12/03/rollout-2026-12-03T12-33-46-01a23cf8-2ac0-7521-a609-7106efecc2fb.jsonl": {
+  "from": "~/.vrooli/state/vrooli/web-console/sessions/codex/39c1e6dd-b21f-4981-888c-1711d067a7e8/sessions/2026/12/03/rollout-2026-12-03T12-33-46-01a23cf8-2ac0-7521-a609-7106efecc2fb.jsonl",
+  "trimmed": "output strings cut to 3000 characters (tool inputs, commands and patch changes kept whole), base_instructions and token_count lines dropped"
+ },
+ "vrooli/research/topics/search-hub-retrieval/model/MODEL.json": {
+  "from": "~/.vrooli/research/topics/search-hub-retrieval/model/MODEL.json",
+  "note": "after sh2-actionable-recall gained its summary-value rule (2026-12-04)"
+ },
+ "vrooli/research/topics/search-hub-retrieval/runs/search-hub-retrieval-20261119/SH1/evidence/baseline-v2-scorecard.json": {
+  "from": "~/.vrooli/research/topics/search-hub-retrieval/runs/search-hub-retrieval-20261119/SH1/evidence/baseline-v2-scorecard.json"
+ }
+}

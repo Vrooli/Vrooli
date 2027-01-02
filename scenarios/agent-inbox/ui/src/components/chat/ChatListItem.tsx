@@ -7,7 +7,7 @@
 import { useState, useRef, useEffect, forwardRef } from "react";
 import { MessageSquare, Star, Check, X, FileText } from "lucide-react";
 import type { Chat, Label, SearchResult } from "../../lib/api";
-import { Badge } from "../ui/badge";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 
 interface ChatListItemProps {
   chat: Chat;

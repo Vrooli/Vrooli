@@ -1,0 +1,48 @@
+{
+  "_metadata": {
+    "description": "Trace P2 requirements",
+    "last_validated_at": "2026-12-31T18:25:39-05:00",
+    "module": "p2",
+    "prd_ref": "PRD.md",
+    "priority": "P2",
+    "schema_version": "1.0.0"
+  },
+  "requirements": [
+    {
+      "id": "SEO-HOSTED",
+      "title": "Hosted isolation and funding",
+      "status": "planned",
+      "prd_ref": "OT-P2-001",
+      "category": "seo.hosted",
+      "criticality": "P2",
+      "description": "Qualify nonprivileged runtime roles, erasure and restore, account links, quotes, aggregate spend limits and reconciliation before hosted or paid work.",
+      "validation": [
+        {
+          "type": "manual",
+          "ref": "requirements/README.md",
+          "phase": "business",
+          "status": "planned",
+          "notes": "Follow Hosted qualification and attach independent receipts. Local tests alone cannot establish this target."
+        }
+      ]
+    },
+    {
+      "id": "SEO-OUTCOMES",
+      "title": "Outcome validation",
+      "status": "planned",
+      "prd_ref": "OT-P2-002",
+      "category": "seo.outcomes",
+      "criticality": "P2",
+      "description": "Evaluate portfolio offers against alternatives and verify customer actions after independently approved releases.",
+      "validation": [
+        {
+          "type": "manual",
+          "ref": "requirements/README.md",
+          "phase": "business",
+          "status": "planned",
+          "notes": "Follow Outcome qualification and attach independent receipts. Local tests alone cannot establish this target."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "$schema": "../../../../../.vrooli/schemas/component-manifest.schema.json",
+  "assetKind": "primitive",
+  "catalogId": "primitives.text",
+  "deprecatedVersions": [
+    "1.1.0",
+    "1.1.1"
+  ],
+  "description": "The semantic typography primitive exposing tokenized text styles with truncation, balancing, muted treatment, numeric alignment, and locale-aware rendering.",
+  "designStyles": [
+    {
+      "affinity": "native",
+      "reason": "token-native operational-console baseline",
+      "styleId": "vrooli-default"
+    }
+  ],
+  "displayName": "Text",
+  "draft": "",
+  "evictedVersions": [
+    "1.1.0",
+    "1.1.1",
+    "1.0.0"
+  ],
+  "latest": "1.2.2",
+  "libraryId": "react-component-library:Text",
+  "tags": []
+}

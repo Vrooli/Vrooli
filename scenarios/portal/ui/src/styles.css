@@ -1,0 +1,86 @@
+@import "./design-tokens.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+  --rcl-safe-top: env(safe-area-inset-top);
+  --rcl-safe-right: env(safe-area-inset-right);
+  --rcl-safe-bottom: env(safe-area-inset-bottom);
+  --rcl-safe-left: env(safe-area-inset-left);
+}
+
+body {
+  background: var(--color-background);
+  color: var(--color-foreground);
+  font-family: var(--font-sans);
+  margin: 0;
+  padding: var(--rcl-safe-top) var(--rcl-safe-right) var(--rcl-safe-bottom) var(--rcl-safe-left);
+}
+
+html, body, #root { min-height: 100%; }
+
+:where(a, button, input, textarea, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* Presentation changes visibility only; workspace owners retain live task state. */
+.companion-root { min-height: 100%; }
+.companion-chrome { display: contents; }
+.companion-tabs { display: none; }
+[data-companion-mode="pill"] .companion-chrome,
+[data-companion-mode="palette"] .companion-chrome,
+[data-companion-mode="pill"] .companion-content { display: none; }
+[data-companion-mode="palette"] .companion-content { padding: .5rem; }
+[data-companion-mode="palette"] .companion-dashboard-intro,
+[data-companion-mode="palette"] .companion-chat-sidebar { display: none; }
+[data-companion-mode="palette"] .companion-chat { min-height: 0; grid-template-columns: minmax(0, 1fr); }
+[data-companion-mode="palette"] .companion-tabs { display: flex; gap: 1rem; }
+.companion-tabs button[aria-pressed="true"] { text-decoration: underline; font-weight: 600; }
+[data-companion-mode="palette"] [data-compact-tab="chat"] .companion-desktop-workspace,
+[data-companion-mode="palette"] [data-compact-tab="desktop"] .companion-chat-workspace { display: none; }
+
+.chat-mobile-switcher, .portal-preference-toggle { display: none; }
+#portal-preferences { display: contents; }
+.chat-brief { display: contents; }
+@media (max-width: 63.99rem) {
+  .portal-utility { width: 100%; justify-content: space-between; gap: .25rem; }
+  .portal-utility .portal-preference-toggle { display: inline-flex; min-height: 2.75rem; }
+  #portal-preferences[data-expanded="false"] { display: none; }
+  .chat-draft textarea { height: 4rem; min-height: 3rem; }
+  [data-companion-mode="expanded"] .companion-tabs { display: flex; gap: .5rem; }
+  .companion-tabs > button { flex: 1; min-height: 2.75rem; }
+  [data-compact-tab="chat"] .companion-dashboard-intro,
+  [data-compact-tab="chat"] .companion-desktop-workspace,
+  [data-compact-tab="desktop"] .companion-chat-workspace { display: none; }
+  .companion-dashboard, .companion-chat { gap: .5rem; }
+  .companion-chat { min-height: 0; grid-template-columns: minmax(0, 1fr); }
+  .chat-mobile-switcher { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: .5rem; }
+  .chat-mobile-switcher > button { min-width: 0; min-height: 2.75rem; padding-inline: .5rem; display: flex; flex-wrap: nowrap; font-size: .8125rem; }
+  .companion-chat:not([data-panel="history"]) .companion-chat-sidebar,
+  .companion-chat:not([data-panel="settings"]) :is(.chat-route-settings, .chat-brief, .chat-skills) { display: none; }
+  .companion-chat-sidebar { max-height: 46dvh; }
+  .chat-transcript { --chat-history-min: 6rem; flex: none; height: clamp(6rem, 100dvh - 31rem, 22rem); }
+  .chat-transcript > :only-child { min-height: 0; }
+}
+
+@media (max-width: 63.99rem) and (max-height: 650px) {
+  .chat-entry textarea { height: 3rem; min-height: 3rem; }
+  .chat-thread[data-viewer="false"] .chat-transcript { order: 2; height: 48dvh; }
+}
+@media (max-width: 63.99rem) and (orientation: landscape) and (min-width: 540px) {
+  .chat-entry { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+  .chat-entry > label:first-child { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+  .chat-entry > label:first-child > span { grid-column: 1 / -1; }
+}
+
+@media (max-width: 63.99rem) and (max-height: 30rem) {
+  .chat-draft { order: -1; padding: .375rem; }
+  .chat-draft > div { grid-template-columns: minmax(0,1fr) auto; align-items: end; }
+  .chat-draft textarea { min-height: 2.75rem; height: 2.75rem; }
+  .chat-draft label:has(textarea) { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .chat-draft label:has(textarea) > span { grid-column: 1 / -1; }
+}

@@ -1,0 +1,559 @@
+/* Device status affordance: one small custom icon that opens a plain-language
+   explanation. Tones map to the app palette; every animation is decorative and
+   gated behind prefers-reduced-motion. */
+
+:where(.status-glyph, .status-trigger, .status-inline, .status-panel) {
+  --status: var(--accent);
+  --status-soft: color-mix(in srgb, var(--accent) 13%, var(--surface));
+  --status-line: color-mix(in srgb, var(--accent) 32%, var(--line));
+  --status-on: var(--on-accent);
+}
+:where(.status-glyph, .status-trigger, .status-inline, .status-panel)[data-tone="attention"] {
+  --status: #b26a00;
+  --status-soft: color-mix(in srgb, #b26a00 12%, var(--surface));
+  --status-line: color-mix(in srgb, #b26a00 30%, var(--line));
+  --status-on: #3a2600;
+}
+:where(.status-glyph, .status-trigger, .status-inline, .status-panel)[data-tone="blocked"] {
+  --status: var(--danger);
+  --status-soft: var(--danger-soft);
+  --status-line: var(--danger-line);
+  --status-on: #3a0f0a;
+}
+:root[data-resolved-theme="dark"] :where(.status-glyph, .status-trigger, .status-inline, .status-panel)[data-tone="attention"] {
+  --status: #ffca7a;
+  --status-soft: #3b2f1c;
+  --status-line: #6d5626;
+  --status-on: #2a1c00;
+}
+
+/* ---- the custom icon ---- */
+.status-glyph {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 26px;
+  block-size: 26px;
+}
+.status-glyph svg {
+  display: block;
+  inline-size: 26px;
+  block-size: 26px;
+}
+.sg-frame {
+  fill: var(--status-soft);
+  stroke: var(--status-line);
+  stroke-width: 1;
+}
+.sg-phone {
+  fill: var(--surface);
+  stroke: var(--status);
+  stroke-width: 1.3;
+}
+.sg-wave {
+  stroke: var(--status);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  fill: none;
+  opacity: 0.55;
+}
+.sg-wave-2 {
+  opacity: 0.85;
+}
+.sg-lamp {
+  fill: var(--status);
+  stroke: var(--surface);
+  stroke-width: 1.4;
+}
+.sg-lamp-halo {
+  fill: var(--status);
+  opacity: 0.16;
+}
+
+/* ---- trigger ---- */
+.status-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: var(--target, 40px);
+  padding: 3px 10px 3px 5px;
+  border: 1px solid var(--status-line);
+  border-radius: var(--radius-pill, 999px);
+  background: var(--surface);
+  color: var(--ink);
+  font: 560 13px/1.2 inherit;
+  cursor: pointer;
+  transition:
+    border-color var(--dur-quick) var(--ease-standard),
+    box-shadow var(--dur-quick) var(--ease-standard);
+}
+.status-trigger:hover {
+  border-color: var(--status);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--status) 22%, transparent);
+}
+.status-trigger:focus-visible {
+  outline: var(--border-strong, 2px) solid var(--focus);
+  outline-offset: 2px;
+}
+.status-trigger[data-compact] {
+  gap: 0;
+  min-block-size: 32px;
+  padding: 3px;
+  border-color: transparent;
+  background: transparent;
+}
+.status-trigger[data-compact]:hover {
+  background: var(--status-soft);
+  border-color: var(--status-line);
+}
+.status-trigger-state {
+  white-space: nowrap;
+}
+.status-trigger-chevron {
+  color: var(--muted);
+  transition: transform var(--dur-quick) var(--ease-standard);
+}
+.status-trigger[data-open] .status-trigger-chevron {
+  transform: rotate(180deg);
+}
+@media (pointer: coarse) {
+  .status-trigger {
+    min-block-size: 44px;
+  }
+}
+
+/* ---- inline presentation (safe inside a native dialog) ---- */
+.status-inline {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+.status-inline-panel {
+  inline-size: 100%;
+}
+
+/* ---- the panel ---- */
+.status-panel {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--status-line);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--elev-raised);
+}
+.status-popover {
+  padding: 0;
+}
+.status-popover .status-panel {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.status-art {
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--status-soft);
+}
+.status-art svg {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+}
+.status-state {
+  justify-self: start;
+  padding: 3px 10px;
+  border: 1px solid var(--status-line);
+  border-radius: var(--radius-pill, 999px);
+  background: var(--status-soft);
+  color: var(--status);
+  font: 640 11.5px/1.4 inherit;
+  letter-spacing: 0.02em;
+}
+.status-title {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.25;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+.status-summary {
+  margin: 0;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.status-why {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.status-why svg {
+  flex: 0 0 auto;
+  margin-block-start: 2px;
+  color: var(--status);
+}
+.status-steps {
+  display: grid;
+  gap: 8px;
+}
+.status-steps-label {
+  font: 640 11px/1.4 inherit;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.status-steps ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.status-steps li {
+  display: grid;
+  grid-template-columns: 22px 1fr;
+  gap: 10px;
+  align-items: start;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.status-step-n {
+  display: grid;
+  place-items: center;
+  inline-size: 22px;
+  block-size: 22px;
+  border: 1px solid var(--status-line);
+  border-radius: 50%;
+  background: var(--status-soft);
+  color: var(--status);
+  font: 640 12px/1 inherit;
+}
+.status-tech {
+  border-block-start: 1px solid var(--line);
+  padding-block-start: 4px;
+}
+.status-tech summary {
+  padding-block: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  cursor: pointer;
+}
+.status-tech-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: baseline;
+  padding-block: 5px;
+  font-size: 12.5px;
+}
+.status-tech-row strong {
+  font-family: var(--font-mono, monospace);
+}
+.status-tech-status {
+  padding: 1px 7px;
+  border-radius: var(--radius-pill, 999px);
+  background: var(--soft);
+  color: var(--muted);
+  font-size: 11px;
+}
+.status-tech-status[data-status="available"] {
+  color: var(--accent);
+}
+.status-tech-row p {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--muted);
+}
+.status-action {
+  justify-self: start;
+  min-block-size: var(--target, 40px);
+  padding-inline: 18px;
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 620;
+  cursor: pointer;
+}
+.status-action:hover {
+  background: var(--strong);
+  border-color: var(--strong);
+}
+
+/* ---- wireless pairing ---- */
+.pair-panel {
+  gap: 12px;
+}
+.pair-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pair-head-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  inline-size: 34px;
+  block-size: 34px;
+  border: 1px solid var(--status-line);
+  border-radius: 11px;
+  background: var(--status-soft);
+  color: var(--status);
+}
+.pair-form {
+  display: grid;
+  gap: 10px;
+}
+.pair-form .field {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 560;
+}
+.pair-form input {
+  min-block-size: var(--target, 40px);
+  padding-inline: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font: 620 20px/1 var(--font-mono, monospace);
+  letter-spacing: 0.35em;
+  text-align: center;
+}
+.pair-form input:focus-visible {
+  outline: var(--border-strong, 2px) solid var(--focus);
+  outline-offset: 1px;
+}
+.pair-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 13px;
+}
+
+/* ---- illustration primitives ---- */
+.sa-body {
+  fill: #15272b;
+  stroke: #33484d;
+  stroke-width: 0.7;
+}
+.sa-screen {
+  fill: var(--status-soft);
+}
+.sa-notch {
+  fill: #0c161a;
+}
+.sa-check {
+  stroke: var(--status);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+.sa-slash {
+  stroke: var(--danger);
+  stroke-width: 3;
+  stroke-linecap: round;
+  fill: none;
+}
+.sa-cable {
+  stroke: #487669;
+  stroke-width: 4;
+  stroke-linecap: round;
+  fill: none;
+}
+.sa-plug {
+  fill: #305947;
+}
+.sa-plug-tip {
+  fill: #f5faf6;
+}
+.sa-ping {
+  fill: var(--status);
+  opacity: 0.25;
+}
+.sa-arrow {
+  stroke: var(--status);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  fill: none;
+}
+.sa-dashes {
+  stroke: var(--muted);
+  stroke-width: 2.4;
+  stroke-dasharray: 3 4;
+  stroke-linecap: round;
+  fill: none;
+}
+.sa-wifi .sa-arc {
+  stroke: var(--status);
+  stroke-width: 3;
+  stroke-linecap: round;
+  fill: none;
+}
+.sa-wifi.sa-muted .sa-arc {
+  stroke: var(--muted);
+  opacity: 0.5;
+}
+.sa-wifi .sa-dot {
+  fill: var(--status);
+}
+.sa-wifi.sa-muted .sa-dot {
+  fill: var(--muted);
+}
+.sa-window {
+  fill: #15272b;
+  stroke: #33484d;
+  stroke-width: 0.7;
+}
+.sa-titlebar {
+  fill: #20363b;
+}
+.sa-window-dot {
+  fill: #6b8a8c;
+}
+.sa-caret {
+  fill: var(--status);
+}
+.sa-line {
+  fill: #7f9a97;
+}
+.sa-line-dim {
+  fill: #5d7774;
+}
+.sa-ring {
+  stroke: var(--status);
+  stroke-width: 3.4;
+  stroke-linecap: round;
+  fill: none;
+}
+.sa-ring-head {
+  fill: var(--status);
+}
+.sa-search {
+  stroke: var(--status);
+  stroke-width: 2.4;
+  stroke-dasharray: 5 6;
+  fill: none;
+  opacity: 0.6;
+}
+.sa-search-dot {
+  fill: var(--status);
+}
+.sa-zzz {
+  stroke: var(--muted);
+  stroke-width: 2.4;
+  stroke-linejoin: round;
+  fill: none;
+}
+.sa-sleep {
+  stroke: var(--line);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 5;
+  fill: none;
+  opacity: 0.5;
+}
+.sa-bubble-body,
+.sa-bubble-tail {
+  fill: var(--surface);
+  stroke: var(--status-line);
+}
+.sa-bubble-btn {
+  fill: var(--status);
+}
+.sa-bubble-check {
+  stroke: #0c161a;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+.sa-bubble-line {
+  fill: var(--line);
+}
+.sa-shield {
+  fill: var(--status-soft);
+  stroke: var(--status-line);
+}
+
+/* ---- motion ---- */
+@media (prefers-reduced-motion: no-preference) {
+  .status-glyph[data-tone="attention"] .sg-lamp-halo,
+  .status-glyph[data-tone="blocked"] .sg-lamp-halo {
+    animation: status-lamp 2.4s ease-in-out infinite;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+  .status-glyph[data-tone="attention"] .sg-wave-2 {
+    animation: status-wave 2.8s ease-in-out infinite;
+  }
+  .status-inline[data-open] .status-inline-panel,
+  .status-popover .status-panel {
+    animation: status-open var(--dur-moderate, 280ms) var(--ease-standard);
+  }
+  .status-art[data-kind="ready"] .sa-ping {
+    animation: status-ping 3s ease-out infinite;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+  .status-art[data-kind="cable"] .sa-dashes {
+    animation: status-dash 1.4s linear infinite;
+  }
+  .status-art[data-kind="reconnect"] .sa-search {
+    animation: status-dash 2.6s linear infinite;
+  }
+  .status-art[data-kind="replug"] .sa-spin {
+    animation: status-spin 3.6s linear infinite;
+  }
+  .status-art[data-kind="phoneSetup"] .sa-bubble {
+    animation: status-float 4s ease-in-out infinite;
+  }
+}
+@keyframes status-lamp {
+  50% {
+    opacity: 0.42;
+    transform: scale(1.5);
+  }
+}
+@keyframes status-wave {
+  50% {
+    opacity: 0.3;
+  }
+}
+@keyframes status-ping {
+  0% {
+    opacity: 0.35;
+    transform: scale(0.7);
+  }
+  70%,
+  100% {
+    opacity: 0;
+    transform: scale(2.4);
+  }
+}
+@keyframes status-dash {
+  to {
+    stroke-dashoffset: -14;
+  }
+}
+@keyframes status-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes status-float {
+  50% {
+    transform: translateY(-3px);
+  }
+}
+@keyframes status-open {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}

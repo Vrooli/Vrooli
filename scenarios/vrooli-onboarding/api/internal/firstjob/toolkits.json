@@ -1,0 +1,44 @@
+{
+  "$comment": "How a project says what its tests are, and how their result is read. The first toolkit whose file is there is used. In count, each pattern has one group with a number; numbers of all matches are added up, unless last is set.",
+  "skip": ["node_modules", "vendor", "dist", "build", "target", "venv", "site-packages", "Library", "Applications", "AppData", "snap", "go"],
+  "ask_first": {"darwin": ["Desktop", "Documents", "Downloads", "Movies", "Music", "Pictures"]},
+  "toolkits": [
+    {
+      "id": "go",
+      "file": "go.mod",
+      "command": ["go", "test", "-json", "./..."],
+      "env": {"GOTOOLCHAIN": "local", "GOPROXY": "off"},
+      "shown": "go test ./...",
+      "events": true
+    },
+    {
+      "id": "node",
+      "file": "package.json",
+      "script": "test",
+      "command": ["npm", "test"],
+      "locks": {"pnpm-lock.yaml": ["pnpm", "test"], "yarn.lock": ["yarn", "test"], "bun.lock": ["bun", "run", "test"]},
+      "env": {"CI": "1", "NO_COLOR": "1", "FORCE_COLOR": "0"},
+      "count": [
+        {"passed": "(?m)^\\s*Tests\\s+.*?(\\d+) passed", "failed": "(?m)^\\s*Tests\\s+.*?(\\d+) failed"},
+        {"passed": "(?m)^Tests:.*?(\\d+) passed", "failed": "(?m)^Tests:.*?(\\d+) failed"},
+        {"passed": "(?m)^(?:#|ℹ) pass (\\d+)", "failed": "(?m)^(?:#|ℹ) fail (\\d+)"},
+        {"passed": "(?m)^\\s*(\\d+) passing", "failed": "(?m)^\\s*(\\d+) failing"}
+      ]
+    },
+    {
+      "id": "rust",
+      "file": "Cargo.toml",
+      "command": ["cargo", "test", "--no-fail-fast"],
+      "count": [{"passed": "(?m)^test result: .*?(\\d+) passed", "failed": "(?m)^test result: .*?(\\d+) failed"}]
+    },
+    {
+      "id": "python",
+      "file": "pyproject.toml",
+      "also": ["pytest.ini", "tox.ini", "setup.cfg", "setup.py"],
+      "folder": ["tests", "test"],
+      "command": ["python3", "-m", "pytest", "-q", "-p", "no:cacheprovider"],
+      "env": {"PYTHONDONTWRITEBYTECODE": "1"},
+      "count": [{"passed": "(?m)(\\d+) passed", "failed": "(?m)(\\d+) (?:failed|errors?)\\b"}]
+    }
+  ]
+}

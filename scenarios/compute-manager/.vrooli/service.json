@@ -1,0 +1,481 @@
+{
+  "$schema": "../../../../.vrooli/schemas/service.schema.json",
+  "version": "1.0.0",
+  "skills": {
+    "usage": {
+      "source": "skills/compute-manager/SKILL.md"
+    }
+  },
+  "service": {
+    "parent": "vrooli",
+    "name": "compute-manager",
+    "displayName": "Compute Manager",
+    "description": "Acquires, tracks and retires remote compute, and meters what it costs",
+    "version": "0.0.1",
+    "type": "business-application",
+    "category": "infrastructure",
+    "tags": [
+      "react-ui",
+      "go-api"
+    ],
+    "class": "external-integration",
+    "capabilities": [
+      "compute-provisioning",
+      "compute-inventory",
+      "compute-metering",
+      "instance-reconciliation",
+      "instance-expiry"
+    ]
+  },
+  "generation": {
+    "template": {
+      "id": "react-vite",
+      "version": "3.0.0"
+    },
+    "generated_at": "2026-09-03T17:45:34Z",
+    "design": {
+      "id": "vrooli-default",
+      "version": "0.2.0",
+      "adapter": "react-vite-tailwind"
+    },
+    "manifest_sha": "473109d72bcaf428a6d48a77d903c1882f48d7dbd9e4b7097bb0bb4d587e1f62",
+    "content_sha": "bf17a299709f6dcd19706e5c1f12684b47a1079cdbe81faeb18ca027a680a74e"
+  },
+  "cli": {
+    "enabled": true,
+    "command": "compute-manager",
+    "adapter": {
+      "kind": "go_module",
+      "module_dir": "cli"
+    },
+    "artifacts": {
+      "manifest": {},
+      "build_metadata": {}
+    },
+    "source_build": {
+      "kind": "go_module"
+    },
+    "invoke": {
+      "kind": "installed_command",
+      "command": "compute-manager"
+    },
+    "freshness": {
+      "inputs": [
+        "cli/**",
+        ".vrooli/service.json"
+      ]
+    }
+  },
+  "ports": {
+    "api": {
+      "env_var": "API_PORT",
+      "description": "Go API server",
+      "range": "15000-19999"
+    },
+    "ui": {
+      "env_var": "UI_PORT",
+      "description": "React UI",
+      "port": 20008
+    }
+  },
+  "components": {
+    "api": {
+      "role": "api",
+      "build": {
+        "kind": "go_module",
+        "dir": "api"
+      },
+      "run": {
+        "argv": [
+          "{{bin.api}}"
+        ],
+        "cwd": "api",
+        "port": "api"
+      }
+    },
+    "ui": {
+      "role": "ui",
+      "build": {
+        "kind": "pnpm_vite",
+        "dir": "ui"
+      },
+      "run": {
+        "argv": [
+          "node",
+          "server.js"
+        ],
+        "cwd": "ui",
+        "port": "ui"
+      }
+    }
+  },
+  "lifecycle": {
+    "version": "2.0.0",
+    "health": {
+      "description": "Standard API/UI health checks",
+      "endpoints": {
+        "api": "/health",
+        "ui": "/health"
+      },
+      "checks": [
+        {
+          "name": "api_endpoint",
+          "type": "http",
+          "target": "http://localhost:${API_PORT}/health",
+          "critical": true,
+          "timeout": 10000,
+          "interval": 30000
+        },
+        {
+          "name": "ui_endpoint",
+          "type": "http",
+          "target": "http://localhost:${UI_PORT}/health",
+          "timeout": 5000,
+          "interval": 30000
+        }
+      ],
+      "startup_grace_period": 15000
+    }
+  },
+  "authentication": {
+    "version": 1,
+    "profile": "scenario_authenticator",
+    "provider": "scenario-authenticator",
+    "resource": "compute-manager",
+    "default_mode": "personal_local",
+    "supported_modes": [
+      "personal_local",
+      "local_multi_user",
+      "remote_vrooli"
+    ],
+    "human_sign_in": "optional",
+    "scenario_audience": "scenario-authenticator:compute-manager",
+    "requires_authenticator": false,
+    "offline": true
+  },
+  "dependencies": {
+    "resources": {},
+    "scenarios": {
+      "notification-hub": {
+        "type": "scenario",
+        "enabled": true,
+        "required": false,
+        "startup_policy": "ignore",
+        "description": "Tells the person what needs them, which rentals ended and what would save money.",
+        "degraded_behavior": "Activity still lists everything, and rentals end on time all the same."
+      },
+      "landing-page-business-suite": {
+        "type": "scenario",
+        "enabled": true,
+        "required": false,
+        "startup_policy": "ignore",
+        "description": "Holds and settles Vrooli credit, for rentals that are paid with it. The minutes are held before the provider is asked and settled once the server is gone.",
+        "degraded_behavior": "A rental on Vrooli credit is refused. A rental on the person's own account needs none and works. What runs already still ends on time and settles when it returns."
+      },
+      "vrooli-bridge": {
+        "type": "scenario",
+        "enabled": true,
+        "required": true,
+        "startup_policy": "try_start",
+        "supervision_precedence": "required",
+        "description": "Knows every computer, and joins each server that was rented. It also carries the list to the computer that ends rentals while this one is off.",
+        "degraded_behavior": "No new cloud rental starts, because a server needs Bridge's key from its first start. A rented server waits to join, still costs money and still ends on time."
+      },
+      "treasury": {
+        "type": "scenario",
+        "enabled": true,
+        "required": false,
+        "startup_policy": "ignore",
+        "description": "Decides what an agent may spend. People are never asked through it.",
+        "degraded_behavior": "Agents cannot rent. People can."
+      },
+      "offer-desk": {
+        "type": "scenario",
+        "enabled": true,
+        "required": false,
+        "startup_policy": "ignore",
+        "description": "Holds what is sold. Nothing here calls it.",
+        "degraded_behavior": "No effect on renting."
+      },
+      "data-backup-manager": {
+        "type": "scenario",
+        "enabled": true,
+        "required": false,
+        "startup_policy": "ignore",
+        "versionRange": "\u003e=0.0.1",
+        "description": "Keeps the files of an ended rental.",
+        "degraded_behavior": "No copy can be kept, and the review says so before anything ends."
+      },
+      "money-ledger": {
+        "type": "scenario",
+        "enabled": true,
+        "required": false,
+        "startup_policy": "ignore",
+        "versionRange": "\u003e=0.0.1",
+        "description": "Takes in the lines of a provider's invoice that a person approved.",
+        "degraded_behavior": "Approved lines wait. Nothing else needs it."
+      },
+      "system-monitor": {
+        "type": "scenario",
+        "enabled": true,
+        "required": false,
+        "startup_policy": "ignore",
+        "versionRange": "\u003e=1.0.0",
+        "description": "Knows the tasks: what runs where, whether files are home, and where a planned task can go.",
+        "degraded_behavior": "Tasks are shown as not known. Nothing ends because of them, and the end time still counts."
+      },
+      "vrooli-onboarding": {
+        "type": "scenario",
+        "enabled": true,
+        "required": false,
+        "startup_policy": "ignore",
+        "versionRange": "\u003e=0.0.1",
+        "description": "Has the page where a provider's key is typed.",
+        "degraded_behavior": "A new key cannot be typed. Stored keys keep working."
+      },
+      "scenario-authenticator": {
+        "type": "scenario",
+        "enabled": true,
+        "required": false,
+        "startup_policy": "ignore",
+        "versionRange": "\u003e=0.0.1",
+        "description": "Signs in the person who runs this installation.",
+        "degraded_behavior": "Looking at this computer works. What costs money waits, except in the packaged app or through the owner's Cloudflare Access."
+      }
+    }
+  },
+  "credentials": {
+    "descriptors": [
+      {
+        "logical_id": "vrooli/lpbs-account",
+        "field": "refresh-token",
+        "label": "Vrooli subscription session",
+        "description": "Shared device subscription session for compute minute reservations and settlement. Access tokens stay in memory.",
+        "required": false,
+        "provisioning": "operator"
+      },
+      {
+        "logical_id": "vrooli/compute-manager",
+        "field": "digitalocean-look-token",
+        "label": "DigitalOcean: only look",
+        "description": "A token with custom scopes that can only read. Shows your computers, prices and bills. It cannot rent or end anything.",
+        "required": false,
+        "obtain_url": "https://cloud.digitalocean.com/account/api/tokens"
+      },
+      {
+        "logical_id": "vrooli/compute-manager",
+        "field": "digitalocean-api-token",
+        "label": "DigitalOcean: look, rent and end",
+        "description": "A second token with custom scopes to create and delete Droplets. Used only after you allow renting.",
+        "required": false,
+        "obtain_url": "https://cloud.digitalocean.com/account/api/tokens"
+      },
+      {
+        "logical_id": "vrooli/compute-manager",
+        "field": "digitalocean-watch-token",
+        "label": "DigitalOcean: the watcher's own token",
+        "description": "A token that can read and delete, and cannot create. The computer that keeps watch uses it to end your rentals on time.",
+        "required": false,
+        "obtain_url": "https://cloud.digitalocean.com/account/api/tokens"
+      },
+      {
+        "logical_id": "vrooli/compute-manager",
+        "field": "hetzner-look-token",
+        "label": "Hetzner: only look",
+        "description": "A project token with Read permission. Shows your computers and prices. It cannot rent or end anything.",
+        "required": false,
+        "obtain_url": "https://console.hetzner.cloud/"
+      },
+      {
+        "logical_id": "vrooli/compute-manager",
+        "field": "hetzner-api-token",
+        "label": "Hetzner: look, rent and end",
+        "description": "A second token with Read \u0026 Write permission in the same project. Used only after you allow renting.",
+        "required": false,
+        "obtain_url": "https://console.hetzner.cloud/"
+      },
+      {
+        "logical_id": "vrooli/compute-manager",
+        "field": "hetzner-watch-token",
+        "label": "Hetzner: the watcher's own token",
+        "description": "Hetzner has no token that can only delete, so this one can do everything. Make it in a project that holds nothing but your rentals.",
+        "required": false,
+        "obtain_url": "https://console.hetzner.cloud/"
+      },
+      {
+        "logical_id": "vrooli/compute-manager",
+        "field": "linode-look-token",
+        "label": "Linode: only look",
+        "description": "A Personal Access Token with read-only scopes. Shows your computers, prices and bills. It cannot rent or end anything.",
+        "required": false,
+        "obtain_url": "https://cloud.linode.com/profile/tokens"
+      },
+      {
+        "logical_id": "vrooli/compute-manager",
+        "field": "linode-api-token",
+        "label": "Linode: look, rent and end",
+        "description": "A second Personal Access Token with read-write scopes for Linodes, volumes, images, IPs and SSH keys. Used only after you allow renting.",
+        "required": false,
+        "obtain_url": "https://cloud.linode.com/profile/tokens"
+      },
+      {
+        "logical_id": "vrooli/compute-manager",
+        "field": "linode-watch-token",
+        "label": "Linode: the watcher's own token",
+        "description": "Linode has no token that can only delete, so this one can read and write Linodes. Keep it in an account that holds nothing but your rentals.",
+        "required": false,
+        "obtain_url": "https://cloud.linode.com/profile/tokens"
+      },
+      {
+        "logical_id": "vrooli/compute-manager",
+        "field": "vultr-api-key",
+        "label": "Vultr: look, rent and end",
+        "description": "An API key. A Vultr key can always do everything, and Compute Manager uses it only for what you allow.",
+        "required": false,
+        "obtain_url": "https://my.vultr.com/settings/#settingsapi"
+      },
+      {
+        "logical_id": "vrooli/compute-manager",
+        "field": "vultr-watch-token",
+        "label": "Vultr: the watcher's own key",
+        "description": "A second API key for the watcher. It can do everything, so keep the account holding nothing but your rentals.",
+        "required": false,
+        "obtain_url": "https://my.vultr.com/settings/#settingsapi"
+      },
+      {
+        "logical_id": "vrooli/compute-manager",
+        "field": "runpod-look-key",
+        "label": "RunPod: only look",
+        "description": "An API key with Read only permission. Shows your computers, prices and bills. It cannot rent or end anything.",
+        "required": false,
+        "obtain_url": "https://console.runpod.io/user/settings"
+      },
+      {
+        "logical_id": "vrooli/compute-manager",
+        "field": "runpod-api-key",
+        "label": "RunPod: look, rent and end",
+        "description": "A second API key with Restricted permission for Pods and network volumes. Used only after you allow renting.",
+        "required": false,
+        "obtain_url": "https://console.runpod.io/user/settings"
+      },
+      {
+        "logical_id": "vrooli/compute-manager",
+        "field": "runpod-watch-key",
+        "label": "RunPod: the watcher's own key",
+        "description": "RunPod has no key that can only delete, so this Restricted key can also create Pods. The computer that keeps watch uses it to end your rentals on time.",
+        "required": false,
+        "obtain_url": "https://console.runpod.io/user/settings"
+      },
+      {
+        "logical_id": "vrooli/compute-manager",
+        "field": "shadeform-api-key",
+        "label": "Shadeform: one key for everything",
+        "description": "Shadeform keys can always do everything. Compute Manager uses it only for what you allow.",
+        "required": false,
+        "obtain_url": "https://platform.shadeform.ai/settings/api"
+      },
+      {
+        "logical_id": "vrooli/compute-manager",
+        "field": "akash-look-key",
+        "label": "Akash: only look",
+        "description": "A read-only Akash Console API key. Shows deployments, leases and what they cost. It cannot rent or end anything.",
+        "required": false,
+        "obtain_url": "https://console.akash.network/settings/api-keys"
+      },
+      {
+        "logical_id": "vrooli/compute-manager",
+        "field": "akash-wallet",
+        "label": "Akash: look, rent and end",
+        "description": "A wallet's signing credential. A lease is paid from this wallet's escrow. Used only after you allow renting, and never put on a computer you rented.",
+        "required": false,
+        "obtain_url": "https://console.akash.network/"
+      },
+      {
+        "logical_id": "vrooli/compute-manager",
+        "field": "akash-watch-wallet",
+        "label": "Akash: the watcher's own wallet",
+        "description": "Akash has no key that can only close a lease, so the watcher holds its own wallet. Fund it with only what this manager rents.",
+        "required": false,
+        "obtain_url": "https://console.akash.network/"
+      }
+    ]
+  },
+  "maturity": "greenfield",
+  "storage": {
+    "entries": {
+      "data": {
+        "rung": "owned",
+        "kind": "dir",
+        "class": "data",
+        "regenerable": false,
+        "rationale": "The database with every rental, its receipt and the money promised, under SCENARIO_DATA_DIR. A server it forgets goes on charging, so none of it can be made again.",
+        "budget": {
+          "max_bytes": "5GiB",
+          "rationale": "A single-operator fleet holds tens of instances and a modest resale product holds thousands. This ceiling is far above any legitimate size and exists to force review before an append-only evidence table grows without a retention policy, which is how a sibling scenario reached half its database in audit rows."
+        }
+      },
+      "retention-receipts": {
+        "rung": "owned",
+        "kind": "dir",
+        "class": "state",
+        "subpath": "retention",
+        "regenerable": true,
+        "rationale": "Control-plane retention enforcement receipts are small, regenerable operational state.",
+        "budget": {
+          "max_bytes": "1MiB",
+          "max_age": "30d",
+          "rationale": "Retention receipts are bounded by size and age."
+        }
+      }
+    },
+    "rationale": "One durable SQLite database. Credentials live in the credential authority and money lives in the business suite; neither is claimed here."
+  },
+  "environment": {
+    "COMPUTE_MANAGER_LPBS_BASE_URL": "",
+    "COMPUTE_MANAGER_BRIDGE_BASE_URL": "",
+    "COMPUTE_MANAGER_RECONCILE_INTERVAL": "15m",
+    "COMPUTE_MANAGER_EXPIRY_INTERVAL": "1m",
+    "COMPUTE_MANAGER_TENANT_CEILING_MINUTES": "1440"
+  },
+  "hostTools": [
+    {
+      "name": "qemu",
+      "required": true,
+      "reason": "The local-QEMU compute path needs a real Linux VM for machine acquisition and fresh-host validation.",
+      "when": [
+        "setup",
+        "test"
+      ],
+      "platforms": [
+        "linux"
+      ],
+      "notes": "Install through Vrooli host requirements; do not use an ad-hoc package-manager command."
+    },
+    {
+      "name": "qemu-arm",
+      "required": true,
+      "reason": "The local-QEMU compute path needs a real arm64 Linux VM for architecture matrix cases.",
+      "when": [
+        "setup",
+        "test"
+      ],
+      "platforms": [
+        "linux"
+      ],
+      "notes": "Install through Vrooli host requirements; do not use an ad-hoc package-manager command."
+    },
+    {
+      "name": "cloud-localds",
+      "required": true,
+      "reason": "The local-QEMU compute path uses cloud-init to provision the VM user and SSH key.",
+      "when": [
+        "setup",
+        "test"
+      ],
+      "platforms": [
+        "linux"
+      ],
+      "notes": "Install through Vrooli host requirements; do not use an ad-hoc package-manager command."
+    }
+  ]
+}

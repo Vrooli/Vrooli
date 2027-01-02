@@ -1,0 +1,159 @@
+.office .ph0 {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.office .ph0 h1 {
+  margin-right: auto;
+}
+.office .ways {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(172px, 1fr));
+  gap: 12px;
+  margin: 12px 0;
+}
+.office .way {
+  padding: 16px;
+}
+.office .card1 {
+  padding: 18px;
+}
+.office .card1 button {
+  margin-top: 14px;
+}
+.office .field select {
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid var(--mut);
+  border-radius: 10px;
+  padding: 12px;
+  width: 100%;
+}
+.office .arow {
+  width: 100%;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.office .tcard h1 {
+  overflow-wrap: anywhere;
+}
+.office-dialog {
+  margin: 0;
+  border: 0;
+}
+.office-dialog::backdrop {
+  background: #0b0f33b8;
+}
+.office .tdots {
+  flex-wrap: wrap;
+  max-width: 36%;
+}
+.office .price strong {
+  overflow-wrap: anywhere;
+}
+.play-progress {
+  margin-bottom: 30px;
+}
+.play-progress form {
+  max-width: 480px;
+  margin-top: 18px;
+}
+.play-progress .field input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  vertical-align: middle;
+}
+.office .opn {
+  padding: 0;
+}
+.seller-setup form > h1 {
+  margin: 22px 0 8px;
+}
+.office .way ul {
+  padding: 0;
+  list-style: none;
+  margin: 10px 0;
+}
+.office .way {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.office .way .b {
+  margin-top: auto;
+}
+.seller-setup .ways {
+  margin: 20px 0;
+}
+.seller-setup .way {
+  padding: 20px;
+}
+.office .field input {
+  scroll-margin: 80px;
+}
+.reset-play {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  margin-top: 14px;
+  color: var(--bad);
+  background: var(--badb);
+  border-radius: 12px;
+}
+.reset-play input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+.turn-app {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  object-fit: cover;
+}
+.turn-answer p {
+  color: var(--mut);
+  margin: 10px 0 16px;
+}
+.turn-answer textarea {
+  width: 100%;
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid var(--mut);
+  border-radius: 12px;
+  padding: 12px;
+  font: inherit;
+  resize: vertical;
+}
+.turn-answer .b {
+  width: 100%;
+}
+.turn-answer .prior-answer {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--soft);
+  overflow-wrap: anywhere;
+}
+.turn-answer .prior-answer p {
+  margin: 4px 0 0;
+}
+
+.play-progress {
+  scroll-margin-block-start: 80px;
+}
+.play-progress fieldset {
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+.ft .test-link {
+  min-height: 44px;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-weight: 700;
+  color: inherit;
+}

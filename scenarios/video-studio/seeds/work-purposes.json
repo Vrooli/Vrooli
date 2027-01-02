@@ -1,0 +1,195 @@
+{
+  "note": "Editorial triage 2026-12-21 by brief, campaign and version summaries. Concepts anchor standalone film ideas. Style and portfolio exercises are showcases. Raw material, comparisons, secondary cuts, captures and review records are supporting. No verdict on quality or release.",
+  "schema": "vrooli.video.work-classifications/v1",
+  "works": {
+    "a-chicken-built-a-road": {
+      "purpose": "concept"
+    },
+    "a2-inmi-cross-genre-profile-replay": {
+      "purpose": "showcase"
+    },
+    "aquila-launch-film-next": {
+      "purpose": "concept"
+    },
+    "aquila-launch-film-taste-round": {
+      "purpose": "supporting"
+    },
+    "beacon-boat-reply": {
+      "purpose": "supporting"
+    },
+    "beacon-final-raw": {
+      "purpose": "supporting"
+    },
+    "beacon-native-raw": {
+      "purpose": "supporting"
+    },
+    "beacon-release-raw": {
+      "purpose": "supporting"
+    },
+    "beacon-replay-raw": {
+      "purpose": "supporting"
+    },
+    "book-studio-comic-panel-and-publisher-handoff": {
+      "purpose": "supporting"
+    },
+    "book-studio-planner-note-to-proof": {
+      "purpose": "supporting"
+    },
+    "book-studio-remix-ad": {
+      "purpose": "concept"
+    },
+    "book-studio-ugc-self-install": {
+      "purpose": "showcase"
+    },
+    "capture": {
+      "purpose": "supporting"
+    },
+    "chicken-algorithm-player-view": {
+      "purpose": "supporting"
+    },
+    "code-blueprint-anatomy": {
+      "purpose": "showcase"
+    },
+    "code-crt-render-log": {
+      "purpose": "showcase"
+    },
+    "code-paper-lightbox-keeper": {
+      "purpose": "showcase"
+    },
+    "code-swiss-one-idea": {
+      "purpose": "showcase"
+    },
+    "coin-that-turns-twice": {
+      "purpose": "concept"
+    },
+    "current-state-walkthrough": {
+      "purpose": "supporting"
+    },
+    "dec8-freelance": {
+      "purpose": "showcase"
+    },
+    "dec8-math": {
+      "purpose": "showcase"
+    },
+    "dec8-minecraft": {
+      "purpose": "showcase"
+    },
+    "dec8-roblox": {
+      "purpose": "showcase"
+    },
+    "dec8-storefront": {
+      "purpose": "showcase"
+    },
+    "dec8-storefront-buyer-copy": {
+      "purpose": "showcase"
+    },
+    "diagnostic-truncated-take": {
+      "purpose": "supporting"
+    },
+    "eleven-minutes-late-mars-first-opening": {
+      "purpose": "supporting"
+    },
+    "eleven-minutes-late-opening-comparison": {
+      "purpose": "supporting"
+    },
+    "faceless-promo-five-checks": {
+      "purpose": "showcase"
+    },
+    "five-copy-tells-series-2": {
+      "purpose": "showcase"
+    },
+    "freelance-income-readiness-walkthrough": {
+      "purpose": "supporting"
+    },
+    "freelance-service-storefront": {
+      "purpose": "showcase"
+    },
+    "half-line-and-out-of-range-review": {
+      "purpose": "supporting"
+    },
+    "minecraft-cart-tiktok-v2-typography-proof": {
+      "purpose": "showcase"
+    },
+    "minecraft-cart-youtube-landscape-proof": {
+      "purpose": "showcase"
+    },
+    "minecraft-cart-youtube-shorts-v2-typography-proof": {
+      "purpose": "showcase"
+    },
+    "native-auto-raw": {
+      "purpose": "supporting"
+    },
+    "native-master": {
+      "purpose": "supporting"
+    },
+    "native-portrait-raw": {
+      "purpose": "supporting"
+    },
+    "native-raw": {
+      "purpose": "supporting"
+    },
+    "one-fix": {
+      "purpose": "supporting"
+    },
+    "one-fix-b": {
+      "purpose": "supporting"
+    },
+    "one-sentence-32-pages": {
+      "purpose": "concept"
+    },
+    "p2-boundary-podcast-short-v0-6": {
+      "purpose": "supporting"
+    },
+    "p2-boundary-short": {
+      "purpose": "concept"
+    },
+    "picture": {
+      "purpose": "supporting"
+    },
+    "picture-b": {
+      "purpose": "supporting"
+    },
+    "proposed-v2-rive-demo": {
+      "purpose": "showcase"
+    },
+    "proposed-v3-demo": {
+      "purpose": "showcase"
+    },
+    "proposed-v4-demo": {
+      "purpose": "showcase"
+    },
+    "repo-listicle-five-systems": {
+      "purpose": "showcase"
+    },
+    "review": {
+      "purpose": "supporting"
+    },
+    "riemann-and-mars-film-review": {
+      "purpose": "supporting"
+    },
+    "shape-of-night": {
+      "purpose": "concept"
+    },
+    "sky-crane-step-by-step": {
+      "purpose": "concept"
+    },
+    "sky-crane-v7-source-to-picture-revision": {
+      "purpose": "supporting"
+    },
+    "the-third-knock": {
+      "purpose": "concept"
+    },
+    "two-chickens-one-board": {
+      "purpose": "supporting"
+    },
+    "videoportfolio": {
+      "purpose": "supporting"
+    },
+    "videostream": {
+      "purpose": "supporting"
+    },
+    "world-voxel-animatic": {
+      "purpose": "showcase"
+    }
+  }
+}

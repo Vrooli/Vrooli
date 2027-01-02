@@ -1,0 +1,31 @@
+{
+  "_metadata": {
+    "schema_version": "1.0.0",
+    "module": "safety-provenance"
+  },
+  "requirements": [
+    {
+      "id": "IMG-P1-007",
+      "title": "Review and provenance",
+      "status": "complete",
+      "prd_ref": "OT-P1-007",
+      "category": "feature",
+      "description": "Apply the strictest inherited restriction, preserve evidence and mark applicable files.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/safety/decision_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/decision_wiring_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ],
+      "criticality": "P1"
+    }
+  ]
+}

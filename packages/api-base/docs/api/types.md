@@ -502,9 +502,11 @@ interface ServerTemplateOptions {
   distDir?: string
   serviceName?: string
   version?: string
-  corsOrigins?: string | string[]
+  allowedOrigins?: readonly string[]
+  publicPaths?: ReadonlyArray<string | RegExp>
   verbose?: boolean
   configBuilder?: (env: Record<string, string | undefined>) => ScenarioConfig
+  setupBeforeProxy?: (app: any) => void
   setupRoutes?: (app: any) => void
   proxyMetadata?: ProxyInfo
   scenarioConfig?: ScenarioConfig
@@ -531,10 +533,12 @@ interface ServerTemplateOptions {
 | `distDir` | `string` | `"./dist"` | Static files directory |
 | `serviceName` | `string` | - | Service name for logging |
 | `version` | `string` | - | Service version |
-| `corsOrigins` | `string \| string[]` | - | Allowed CORS origins |
+| `allowedOrigins` | `readonly string[]` | `[]` | Exact origins allowed to call cross-origin with credentials; same-origin needs no entry. Wildcards and `null` are refused. See [SECURITY.md](../../SECURITY.md) |
+| `publicPaths` | `ReadonlyArray<string \| RegExp>` | `[]` | Paths any origin may read (GET/HEAD) without credentials |
 | `verbose` | `boolean` | `false` | Enable verbose logging |
 | `configBuilder` | `function` | - | Custom config builder |
-| `setupRoutes` | `function` | - | Custom route setup function |
+| `setupBeforeProxy` | `function` | - | Install ingress checks and raw relays before the built-in proxies and body parser |
+| `setupRoutes` | `function` | - | Install UI routes after the body parser |
 | `proxyMetadata` | [`ProxyInfo`](#proxyinfo) | - | Metadata to inject into HTML |
 | `scenarioConfig` | [`ScenarioConfig`](#scenarioconfig) | - | Config to inject into HTML |
 | `wsPathPrefix` | `string` | - | Mount path that should be proxied for WebSockets |
@@ -558,7 +562,6 @@ const app = createScenarioServer({
   distDir: './dist',
   serviceName: 'my-scenario',
   version: '1.0.0',
-  corsOrigins: ['http://localhost:5173'],
   verbose: true,
 
   configBuilder: (env) => ({
@@ -630,7 +633,7 @@ interface ScenarioProxyHostOptions {
 | `loopbackHosts` | `string[]` | `['127.0.0.1', 'localhost', '::1']` | Hosts for metadata injection |
 | `cacheTtlMs` | `number` | `300000` | Metadata cache TTL in ms |
 | `upstreamHost` | `string` | `'127.0.0.1'` | Host running scenarios |
-| `timeoutMs` | `number` | `30000` | Upstream request timeout in ms |
+| `timeoutMs` | `number` | `15000` | Upstream request timeout in ms |
 | `verbose` | `boolean` | `false` | Enable logging |
 | `patchFetch` | `boolean` | `false` | Patch fetch/XHR/WebSocket in injected scripts |
 | `childBaseTagAttribute` | `string` | `'data-proxy-host'` | Data attribute on injected `<base>` tag |
@@ -784,7 +787,6 @@ interface ConfigEndpointOptions {
   serviceName?: string
   additionalConfig?: Record<string, unknown>
   configBuilder?: () => ScenarioConfig
-  cors?: boolean
   includeTimestamp?: boolean
   cacheControl?: boolean | string
 }
@@ -803,7 +805,6 @@ interface ConfigEndpointOptions {
 | `serviceName` | `string` | - | Service name |
 | `additionalConfig` | `Record<string, unknown>` | `{}` | Extra config fields |
 | `configBuilder` | `function` | - | Custom config builder |
-| `cors` | `boolean` | `false` | Enable CORS headers |
 | `includeTimestamp` | `boolean` | `false` | Add timestamp field |
 | `cacheControl` | `boolean \| string` | `false` | Cache control header |
 
@@ -821,7 +822,6 @@ app.get('/config', createConfigEndpoint({
   additionalConfig: {
     features: { analytics: true },
   },
-  cors: true,
   cacheControl: 'no-cache',
 }))
 ```

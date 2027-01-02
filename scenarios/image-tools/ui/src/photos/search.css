@@ -1,0 +1,15 @@
+.photo-bar .find:has(.ico){padding-inline-end:2px;gap:8px}
+.photo-bar .find .ico[aria-pressed=true]{--icon-ink:var(--ruby)}
+.photo-hints .chip{white-space:normal}
+.photo-hints .chip:has(svg){overflow-wrap:anywhere}
+.tz-photo-filters label:has([type=checkbox]:checked) svg{fill:var(--ruby);stroke:var(--ruby)}
+.tz-more-photos{position:absolute;inset-inline-start:50%;transform:translateX(-50%);bottom:16px;background:var(--card);box-shadow:var(--shadow);border-radius:12px;padding:8px 16px;z-index:1;pointer-events:none}
+[dir=rtl] .tz-more-photos{transform:translateX(50%)}
+@media(max-width:759px){
+  .photo-hints{flex-wrap:nowrap;overflow-x:auto;flex-shrink:0;scrollbar-width:thin}
+  .photo-hints>*{flex:none}
+  .photo-hints .chip{max-width:100%}
+}
+.tz-film .tz-film-retry{flex-basis:auto;opacity:1}
+.tz-film [role=status]{padding-inline:8px;flex:none}
+.tz-media-wait{position:relative;padding:8px 14px;background:var(--card);border-radius:10px;pointer-events:none}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Bookmark, ChevronDown, ChevronUp, Eye, Grip, Layers, Maximize2, Minimize2, Pin, Plus, RotateCcw, Save, Trash2, Upload, X, ZoomIn } from 'lucide-react';
 import clsx from 'clsx';
 import {
@@ -10,12 +10,16 @@ import {
 import { useAppsStore } from '@/state/appsStore';
 import { getAppDisplayName } from '@/components/tabSwitcher/tabSwitcherUtils';
 import { presetService, type WorkspacePreset } from '@/services/api';
+import { ScrollArea } from '@vrooli/react-component-library/ScrollArea/1';
+import { AlertDialog } from '@vrooli/react-component-library/AlertDialog/2';
 import './WorkspaceManagerDialog.css';
 
 const PRESET_COLORS = [
   '#7aa0ff', '#ff7a7a', '#7aff9e', '#ffd97a',
   '#d97aff', '#ff7ad9', '#7affea', '#ffb07a',
 ] as const;
+
+const presetColorStyle = (color: string): CSSProperties => ({ '--preset-color': color } as CSSProperties);
 
 type WorkspaceManagerDialogProps = {
   onClose: () => void;
@@ -47,6 +51,7 @@ export default function WorkspaceManagerDialog({ onClose }: WorkspaceManagerDial
   const [presetName, setPresetName] = useState('');
   const [presetColor, setPresetColor] = useState<string>(PRESET_COLORS[0]);
   const [isLoadingPresets, setIsLoadingPresets] = useState(true);
+  const [pendingConfirmation, setPendingConfirmation] = useState<'clear' | { presetId: string } | null>(null);
 
   const paneCount = panes.length;
   const canAddPane = paneCount < previewWorkspaceLimits.maxPanes;
@@ -131,14 +136,7 @@ export default function WorkspaceManagerDialog({ onClose }: WorkspaceManagerDial
     if (isWorkspaceEmpty) {
       return;
     }
-    const shouldClear = typeof window === 'undefined'
-      ? true
-      : window.confirm('Clear all panes and reset to a single empty pane?');
-    if (!shouldClear) {
-      return;
-    }
-    clearAllPanes();
-    onClose();
+    setPendingConfirmation('clear');
   };
 
   const handleUnpinPane = () => {
@@ -254,16 +252,32 @@ export default function WorkspaceManagerDialog({ onClose }: WorkspaceManagerDial
   };
 
   const handleDeletePreset = async (id: string) => {
-    const confirmed = typeof window === 'undefined' || window.confirm('Delete this preset?');
-    if (!confirmed) return;
-    const deleted = await presetService.deletePreset(id);
-    if (deleted) {
-      setPresets((prev) => prev.filter((p) => p.id !== id));
-    }
+    setPendingConfirmation({ presetId: id });
   };
 
   return (
-    <div className="workspace-manager">
+    <ScrollArea className="workspace-manager" aria-label="Workspace settings and presets" tabIndex={0}>
+      <AlertDialog
+        open={pendingConfirmation !== null}
+        title={pendingConfirmation === 'clear' ? 'Clear all panes?' : 'Delete preset?'}
+        description={pendingConfirmation === 'clear'
+          ? 'Clear all panes and reset to a single empty pane?'
+          : 'Delete this preset?'}
+        destructive
+        confirmLabel={pendingConfirmation === 'clear' ? 'Clear panes' : 'Delete preset'}
+        onCancel={() => setPendingConfirmation(null)}
+        onConfirm={async () => {
+          const action = pendingConfirmation;
+          setPendingConfirmation(null);
+          if (action === 'clear') {
+            clearAllPanes();
+            onClose();
+          } else if (action) {
+            const deleted = await presetService.deletePreset(action.presetId);
+            if (deleted) setPresets((prev) => prev.filter((preset) => preset.id !== action.presetId));
+          }
+        }}
+      />
       <header className="workspace-manager__header">
         <div>
           <h2>Workspace Manager</h2>
@@ -423,7 +437,7 @@ export default function WorkspaceManagerDialog({ onClose }: WorkspaceManagerDial
               <li key={preset.id} className="workspace-manager__preset-row">
                 <span
                   className="workspace-manager__preset-swatch"
-                  style={{ background: preset.color }}
+                  style={presetColorStyle(preset.color)}
                   aria-hidden
                 />
                 <span className="workspace-manager__preset-name">
@@ -472,7 +486,7 @@ export default function WorkspaceManagerDialog({ onClose }: WorkspaceManagerDial
                   'workspace-manager__preset-color-btn',
                   presetColor === color && 'workspace-manager__preset-color-btn--selected',
                 )}
-                style={{ background: color }}
+                style={presetColorStyle(color)}
                 aria-label={`Color ${color}`}
                 onClick={() => setPresetColor(color)}
               />
@@ -552,6 +566,6 @@ export default function WorkspaceManagerDialog({ onClose }: WorkspaceManagerDial
           })}
         </ol>
       </section>
-    </div>
+    </ScrollArea>
   );
 }

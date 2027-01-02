@@ -1,20 +1,22 @@
+import type { CSSProperties } from 'react';
 import { AdminLayout } from '../components/AdminLayout';
 import { PageHeader } from '../components/PageHeader';
 import { FormSection } from '../components/FormSection';
 import { FormField } from '../components/FormField';
 import { inputClassName, textareaClassName } from '../components/formFieldClasses';
-import { StatusBadgeGrid } from '../components/StatusBadge';
+import { AdminStatusGrid } from '../components/AdminStatusGrid';
 import { LabelWithHelp } from '../components/LabelWithHelp';
 import { PasswordInput } from '../components/PasswordInput';
 import { ClearableInput } from '../components/ClearableInput';
-import { Callout } from '../components/Callout';
+import { AdminCallout } from '../components/AdminCallout';
 import { Button } from '../../../shared/ui/button';
 import { ImageUploader } from '../../../shared/ui/ImageUploader';
 import { SEOPreview } from '../../../shared/ui/SEOPreview';
-import { Textarea } from '../../../shared/ui/input';
+import { Textarea } from '../../../shared/ui/textarea';
 import { ToggleSwitch } from '../../../shared/ui/ToggleSwitch';
 import { InlineAlert } from '../../../shared/ui/InlineAlert';
-import { Palette, RefreshCw, Globe, Type, Search, X, ExternalLink, MessageCircle, Mail, Clock } from 'lucide-react';
+import { Palette, RefreshCw, Globe, Type, Search, X, ExternalLink, MessageCircle, Mail, Clock, Building2, Scale } from 'lucide-react';
+import { DEFAULT_PRIVACY_MARKDOWN, DEFAULT_TERMS_MARKDOWN } from '../../public-landing/site/legalTemplates';
 import { useBrandingForm } from '../hooks/useBrandingForm';
 import { LAYOUT } from '../config/layout.constants';
 
@@ -43,10 +45,11 @@ export function BrandingSettings() {
 
   const renderColorPreview = (color: string) => {
     if (!color) return null;
+    const previewStyle = { backgroundColor: color } as CSSProperties;
     return (
       <div
-        className="mt-2 h-8 w-16 rounded-lg border border-white/10"
-        style={{ backgroundColor: color }}
+        className="mt-2 h-8 w-16 rounded-lg border border-app-foreground/10"
+        style={previewStyle}
         title={color}
       />
     );
@@ -56,12 +59,11 @@ export function BrandingSettings() {
     <AdminLayout maxWidth="default">
       <div className={LAYOUT.pageSpacing}>
         <PageHeader
-          variant="icon-title"
           title="Configure how your landing page looks and ranks"
           description="Set your site identity, colors, and SEO defaults. These settings apply site-wide and can be overridden per-variant for specific sections."
           icon={Palette}
-          iconBgClass="bg-pink-500/10"
-          iconColorClass="text-pink-400"
+          iconBgClass="bg-app-accent/10"
+          iconColorClass="text-app-accent"
           testId="branding-header"
           actions={
             <>
@@ -69,7 +71,7 @@ export function BrandingSettings() {
                 <ExternalLink className="h-4 w-4" />
                 Preview landing
               </Button>
-              <Button variant="ghost" size="sm" onClick={loadBrandingData} className="gap-2" data-testid="branding-refresh">
+              <Button variant="ghost" size="sm" onClick={() => { void loadBrandingData(); }} className="gap-2" data-testid="branding-refresh">
                 <RefreshCw className="h-4 w-4" />
                 Refresh
               </Button>
@@ -79,19 +81,19 @@ export function BrandingSettings() {
 
         {/* Setup Completeness Indicator */}
         {!loading && (
-          <StatusBadgeGrid
+          <AdminStatusGrid
             testId="branding-health"
             columns={4}
-            badges={[
+            items={[
               {
                 label: 'Site identity',
                 status: brandingHealth.checks.identity ? 'success' : 'warning',
                 description: brandingHealth.checks.identity ? 'Name and logo set' : 'Add site name and logo',
               },
               {
-                label: 'Favicon',
-                status: brandingHealth.checks.favicon ? 'success' : 'warning',
-                description: brandingHealth.checks.favicon ? 'Browser icon set' : 'Upload a favicon',
+                label: 'Business contact',
+                status: brandingHealth.checks.business ? 'success' : 'warning',
+                description: brandingHealth.checks.business ? 'Name, email, and address set' : 'Add legal name, email, and address',
               },
               {
                 label: 'SEO defaults',
@@ -108,15 +110,15 @@ export function BrandingSettings() {
         )}
 
         {loading ? (
-          <div className="text-slate-400">Loading branding settings...</div>
+          <div className="text-app-muted-foreground">Loading branding settings...</div>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-8">
+          <form onSubmit={(event) => { void handleSubmit(event); }} className="space-y-8">
             {/* Site Identity */}
             <FormSection
               title="Site Identity"
               description="Your site name, tagline, and brand imagery"
               icon={Type}
-              iconColorClass="text-blue-300"
+              iconColorClass="text-app-primary"
               testId="branding-identity-section"
             >
               <div className="space-y-6">
@@ -134,7 +136,7 @@ export function BrandingSettings() {
                     <ClearableInput
                       value={form.tagline}
                       onChange={handleInput('tagline')}
-                      onClear={() => handleClearField('tagline')}
+                      onClear={() => { void handleClearField('tagline'); }}
                       placeholder="Your catchy tagline"
                     />
                   </FormField>
@@ -204,17 +206,17 @@ export function BrandingSettings() {
               title="Coming Soon Mode"
               description="Show a coming soon page to visitors while you prepare your landing page"
               icon={Clock}
-              iconColorClass="text-amber-300"
+              iconColorClass="text-app-warning"
               testId="branding-coming-soon-section"
             >
               <div className="space-y-6">
                 {/* Toggle Switch */}
                 <div className="flex items-center justify-between">
                   <div>
-                    <label htmlFor="coming-soon-toggle" className="text-sm font-medium text-white">
+                    <label htmlFor="coming-soon-toggle" className="text-sm font-medium text-app-foreground">
                       Enable Coming Soon Mode
                     </label>
-                    <p className="text-xs text-slate-400 mt-1">
+                    <p className="text-xs text-app-muted-foreground mt-1">
                       When enabled, visitors see a "coming soon" page with email signup
                     </p>
                   </div>
@@ -238,12 +240,12 @@ export function BrandingSettings() {
                       />
                     </FormField>
 
-                    <Callout
+                    <AdminCallout
                       type="info"
                       title="Admin panel remains accessible"
                       message={
                         <>
-                          The admin panel at <code className="bg-slate-800 px-1 rounded">/admin</code> will
+                          The admin panel at <code className="bg-app-surface px-1 rounded">/admin</code> will
                           still be accessible for you to manage your site. Only public routes are affected.
                         </>
                       }
@@ -258,7 +260,7 @@ export function BrandingSettings() {
               title="Theme Colors"
               description="Customize primary accent and background colors"
               icon={Palette}
-              iconColorClass="text-purple-300"
+              iconColorClass="text-app-accent"
               testId="branding-theme-section"
             >
               <div className="grid gap-6 md:grid-cols-2">
@@ -268,20 +270,20 @@ export function BrandingSettings() {
                       type="text"
                       value={form.theme_primary_color}
                       onChange={handleInput('theme_primary_color')}
-                      placeholder="#3B82F6"
+                      placeholder="e.g. a six-digit hex color"
                       className={`flex-1 ${inputClassName}`}
                     />
                     <input
                       type="color"
                       value={form.theme_primary_color || '#3B82F6'}
-                      onChange={(e) => handleFieldChange('theme_primary_color', e.target.value)}
-                      className="mt-1 h-10 w-10 cursor-pointer rounded-lg border border-white/10 bg-slate-900/70"
+                      onChange={(e) => { handleFieldChange('theme_primary_color', e.target.value); }}
+                      className="mt-1 h-10 w-10 cursor-pointer rounded-lg border border-app-foreground/10 bg-app-surface/70"
                     />
                     {form.theme_primary_color && (
                       <button
                         type="button"
-                        onClick={() => handleClearField('theme_primary_color')}
-                        className="mt-1 p-2 text-slate-400 hover:text-rose-400"
+                        onClick={() => { void handleClearField('theme_primary_color'); }}
+                        className="mt-1 p-2 text-app-muted-foreground hover:text-app-danger"
                         title="Clear color"
                       >
                         <X className="h-4 w-4" />
@@ -296,20 +298,20 @@ export function BrandingSettings() {
                       type="text"
                       value={form.theme_background_color}
                       onChange={handleInput('theme_background_color')}
-                      placeholder="#07090F"
+                      placeholder="e.g. a six-digit hex color"
                       className={`flex-1 ${inputClassName}`}
                     />
                     <input
                       type="color"
                       value={form.theme_background_color || '#07090F'}
-                      onChange={(e) => handleFieldChange('theme_background_color', e.target.value)}
-                      className="mt-1 h-10 w-10 cursor-pointer rounded-lg border border-white/10 bg-slate-900/70"
+                      onChange={(e) => { handleFieldChange('theme_background_color', e.target.value); }}
+                      className="mt-1 h-10 w-10 cursor-pointer rounded-lg border border-app-foreground/10 bg-app-surface/70"
                     />
                     {form.theme_background_color && (
                       <button
                         type="button"
-                        onClick={() => handleClearField('theme_background_color')}
-                        className="mt-1 p-2 text-slate-400 hover:text-rose-400"
+                        onClick={() => { void handleClearField('theme_background_color'); }}
+                        className="mt-1 p-2 text-app-muted-foreground hover:text-app-danger"
                         title="Clear color"
                       >
                         <X className="h-4 w-4" />
@@ -326,7 +328,7 @@ export function BrandingSettings() {
               title="Default SEO"
               description="Default meta tags for search engines and social sharing (can be overridden per-variant)"
               icon={Search}
-              iconColorClass="text-green-300"
+              iconColorClass="text-app-success"
               testId="branding-seo-section"
             >
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
@@ -371,8 +373,8 @@ export function BrandingSettings() {
                   {/* Live Preview */}
                   <div className="space-y-4">
                     <div>
-                      <h4 className="text-sm font-medium text-slate-300 mb-4">Live Preview</h4>
-                      <p className="text-xs text-slate-500 mb-4">
+                      <h4 className="text-sm font-medium text-app-muted-foreground mb-4">Live Preview</h4>
+                      <p className="text-xs text-app-muted-foreground mb-4">
                         See how your site appears in search results and social shares. Updates as you type.
                       </p>
                     </div>
@@ -394,7 +396,7 @@ export function BrandingSettings() {
               title="Technical Settings"
               description="Canonical URLs, verification codes, and robots.txt"
               icon={Globe}
-              iconColorClass="text-cyan-300"
+              iconColorClass="text-app-info"
               testId="branding-technical-section"
             >
               <div className="space-y-6">
@@ -431,12 +433,63 @@ export function BrandingSettings() {
               </div>
             </FormSection>
 
+            {/* Business & Contact */}
+            <FormSection
+              title="Business & Contact"
+              description="Who visitors are dealing with. Shown in the site footer, the contact page, and the privacy policy and terms."
+              icon={Building2}
+              iconColorClass="text-app-success"
+              testId="branding-business-section"
+            >
+              <div className="space-y-6">
+                <div className="grid gap-6 md:grid-cols-2">
+                  <FormField label="Legal business name" helpText="Your registered company or trading name, e.g. Example Studio LLC. Falls back to the site name.">
+                    <ClearableInput
+                      value={form.legal_name}
+                      onChange={handleInput('legal_name')}
+                      onClear={() => { void handleClearField('legal_name'); }}
+                      placeholder="Example Studio LLC"
+                      testId="branding-legal-name"
+                    />
+                  </FormField>
+                  <FormField label="Contact email" helpText="Shown publicly on the contact page, footer, and legal pages. Contact form messages are also sent here.">
+                    <ClearableInput
+                      type="email"
+                      value={form.support_email}
+                      onChange={handleInput('support_email')}
+                      onClear={() => { void handleClearField('support_email'); }}
+                      placeholder="hello@yourcompany.com"
+                      testId="branding-contact-email"
+                    />
+                  </FormField>
+                </div>
+                <FormField label="Mailing address" helpText="One line per address line. Privacy laws and email marketing rules expect a real postal address; a registered agent or PO box is fine.">
+                  <div className="space-y-2">
+                    <Textarea
+                      value={form.contact_address}
+                      onChange={handleInput('contact_address')}
+                      placeholder={'100 Main Street, Suite 4\nSpringfield, ST 00000\nUnited States'}
+                      rows={3}
+                      className={textareaClassName}
+                      data-testid="branding-contact-address"
+                    />
+                    {form.contact_address && (
+                      <Button type="button" variant="ghost" size="sm" className="gap-1 text-app-muted-foreground" onClick={() => { void handleClearField('contact_address'); }}>
+                        <X className="h-3.5 w-3.5" />
+                        Remove address
+                      </Button>
+                    )}
+                  </div>
+                </FormField>
+              </div>
+            </FormSection>
+
             {/* Support Settings */}
             <FormSection
               title="Support"
               description="Configure how visitors can get help (async-first, no sales calls)"
               icon={MessageCircle}
-              iconColorClass="text-orange-300"
+              iconColorClass="text-app-warning"
               testId="branding-support-section"
             >
               <div className="space-y-6">
@@ -448,29 +501,20 @@ export function BrandingSettings() {
                     type="url"
                     value={form.support_chat_url}
                     onChange={handleInput('support_chat_url')}
-                    onClear={() => handleClearField('support_chat_url')}
+                    onClear={() => { void handleClearField('support_chat_url'); }}
                     placeholder="https://chat.openai.com/g/g-your-gpt-id"
                   />
                 </FormField>
 
-                <FormField label="Support Email" helpText="Feedback submissions from /feedback will be sent to this email address.">
-                  <ClearableInput
-                    type="email"
-                    value={form.support_email}
-                    onChange={handleInput('support_email')}
-                    onClear={() => handleClearField('support_email')}
-                    placeholder="support@yourcompany.com"
-                  />
-                </FormField>
 
-                {/* SMTP Configuration - only show when support email is set */}
+                {/* SMTP Configuration - only show when a contact email is set */}
                 {form.support_email && (
-                  <div className="rounded-xl border border-white/10 bg-slate-800/50 p-4 space-y-4">
+                  <div className="rounded-xl border border-app-foreground/10 bg-app-surface/50 p-4 space-y-4">
                     <div className="flex items-center gap-2">
-                      <Mail className="h-4 w-4 text-slate-400" />
-                      <span className="text-sm font-medium text-white">Email Server Settings</span>
+                      <Mail className="h-4 w-4 text-app-muted-foreground" />
+                      <span className="text-sm font-medium text-app-foreground">Email Server Settings</span>
                     </div>
-                    <p className="text-xs text-slate-400">
+                    <p className="text-xs text-app-muted-foreground">
                       Configure SMTP to send email notifications when feedback is submitted.
                     </p>
 
@@ -533,7 +577,7 @@ export function BrandingSettings() {
                     <div>
                       <LabelWithHelp
                         label="From Address (optional)"
-                        help="The email address that appears in the 'From' field. If left empty, uses the SMTP username. Some providers require this to match a verified sender address."
+                        help="The email address that appears in the 'From' field. It must be an explicitly configured, provider-verified sender address; it never falls back to the SMTP username."
                       />
                       <input
                         type="email"
@@ -546,25 +590,95 @@ export function BrandingSettings() {
 
                     {/* Gmail Quick Setup Guide */}
                     <details className="group">
-                      <summary className="cursor-pointer text-xs text-blue-400 hover:text-blue-300">
+                      <summary className="cursor-pointer text-xs text-app-primary hover:text-app-primary">
                         Quick setup guide for Gmail
                       </summary>
-                      <div className="mt-2 rounded-lg bg-slate-900/50 p-3 text-xs text-slate-300 space-y-2">
+                      <div className="mt-2 rounded-lg bg-app-surface/50 p-3 text-xs text-app-muted-foreground space-y-2">
                         <p><strong>1.</strong> Enable 2-Step Verification on your Google Account (required for app passwords)</p>
-                        <p><strong>2.</strong> Go to <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:underline">myaccount.google.com/apppasswords</a></p>
+                        <p><strong>2.</strong> Go to <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener noreferrer" className="text-app-primary hover:underline">myaccount.google.com/apppasswords</a></p>
                         <p><strong>3.</strong> Select "Mail" and your device, then click "Generate"</p>
                         <p><strong>4.</strong> Copy the 16-character password (ignore spaces)</p>
                         <p><strong>5.</strong> Use these settings:</p>
                         <ul className="ml-4 list-disc">
-                          <li>Host: <code className="bg-slate-800 px-1 rounded">smtp.gmail.com</code></li>
-                          <li>Port: <code className="bg-slate-800 px-1 rounded">587</code></li>
-                          <li>Username: <code className="bg-slate-800 px-1 rounded">your-email@gmail.com</code></li>
-                          <li>Password: <code className="bg-slate-800 px-1 rounded">your-16-char-app-password</code></li>
+                          <li>Host: <code className="bg-app-surface px-1 rounded">smtp.gmail.com</code></li>
+                          <li>Port: <code className="bg-app-surface px-1 rounded">587</code></li>
+                          <li>Username: <code className="bg-app-surface px-1 rounded">your-email@gmail.com</code></li>
+                          <li>Password: <code className="bg-app-surface px-1 rounded">your-16-char-app-password</code></li>
                         </ul>
                       </div>
                     </details>
                   </div>
                 )}
+              </div>
+            </FormSection>
+
+            {/* Legal Pages */}
+            <FormSection
+              title="Legal Pages"
+              description="Your privacy policy and terms and conditions. Both start from a solid default that fills in your business details automatically — edit freely."
+              icon={Scale}
+              iconColorClass="text-app-accent"
+              testId="branding-legal-section"
+            >
+              <div className="space-y-8">
+                <AdminCallout type="tip" title="Placeholders" message={
+                  <span>
+                    Use <code className="rounded bg-app-surface px-1">{'{{business_name}}'}</code>, <code className="rounded bg-app-surface px-1">{'{{contact_email}}'}</code>, <code className="rounded bg-app-surface px-1">{'{{contact_address}}'}</code> and <code className="rounded bg-app-surface px-1">{'{{website}}'}</code> to keep a document in step with the details above. The default text is a starting point, not legal advice.
+                  </span>
+                } />
+                {([
+                  { kind: 'privacy', label: 'Privacy policy', path: '/privacy', body: 'privacy_policy_markdown', date: 'privacy_effective_date', defaultText: DEFAULT_PRIVACY_MARKDOWN },
+                  { kind: 'terms', label: 'Terms and conditions', path: '/terms', body: 'terms_markdown', date: 'terms_effective_date', defaultText: DEFAULT_TERMS_MARKDOWN },
+                ] as const).map((doc) => {
+                  const usingDefault = !branding?.[doc.body];
+                  return (
+                    <div key={doc.kind} className="space-y-4 rounded-xl border border-app-foreground/10 bg-app-surface/40 p-4" data-testid={`branding-legal-${doc.kind}`}>
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-medium text-app-foreground">{doc.label}</span>
+                          <span className={`rounded-full px-2 py-0.5 text-xs ${usingDefault ? 'bg-app-surface text-app-muted-foreground' : 'bg-app-accent/15 text-app-accent'}`}>
+                            {usingDefault ? 'Default template' : 'Customized'}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Button type="button" variant="ghost" size="sm" className="gap-1" onClick={() => { window.open(doc.path, '_blank', 'noopener,noreferrer'); }}>
+                            <ExternalLink className="h-3.5 w-3.5" />
+                            View page
+                          </Button>
+                          {!usingDefault && (
+                            <Button type="button" variant="ghost" size="sm" className="gap-1 text-app-muted-foreground" onClick={() => { void handleClearField(doc.body); }}>
+                              <RefreshCw className="h-3.5 w-3.5" />
+                              Reset to default
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                      <div className="grid gap-4 md:grid-cols-[220px_1fr]">
+                        <FormField label="Effective date" helpText="Update this whenever you change the document.">
+                          <input
+                            type="date"
+                            value={form[doc.date]}
+                            onChange={handleInput(doc.date)}
+                            className={inputClassName}
+                            data-testid={`branding-${doc.kind}-date`}
+                          />
+                        </FormField>
+                        <FormField label="Document (Markdown)" helpText="## Heading, - list item, **bold**, [link](https://…). Line breaks inside a paragraph are kept.">
+                          <Textarea
+                            value={form[doc.body]}
+                            onChange={handleInput(doc.body)}
+                            rows={14}
+                            className={`${textareaClassName} font-mono text-xs leading-relaxed`}
+                            data-testid={`branding-${doc.kind}-markdown`}
+                          />
+                        </FormField>
+                      </div>
+                      {form[doc.body].trim() === doc.defaultText.trim() && !usingDefault && (
+                        <p className="text-xs text-app-muted-foreground">This matches the default template. Use “Reset to default” to keep receiving template improvements.</p>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </FormSection>
 
@@ -575,7 +689,7 @@ export function BrandingSettings() {
                 {isDirty ? 'Save Changes' : 'No Changes'}
               </Button>
               {branding?.updated_at && (
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-app-muted-foreground">
                   Last updated: {new Date(branding.updated_at).toLocaleString()}
                 </p>
               )}

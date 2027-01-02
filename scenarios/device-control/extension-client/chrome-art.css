@@ -1,0 +1,39 @@
+.vc-drawing {
+  display: block;
+  width: 100%;
+  border-radius: 15px;
+  background: linear-gradient(#dcebe2 4%, #f6edcb 92%);
+  overflow: hidden;
+  color: #496960;
+  direction: ltr;
+}
+.vc-drawing text { fill: #163f38; font-family: inherit; font-size: 13px; font-weight: 650; }
+.vc-drawing .vc-drawing-address { font: 600 17px ui-monospace, monospace; }
+.vc-drawing-shadow { filter: drop-shadow(0 5px 5px #123e3a30); }
+.vc-drawing-pointer { filter: drop-shadow(0 2px 1px #0a272b38); }
+.vc-drawing-ring { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .vc-drawing-caret { animation: vc-blink 1s steps(2,end) 4; }
+  .vc-drawing-menu { animation: vc-reveal 4.6s ease both; }
+  .vc-drawing-switch { animation: vc-switch 4.6s ease both; }
+  .vc-drawing-load { animation: vc-reveal 4.6s ease both; }
+  .vc-drawing-to-load { animation: vc-load 4.6s ease both; }
+  .vc-drawing-to-share { animation: vc-share 4.6s ease both; }
+  .vc-drawing-ring { animation: vc-click 4.6s ease both; }
+  .vc-drawing-to-tab { animation: vc-select 2s ease both; }
+  .vc-drawing-tab { animation: vc-lift 2s ease both; }
+  .vc-drawing-document { animation: vc-file 2s ease both; }
+}
+@keyframes vc-blink { 50% { opacity: 0; } }
+@keyframes vc-reveal { 0%, 24% { opacity: 0; transform: translateY(-5px); } 32%, 100% { opacity: 1; } }
+@keyframes vc-switch { 0%, 24% { transform: translateX(-14px); } 30%, 100% { transform: translateX(0); } }
+@keyframes vc-load { 0% { transform: translate(73px,-9px); } 20%, 36% { transform: translate(135px,-34px); } 59%, 100% { transform: translate(0); } }
+@keyframes vc-share { 0% { transform: translate(-74px,8px); } 20%, 36% { transform: translate(14px,-46px); } 59%, 100% { transform: translate(0); } }
+@keyframes vc-click { 23%, 61% { opacity: 0; r: 3px; } 24%, 62% { opacity: 1; r: 3px; } 35%, 73% { opacity: 0; r: 18px; } }
+@keyframes vc-select { 0% { transform: translate(70px,34px); } 42%, 100% { transform: translate(0); } }
+@keyframes vc-lift { 0%, 44% { opacity: 0; transform: translateY(10px); } 70%, 100% { opacity: 1; } }
+@keyframes vc-file { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-14px); } }
+@media (prefers-reduced-motion: no-preference) {
+  .vc-drawing-to-switch { animation: vc-toggle 4.6s ease both; }
+}
+@keyframes vc-toggle { 0% { transform: translate(-72px,18px); } 20%, 100% { transform: translate(0); } }

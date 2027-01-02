@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vrooli.local/asset-generation/interactive-style/v1",
+  "title": "Interactive book delivery style",
+  "type": "object",
+  "required": ["id", "role", "name", "summary", "layout", "book_types", "theme", "print", "components", "quality_checks", "evidence"],
+  "properties": {
+    "id": {"type": "string", "pattern": "^[a-z][a-z0-9-]*$"},
+    "role": {"const": "interactive"},
+    "name": {"type": "string", "minLength": 1},
+    "summary": {"type": "string", "minLength": 1},
+    "layout": {"enum": ["staged", "chapters"]},
+    "book_types": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+    "theme": {
+      "type": "object",
+      "required": ["paper", "ink", "accent", "accent_soft", "serif", "sans", "mono"],
+      "properties": {
+        "paper": {"type": "string"}, "backdrop": {"type": "string"}, "ink": {"type": "string"},
+        "accent": {"type": "string"}, "accent_soft": {"type": "string"},
+        "quote_bg": {"type": "string"}, "quote_ink": {"type": "string"},
+        "muted": {"type": "string"}, "line": {"type": "string"},
+        "serif": {"type": "string"}, "sans": {"type": "string"}, "mono": {"type": "string"}
+      },
+      "additionalProperties": true
+    },
+    "print": {
+      "type": "object",
+      "required": ["trim_width_in", "trim_height_in", "margin_pt", "body_font_pt", "display_font_pt"],
+      "properties": {
+        "trim_width_in": {"type": "number", "exclusiveMinimum": 0},
+        "trim_height_in": {"type": "number", "exclusiveMinimum": 0},
+        "margin_pt": {"type": "number", "minimum": 0},
+        "body_font_pt": {"type": "number", "exclusiveMinimum": 0},
+        "display_font_pt": {"type": "number", "exclusiveMinimum": 0}
+      },
+      "additionalProperties": true
+    },
+    "components": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+    "quality_checks": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+    "evidence": {"type": "array", "minItems": 1, "items": {"type": "string"}}
+  },
+  "additionalProperties": false
+}

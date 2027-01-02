@@ -1,0 +1,34 @@
+/* A registered app's aside. Accent tokens (--app-*) arrive on the element
+ * from the app registry; everything falls back to the site's own tokens. */
+
+.presentation-page.site-page .auth-app-aside {
+  --app-accent: var(--accent);
+  --app-accent-strong: var(--ink);
+  --app-accent-soft: rgb(34 211 238 / .08);
+  --app-accent-line: rgb(34 211 238 / .2);
+}
+.presentation-page.site-page .auth-app-art {
+  margin: 0 0 30px; border-radius: 22px; overflow: hidden; isolation: isolate;
+  box-shadow: 0 0 0 1px var(--app-accent-line), 0 40px 80px -48px var(--app-accent-glow, rgb(0 0 0 / .9));
+}
+.presentation-page.site-page .auth-app-art > svg { aspect-ratio: 2 / 1; }
+.presentation-page.site-page .auth-app-aside .eyebrow::before {
+  background: var(--app-accent); box-shadow: 0 0 0 4px var(--app-accent-soft), 0 0 14px var(--app-accent-line);
+}
+.presentation-page.site-page .auth-app-aside .auth-aside-title span {
+  background: linear-gradient(100deg, var(--app-accent-strong) 0%, var(--app-accent) 70%); -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.presentation-page.site-page .auth-app-aside .auth-point-icon {
+  color: var(--app-accent); background: var(--app-accent-soft); box-shadow: inset 0 0 0 1px var(--app-accent-line);
+}
+
+/* Narrow screens: the drawing becomes a short band above the card so the
+ * person sees which app they are signing in to before the form. The words
+ * that explain sign-in stay below the card. */
+@media (max-width: 960px) {
+  .presentation-page.site-page .auth-layout-split:has(.auth-app-aside) { gap: 20px; }
+  .presentation-page.site-page .auth-layout-split .auth-app-aside { display: contents; }
+  .presentation-page.site-page .auth-app-aside .auth-app-art { display: block; order: 0; margin: 0; border-radius: 18px; }
+  .presentation-page.site-page .auth-app-aside .auth-app-art > svg { aspect-ratio: 27 / 10; }
+  .presentation-page.site-page .auth-app-aside > :not(.auth-app-art) { order: 2; }
+}

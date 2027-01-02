@@ -1,0 +1,31 @@
+{
+  "rule": "overlay-linear-ease",
+  "broken": {
+    "expected": "fail",
+    "input": {
+      "text": {
+        "animations": [
+          {
+            "id": "a1",
+            "role": "overlay",
+            "ease": "linear"
+          }
+        ]
+      }
+    }
+  },
+  "clean": {
+    "expected": "pass",
+    "input": {
+      "text": {
+        "animations": [
+          {
+            "id": "a1",
+            "role": "overlay",
+            "ease": "ease-out-cubic"
+          }
+        ]
+      }
+    }
+  }
+}

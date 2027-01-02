@@ -3,7 +3,8 @@ import { render, screen, waitFor, fireEvent, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { CampaignList } from './CampaignList';
-import { ToastProvider } from './ui/toast';
+import { ToastManagerProvider } from '@vrooli/react-component-library/ToastManager/1';
+import { Toast } from '@vrooli/react-component-library/Toast/1';
 import * as api from '../lib/api';
 
 // [REQ:VT-REQ-009] Web interface dashboard with campaign management
@@ -23,9 +24,10 @@ const createWrapper = () => {
   });
   return ({ children }: { children: React.ReactNode }) => (
     <QueryClientProvider client={queryClient}>
-      <ToastProvider>
+      <ToastManagerProvider>
         {children}
-      </ToastProvider>
+        <Toast />
+      </ToastManagerProvider>
     </QueryClientProvider>
   );
 };
@@ -591,7 +593,7 @@ describe('CampaignList', () => {
       await user.click(confirmButton);
 
       await waitFor(() => {
-        expect(screen.getByText(/failed to delete campaign/i)).toBeInTheDocument();
+        expect(screen.getByTestId('feedback.toast')).toHaveTextContent(/failed to delete campaign/i);
       });
     });
   });

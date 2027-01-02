@@ -1,5 +1,5 @@
 import { Loader2, Trash2 } from "lucide-react";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { DetailSection } from "../detail/DetailSection";
 import { selectors } from "../../consts/selectors";
 
@@ -15,12 +15,12 @@ export function ScenarioDangerZone({ onDeleteClick, deletePending, deleteError }
       <div className="flex items-center justify-between rounded-lg bg-slate-700/30 p-4">
         <div className="space-y-1">
           <span className="font-medium text-slate-200">Delete Scenario</span>
-          <p className="text-sm text-slate-400">
+          <p className="text-sm text-app-muted-foreground">
             Permanently remove this scenario from the catalog. This action cannot be undone.
           </p>
         </div>
         <Button
-          variant="destructive"
+          variant="danger"
           size="sm"
           onClick={onDeleteClick}
           disabled={deletePending}

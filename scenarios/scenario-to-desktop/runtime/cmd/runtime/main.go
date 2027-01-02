@@ -9,17 +9,62 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"syscall"
+	"time"
 
 	"github.com/vrooli/api-core/preflight"
+	"github.com/vrooli/platform-go/chromesandbox"
 
-	bundleruntime "scenario-to-desktop-runtime"
-	"scenario-to-desktop-runtime/manifest"
+	bundleruntime "github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime"
+	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/diagnostics"
+	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/internal/desktopcli"
+	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/manifest"
 )
 
+type invocationMode int
+
+const (
+	invocationSupervisor invocationMode = iota
+	invocationCLI
+	invocationSandboxHelper
+)
+
+func classifyInvocation(args []string) invocationMode {
+	if len(args) >= 1 && args[0] == "cli" {
+		return invocationCLI
+	}
+	if len(args) == 1 && args[0] == "--browser-sandbox-helper" {
+		return invocationSandboxHelper
+	}
+	return invocationSupervisor
+}
+
 func main() {
-	if preflight.Run(preflight.Config{ScenarioName: "scenario-to-desktop"}) {
+	// This standalone binary never rebuilds from a nearby checkout. Only the
+	// supervisor starts services. Both utility commands exit before it runs.
+	if preflight.Run(preflight.Config{
+		ScenarioName:          "scenario-to-desktop",
+		DisableStaleness:      true,
+		DisableLifecycleGuard: classifyInvocation(os.Args[1:]) != invocationSupervisor,
+	}) {
 		return
+	}
+	args := os.Args[1:]
+	switch classifyInvocation(args) {
+	case invocationCLI:
+		desktopcli.Run(args[1:])
+		return
+	case invocationSandboxHelper:
+		// The AppImage has to select a trusted host sandbox before Electron
+		// starts. No supervisor, manifest, data directory or API is opened.
+		fmt.Println(chromesandbox.Helper())
+		return
+	case invocationSupervisor:
+		// The lifecycle guard has already admitted this invocation.
+	default:
+		fmt.Fprintln(os.Stderr, "unknown runtime mode")
+		os.Exit(1)
 	}
 
 	var manifestPath string
@@ -35,45 +80,62 @@ func main() {
 
 	absManifest, err := filepath.Abs(manifestPath)
 	if err != nil {
-		log.Fatalf("resolve manifest: %v", err)
+		failStartup(appData, "resolve manifest", err)
 	}
 
 	m, err := manifest.LoadManifest(absManifest)
 	if err != nil {
-		log.Fatalf("load manifest: %v", err)
+		failStartup(appData, "load manifest", err)
 	}
 
 	if err := m.Validate(runtime.GOOS, runtime.GOARCH); err != nil {
-		log.Fatalf("validate manifest: %v", err)
+		failStartup(appData, "validate manifest", err)
 	}
 
 	if bundleRoot == "" {
 		bundleRoot = filepath.Dir(absManifest)
 	}
-
-	supervisor, err := bundleruntime.NewSupervisor(bundleruntime.Options{
+	options := bundleruntime.Options{
 		AppDataDir: appData,
 		Manifest:   m,
 		BundlePath: bundleRoot,
 		DryRun:     dryRun,
-	})
+	}
+	supervisor, err := bundleruntime.NewSupervisor(options)
 	if err != nil {
-		log.Fatalf("init supervisor: %v", err)
+		failStartup(appData, "init supervisor", err)
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
 	if err := supervisor.Start(ctx); err != nil {
-		cancel()
-		log.Fatalf("start runtime: %v", err)
+		// Supervisor.Start has already persisted durable evidence and a local
+		// runtime log line; avoid writing the same failure twice.
+		failStartup("", "start runtime", err)
 	}
 
 	fmt.Printf("runtime ready — IPC listening on %s:%d (dry-run=%v)\n", m.IPC.Host, m.IPC.Port, dryRun)
 
 	sigCh := make(chan os.Signal, 1)
 	signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM)
-	<-sigCh
-	fmt.Println("shutdown requested")
-	_ = supervisor.Shutdown(context.Background())
+	select {
+	case <-sigCh:
+		fmt.Println("shutdown requested")
+		_ = supervisor.Shutdown(context.Background())
+	case <-supervisor.Done():
+		fmt.Println("shutdown requested by control API")
+	}
+}
+
+func failStartup(appData, stage string, err error) {
+	failure := diagnostics.Classify("", diagnostics.StageRuntimeStart, strings.ReplaceAll(stage, " ", "_"), err, nil)
+	failure.ObservedAt = time.Now().UTC()
+	if appData != "" {
+		_ = diagnostics.Record(bundleruntime.RealFileSystem{}, appData, failure)
+	}
+	// stderr may not survive after the shell closes its pipe. The local
+	// runtime.log line above is durable, and neither output includes raw paths.
+	log.Printf("%s: %s", stage, failure.Description())
+	os.Exit(preflight.StartupExitCode(err))
 }

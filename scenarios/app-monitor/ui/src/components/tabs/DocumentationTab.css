@@ -21,32 +21,32 @@
   gap: 1rem;
   padding: 4rem 2rem;
   text-align: center;
-  color: var(--app-text-muted);
+  color: var(--color-muted-foreground);
   font-size: 0.95rem;
 }
 
 .documentation-tab__loading-icon {
   animation: spin 2s linear infinite;
-  color: var(--app-accent);
+  color: var(--color-primary);
 }
 
 .documentation-tab__empty-hint {
   font-size: 0.85rem;
-  color: var(--app-text-muted);
+  color: var(--color-muted-foreground);
   font-style: italic;
 }
 
 .documentation-tab__error {
-  color: var(--app-danger);
+  color: var(--color-danger);
 }
 
 .documentation-tab__error-back {
   padding: 0.6rem 1.2rem;
   font-size: 0.9rem;
   font-weight: 600;
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
   background: rgba(122, 160, 255, 0.12);
-  border: 1px solid var(--app-border);
+  border: 1px solid var(--color-border);
   border-radius: 8px;
   cursor: pointer;
   transition: all 0.2s ease;
@@ -64,7 +64,7 @@
   justify-content: space-between;
   padding: 1rem;
   background: rgba(11, 16, 34, 0.34);
-  border: 1px solid var(--app-border);
+  border: 1px solid var(--color-border);
   border-radius: 12px;
 }
 
@@ -75,7 +75,7 @@
   font-size: 1rem;
   font-weight: 600;
   letter-spacing: 0.06em;
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
 }
 
 .documentation-header__count {
@@ -83,7 +83,7 @@
   font-size: 0.8rem;
   font-weight: 600;
   letter-spacing: 0.05em;
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
   background: rgba(51, 226, 154, 0.16);
   border: 1px solid rgba(51, 226, 154, 0.40);
   border-radius: 12px;
@@ -106,7 +106,7 @@
   font-weight: 600;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--app-text-muted);
+  color: var(--color-muted-foreground);
 }
 
 /* Document List */
@@ -122,7 +122,7 @@
   gap: 1rem;
   padding: 1rem;
   background: rgba(11, 16, 34, 0.44);
-  border: 1px solid var(--app-border);
+  border: 1px solid var(--color-border);
   border-radius: 10px;
   cursor: pointer;
   transition: all 0.2s ease;
@@ -143,9 +143,9 @@
   width: 40px;
   height: 40px;
   background: rgba(122, 160, 255, 0.12);
-  border: 1px solid var(--app-border);
+  border: 1px solid var(--color-border);
   border-radius: 8px;
-  color: var(--app-accent);
+  color: var(--color-primary);
 }
 
 .documentation-item__details {
@@ -159,13 +159,13 @@
 .documentation-item__name {
   font-size: 0.95rem;
   font-weight: 600;
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
 }
 
 .documentation-item__path {
   font-size: 0.75rem;
-  color: var(--app-text-muted);
-  font-family: var(--app-font-mono);
+  color: var(--color-muted-foreground);
+  font-family: var(--font-mono);
 }
 
 .documentation-item__meta {
@@ -173,7 +173,7 @@
   align-items: center;
   gap: 0.6rem;
   font-size: 0.75rem;
-  color: var(--app-text-muted);
+  color: var(--color-muted-foreground);
 }
 
 .documentation-item__badge {
@@ -182,7 +182,7 @@
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
   background: rgba(122, 160, 255, 0.16);
   border: 1px solid rgba(122, 160, 255, 0.40);
   border-radius: 4px;
@@ -194,7 +194,7 @@
 }
 
 .documentation-item:hover .documentation-item__arrow {
-  color: var(--app-accent);
+  color: var(--color-primary);
   transform: translateX(4px);
 }
 
@@ -212,7 +212,7 @@
   justify-content: space-between;
   padding: 1rem 1.5rem;
   background: rgba(11, 16, 34, 0.74);
-  border-bottom: 1px solid var(--app-border);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .doc-viewer__title {
@@ -221,7 +221,7 @@
   gap: 0.6rem;
   font-size: 0.95rem;
   font-weight: 600;
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
 }
 
 .doc-viewer__close {
@@ -253,7 +253,7 @@
 /* Markdown Rendering */
 .doc-viewer__markdown {
   max-width: 900px;
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
   line-height: 1.7;
 }
 
@@ -265,7 +265,7 @@
 .doc-viewer__markdown h6 {
   margin: 1.5em 0 0.8em 0;
   letter-spacing: 0.02em;
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
 }
 
 .doc-viewer__markdown h1 { font-size: 1.8rem; }
@@ -278,21 +278,21 @@
 }
 
 .doc-viewer__markdown a {
-  color: var(--app-accent);
+  color: var(--color-primary);
   text-decoration: underline;
   text-decoration-color: rgba(122, 160, 255, 0.36);
   transition: all 0.2s ease;
 }
 
 .doc-viewer__markdown a:hover {
-  text-decoration-color: var(--app-accent);
+  text-decoration-color: var(--color-primary);
 }
 
 .doc-viewer__markdown code {
   padding: 0.2em 0.5em;
   font-size: 0.9em;
-  font-family: var(--app-font-mono);
-  color: var(--app-success);
+  font-family: var(--font-mono);
+  color: var(--color-success);
   background: rgba(51, 226, 154, 0.12);
   border: 1px solid rgba(51, 226, 154, 0.26);
   border-radius: 4px;
@@ -301,8 +301,8 @@
 .doc-viewer__markdown pre {
   padding: 1.2rem;
   margin: 1rem 0;
-  background: var(--app-surface-sunken);
-  border: 1px solid var(--app-border);
+  background: var(--color-surface-sunken);
+  border: 1px solid var(--color-border);
   border-radius: 8px;
   overflow-x: auto;
 }
@@ -328,10 +328,10 @@
 .doc-viewer__markdown blockquote {
   margin: 1em 0;
   padding: 1em 1.5em;
-  border-left: 3px solid var(--app-accent);
+  border-left: 3px solid var(--color-primary);
   background: rgba(122, 160, 255, 0.08);
   font-style: italic;
-  color: var(--app-text-muted);
+  color: var(--color-muted-foreground);
 }
 
 .doc-viewer__markdown table {
@@ -343,14 +343,14 @@
 .doc-viewer__markdown th,
 .doc-viewer__markdown td {
   padding: 0.6em 1em;
-  border: 1px solid var(--app-border);
+  border: 1px solid var(--color-border);
   text-align: left;
 }
 
 .doc-viewer__markdown th {
   background: rgba(11, 16, 34, 0.68);
   font-weight: 600;
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
 }
 
 .doc-viewer__markdown tr:hover {
@@ -361,13 +361,13 @@
   max-width: 100%;
   height: auto;
   border-radius: 8px;
-  border: 1px solid var(--app-border);
+  border: 1px solid var(--color-border);
 }
 
 .doc-viewer__markdown hr {
   margin: 2em 0;
   border: none;
-  border-top: 1px solid var(--app-border);
+  border-top: 1px solid var(--color-border);
 }
 
 /* Raw Text View */
@@ -376,10 +376,10 @@
   padding: 1.5rem;
   font-size: 0.85rem;
   line-height: 1.6;
-  font-family: var(--app-font-mono);
-  color: var(--app-text-primary);
-  background: var(--app-surface-sunken);
-  border: 1px solid var(--app-border);
+  font-family: var(--font-mono);
+  color: var(--color-foreground);
+  background: var(--color-surface-sunken);
+  border: 1px solid var(--color-border);
   border-radius: 8px;
   overflow-x: auto;
   white-space: pre-wrap;

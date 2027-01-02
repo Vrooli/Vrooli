@@ -1,0 +1,433 @@
+{
+  "$schema": "../../../.vrooli/schemas/design-aesthetics.schema.json",
+  "id": "historic-movements",
+  "source": "~/.vrooli/research/work/design-intelligence-20261209/lists/12-aesthetics-isms-and-style-fusion.md",
+  "section": "Historic movements",
+  "records": [
+    {
+      "id": "historic-movements-arts-and-crafts-1850-1900",
+      "name": "Arts and Crafts (1850–1900)",
+      "kind": "aesthetic",
+      "fields": {
+        "look_dates": "**Arts and Crafts** (1850–1900)",
+        "type_free_stand_in": "Goudy/Caxton-style serifs → EB Garamond, IM Fell",
+        "colour": "muted natural",
+        "layout_texture": "dense ornament, woodcut feel",
+        "imagery_motifs": "plant-derived pattern, illuminated manuscripts",
+        "recipe_anchor": "\"a woodcut page of interlaced plants\""
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "[web][web-cat]"
+      ],
+      "look": {
+        "picture": "plant-derived pattern, illuminated manuscripts",
+        "ground": "muted natural",
+        "headlineFace": "Goudy/Caxton-style serifs → EB Garamond, IM Fell",
+        "colors": "muted natural",
+        "repeatingDevice": "dense ornament, woodcut feel"
+      }
+    },
+    {
+      "id": "historic-movements-art-nouveau-c-1890-1910",
+      "name": "Art Nouveau (c. 1890–1910)",
+      "kind": "aesthetic",
+      "fields": {
+        "look_dates": "**Art Nouveau** (c. 1890–1910)",
+        "type_free_stand_in": "hand-lettered organic display (Arnold Böcklin, Eckmann); no good free match, so letter it by hand; Cormorant for small text",
+        "colour": "muted gold, sage, rose; flat fills with black outlines",
+        "layout_texture": "ornamental frames",
+        "imagery_motifs": "whiplash curves, vines, peacocks, idealised women in profile with flowing hair; Japanese woodblock influence",
+        "recipe_anchor": "\"Alphonse Mucha, lithograph, decorative border, muted gold/sage/rose\""
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "[web][web-cat]"
+      ],
+      "look": {
+        "picture": "whiplash curves, vines, peacocks, idealised women in profile with flowing hair; Japanese woodblock influence",
+        "ground": "muted gold, sage, rose; flat fills with black outlines",
+        "headlineFace": "hand-lettered organic display (Arnold Böcklin, Eckmann); no good free match, so letter it by hand; Cormorant for small text",
+        "colors": "muted gold, sage, rose; flat fills with black outlines",
+        "repeatingDevice": "ornamental frames"
+      }
+    },
+    {
+      "id": "historic-movements-italian-futurism-1909",
+      "name": "Italian Futurism (1909)",
+      "kind": "aesthetic",
+      "fields": {
+        "look_dates": "**Italian Futurism** (1909)",
+        "type_free_stand_in": "angular, dynamic lettering",
+        "colour": "flat purple, green, yellow (Campari ads)",
+        "layout_texture": "fragmented, diagonal motion",
+        "imagery_motifs": "speed, machines, faceted figures (bronze sculpture), angular cubist figures",
+        "recipe_anchor": "\"Speed and motion, 1909\"; Campari posters"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "[▶ futurisms][v-futurisms] · [▶ niche graphics][v-niche]"
+      ],
+      "look": {
+        "picture": "speed, machines, faceted figures (bronze sculpture), angular cubist figures",
+        "ground": "flat purple, green, yellow (Campari ads)",
+        "headlineFace": "angular, dynamic lettering",
+        "colors": "flat purple, green, yellow (Campari ads)",
+        "repeatingDevice": "fragmented, diagonal motion"
+      }
+    },
+    {
+      "id": "historic-movements-constructivism-agitprop-c-1915-1935",
+      "name": "Constructivism / Agitprop (c. 1915–1935)",
+      "kind": "aesthetic",
+      "fields": {
+        "look_dates": "**Constructivism / Agitprop** (c. 1915–1935)",
+        "type_free_stand_in": "heavy sans and block lettering, mixed fonts → Russo One, Oswald, Bebas Neue, Rubik Mono One",
+        "colour": "red + black (+ white/cream)",
+        "layout_texture": "dynamic diagonals, geometric blocks, tight crops with figures looming at the viewer",
+        "imagery_motifs": "photomontage over illustration; a heroic face looking up; one shouted word",
+        "recipe_anchor": "Lissitzky \"Beat the Whites with the Red Wedge\" (1919); Rodchenko \"Books\" (1924)"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "[web][web-cat] · [skill: looks.md][ea-looks] · [▶ -isms][v-isms]"
+      ],
+      "look": {
+        "picture": "photomontage over illustration; a heroic face looking up; one shouted word",
+        "ground": "red + black (+ white/cream)",
+        "headlineFace": "heavy sans and block lettering, mixed fonts → Russo One, Oswald, Bebas Neue, Rubik Mono One",
+        "colors": "red + black (+ white/cream)",
+        "repeatingDevice": "dynamic diagonals, geometric blocks, tight crops with figures looming at the viewer"
+      }
+    },
+    {
+      "id": "historic-movements-bauhaus-1919-1933",
+      "name": "Bauhaus (1919–1933)",
+      "kind": "aesthetic",
+      "fields": {
+        "look_dates": "**Bauhaus** (1919–1933)",
+        "type_free_stand_in": "Futura, Architype Bayer, Kabel; single case (lowercase) ideal → Jost, Josefin Sans, Poppins, Comfortaa",
+        "colour": "primaries + black",
+        "layout_texture": "asymmetric flush-left layout; rules and bars as structure",
+        "imagery_motifs": "circle, square, triangle; typophoto (type + photograph)",
+        "recipe_anchor": "Bayer's 1925 universal alphabet, built from circles and bars"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "[web][web-cat]"
+      ],
+      "look": {
+        "picture": "circle, square, triangle; typophoto (type + photograph)",
+        "ground": "primaries + black",
+        "headlineFace": "Futura, Architype Bayer, Kabel; single case (lowercase) ideal → Jost, Josefin Sans, Poppins, Comfortaa",
+        "colors": "primaries + black",
+        "repeatingDevice": "asymmetric flush-left layout; rules and bars as structure"
+      }
+    },
+    {
+      "id": "historic-movements-new-typography-tschichold-1928",
+      "name": "New Typography (Tschichold, 1928)",
+      "kind": "aesthetic",
+      "fields": {
+        "look_dates": "**New Typography** (Tschichold, 1928)",
+        "type_free_stand_in": "sans-serif",
+        "colour": "few flat colours",
+        "layout_texture": "codified asymmetric, functional layout; \"the most direct means\"",
+        "imagery_motifs": "none",
+        "recipe_anchor": "Its author later disavowed it as too rigid. Keep the asymmetry and drop the dogma"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "[web][web-cat]"
+      ],
+      "look": {
+        "picture": "none",
+        "ground": "few flat colours",
+        "headlineFace": "sans-serif",
+        "colors": "few flat colours",
+        "repeatingDevice": "codified asymmetric, functional layout; \"the most direct means\""
+      }
+    },
+    {
+      "id": "historic-movements-art-deco-1925-1940-dark-deco",
+      "name": "Art Deco (1925–1940); Dark Deco",
+      "kind": "aesthetic",
+      "fields": {
+        "look_dates": "**Art Deco** (1925–1940); **Dark Deco**",
+        "type_free_stand_in": "Cassandre's Bifur, Peignot, Broadway, Futura → Poiret One, Limelight, Josefin Sans, Monoton",
+        "colour": "gold/black/cream, jade, chrome; Dark Deco is black and gold",
+        "layout_texture": "symmetry, strong verticals, parallel lines; type integrated with image",
+        "imagery_motifs": "stepped ziggurats, sunbursts, zigzags, lightning bolts, streamlined speed lines, airbrushed ray bands",
+        "recipe_anchor": "\"Cassandre travel poster\""
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "[web][web-cat] · [▶ niche graphics][v-niche]"
+      ],
+      "look": {
+        "picture": "stepped ziggurats, sunbursts, zigzags, lightning bolts, streamlined speed lines, airbrushed ray bands",
+        "ground": "gold/black/cream, jade, chrome; Dark Deco is black and gold",
+        "headlineFace": "Cassandre's Bifur, Peignot, Broadway, Futura → Poiret One, Limelight, Josefin Sans, Monoton",
+        "colors": "gold/black/cream, jade, chrome; Dark Deco is black and gold",
+        "repeatingDevice": "symmetry, strong verticals, parallel lines; type integrated with image"
+      }
+    },
+    {
+      "id": "historic-movements-swiss-international-typographic-style-1945-1985",
+      "name": "Swiss / International Typographic Style (1945–1985)",
+      "kind": "aesthetic",
+      "fields": {
+        "look_dates": "**Swiss / International Typographic Style** (1945–1985)",
+        "type_free_stand_in": "Akzidenz-Grotesk, Helvetica (1957), Univers → Archivo, Hanken Grotesk (web also lists Inter and Instrument Sans). Clean-Swiss commercial faces: ABC Diatype, TWK Lausanne, Switzer, Saans, Areal, Strichpunkt Sans",
+        "colour": "few flat colours; one loud colour",
+        "layout_texture": "mathematical grid, flush left / ragged right, asymmetry, huge scale contrast, generous white space",
+        "imagery_motifs": "objective black-and-white photography",
+        "recipe_anchor": "Müller-Brockmann Tonhalle posters, Armin Hofmann; \"Grid systems / Raster systeme\" (1981)"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "[web][web-cat] · [▶ Neo Swiss][v-neoswiss] · [▶ fonts pt 2][v-fonts2]"
+      ],
+      "look": {
+        "picture": "objective black-and-white photography",
+        "ground": "few flat colours; one loud colour",
+        "headlineFace": "Akzidenz-Grotesk, Helvetica (1957), Univers → Archivo, Hanken Grotesk (web also lists Inter and Instrument Sans). Clean-Swiss commercial faces: ABC Diatype, TWK Lausanne, Switzer, Saans, Areal, Strichpunkt Sans",
+        "colors": "few flat colours; one loud colour",
+        "repeatingDevice": "mathematical grid, flush left / ragged right, asymmetry, huge scale contrast, generous white space"
+      }
+    },
+    {
+      "id": "historic-movements-googie-mid-century-kitsch-1940-1960",
+      "name": "Googie / mid-century kitsch (1940–1960)",
+      "kind": "aesthetic",
+      "fields": {
+        "look_dates": "**Googie / mid-century kitsch** (1940–1960)",
+        "type_free_stand_in": "neon scripts → Pacifico, Lobster, Righteous",
+        "colour": "bright, loud",
+        "layout_texture": "diner and roadside signage",
+        "imagery_motifs": "kidney shapes, boomerangs, starbursts, atomic motifs",
+        "recipe_anchor": "LAX Theme Building; Googie signs"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "[web][web-cat] · [▶ futurisms][v-futurisms]"
+      ],
+      "look": {
+        "picture": "kidney shapes, boomerangs, starbursts, atomic motifs",
+        "ground": "bright, loud",
+        "headlineFace": "neon scripts → Pacifico, Lobster, Righteous",
+        "colors": "bright, loud",
+        "repeatingDevice": "diner and roadside signage"
+      }
+    },
+    {
+      "id": "historic-movements-brutalism-architecture",
+      "name": "Brutalism (architecture)",
+      "kind": "aesthetic",
+      "fields": {
+        "look_dates": "**Brutalism** (architecture)",
+        "type_free_stand_in": "not a type style",
+        "colour": "raw concrete grey",
+        "layout_texture": "heavy blocky geometry, exposed structure",
+        "imagery_motifs": "Boston City Hall, Geisel Library, Habitat 67",
+        "recipe_anchor": "The name comes from French *béton brut* (raw concrete), not from \"brutal\""
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "[▶ -isms][v-isms]"
+      ],
+      "look": {
+        "picture": "Boston City Hall, Geisel Library, Habitat 67",
+        "ground": "raw concrete grey",
+        "headlineFace": "not a type style",
+        "colors": "raw concrete grey",
+        "repeatingDevice": "heavy blocky geometry, exposed structure"
+      }
+    },
+    {
+      "id": "historic-movements-psychedelia-1960-1975",
+      "name": "Psychedelia (1960–1975)",
+      "kind": "aesthetic",
+      "fields": {
+        "look_dates": "**Psychedelia** (1960–1975)",
+        "type_free_stand_in": "warped hand lettering that fills shapes, often barely legible → Monoton, SVG text-on-path",
+        "colour": "clashing saturated complementaries that vibrate optically",
+        "layout_texture": "Art Nouveau curves revived",
+        "imagery_motifs": "swirling rainbow shapes (\"Paint just took a trip\")",
+        "recipe_anchor": "psychedelic pop ads; Mexico '68 op-art (concentric waves in hot orange, pink and purple)"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "[web][web-cat] · [▶ niche graphics][v-niche]"
+      ],
+      "look": {
+        "picture": "swirling rainbow shapes (\"Paint just took a trip\")",
+        "ground": "clashing saturated complementaries that vibrate optically",
+        "headlineFace": "warped hand lettering that fills shapes, often barely legible → Monoton, SVG text-on-path",
+        "colors": "clashing saturated complementaries that vibrate optically",
+        "repeatingDevice": "Art Nouveau curves revived"
+      }
+    },
+    {
+      "id": "historic-movements-minimalism",
+      "name": "Minimalism",
+      "kind": "aesthetic",
+      "fields": {
+        "look_dates": "**Minimalism**",
+        "type_free_stand_in": "one typeface",
+        "colour": "one accent colour; e.g. a warm cream ground with black type",
+        "layout_texture": "white space as the main hierarchy tool; one call to action; no ornament",
+        "imagery_motifs": "few elements",
+        "recipe_anchor": "Dieter Rams' Braun: grey, with one small coloured control"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "[web][web-cat] · [▶ -isms][v-isms] · [▶ niche graphics][v-niche]"
+      ],
+      "look": {
+        "picture": "few elements",
+        "ground": "one accent colour; e.g. a warm cream ground with black type",
+        "headlineFace": "one typeface",
+        "colors": "one accent colour; e.g. a warm cream ground with black type",
+        "repeatingDevice": "white space as the main hierarchy tool; one call to action; no ornament"
+      }
+    },
+    {
+      "id": "historic-movements-maximalism-more-is-more",
+      "name": "Maximalism (\"More is more\")",
+      "kind": "aesthetic",
+      "fields": {
+        "look_dates": "**Maximalism** (\"More is more\")",
+        "type_free_stand_in": "mixed typefaces",
+        "colour": "saturated, many colours",
+        "layout_texture": "layered pattern, collage, dense composition; still needs one focal point and one dominant palette",
+        "imagery_motifs": "ornament everywhere (green-and-gold ornate interiors, floral bedrooms)",
+        "recipe_anchor": "\"moody maximalism\" in dark academia"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "[web][web-cat] · [▶ -isms][v-isms]"
+      ],
+      "look": {
+        "picture": "ornament everywhere (green-and-gold ornate interiors, floral bedrooms)",
+        "ground": "saturated, many colours",
+        "headlineFace": "mixed typefaces",
+        "colors": "saturated, many colours",
+        "repeatingDevice": "layered pattern, collage, dense composition; still needs one focal point and one dominant palette"
+      }
+    },
+    {
+      "id": "historic-movements-postmodernism-1975-1990-less-is-a-bore",
+      "name": "Postmodernism (1975–1990, \"Less is a bore\")",
+      "kind": "aesthetic",
+      "fields": {
+        "look_dates": "**Postmodernism** (1975–1990, \"Less is a bore\")",
+        "type_free_stand_in": "rule-breaking type (Weingart / New Wave)",
+        "colour": "odd, clashing colour pairs",
+        "layout_texture": "stair-stepped and overlapping layout, random textures",
+        "imagery_motifs": "playful geometry, leopard print",
+        "recipe_anchor": "Memphis-style furniture"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "[web][web-cat] · [▶ -isms][v-isms]"
+      ],
+      "look": {
+        "picture": "playful geometry, leopard print",
+        "ground": "odd, clashing colour pairs",
+        "headlineFace": "rule-breaking type (Weingart / New Wave)",
+        "colors": "odd, clashing colour pairs",
+        "repeatingDevice": "stair-stepped and overlapping layout, random textures"
+      }
+    },
+    {
+      "id": "historic-movements-memphis-1980-1987-sottsass",
+      "name": "Memphis (1980–1987, Sottsass)",
+      "kind": "aesthetic",
+      "fields": {
+        "look_dates": "**Memphis** (1980–1987, Sottsass)",
+        "type_free_stand_in": "Bungee, Rubik, Righteous",
+        "colour": "clashing brights with pastels",
+        "layout_texture": "black-and-white grid and stripe patterns; terrazzo and laminate textures",
+        "imagery_motifs": "squiggles, confetti, totemic asymmetric geometry",
+        "recipe_anchor": "Its descendant \"Corporate Memphis\" (c. 2017) now reads as generic tech"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "[web][web-cat] · [▶ 20 years][v-20y]"
+      ],
+      "look": {
+        "picture": "squiggles, confetti, totemic asymmetric geometry",
+        "ground": "clashing brights with pastels",
+        "headlineFace": "Bungee, Rubik, Righteous",
+        "colors": "clashing brights with pastels",
+        "repeatingDevice": "black-and-white grid and stripe patterns; terrazzo and laminate textures"
+      }
+    },
+    {
+      "id": "historic-movements-grunge-digital-1985-2000s",
+      "name": "Grunge / Digital (1985–2000s)",
+      "kind": "aesthetic",
+      "fields": {
+        "look_dates": "**Grunge / Digital** (1985–2000s)",
+        "type_free_stand_in": "stressed, experimental type used as texture → Special Elite, Rubik Glitch",
+        "colour": "dirty",
+        "layout_texture": "layered, arbitrary layouts; photocopy and scan dirt; often illegible",
+        "imagery_motifs": "graffiti",
+        "recipe_anchor": "David Carson / *Ray Gun* lineage"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "[web][web-cat]"
+      ],
+      "look": {
+        "picture": "graffiti",
+        "ground": "dirty",
+        "headlineFace": "stressed, experimental type used as texture → Special Elite, Rubik Glitch",
+        "colors": "dirty",
+        "repeatingDevice": "layered, arbitrary layouts; photocopy and scan dirt; often illegible"
+      }
+    },
+    {
+      "id": "historic-movements-japanese-modernism-1960s",
+      "name": "Japanese modernism (1960s)",
+      "kind": "aesthetic",
+      "fields": {
+        "look_dates": "**Japanese modernism** (1960s)",
+        "type_free_stand_in": "Swiss sans + Japanese set vertically → Noto Sans JP, Zen Kaku Gothic New, Dela Gothic One + a Latin grotesk",
+        "colour": "flat bold colour planes; red circles",
+        "layout_texture": "ample negative space, wide letterspacing",
+        "imagery_motifs": "a large single kanji/katakana word plus small Latin text",
+        "recipe_anchor": "Kamekura's Tokyo 1964 Olympics poster (red disc over gold rings); Ikko Tanaka's Nihon Buyo (1981). The tested poster recipe is under [Japanese Swiss](#poster-looks-tested-recipes)"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "[web][web-cat] · [▶ Japanese Swiss][v-jswiss]"
+      ],
+      "look": {
+        "picture": "a large single kanji/katakana word plus small Latin text",
+        "ground": "flat bold colour planes; red circles",
+        "headlineFace": "Swiss sans + Japanese set vertically → Noto Sans JP, Zen Kaku Gothic New, Dela Gothic One + a Latin grotesk",
+        "colors": "flat bold colour planes; red circles",
+        "repeatingDevice": "ample negative space, wide letterspacing"
+      }
+    }
+  ]
+}

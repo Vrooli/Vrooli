@@ -1,0 +1,40 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-journey",
+  "schemaVersion": "1.0.0",
+  "journey": {
+    "id": "morning-planning",
+    "title": "Morning: plan today and start the first focus block",
+    "purpose": "The core daily loop — inspect a realistic day, choose a manageable set of work, review a proposed plan, apply it deliberately, and start focused work — proving the honest planning loop is usable end-to-end.",
+    "prd_refs": [
+      "OT-P0-005",
+      "OT-P1-002",
+      "OT-P1-005"
+    ]
+  },
+  "steps": [
+    {
+      "page": "today",
+      "state": "success",
+      "intent": "See the day's fit, slipped work and what needs attention."
+    },
+    {
+      "page": "inbox",
+      "state": "success",
+      "intent": "Decide waiting items: send some to Today, schedule others.",
+      "via": "Open Inbox from the rail or tab bar."
+    },
+    {
+      "page": "calendar",
+      "state": "success",
+      "intent": "Place work in the gaps and review a schedule preview before applying it.",
+      "via": "Schedule from the Inbox or Today."
+    },
+    {
+      "page": "today",
+      "state": "running",
+      "intent": "Start the first focus block on the chosen work.",
+      "via": "Start focus from a work row (opens the focus scope)."
+    }
+  ]
+}

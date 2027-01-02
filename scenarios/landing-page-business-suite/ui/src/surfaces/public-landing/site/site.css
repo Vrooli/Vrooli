@@ -1,0 +1,229 @@
+/* ============================================================================
+   Pages the site owns itself: contact, legal, checkout, account, sign-in and
+   the states between them. One set of tokens in two lights: morning (paper)
+   for reading and forms, night for signing in. Spacing is a scale of eight.
+   ========================================================================== */
+.nx-site {
+  --ink: #1c2f3d; --muted: #4a5a62; --line: #ddd2b8; --accent: #1b6350;
+  --ground: #fbf5e6; --surface: #fffdf6; --tint: #f0e7cf; --tint-hover: #e6dabb;
+  --field: #fff; --field-line: #857f6d; --focus: #1c2f3d;
+  --solid: #1c2f3d; --solid-hover: #2d4759; --solid-ink: #fff;
+  --danger: #a3262b; --danger-tint: #fbe6e1; --warn: #7a4d00; --warn-tint: #fdf0cf; --success: #1b6350; --success-tint: #ddefe4;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --shadow: 0 1px 2px rgb(28 47 61 / .06), 0 16px 40px -20px rgb(28 74 68 / .28);
+  color: var(--ink); background: var(--ground);
+  font: 500 17px/1.55 NightPark, "Trebuchet MS", sans-serif;
+  display: flex; flex-direction: column; min-height: 100svh;
+}
+html:has(.nx-site) { background: #fbf5e6; }
+/* Library controls, and the menus and dialogs they open outside the page, in the same light. */
+html:has(.nx-site:not(.nx-door)) {
+  color-scheme: light;
+  --color-background: #fbf5e6; --color-surface: #fffdf6; --color-surface-raised: #fffdf6; --color-surface-muted: #f0e7cf; --color-field: #fff;
+  --color-foreground: #1c2f3d; --color-muted-foreground: #4a5a62; --color-border: #857f6d; --color-border-strong: #4a5a62;
+  --color-primary: #1c2f3d; --color-primary-foreground: #fff; --color-focus: #1c2f3d; --color-info: #1b6350; --color-warning: #7a4d00; --color-danger: #a3262b; --color-success: #1b6350;
+}
+.nx-site :focus-visible { outline-color: var(--focus); }
+.nx-site > .site-main { flex: 1 0 auto; width: 100%; max-width: 1240px; margin-inline: auto; padding: clamp(112px, 15vh, 152px) clamp(16px, 5vw, 40px) 96px; }
+.nx-site .site-main-narrow { max-width: 680px; }
+.nx-site .site-main-reading { max-width: 1080px; }
+.nx-site .site-main-wide { max-width: 1200px; }
+.nx-site address { font-style: normal; }
+.nx-site p a, .nx-site dd a { text-decoration: underline; text-underline-offset: 4px; }
+.site-spinner { display: inline-block; width: 18px; height: 18px; flex: none; border: 2.5px solid color-mix(in srgb, currentColor 28%, transparent); border-top-color: currentColor; border-radius: 50%; animation: site-spin .8s linear infinite; }
+@keyframes site-spin { to { transform: rotate(1turn); } }
+
+/* ---- Foot ------------------------------------------------------------------- */
+.nx-site .site-foot { position: relative; isolation: isolate; padding: 200px var(--gut) 32px; display: grid; gap: 8px; color: #fff; font-size: 16px; }
+.nx-site .site-hills { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; -webkit-mask: linear-gradient(transparent, #000 45%); mask: linear-gradient(transparent, #000 45%); }
+.nx-site .site-foot::before { content: ""; position: absolute; inset: 45% 0 0; z-index: -1; background: linear-gradient(transparent, rgb(16 52 44 / .82) 62%); }
+.nx-site .site-foot address { display: flex; flex-wrap: wrap; gap: 0 16px; }
+.nx-site .site-foot address a { display: inline-flex; align-items: center; min-height: 44px; overflow-wrap: anywhere; }
+.nx-site .site-foot address span { display: inline-flex; align-items: center; }
+.nx-site .site-foot p { font-size: 15px; }
+.nx-site .site-foot-low { padding: 16px var(--gut) max(16px, env(safe-area-inset-bottom)); }
+.nx-site .site-foot-low::before { content: none; }
+
+/* ---- Type --------------------------------------------------------------------- */
+.nx-site h1, .nx-site h2, .nx-site h3 { font-weight: 750; letter-spacing: -.025em; line-height: 1.12; text-wrap: balance; }
+.nx-site .site-hero h1 { font-size: clamp(40px, 5vw, 64px); letter-spacing: -.04em; line-height: 1.02; }
+.nx-site .site-lede { margin-top: 16px; max-width: 54ch; font-size: 19px; color: var(--muted); text-wrap: pretty; }
+
+/* ---- Buttons ------------------------------------------------------------------- */
+.nx-site .button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; padding: 8px 22px;
+  border: 0; border-radius: 14px; font: 750 17px/1.2 NightPark, "Trebuchet MS", sans-serif; text-decoration: none; text-align: center; cursor: pointer;
+  transition: background .16s, transform .16s, opacity .16s;
+}
+.nx-site .button svg { width: 19px; height: 19px; flex: none; }
+.nx-site .button:active:not(:disabled) { transform: scale(.985); }
+.nx-site .button-primary { background: var(--solid); color: var(--solid-ink); }
+.nx-site .button-primary:hover:not(:disabled) { background: var(--solid-hover); }
+.nx-site .button-secondary { background: var(--tint); color: var(--ink); }
+.nx-site .button-secondary:hover:not(:disabled) { background: var(--tint-hover); }
+.nx-site .button-quiet { background: none; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--field-line); }
+.nx-site .button-quiet:hover:not(:disabled) { background: var(--tint); }
+.nx-site .button:disabled { opacity: .5; cursor: default; }
+.nx-site .site-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
+
+/* ---- Cards and fields -------------------------------------------------------------- */
+.nx-site .site-card { padding: clamp(24px, 3vw, 40px); border-radius: 24px; background: var(--surface); box-shadow: var(--shadow); }
+.nx-site .site-form { display: grid; gap: 24px; }
+.nx-site .site-form h2 { font-size: 28px; }
+.nx-site .site-form-alert-slot:empty { display: none; }
+.nx-site .site-alert { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 12px; padding: 16px; border-radius: 14px; background: var(--danger-tint); color: var(--danger); text-align: left; }
+.nx-site .site-alert[data-tone='warning'] { background: var(--warn-tint); color: var(--warn); }
+.nx-site .site-alert svg { width: 20px; height: 20px; margin-top: 3px; }
+.nx-site .site-alert-title { font-weight: 750; }
+.nx-site .site-topics { border: 0; margin: 0; padding: 0; min-width: 0; }
+.nx-site .site-topics legend { padding: 0; margin-bottom: 12px; font-weight: 700; }
+.nx-site .site-topic-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.nx-site .site-topic { position: relative; display: flex; gap: 12px; align-items: center; min-height: 72px; padding: 12px 16px; border-radius: 14px; cursor: pointer; box-shadow: inset 0 0 0 1.5px var(--line); transition: box-shadow .16s, background .16s; }
+.nx-site .site-topic:hover { background: var(--tint); }
+.nx-site .site-topic[data-selected='true'] { background: var(--tint); box-shadow: inset 0 0 0 2.5px var(--ink); }
+.nx-site .site-topic input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.nx-site .site-topic:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 3px; }
+.nx-site .site-topic-icon { display: grid; flex: none; color: var(--accent); }
+.nx-site .site-topic-icon svg { width: 22px; height: 22px; }
+.nx-site .site-topic strong, .nx-site .site-topic small { display: block; line-height: 1.35; }
+.nx-site .site-topic small { font-size: 15px; color: var(--muted); }
+.nx-site .site-topics:disabled .site-topic { opacity: .6; cursor: default; }
+.nx-site .site-field { display: grid; gap: 8px; }
+.nx-site .site-field label { font-weight: 700; }
+.nx-site .site-optional { font-weight: 500; color: var(--muted); }
+.nx-site .site-field input, .nx-site .site-field textarea {
+  width: 100%; min-height: 52px; padding: 12px 16px; border: 1.5px solid var(--field-line); border-radius: 14px; background: var(--field); color: var(--ink);
+  font: 500 17px/1.5 NightPark, "Trebuchet MS", sans-serif; transition: border-color .16s, box-shadow .16s;
+}
+.nx-site .site-field textarea { min-height: 160px; resize: vertical; }
+.nx-site .site-field ::placeholder { color: var(--muted); opacity: .85; }
+.nx-site .site-field input:focus, .nx-site .site-field textarea:focus { outline: 0; border-color: var(--focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 30%, transparent); }
+.nx-site .site-field :disabled { opacity: .65; }
+.nx-site .site-field[data-invalid='true'] input, .nx-site .site-field[data-invalid='true'] textarea { border-color: var(--danger); }
+.nx-site .site-field-hint { font-size: 15px; color: var(--muted); }
+.nx-site .site-field-error { display: flex; gap: 8px; align-items: flex-start; font-size: 15px; font-weight: 650; line-height: 1.4; color: var(--danger); }
+.nx-site .site-field-error svg { width: 18px; height: 18px; flex: none; margin-top: 2px; }
+.nx-site .site-form-actions .button { width: 100%; }
+.nx-site .site-input-icon { position: relative; }
+.nx-site .site-input-icon > svg { position: absolute; left: 16px; top: 50%; width: 20px; height: 20px; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.nx-site .site-input-icon > input { padding-left: 48px; }
+
+/* ---- Contact ------------------------------------------------------------------------ */
+.nx-site .site-contact { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); gap: clamp(40px, 6vw, 88px); align-items: start; }
+.nx-site .site-contact-intro { position: sticky; top: 120px; }
+.nx-site .site-contact-facts { list-style: none; margin: 40px 0 0; padding: 0; display: grid; gap: 24px; }
+.nx-site .site-contact-facts li { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 16px; }
+.nx-site .site-contact-facts svg { width: 24px; height: 24px; margin-top: 1px; color: var(--accent); }
+.nx-site .site-contact-facts strong, .nx-site .site-contact-facts address span { display: block; }
+.nx-site .site-contact-facts a { overflow-wrap: anywhere; }
+
+/* ---- One message on a page ------------------------------------------------------------- */
+.nx-site .site-status-card { display: flex; flex-direction: column; align-items: center; text-align: center; padding-block: clamp(40px, 6vw, 64px); }
+.nx-site .site-status-card h1 { margin-top: 24px; font-size: clamp(32px, 4.4vw, 48px); letter-spacing: -.035em; }
+.nx-site .site-status-card .site-actions { justify-content: center; }
+.nx-site .site-status-mark { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: var(--tint); color: var(--ink); }
+.nx-site .site-status-mark svg { width: 28px; height: 28px; }
+.nx-site .site-status-success { background: var(--success-tint); color: var(--success); }
+.nx-site [data-tone='warning'] > .site-status-mark { background: var(--warn-tint); color: var(--warn); }
+.nx-site [data-tone='danger'] > .site-status-mark { background: var(--danger-tint); color: var(--danger); }
+.nx-site .site-status-foot { margin-top: 32px; font-size: 16px; color: var(--muted); }
+.site-loading { min-height: 100svh; display: grid; place-items: center; background: #0d1b30; color: #ffd47c; }
+.site-loading-mark { opacity: 0; animation: site-fade .3s ease .35s forwards; }
+.site-loading .site-spinner { width: 28px; height: 28px; }
+@keyframes site-fade { to { opacity: 1; } }
+
+/* ---- Legal -------------------------------------------------------------------------------- */
+.nx-site .site-legal-hero { padding-bottom: 32px; margin-bottom: 48px; border-bottom: 1.5px solid var(--line); }
+.nx-site .site-legal-meta { margin-top: 12px; color: var(--muted); }
+.nx-site .site-legal-layout { display: grid; grid-template-columns: 232px minmax(0, 1fr); gap: 64px; align-items: start; }
+.nx-site .site-legal-layout:not(:has(.site-toc)) { grid-template-columns: minmax(0, 1fr); }
+.nx-site .site-toc { position: sticky; top: 104px; max-height: calc(100svh - 128px); overflow: auto; font-size: 15px; }
+.nx-site .site-toc > p { margin-bottom: 8px; font-weight: 750; }
+.nx-site .site-toc ol { list-style: none; margin: 0; padding: 0; }
+.nx-site .site-toc a { display: block; padding: 6px 0; color: var(--muted); line-height: 1.4; text-decoration: none; }
+.nx-site .site-toc a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
+.nx-site .site-prose { max-width: 70ch; font-size: 18px; line-height: 1.7; }
+.nx-site .site-prose > :first-child { margin-top: 0; }
+.nx-site .site-prose h2 { margin: 56px 0 12px; font-size: 27px; scroll-margin-top: 104px; }
+.nx-site .site-prose h3 { margin: 32px 0 8px; font-size: 21px; scroll-margin-top: 104px; }
+.nx-site .site-prose h4 { margin: 24px 0 8px; font-weight: 750; }
+.nx-site .site-prose p { margin: 0 0 16px; }
+.nx-site .site-prose ul, .nx-site .site-prose ol { margin: 0 0 24px; padding-left: 24px; }
+.nx-site .site-prose ul { list-style: disc; }
+.nx-site .site-prose ol { list-style: decimal; }
+.nx-site .site-prose li { margin-bottom: 8px; padding-left: 4px; }
+.nx-site .site-prose strong { font-weight: 750; }
+.nx-site .site-prose a { overflow-wrap: anywhere; text-underline-offset: 4px; }
+.nx-site .site-prose code { padding: 2px 6px; border-radius: 6px; background: var(--tint); font: 15px var(--mono); }
+.nx-site .site-prose-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin-top: 64px; padding: 24px; border-radius: 20px; background: var(--surface); box-shadow: var(--shadow); }
+.nx-site .site-prose-foot p { margin: 0; font-weight: 700; }
+.nx-site .site-skeleton-stack { display: grid; gap: 14px; }
+.nx-site .site-skeleton { height: 16px; border-radius: 8px; background: var(--tint); animation: site-breathe 1.4s ease-in-out infinite alternate; }
+.nx-site .site-skeleton:nth-child(3n) { width: 72%; }
+.nx-site .site-skeleton-gap { height: 18px; }
+@keyframes site-breathe { to { opacity: .45; } }
+
+/* ---- Checkout --------------------------------------------------------------------------------- */
+.nx-site .site-checkout { display: grid; gap: 40px; }
+.nx-site .site-checkout-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.nx-site .site-checkout-plan-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; }
+.nx-site .site-checkout-kicker { font-size: 15px; font-weight: 650; color: var(--muted); text-transform: capitalize; }
+.nx-site .site-checkout-plan h2 { margin-top: 4px; font-size: 32px; }
+.nx-site .site-checkout-price { text-align: right; }
+.nx-site .site-checkout-price p { font-size: 32px; font-weight: 750; line-height: 1.12; letter-spacing: -.025em; white-space: nowrap; }
+.nx-site .site-checkout-price small { display: block; margin-top: 4px; font-size: 15px; color: var(--success); }
+.nx-site .site-checkout-features { list-style: none; margin: 24px 0 0; padding: 24px 0 0; border-top: 1.5px solid var(--line); display: grid; gap: 12px; }
+.nx-site .site-checkout-features li { display: flex; gap: 12px; }
+.nx-site .site-checkout-features svg { width: 20px; height: 20px; flex: none; margin-top: 3px; color: var(--accent); }
+.nx-site .site-checkout-note { display: flex; gap: 10px; margin-top: 24px; font-size: 16px; color: var(--muted); }
+.nx-site .site-checkout-note svg { width: 18px; height: 18px; flex: none; margin-top: 3px; }
+.nx-site .site-checkout-status { display: grid; gap: 16px; text-align: center; }
+.nx-site .site-checkout-status > .site-status-mark { justify-self: center; }
+.nx-site .site-checkout-status h2 { font-size: 24px; }
+.nx-site .site-checkout-status .site-checkout-note { justify-content: center; margin: 0; }
+.nx-site .site-checkout-fine { font-size: 15px; color: var(--muted); }
+
+/* ---- Service orders ------------------------------------------------------------------------------ */
+.nx-site .site-service-checkout { width: min(100%, 640px); margin-inline: auto; display: grid; gap: 16px; }
+.nx-site .site-service-checkout > .site-hero { margin-bottom: 16px; }
+.nx-site .site-service-checkout-banner { display: flex; align-items: center; gap: 8px; width: fit-content; padding: 8px 16px; border-radius: 999px; background: var(--success-tint); color: var(--success); font-size: 15px; font-weight: 700; }
+.nx-site .site-service-checkout-banner svg { width: 18px; height: 18px; }
+.nx-site .site-service-checkout h2 { font-size: 24px; }
+.nx-site .site-service-checkout li { margin-top: 8px; }
+.nx-site .site-service-checkout ul { margin: 0; padding-left: 20px; list-style: disc; }
+.nx-site .site-service-checkout .site-card > * + * { margin-top: 12px; }
+.nx-site .site-service-checkout-price { font-size: clamp(36px, 8vw, 48px); font-weight: 750; line-height: 1.05; letter-spacing: -.04em; }
+.nx-site .site-service-checkout-subtle { font-size: 15px; color: var(--muted); }
+.nx-site .site-service-checkout-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.nx-site .site-service-checkout-form { display: grid; }
+.nx-site .site-service-checkout-form label { font-weight: 700; }
+.nx-site .site-service-checkout-form textarea { width: 100%; min-height: 136px; padding: 12px 16px; resize: vertical; border: 1.5px solid var(--field-line); border-radius: 14px; background: var(--field); color: var(--ink); font: 500 17px/1.5 NightPark, sans-serif; }
+.nx-site .site-service-checkout-submit { width: 100%; }
+.nx-site .site-service-checkout-inline-error { display: flex; gap: 8px; color: var(--danger); }
+.nx-site .site-service-checkout-inline-error svg { width: 20px; height: 20px; flex: none; margin-top: 3px; }
+.nx-site .site-service-checkout-error, .nx-site .site-service-checkout-success { display: grid; justify-items: start; overflow-wrap: anywhere; }
+.nx-site .site-service-checkout-error > svg { color: var(--danger); }
+.nx-site .site-service-checkout-success > svg { width: 28px; height: 28px; color: var(--success); }
+.nx-site .site-service-checkout-consent { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 12px; font-size: 16px; font-weight: 500 !important; cursor: pointer; }
+.nx-site .site-service-checkout-consent input { width: 22px; height: 22px; margin: 2px 0 0; accent-color: var(--accent); }
+.nx-site .site-service-checkout-channel { display: grid; gap: 4px; padding: 16px 24px; border-radius: 16px; background: var(--tint); }
+.nx-site .site-service-checkout-channel > span, .nx-site .site-service-checkout-channel > small { font-size: 15px; color: var(--muted); }
+.nx-site .site-service-checkout-receipt { width: 100%; padding: 16px; border-radius: 14px; background: var(--success-tint); color: var(--success); }
+
+@media (max-width: 900px) {
+  .nx-site .site-contact, .nx-site .site-legal-layout, .nx-site .site-checkout-grid { grid-template-columns: minmax(0, 1fr); }
+  .nx-site .site-contact-intro { position: static; }
+  .nx-site .site-toc { display: none; }
+}
+@media (max-width: 600px) {
+  .nx-site > .site-main { padding: 104px 16px 64px; }
+  .nx-site .site-topic-grid { grid-template-columns: minmax(0, 1fr); }
+  .nx-site .site-card { border-radius: 20px; }
+  .nx-site .site-actions, .nx-site .site-service-checkout-actions { flex-direction: column; align-items: stretch; width: 100%; }
+  .nx-site .site-checkout-plan-head { flex-direction: column; gap: 8px; }
+  .nx-site .site-checkout-price { text-align: left; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .site-spinner { animation-duration: 2.4s; }
+  .nx-site .site-skeleton { animation: none; }
+}

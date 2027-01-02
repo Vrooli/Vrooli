@@ -1,0 +1,29 @@
+{
+  "target_owner": "synthetic-grant-owner",
+  "open_runs": [
+    {"owner": "synthetic-grant-owner", "mode": "codec_pipe", "cost_usd": 2},
+    {"owner": "synthetic-grant-owner", "mode": "codec_pipe", "cost_usd": 3},
+    {"owner": "synthetic-grant-owner", "mode": "attached", "cost_usd": 70},
+    {"owner": "synthetic-grant-owner", "mode": "imported", "cost_usd": 80},
+    {"owner": "unrelated-session-01", "mode": "codec_pipe", "cost_usd": 101},
+    {"owner": "unrelated-session-02", "mode": "codec_pipe", "cost_usd": 102},
+    {"owner": "unrelated-session-03", "mode": "codec_pipe", "cost_usd": 103},
+    {"owner": "unrelated-session-04", "mode": "codec_pipe", "cost_usd": 104},
+    {"owner": "unrelated-session-05", "mode": "codec_pipe", "cost_usd": 105},
+    {"owner": "unrelated-session-06", "mode": "codec_pipe", "cost_usd": 106},
+    {"owner": "unrelated-session-07", "mode": "codec_pipe", "cost_usd": 107},
+    {"owner": "unrelated-session-08", "mode": "codec_pipe", "cost_usd": 108},
+    {"owner": "unrelated-session-09", "mode": "codec_pipe", "cost_usd": 109},
+    {"owner": "unrelated-session-10", "mode": "codec_pipe", "cost_usd": 110},
+    {"owner": "unrelated-session-11", "mode": "codec_pipe", "cost_usd": 111},
+    {"owner": "unrelated-session-12", "mode": "codec_pipe", "cost_usd": 112},
+    {"owner": "unrelated-session-13", "mode": "codec_pipe", "cost_usd": 113},
+    {"owner": "unrelated-session-14", "mode": "codec_pipe", "cost_usd": 114},
+    {"owner": "unrelated-session-15", "mode": "codec_pipe", "cost_usd": 115},
+    {"owner": "unrelated-session-16", "mode": "codec_pipe", "cost_usd": 116},
+    {"owner": "unrelated-session-17", "mode": "codec_pipe", "cost_usd": 117},
+    {"owner": "unrelated-session-18", "mode": "codec_pipe", "cost_usd": 118},
+    {"owner": "unrelated-session-19", "mode": "codec_pipe", "cost_usd": 119},
+    {"owner": "unrelated-session-20", "mode": "codec_pipe", "cost_usd": 120}
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "id": "logistics-coordinator",
+  "opening": {
+    "company": "Tidewater Freight",
+    "title": "Logistics Coordinator",
+    "location": "Portland, OR",
+    "url": "https://jobs.example.com/tidewater-freight/logistics-coordinator",
+    "source": "example-job-board",
+    "source_id": "TF-LC-01",
+    "category": "Operations",
+    "status": "saved",
+    "description": "Coordinate daily freight dispatch, maintain inventory and safety records, and train new dispatchers. Experience with dispatch scheduling, route planning, and vendor coordination preferred."
+  },
+  "postedAt": "2026-12-27T09:00:00Z",
+  "facts": [
+    {
+      "id": "lc-1",
+      "label": "Late delivery reduction",
+      "content": "Reduced late deliveries by 18% in two quarters by rebuilding the weekly dispatch board.",
+      "tags": ["operations", "metrics"],
+      "source": "2025 performance review, Harborline Logistics"
+    },
+    {
+      "id": "lc-2",
+      "label": "Dispatcher training",
+      "content": "Trained six new dispatchers on route planning and exception handling.",
+      "tags": ["training"],
+      "source": "Harborline Logistics onboarding records"
+    },
+    {
+      "id": "lc-3",
+      "label": "Dock safety record",
+      "content": "Maintained a zero-incident dock record across 14 months.",
+      "tags": ["safety"],
+      "source": "2024 site safety audit, Harborline Logistics"
+    }
+  ],
+  "resume": {
+    "title": "Tidewater Freight — Logistics Coordinator",
+    "content": "Riley Chen\nriley.chen@example.com\n\nExperience\nLogistics Coordinator, Harborline Logistics\nMarch 2021 - November 2025\n- Reduced late deliveries by 18% in two quarters by rebuilding the weekly dispatch board.\n- Trained six new dispatchers on route planning and exception handling.\n- Maintained a zero-incident dock record across 14 months.\n\nSkills\nDispatch scheduling, Route planning, Inventory audits, Vendor coordination\n\nEducation\nAssociate of Applied Science, Lakeside Community College\n2017 - 2019"
+  },
+  "coverLetter": {
+    "title": "Tidewater Freight — cover letter",
+    "content": "Dear Tidewater Freight hiring team,\n\nI am applying for the Logistics Coordinator role in Portland. For the past four years I coordinated inbound and outbound freight at Harborline Logistics, where I learned how small scheduling changes keep a dock calm during a busy week.\n\nOn a dispatch team that handled regional routes, I reduced late deliveries by 18% in two quarters by rebuilding the weekly dispatch board. I trained six new dispatchers on route planning and exception handling, which helped our team cover vacations without falling behind. I also maintained a zero-incident dock record across 14 months by checking loading lanes before each shift.\n\nI would welcome the chance to bring that same care with dispatch scheduling, inventory audits, and vendor coordination to Tidewater Freight. Thank you for considering my application.\n\nRegards,\nRiley Chen"
+  }
+}

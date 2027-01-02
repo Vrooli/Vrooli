@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+ <rect width="1200" height="630" fill="#F5F6F4"/>
+ <rect x="64" y="65" width="6" height="500" rx="3" fill="#22D3EE"/>
+ <g transform="translate(104 82)"><rect width="72" height="72" rx="9" fill="#15243C"/><path d="M18 12h36l11 11v38H18z" fill="#F5F6F4" stroke="#18324A" stroke-width="2"/><path d="M27 35h25M27 44h19M27 53h11" stroke="#18324A" stroke-width="2" stroke-linecap="round"/><circle cx="51" cy="53" r="6" fill="#315FCE"/></g>
+ <text x="198" y="125" fill="#607080" font-family="system-ui, sans-serif" font-size="18" font-weight="700" letter-spacing="2">API LIBRARY</text>
+ <text x="100" y="266" fill="#18324A" font-family="system-ui, sans-serif" font-size="54" font-weight="700">Find the right</text>
+ <text x="100" y="327" fill="#18324A" font-family="system-ui, sans-serif" font-size="54" font-weight="700">interface.</text>
+ <text x="104" y="390" fill="#607080" font-family="system-ui, sans-serif" font-size="20">Search APIs, MCP tools, and research sources.</text>
+ <g font-family="system-ui, sans-serif" font-size="13" font-weight="700">
+  <rect x="104" y="430" width="82" height="38" rx="19" fill="#fff" stroke="#DEE5E8"/><text x="125" y="454" fill="#315FCE">API</text>
+  <rect x="198" y="430" width="82" height="38" rx="19" fill="#fff" stroke="#DEE5E8"/><text x="219" y="454" fill="#1C8295">MCP</text>
+  <rect x="292" y="430" width="120" height="38" rx="19" fill="#fff" stroke="#DEE5E8"/><text x="310" y="454" fill="#9C6423">RESEARCH</text>
+ </g>
+ <g transform="translate(690 84)">
+  <rect width="445" height="464" rx="20" fill="#fff" stroke="#DEE5E8"/>
+  <text x="28" y="47" fill="#607080" font-family="system-ui, sans-serif" font-size="13" font-weight="700" letter-spacing="1.5">DIRECTORY</text>
+  <text x="28" y="82" fill="#18324A" font-family="system-ui, sans-serif" font-size="19" font-weight="700">Useful tools, clearly sourced</text>
+  <path d="M24 104h397" stroke="#DEE5E8"/>
+  <g font-family="system-ui, sans-serif">
+   <circle cx="33" cy="145" r="5" fill="#22D3EE"/><text x="53" y="150" fill="#18324A" font-size="17" font-weight="700">Firecrawl</text><text x="53" y="175" fill="#607080" font-size="12">API + MCP</text><text x="290" y="148" fill="#315FCE" font-size="10" font-weight="700">API + MCP</text><text x="290" y="172" fill="#607080" font-size="11">scrape + search</text>
+   <path d="M24 194h397" stroke="#DEE5E8"/>
+   <circle cx="33" cy="230" r="5" fill="#D28A38"/><text x="53" y="235" fill="#18324A" font-size="17" font-weight="700">Exa</text><text x="53" y="260" fill="#607080" font-size="12">Search API</text><text x="290" y="233" fill="#315FCE" font-size="10" font-weight="700">WEB</text><text x="290" y="257" fill="#607080" font-size="11">discovery</text>
+   <path d="M24 285h397" stroke="#DEE5E8"/>
+   <circle cx="33" cy="321" r="5" fill="#22D3EE"/><text x="53" y="326" fill="#18324A" font-size="17" font-weight="700">GitHub</text><text x="53" y="351" fill="#607080" font-size="12">Developer API</text><text x="290" y="324" fill="#315FCE" font-size="10" font-weight="700">API</text><text x="290" y="348" fill="#607080" font-size="11">code + issues</text>
+  </g>
+  <text x="28" y="430" fill="#607080" font-family="ui-monospace, monospace" font-size="11">Provenance  /  access  /  health</text>
+ </g>
+</svg>

@@ -1,0 +1,167 @@
+{
+  "offer_id": "website-verification",
+  "offer_version": 1,
+  "name": "Device Control website verification",
+  "description": "Check one page in Chromium and get a private ZIP with screenshots and machine-readable results for each viewport.",
+  "audience": "Release teams and automated agents checking a site they control",
+  "page": "./",
+  "guide": "agents/",
+  "methodology": "./#method",
+  "plugin": "agents/plugin.json",
+  "publication_state": "staged",
+  "legal_status": "open",
+  "operator_approval": "pending",
+  "proposed_price": {
+    "amount_minor": 100,
+    "currency": "USD"
+  },
+  "inputs": {
+    "required": [
+      "url",
+      "profile"
+    ],
+    "url": "An approved HTTPS page without a query, fragment or credentials, or fixture://healthy or fixture://broken for local tests.",
+    "profiles": {
+      "quick": [
+        "1440x900"
+      ],
+      "standard": [
+        "1440x900",
+        "390x844 emulated"
+      ]
+    },
+    "optional": [
+      "expect_text",
+      "interaction.click and interaction.expect_text together"
+    ],
+    "assertion_max_characters": 120,
+    "example": "agents/check.json",
+    "schema": "agents/input.schema.json"
+  },
+  "limits": {
+    "browser_seconds": 45,
+    "pages": 1,
+    "read_only_button_clicks_per_viewport": 1,
+    "delivery_target_minutes": 2,
+    "terms": [
+      "One authorized, anonymous page and at most one read-only interaction per viewport.",
+      "One local Chromium job for up to 45 seconds, with one or two viewport screenshots. No paid compute or inference.",
+      "The mobile viewport simulates a screen size. This check does not exercise a physical phone."
+    ],
+    "exclusions": [
+      "sign-in",
+      "private networks",
+      "third-party resources",
+      "forms",
+      "physical device coverage",
+      "accessibility certification"
+    ]
+  },
+  "delivery": {
+    "format": "ZIP with JSON report and JPEG screenshots",
+    "acceptance": "A complete report counts as delivery even when a check fails.",
+    "privacy": "Use a non-sensitive test page. Omit credentials, personal data and private tokens. Only the order's buyer bearer can retrieve its private report through checkout.",
+    "failure": "We verify the results and screenshot for each requested screen before charging. If we cannot produce a complete report, we void the authorization.",
+    "retrieval_hours": 24,
+    "retrieval_starts": "seller_reconciliation",
+    "retention": "After the seller confirms the ledger receipt, you have 24 hours to retrieve the test report. Delete it sooner with your buyer key. Accounting receipts and your own downloads remain.",
+    "expires_at_header": "X-Verification-Expires-At",
+    "removal": {
+      "method": "DELETE",
+      "path": "/api/v1/service-orders/{order_id}/result",
+      "authorization": "buyer bearer",
+      "pending": 202,
+      "confirmed": 200
+    }
+  },
+  "sample": {
+    "kind": "isolated synthetic page",
+    "notes": "sample/website-verification.md",
+    "notes_sha256": "5e7ca2129333bae53bd68cb676220c09e9a1baf542735e37b561469fc4b04177",
+    "input": "sample/check.json",
+    "before": "sample/before/report.json",
+    "after": "sample/after/report.json",
+    "comparison": "sample/after/comparison.json",
+    "browser": "Chromium 159.0.8154.107",
+    "downloads": {
+      "before": {
+        "path": "sample/before/report.zip",
+        "bytes": 94431,
+        "sha256": "2979e125de6fdb99cc63b717ddd4d1a2ff63b16766b896d1802c2b9f8fb36416"
+      },
+      "after": {
+        "path": "sample/after/report.zip",
+        "bytes": 96099,
+        "sha256": "4c5ac4309a1aa49e2ca7715f38c758bd4e8272d8ab1d7ee7e488974044ea419a"
+      }
+    }
+  },
+  "seller_quote": {
+    "guide": "agents/#quote",
+    "method": "GET",
+    "path": "/api/v1/service-orders/availability?offer_id=website-verification&offer_version=1",
+    "origin": "Independently approved HTTPS seller only. No seller is configured here.",
+    "authentication": "none",
+    "reserves_capacity": false,
+    "authorizes_payment": false,
+    "command": "device-control-verification",
+    "args": [
+      "--service",
+      "--service-origin",
+      "${SELLER}",
+      "--ready"
+    ],
+    "mcp_tool": "website-verification-quote",
+    "unset_env": [
+      "DEVICE_CONTROL_VERIFICATION_ORDER_FILE",
+      "DEVICE_CONTROL_VERIFICATION_SANDBOX_CA",
+      "DEVICE_CONTROL_VERIFICATION_SANDBOX_ORIGIN"
+    ],
+    "fields": [
+      "offer.amount_minor",
+      "offer.currency",
+      "offer.capacity.status",
+      "offer.capacity.available"
+    ]
+  },
+  "local": {
+    "private_owner": true,
+    "service_fee": false,
+    "stdio_command": "device-control-verification",
+    "tools": [
+      "website-verification",
+      "website-verification-result",
+      "website-verification-repeat"
+    ],
+    "ci_exit_codes": {
+      "0": "passed",
+      "1": "defect with evidence",
+      "2": "inconclusive or unavailable"
+    }
+  },
+  "checkout": {
+    "live": false,
+    "mode": "sandbox",
+    "availability": "/api/v1/service-orders/availability?offer_id=website-verification&offer_version=1",
+    "test_doors": [
+      "browser",
+      "browsing_agent",
+      "mcp",
+      "agent_manager_x402",
+      "x402"
+    ],
+    "site_authorization": {
+      "guide": "agents/#hosted",
+      "applies_to": "Hosted HTTPS rehearsal only. Private owner checks and built-in fixtures need no grant.",
+      "tools": [
+        "website-verification-site-challenge",
+        "website-verification-preflight"
+      ],
+      "scope": "One buyer and exact input. Keep the proof and session file private.",
+      "grant_minutes": 60,
+      "admission": "Require ready preflight. The worker checks the site grant again before running. No reservation."
+    },
+    "access": "Only the directly mounted local rehearsal accepts a test order. Read current terms and capacity before authorizing. No funds move.",
+    "terms": "Review the private ZIP, report and JPEGs before acknowledging the verified SHA-256. A complete report counts as delivery even when a check fails. We verify the results and screenshot for each requested screen before charging. If we cannot produce a complete report, we void the authorization."
+  }
+}

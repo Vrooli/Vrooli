@@ -1,0 +1,42 @@
+{
+  "$schema": "schemas/package.schema.json",
+  "version": "1.0.0",
+  "package": {
+    "name": "book-interiors",
+    "display_name": "Vrooli Book Interiors",
+    "description": "Book-type templates, page-system parameters, critic checks, and generated guidance for Book Studio, Prose Studio, and book critics.",
+    "kind": "schema_or_contract",
+    "language": "javascript",
+    "module_identifiers": ["@vrooli/book-interiors"],
+    "adoption": {
+      "scenario_adoptable": false,
+      "allowed_consumers": [],
+      "adoption_modes": []
+    },
+    "lifecycle": {
+      "generate": [
+        {
+          "name": "generate",
+          "run": ["node", "bin/rules.mjs", "generate"],
+          "inputs": ["bin/rules.mjs", "templates/**", "schema/**", "critic-checks.jsonl"],
+          "outputs": ["catalog/INDEX.md", "catalog/templates.json", "catalog/checks.json"]
+        }
+      ],
+      "test": [
+        {
+          "name": "test",
+          "run": ["node", "--test", "bin/rules.test.mjs"]
+        },
+        {
+          "name": "generated-check",
+          "run": ["node", "bin/rules.mjs", "generate", "--check"]
+        }
+      ]
+    },
+    "refresh": {
+      "strategy": "none",
+      "restart_running_consumers": false
+    },
+    "docs": ["packages/book-interiors/README.md"]
+  }
+}

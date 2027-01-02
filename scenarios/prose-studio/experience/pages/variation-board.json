@@ -1,0 +1,120 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "variation-board",
+    "title": "Variation Board",
+    "purpose": "Compare generated alternatives and save a human choice without taste scoring.",
+    "prd_refs": [
+      "OT-P0-029",
+      "OT-P0-013",
+      "OT-P0-014"
+    ],
+    "routes": [
+      "/variation",
+      "/sessions/:sessionId"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "Enter a profile and subject for a new round."
+    },
+    {
+      "statement": "Reroll stays disabled until candidates exist."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "description": "Enter a profile and subject for a new round.",
+      "setup": {
+        "route": "/variation"
+      }
+    },
+    {
+      "id": "empty",
+      "description": "Reroll stays disabled until candidates exist.",
+      "setup": {
+        "route": "/sessions/new"
+      }
+    },
+    {
+      "id": "comparing",
+      "description": "Read candidate text and constraint reasons before keeping or rejecting a draft."
+    },
+    {
+      "id": "success",
+      "description": "A committed session identifies the saved choice."
+    }
+  ],
+  "elements": [
+    {
+      "id": "surface",
+      "role": "region",
+      "description": "Open the Variation Board workspace."
+    },
+    {
+      "id": "subject",
+      "role": "textbox",
+      "description": "Enter the subject of the round."
+    },
+    {
+      "id": "candidate",
+      "role": "generic",
+      "description": "Inspect the first candidate in the returned set."
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "surface": {
+        "testid": "page-variation"
+      },
+      "subject": {
+        "testid": "variation-subject"
+      },
+      "candidate": {
+        "selector": "[aria-label^=\"Candidate\"]"
+      }
+    }
+  },
+  "claims": [
+    {
+      "id": "show-surface",
+      "type": "element-present",
+      "tier": "machine",
+      "statement": "Open the Variation Board workspace.",
+      "elements": [
+        "surface"
+      ],
+      "states": [
+        "default"
+      ]
+    },
+    {
+      "id": "show-subject",
+      "type": "element-present",
+      "tier": "machine",
+      "statement": "Enter the subject of the round.",
+      "elements": [
+        "subject"
+      ],
+      "states": [
+        "default"
+      ]
+    },
+    {
+      "id": "show-candidate",
+      "type": "element-present",
+      "tier": "manual",
+      "statement": "Inspect the first candidate in the returned set.",
+      "elements": [
+        "candidate"
+      ],
+      "states": [
+        "comparing"
+      ],
+      "rationale": "Requires a generated candidate set; exercised by scripts/check_experience.py::verify_variation_candidate in a disposable browser."
+    }
+  ]
+}

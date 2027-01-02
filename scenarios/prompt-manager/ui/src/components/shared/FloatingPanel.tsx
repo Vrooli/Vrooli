@@ -11,16 +11,17 @@
  * - Mobile bottom tray mode (undraggable, slides up from bottom)
  */
 
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { GripVertical, X, Minus } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useModalBehavior } from '@/hooks/useModalBehavior'
-import { useIsMobile } from '@/hooks/useMediaQuery'
-
+import { useMediaQuery } from '@vrooli/react-component-library/useMediaQuery/1';
 interface Position {
   x: number
   y: number
 }
+
+const panelPositionStyle = (position: Position): CSSProperties => ({ '--panel-left': `${position.x}px`, '--panel-top': `${position.y}px` } as CSSProperties)
 
 interface FloatingPanelProps {
   isOpen: boolean
@@ -48,7 +49,7 @@ export function FloatingPanel({
   const dragOffset = useRef({ x: 0, y: 0 })
   const panelRef = useRef<HTMLDivElement>(null)
   const titleId = useId()
-  const isMobile = useIsMobile()
+  const isMobile = useMediaQuery("(max-width: 768px)")
 
   // Escape to close (no scroll lock, no click-outside for non-modal panels)
   useModalBehavior({
@@ -155,12 +156,12 @@ export function FloatingPanel({
     <div
       ref={panelRef}
       className={cn(
-        'fixed z-40 w-[92vw] max-w-2xl',
+        'fixed left-[var(--panel-left)] top-[var(--panel-top)] z-40 w-[92vw] max-w-2xl',
         'bg-card/95 border border-border rounded-xl shadow-2xl backdrop-blur-sm',
         isDragging && 'select-none cursor-grabbing',
         className,
       )}
-      style={{ left: position.x, top: position.y }}
+      style={panelPositionStyle(position)}
       role="dialog"
       aria-modal="false"
       aria-labelledby={titleId}

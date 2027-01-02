@@ -1,0 +1,5 @@
+{
+  "rule": "tabular-numeric-figures",
+  "broken": { "input": { "measurement": { "violations": 1 }, "sourceText": ".metric-value { font-size: 24px; }" }, "expected": "warn" },
+  "clean": { "input": { "measurement": { "violations": 0 }, "sourceText": ".metric-value { font-variant-numeric: tabular-nums; }" }, "expected": "pass" }
+}

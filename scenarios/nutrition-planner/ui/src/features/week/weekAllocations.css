@@ -1,0 +1,126 @@
+:is(.week-meal-card, .week-prep-meal):focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+.week-meal-card.has-batch-allocation {
+  border-color: var(--color-focus);
+  background: color-mix(in srgb, var(--color-focus) 5%, var(--color-surface));
+}
+
+.week-allocation-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.week-allocation-links a,
+.week-more-allocations > summary,
+.week-allocation-handoffs a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 7px;
+  line-height: 1.25;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.week-allocation-links a,
+.week-more-allocations > summary {
+  min-block-size: 26px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--color-focus) 13%, var(--color-surface));
+  color: var(--color-focus);
+  font-size: 11px;
+}
+
+.week-allocation-handoffs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.week-allocation-handoffs a {
+  min-block-size: 30px;
+  color: var(--color-primary);
+  font-size: 12px;
+}
+
+.week-allocation-links a:hover,
+.week-more-allocations > summary:hover,
+.week-allocation-handoffs a:hover {
+  text-decoration: underline;
+}
+
+.week-allocation-links svg,
+.week-more-allocations > summary svg,
+.week-allocation-handoffs svg {
+  inline-size: 14px;
+  block-size: 14px;
+  flex: none;
+}
+
+.week-more-allocations > summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+.week-more-allocations > summary:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+.week-more-allocations > summary::-webkit-details-marker {
+  display: none;
+}
+
+.week-more-allocations[open] > summary svg {
+  transform: rotate(180deg);
+}
+
+.week-more-allocations .week-allocation-links {
+  margin-block-start: 4px;
+}
+
+.week-page.is-board-meals {
+  gap: 14px;
+}
+
+.week-page:not(.is-phone-meals) .week-phone-agenda .week-allocation-handoffs {
+  grid-column: 2;
+}
+
+.is-phone-meals .week-meal-card > :is(.week-allocation-links, .week-more-allocations) {
+  grid-column: 1 / -1;
+}
+
+.is-phone-meals .week-allocation-links a,
+.is-phone-meals .week-more-allocations > summary {
+  min-block-size: 32px;
+}
+
+.is-phone-meals .week-allocation-handoffs {
+  gap: 6px;
+  margin-block: 6px 10px;
+}
+
+.is-phone-meals .week-allocation-handoffs a {
+  flex: 1 1 120px;
+  justify-content: center;
+  min-block-size: 44px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+}
+
+@media (pointer: coarse) {
+  .week-allocation-links a,
+  .week-more-allocations > summary,
+  .week-allocation-handoffs a {
+    min-block-size: 44px;
+  }
+}

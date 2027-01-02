@@ -31,6 +31,7 @@ import type { LucideIcon } from 'lucide-react'
 import { useFunnelStore } from '../store/useFunnelStore'
 import { fetchFunnelAnalytics, fetchFunnels } from '../services/funnels'
 import type { FunnelAnalytics, DailyStat } from '../types'
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 const colorPalette = ['#0ea5e9', '#8b5cf6', '#10b981', '#f59e0b', '#ec4899', '#6366f1', '#14b8a6', '#f97316']
 
@@ -450,7 +451,7 @@ const Analytics = () => {
               )}
             </select>
           </div>
-          <button
+          <RclButton
             type="button"
             onClick={handleRefresh}
             disabled={!selectedFunnelId || analyticsLoading}
@@ -462,7 +463,7 @@ const Analytics = () => {
               <RefreshCw className="h-4 w-4" />
             )}
             Refresh
-          </button>
+          </RclButton>
         </div>
       </div>
 

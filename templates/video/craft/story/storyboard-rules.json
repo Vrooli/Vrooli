@@ -1,0 +1,48 @@
+{
+  "schema": "vrooli.video.craft.storyboard-rules/v1",
+  "source": "docs/research/video/design-principles.md + templates/video/craft/reference/shots.json + templates/video/craft/story/structures.json + docs/research/video/tiktok-repo-listicle-2026-12-16.md",
+  "note": "Validation rules for multi-shot storyboards. A storyboard is the production's shot-by-shot plan: exact timings, roles, visual intent, voice, sound, joins, claims and packaging. Rules encode the failure modes we keep repeating (single-shot shorts, one template across every beat, unproven claims, missing disclosure) without dictating taste.",
+  "runtime": {
+    "min_seconds": 4,
+    "max_seconds": 180
+  },
+  "shot": {
+    "min_seconds": 0.8,
+    "max_seconds": 12.0,
+    "target_seconds": [2.5, 9.0],
+    "min_shots_under_15s": 3,
+    "min_shots_15_to_35s": 4,
+    "min_shots_35_to_55s": 6,
+    "min_shots_over_55s": 8,
+    "max_timing_gap_seconds": 0.06
+  },
+  "roles": {
+    "required_classes": ["hook", "cta"],
+    "min_secondary_classes": 1,
+    "allowed_classes": ["hook", "context", "turn", "demo", "proof", "cta"],
+    "class_map": {
+      "hook": ["hook", "open", "thesis", "teaser", "promise", "hook-and-list-promise"],
+      "cta": ["cta", "next-step", "next step", "close", "echo", "summary", "end-card", "ending", "summary-stack", "next-step"],
+      "turn": ["turn", "mechanism", "twist", "transition", "bridge"],
+      "demo": ["demo", "useful-payoff", "payoff", "showcase", "numbered-entries", "numbered-entry", "entry"],
+      "context": ["context", "story", "problem", "before", "premise", "setup", "question"],
+      "proof": ["proof", "evidence", "result", "results", "checks", "quality", "showcase-proof", "data"]
+    }
+  },
+  "visual": {
+    "allowed_kinds": ["type", "diagram", "art", "photo", "screen", "video", "3d", "code", "mixed"],
+    "min_distinct_kinds_for_15s": 3,
+    "min_distinct_kinds_for_45s": 4,
+    "max_same_kind_streak": 3
+  },
+  "voice": {
+    "min_wpm": 95,
+    "max_wpm": 195,
+    "note": "Spoken word rate is checked only when voice lines are present; text-led formats may legitimately have none."
+  },
+  "package": {
+    "min_titles": 3,
+    "require_thumbnail_concept": true,
+    "require_expectation": true
+  }
+}

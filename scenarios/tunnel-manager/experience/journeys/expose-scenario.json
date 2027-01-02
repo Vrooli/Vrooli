@@ -1,0 +1,30 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-journey",
+  "schemaVersion": "1.0.0",
+  "journey": {
+    "id": "expose-scenario",
+    "title": "Add an app",
+    "purpose": "Choose an app and a duration for remote access."
+  },
+  "steps": [
+    {
+      "page": "overview",
+      "state": "ready",
+      "intent": "Open Add app and choose a scenario."
+    },
+    {
+      "page": "apps",
+      "state": "ready",
+      "intent": "Confirm the resulting address and when access ends."
+    }
+  ],
+  "claims": [
+    {
+      "id": "expose-scenario",
+      "type": "custom",
+      "tier": "manual",
+      "statement": "Cancelling before confirmation leaves the previous access state unchanged."
+    }
+  ]
+}

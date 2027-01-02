@@ -1,0 +1,157 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "id",
+    "revision",
+    "style",
+    "cover"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,47}$"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "style": {
+      "type": "object",
+      "required": [
+        "reading_level",
+        "accent",
+        "paper",
+        "design_id",
+        "ornament",
+        "ink_mode"
+      ],
+      "properties": {
+        "accent": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "paper": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        "design_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9-]{0,63}$"
+        },
+        "ornament": {
+          "enum": [
+            "plain",
+            "decorated"
+          ]
+        },
+        "ink_mode": {
+          "enum": [
+            "standard",
+            "low_ink"
+          ]
+        },
+        "reading_level": {
+          "enum": [
+            "picture-book",
+            "early-reader",
+            "middle-grade",
+            "adult-trade",
+            "workbook",
+            "large-print",
+            "board-book",
+            "book-chapter",
+            "book-novel",
+            "activity-workbook",
+            "exercise-workbook",
+            "prompt-journal",
+            "illustrated-nonfiction",
+            "comic-graphic-novel",
+            "manga",
+            "webtoon"
+          ]
+        },
+        "template_id": {
+          "type": "string",
+          "enum": [
+            "picture-book",
+            "board-book",
+            "early-reader",
+            "chapter-book",
+            "novel",
+            "activity-workbook",
+            "exercise-workbook",
+            "prompt-journal",
+            "illustrated-nonfiction",
+            "comic-graphic-novel",
+            "manga",
+            "webtoon"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "cover": {
+      "type": "object",
+      "required": [
+        "family",
+        "composition",
+        "palette",
+        "type_pairing",
+        "grid",
+        "art_asset",
+        "variants"
+      ],
+      "properties": {
+        "family": {
+          "type": "string",
+          "minLength": 1
+        },
+        "composition": {
+          "type": "string",
+          "minLength": 1
+        },
+        "palette": {
+          "type": "object"
+        },
+        "type_pairing": {
+          "type": "object",
+          "required": [
+            "display",
+            "body"
+          ],
+          "properties": {
+            "display": {
+              "type": "string"
+            },
+            "body": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": true
+        },
+        "grid": {
+          "type": "object"
+        },
+        "art_asset": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "variants": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "boolean"
+          }
+        }
+      },
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": false
+}

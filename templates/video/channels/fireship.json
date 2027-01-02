@@ -1,0 +1,64 @@
+{
+  "schema": "vrooli.video.channel/v1",
+  "id": "fireship",
+  "name": "Fireship",
+  "kind": "educational",
+  "url": "https://www.youtube.com/@Fireship",
+  "promise": "Teach a developer the shape of a technology in a few dense, funny minutes and name the gotcha.",
+  "audience": "Developers who want a fast, high-signal mental model they can act on immediately.",
+  "runtime": {
+    "min": 180,
+    "max": 600,
+    "default": 240
+  },
+  "topic_selection": "Pick a new or misunderstood developer technology; find the three things that matter and the trade-off nobody mentions.",
+  "narrative": "Hard hook, define the thing in one line, three fast points each shown in code/UI, the gotcha, then a one-line verdict.",
+  "audio": "Fast, clear host narration; a driving bed or none; keyboard/terminal SFX; the voice is dense and the mix tight.",
+  "visual_grammar": "Screen-native: code editors, terminals, UI, bold type, fast motion graphics; dark editor look; high density, one idea per beat.",
+  "pacing": "Very fast; hard cuts on syllables; motion punctuates; still comprehensible muted because of on-screen text.",
+  "packaging": "Curiosity/contrarian titles; thumbnails are a bold, meme-aware frame with the host or technology; short-form and long-form.",
+  "signature_devices": [
+    "Dense on-screen code that actually runs",
+    "Three things that matter, one gotcha",
+    "Hard cuts timed to syllables",
+    "A one-line verdict"
+  ],
+  "copy_without": [
+    "Copying their meme clips, host likeness or jokes",
+    "Showing code that does not run",
+    "Vibes with no mental model",
+    "Using their brand as our identity"
+  ],
+  "routes": {
+    "formats": [
+      "tech-explainer-short"
+    ],
+    "styles": [
+      "crt-ascii"
+    ],
+    "capabilities": [
+      "research",
+      "prose",
+      "capture",
+      "broll",
+      "voice",
+      "music",
+      "edit",
+      "approaches",
+      "styles",
+      "review",
+      "delivery",
+      "sourcing"
+    ],
+    "adapters": [
+      "html-film",
+      "ffmpeg",
+      "clip-harvest"
+    ]
+  },
+  "status": "active",
+  "sources": [
+    "https://www.youtube.com/@Fireship",
+    "templates/video/formats/tech-explainer-short.json"
+  ]
+}

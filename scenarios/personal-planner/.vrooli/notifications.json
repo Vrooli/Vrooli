@@ -1,0 +1,20 @@
+{
+  "displayName": "Personal Planner",
+  "icon": "personal-planner",
+  "categories": [
+    { "key": "calendar-events", "displayName": "Calendar events", "description": "Before an event that needs you starts.", "defaultEnabled": true, "defaultMinUrgency": "normal" },
+    { "key": "calendar-connection", "displayName": "Calendar connection", "description": "When a connected calendar needs you to sign in again.", "defaultEnabled": true, "defaultMinUrgency": "normal" },
+    { "key": "work-blocks", "displayName": "Planned work", "description": "Before a task or flexible block on your plan starts.", "defaultEnabled": true, "defaultMinUrgency": "normal" },
+    { "key": "portfolio-actions", "displayName": "Portfolio actions", "description": "Each Portfolio action by name, before its planned time or on its day.", "defaultEnabled": true, "defaultMinUrgency": "normal" },
+    { "key": "work-overdue", "displayName": "Unfinished blocks", "description": "Once a day, when planned blocks ended without being finished.", "defaultEnabled": true, "defaultMinUrgency": "normal" },
+    { "key": "app-time", "displayName": "Time apps asked for", "description": "Before time another app asked for starts, such as meal prep.", "defaultEnabled": true, "defaultMinUrgency": "normal" },
+    { "key": "goal-dates", "displayName": "Goals and milestones due", "description": "On the day a goal target or a milestone is due.", "defaultEnabled": true, "defaultMinUrgency": "normal" },
+    { "key": "plan-risk", "displayName": "Plan at risk", "description": "When the forecast for your plan moves from on track to at risk.", "defaultEnabled": true, "defaultMinUrgency": "normal" },
+    { "key": "daily-review", "displayName": "Close the day", "description": "At your chosen time, until the day is closed.", "defaultEnabled": true, "defaultMinUrgency": "normal" },
+    { "key": "weekly-review", "displayName": "Weekly review", "description": "At your chosen time, until the week’s top three are chosen.", "defaultEnabled": true, "defaultMinUrgency": "normal" },
+    { "key": "line-reviews", "displayName": "Portfolio line reviews", "description": "On the day a Portfolio line is due for review.", "defaultEnabled": true, "defaultMinUrgency": "normal" },
+    { "key": "focus-boundary", "displayName": "Focus timer", "description": "When a focus or break period ends.", "defaultEnabled": true, "defaultMinUrgency": "normal" },
+    { "key": "wrap-up", "displayName": "Wrap up before an event", "description": "While you focus, before an event that needs you.", "defaultEnabled": true, "defaultMinUrgency": "normal" },
+    { "key": "activity-finished", "displayName": "Machine jobs finished", "description": "When a training run, backup or other job you follow finishes.", "defaultEnabled": true, "defaultMinUrgency": "normal" }
+  ]
+}

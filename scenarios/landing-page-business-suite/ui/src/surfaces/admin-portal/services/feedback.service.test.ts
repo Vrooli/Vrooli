@@ -93,19 +93,19 @@ describe('feedback.service', () => {
 
     it('returns primary variant classes for unknown types', () => {
       const unknownColor = getTypeColor('unknown');
-      expect(unknownColor).toContain('text-purple');
+      expect(unknownColor).toContain('text-app-accent');
     });
   });
 
   describe('getStatusColor', () => {
     it('returns Tailwind classes for known statuses', () => {
       const resolvedColor = getStatusColor('resolved');
-      expect(resolvedColor).toContain('text-green');
+      expect(resolvedColor).toContain('text-app-success');
     });
 
     it('returns neutral variant classes for unknown statuses', () => {
       const unknownColor = getStatusColor('unknown');
-      expect(unknownColor).toContain('text-slate');
+      expect(unknownColor).toContain('text-app-muted-foreground');
     });
   });
 

@@ -1,0 +1,80 @@
+package ops
+
+import (
+	"bytes"
+	"context"
+	"image"
+	"io"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"connectrpc.com/connect"
+	catalog "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/catalog"
+	rpc "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/catalog/catalog_v1connect"
+	"google.golang.org/protobuf/types/known/structpb"
+
+	handler "image-tools/handlers/catalog"
+)
+
+func TestNewToolRuns(t *testing.T) {
+	router, store, jobs := newTestServer(t)
+	handler.Module(store, nil).Mount(router)
+	server := httptest.NewServer(router)
+	defer server.Close()
+	ctx := context.Background()
+	dir := t.TempDir()
+	input, output := filepath.Join(dir, "start.png"), filepath.Join(dir, "end.png")
+	fixture := pngBytes(t, 32, 24)
+	if err := os.WriteFile(input, fixture, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Put(ctx, "input/sw.png", bytes.NewReader(fixture), "image/png"); err != nil {
+		t.Fatal(err)
+	}
+	run := func(args ...string) string {
+		cmd := exec.Command(os.Getenv("TOOL_CLI"), append([]string{"--api-base", server.URL}, args...)...)
+		cmd.Env = append(os.Environ(), "HOME="+dir)
+		b, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("CLI: %s %v", b, err)
+		}
+		return string(b)
+	}
+	if !strings.Contains(run("tools", "list"), "test_lift") {
+		t.Fatal("missing discovery entry")
+	}
+	run("ops", "test-lift", input, "--lift", "15", "--out", output)
+	options, _ := structpb.NewStruct(map[string]any{"lift": 15})
+	in := &catalog.RunToolRequest{Operation: "test_lift", Inputs: map[string]string{"image": "input/sw.png"}, Settings: options}
+	resp, err := rpc.NewToolServiceClient(server.Client(), server.URL).RunTool(ctx, connect.NewRequest(in))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, _, err := store.Get(ctx, resp.Msg.GetResult().GetResult().GetRef())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	local, err := os.Open(output)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer local.Close()
+	for _, file := range []io.Reader{f, local} {
+		im, _, err := image.Decode(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r, _, _, _ := im.At(0, 0).RGBA()
+		if r == 0 {
+			t.Fatal("new setting did not reach the pixel runner")
+		}
+	}
+	if len(jobs.jobs) != 2 {
+		t.Fatalf("expected two executed jobs, got %d", len(jobs.jobs))
+	}
+}

@@ -124,6 +124,34 @@
       }
     },
     {
+      "id": "check-undo-sandbox",
+      "path": "/api/v1/sandboxes/:id/undo",
+      "method": "GET",
+      "summary": "Check whether an approval can be undone",
+      "description": "Says whether the kept change can be put back, and names files edited since",
+      "category": "sandbox",
+      "cli_mapping": {
+        "command": "workspace-sandbox change undo --check"
+      }
+    },
+    {
+      "id": "undo-sandbox",
+      "path": "/api/v1/sandboxes/:id/undo",
+      "method": "POST",
+      "summary": "Undo an approval",
+      "description": "Puts back every file the approval changed; refuses with the names of files edited since",
+      "category": "sandbox",
+      "request": {
+        "type": "object",
+        "properties": {
+          "actor": "string"
+        }
+      },
+      "cli_mapping": {
+        "command": "workspace-sandbox change undo"
+      }
+    },
+    {
       "id": "reject-sandbox",
       "path": "/api/v1/sandboxes/:id/reject",
       "method": "POST",
@@ -244,6 +272,11 @@
       "name": "approve",
       "description": "Approve and apply sandbox changes",
       "endpoint_id": "approve-sandbox"
+    },
+    {
+      "name": "undo",
+      "description": "Put back what an approval changed",
+      "endpoint_id": "undo-sandbox"
     },
     {
       "name": "reject",

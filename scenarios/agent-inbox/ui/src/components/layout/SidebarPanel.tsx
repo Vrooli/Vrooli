@@ -1,8 +1,10 @@
-import { forwardRef } from "react";
+import React, { forwardRef, memo, useCallback } from "react";
 import { X } from "lucide-react";
-import { ErrorBoundary } from "../ErrorBoundary";
-import { Sidebar } from "./Sidebar";
-import { Button } from "../ui/button";
+import { ErrorBoundary } from "../AppErrorBoundary";
+import { AgentInboxSidebar } from "./sidebar";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { SidebarShell } from "@vrooli/react-component-library/SidebarShell/2";
+import { onProfilerRender } from "../../lib/profiler";
 import type { View } from "../../hooks/useChats";
 import type { SettingsTab } from "../settings/settingsTypes";
 import type { BulkOperation } from "../../lib/api-chat";
@@ -12,7 +14,7 @@ interface SidebarPanelProps {
   sidebarOpen: boolean;
   chatListOpen: boolean;
   sidebarCollapsed: boolean;
-  sidebarWidth: number;
+  panelRef: React.MutableRefObject<HTMLDivElement | null>;
   isSidebarResizing: boolean;
   isMobile: boolean;
   handleResizeStart: (e: React.MouseEvent) => void;
@@ -42,15 +44,14 @@ interface SidebarPanelProps {
   isClearingArchived: boolean;
   onDeselectChat: () => void;
   // Test IDs
-  mobileSidebarOverlayTestId: string;
   closeSidebarButtonTestId: string;
 }
 
-export const SidebarPanel = forwardRef<HTMLInputElement, SidebarPanelProps>(function SidebarPanel({
+export const SidebarPanel = memo(forwardRef<HTMLInputElement, SidebarPanelProps>(function SidebarPanel({
   sidebarOpen,
   chatListOpen,
   sidebarCollapsed,
-  sidebarWidth,
+  panelRef,
   isSidebarResizing,
   isMobile,
   handleResizeStart,
@@ -78,64 +79,67 @@ export const SidebarPanel = forwardRef<HTMLInputElement, SidebarPanelProps>(func
   onClearArchived,
   isClearingArchived,
   onDeselectChat,
-  mobileSidebarOverlayTestId,
   closeSidebarButtonTestId,
 }, ref) {
+  const setShellRef = useCallback((node: HTMLDivElement | null) => {
+    panelRef.current = node;
+  }, [panelRef]);
+
   return (
     <>
-      {/* Mobile Sidebar Overlay */}
-      {sidebarOpen && (
-        <div
-          className="lg:hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm"
-          onClick={() => setSidebarOpen(false)}
-          data-testid={mobileSidebarOverlayTestId}
-        />
-      )}
-
-      {/* Sidebar */}
-      <div
-        className={`fixed lg:relative inset-y-0 left-0 z-50 lg:z-auto transform transition-transform duration-200 ${
-          sidebarOpen || chatListOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
-        } w-[85vw] max-w-[320px] lg:w-auto lg:max-w-none`}
-        style={!isMobile && !(sidebarCollapsed && !isMobile) ? { width: sidebarWidth } : undefined}
+      <SidebarShell
+        ref={setShellRef}
+        mode={isMobile ? "overlay" : "persistent"}
+        mobileOpen={sidebarOpen || chatListOpen}
+        onMobileClose={() => { setSidebarOpen(false); setChatListOpen(false); }}
+        mobileLabel="Chat navigation"
+        desktopLabel="Chat navigation"
+        closeLabel="Close chat navigation"
+        mobileChrome="content"
+        mobileWidth="min(85vw, 320px)"
+        testId="mobile-sidebar"
+        panelClassName="w-[85vw] max-w-[320px] lg:w-auto lg:max-w-none shrink-0"
+        contentClassName="h-full overflow-hidden"
       >
         <div className="lg:hidden absolute top-3 right-3 z-10">
-          <Button variant="ghost" size="icon" onClick={() => { setSidebarOpen(false); setChatListOpen(false); }} data-testid={closeSidebarButtonTestId}>
+          <Button variant="ghost" size="icon" onClick={() => { setSidebarOpen(false); setChatListOpen(false); }} data-testid={closeSidebarButtonTestId} aria-label="Close chat navigation" shape="square">
             <X className="h-5 w-5" />
           </Button>
         </div>
         <ErrorBoundary name="Sidebar">
-          <Sidebar
-            ref={ref}
-            currentView={currentView}
-            onViewChange={(view) => { setCurrentView(view); if (window.innerWidth < 768) setSidebarOpen(false); }}
-            onNewChat={handleNewChat}
-            onNewAgentChat={handleNewAgentChat}
-            onManageLabels={onManageLabels}
-            onOpenSettings={onOpenSettings}
-            onShowKeyboardShortcuts={onShowKeyboardShortcuts}
-            isCreatingChat={isCreatingChat}
-            labels={labels}
-            chatCounts={chatCounts}
-            chats={chats}
-            selectedChatId={selectedChatId}
-            focusedIndex={focusedIndex}
-            isLoadingChats={isLoadingChats}
-            onSelectChat={onSelectChat}
-            onRenameChat={onRenameChat}
-            onBulkOperate={onBulkOperate}
-            isBulkOperating={isBulkOperating}
-            isCollapsed={sidebarCollapsed && !isMobile}
-            onToggleCollapsed={handleToggleSidebarCollapsed}
-            onClearArchived={onClearArchived}
-            isClearingArchived={isClearingArchived}
-            onDeselectChat={onDeselectChat}
-          />
+          <React.Profiler id="Sidebar" onRender={onProfilerRender}>
+            <AgentInboxSidebar
+              ref={ref}
+              currentView={currentView}
+              onViewChange={(view) => { setCurrentView(view); if (window.innerWidth < 768) setSidebarOpen(false); }}
+              onNewChat={handleNewChat}
+              onNewAgentChat={handleNewAgentChat}
+              onManageLabels={onManageLabels}
+              onOpenSettings={onOpenSettings}
+              onShowKeyboardShortcuts={onShowKeyboardShortcuts}
+              isCreatingChat={isCreatingChat}
+              labels={labels}
+              chatCounts={chatCounts}
+              chats={chats}
+              selectedChatId={selectedChatId}
+              focusedIndex={focusedIndex}
+              isLoadingChats={isLoadingChats}
+              onSelectChat={onSelectChat}
+              onRenameChat={onRenameChat}
+              onBulkOperate={onBulkOperate}
+              isBulkOperating={isBulkOperating}
+              isCollapsed={sidebarCollapsed && !isMobile}
+              onToggleCollapsed={handleToggleSidebarCollapsed}
+              onClearArchived={onClearArchived}
+              isClearingArchived={isClearingArchived}
+              onDeselectChat={onDeselectChat}
+            />
+          </React.Profiler>
         </ErrorBoundary>
-      </div>
+      </SidebarShell>
 
       {/* Resize Handle - Desktop only */}
-      {!isMobile && !(sidebarCollapsed && !isMobile) && (
+      {!isMobile && !sidebarCollapsed && (
         <div
           role="separator"
           aria-orientation="vertical"
@@ -152,4 +156,4 @@ export const SidebarPanel = forwardRef<HTMLInputElement, SidebarPanelProps>(func
       )}
     </>
   );
-});
+}));

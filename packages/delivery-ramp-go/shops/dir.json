@@ -1,0 +1,28 @@
+{
+  "id": "dir",
+  "name": "AI directories",
+  "building": "stall",
+  "reviewer": "Scenario to Plugin checks release approval and signed evidence",
+  "accepts": [
+    "tool"
+  ],
+  "papers": [],
+  "limits": {},
+  "required": [
+    "name",
+    "short",
+    "help",
+    "privacy"
+  ],
+  "questions": {},
+  "small_start": "The stable tag changes for everyone with registry access.",
+  "stop": "Remove the tag at the registry. Existing installations keep their copy.",
+  "back": "Publish a reviewed package again to replace the stable tag.",
+  "review_time": "The registry is checked after publication.",
+  "fee": "Your registry plan applies.",
+  "fee_source": "",
+  "checked_on": "2026-12-26",
+  "human_jobs": [
+    "Try the installed tool in a fresh assistant session"
+  ]
+}

@@ -5,14 +5,14 @@ import (
 	"database/sql"
 	"testing"
 
-	_ "github.com/mattn/go-sqlite3"
+	_ "modernc.org/sqlite"
 )
 
 // TestInitSchema_Success verifies schema initialization works.
 // [REQ:LD-EVENT-STORAGE] Schema creates events table.
 // [REQ:LD-DOMAIN-REGISTER] Schema creates domains table.
 func TestInitSchema_Success(t *testing.T) {
-	db, err := sql.Open("sqlite3", ":memory:")
+	db, err := sql.Open("sqlite", ":memory:")
 	if err != nil {
 		t.Fatalf("Failed to open test database: %v", err)
 	}
@@ -39,7 +39,7 @@ func TestInitSchema_Success(t *testing.T) {
 // TestInitSchema_Idempotent verifies schema is idempotent.
 // [REQ:LD-EVENT-STORAGE] Schema is idempotent.
 func TestInitSchema_Idempotent(t *testing.T) {
-	db, err := sql.Open("sqlite3", ":memory:")
+	db, err := sql.Open("sqlite", ":memory:")
 	if err != nil {
 		t.Fatalf("Failed to open test database: %v", err)
 	}
@@ -66,7 +66,7 @@ func TestInitSchema_Idempotent(t *testing.T) {
 // TestInitSchema_CreatesIndexes verifies indexes are created.
 // [REQ:LD-QUERY-FILTER] Schema creates query indexes.
 func TestInitSchema_CreatesIndexes(t *testing.T) {
-	db, err := sql.Open("sqlite3", ":memory:")
+	db, err := sql.Open("sqlite", ":memory:")
 	if err != nil {
 		t.Fatalf("Failed to open test database: %v", err)
 	}
@@ -97,7 +97,7 @@ func TestInitSchema_CreatesIndexes(t *testing.T) {
 // TestInitSchema_EventsTableColumns verifies events table has correct columns.
 // [REQ:LD-EVENT-SCHEMA] Events table structure.
 func TestInitSchema_EventsTableColumns(t *testing.T) {
-	db, err := sql.Open("sqlite3", ":memory:")
+	db, err := sql.Open("sqlite", ":memory:")
 	if err != nil {
 		t.Fatalf("Failed to open test database: %v", err)
 	}
@@ -130,7 +130,7 @@ func TestInitSchema_EventsTableColumns(t *testing.T) {
 // TestInitSchema_DomainsTableColumns verifies domains table has correct columns.
 // [REQ:LD-DOMAIN-REGISTER] Domains table structure.
 func TestInitSchema_DomainsTableColumns(t *testing.T) {
-	db, err := sql.Open("sqlite3", ":memory:")
+	db, err := sql.Open("sqlite", ":memory:")
 	if err != nil {
 		t.Fatalf("Failed to open test database: %v", err)
 	}

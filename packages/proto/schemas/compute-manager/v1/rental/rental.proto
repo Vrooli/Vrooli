@@ -1,0 +1,453 @@
+syntax = "proto3";
+
+package vrooli.compute_manager.v1.rental;
+
+import "compute-manager/v1/computers/computers.proto";
+import "compute-manager/v1/shared/money.proto";
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/rental;rental_v1";
+
+// Every change to a rental takes one path: Review says what it costs and what
+// it touches, Apply does exactly what was reviewed. The monthly limit is
+// checked in both, so no screen, command or other app can spend around it.
+
+message Need {
+  double cores = 1;
+  int64 memory_bytes = 2;
+  int64 gpu_memory_bytes = 3;
+  int64 disk_bytes = 4;
+}
+
+message Offer {
+  // Stable within a provider: <provider>/<region>/<size>.
+  string id = 1;
+  string provider_id = 2;
+  string provider_name = 3;
+  string region = 4;
+  string region_name = 5;
+  string size = 6;
+  string name = 7;
+  vrooli.compute_manager.v1.computers.Hardware hardware = 8;
+  vrooli.compute_manager.v1.computers.Price price = 9;
+  // Unknown when the provider does not publish stock.
+  Stock stock = 10;
+  google.protobuf.Timestamp stock_checked_at = 11;
+  // What stands between the person and renting this. Unspecified means nothing.
+  Gate gate = 12;
+  // Whole price for the asked duration, and the most it can be.
+  vrooli.compute_manager.v1.shared.Money about = 13;
+  vrooli.compute_manager.v1.shared.Money at_most = 14;
+  google.protobuf.Duration usually_ready_in = 15;
+}
+
+enum Stock {
+  STOCK_UNSPECIFIED = 0;
+  STOCK_UNKNOWN = 1;
+  STOCK_AVAILABLE = 2;
+  STOCK_SOLD_OUT = 3;
+}
+
+enum Gate {
+  GATE_UNSPECIFIED = 0;
+  GATE_NOT_CONNECTED = 1;
+  GATE_LOOK_ONLY = 2;
+  GATE_KEY_REFUSED = 3;
+  GATE_NO_LIMIT_SET = 4;
+  GATE_OVER_LIMIT = 5;
+  GATE_NO_CREDIT = 6;
+  GATE_AGENT_MUST_ASK = 7;
+  GATE_SOLD_OUT = 8;
+  // It cannot work for this computer or provider, whatever is changed in
+  // settings. The reason says why.
+  GATE_CANNOT = 9;
+}
+
+message ListOffersRequest {
+  Need need = 1;
+  // How long it is for. Ignored when keep is set.
+  google.protobuf.Duration duration = 2;
+  bool keep = 3;
+  // Include providers that are not connected yet.
+  bool include_unconnected = 4;
+  // Price it as the rent for these tasks, so that an offer costs what its
+  // review says. Ignores duration and keep.
+  ForTasks for_tasks = 5;
+  // When it is needed. Absent means now.
+  google.protobuf.Timestamp start_at = 6;
+}
+message ListOffersResponse {
+  // Best first. Sold out last.
+  repeated Offer offers = 1;
+  google.protobuf.Timestamp prices_checked_at = 2;
+  repeated vrooli.compute_manager.v1.computers.SourceProblem problems = 3;
+}
+
+// ---- what a person can ask for ----
+
+message Rent {
+  string offer_id = 1;
+  string name = 2;
+  oneof term {
+    // Ends after this long.
+    google.protobuf.Duration duration = 3;
+    // Ends when these tasks are done and their files are back.
+    ForTasks for_tasks = 4;
+    // No end date. Only a person can choose this.
+    bool keep = 5;
+  }
+  // Rent it then, not now. The provider hears nothing before. For tasks, this
+  // is when they start: the computer starts earlier, by its setup time.
+  google.protobuf.Timestamp start_at = 6;
+  reserved 7;
+  reserved "further_rounds";
+  // When a repeating task rents again: a computer of the same kind each time,
+  // for at most what this review shows, and only in the first one's month.
+  // Only a person can agree to it. Each round is rented under the key
+  // "round:<id of this rent's operation>:<the round in Unix seconds>", so
+  // GetOperation says what became of it.
+  repeated google.protobuf.Timestamp rounds = 8;
+  // Keep a copy of its files when it ends. Absent means yes.
+  optional bool copy_files = 9;
+}
+message ForTasks {
+  repeated string task_ids = 1;
+  // How long the tasks should take together.
+  google.protobuf.Duration expected = 2;
+  // The hard limit for the tasks. Defaults to a quarter more than expected.
+  google.protobuf.Duration at_most = 3;
+  // The task runs again, and rents each time. A person is asked before the
+  // month ends whether it goes on.
+  bool repeats = 4;
+}
+// For a rental that ends with its tasks, this is when they should be done. It
+// still ends with them, and its latest end moves too.
+message ChangeEnd {
+  // Absent leaves the end as it is, to change only copy_files.
+  google.protobuf.Timestamp ends_at = 1;
+  // Keep a copy of its files when it ends. Absent leaves that as it is.
+  optional bool copy_files = 2;
+}
+message Keep {}
+message EndNow {
+  // Keep a copy of its files for 30 days. Needs a copy that was read back.
+  bool copy_files = 1;
+}
+// Take no new tasks, then end or park once the running ones are done.
+message EndAfterTasks {
+  bool park = 1;
+  bool copy_files = 2;
+}
+message Stay {}
+message Park {}
+// Bring back a parked computer, or an ended one whose files are kept.
+message BringBack {
+  google.protobuf.Duration duration = 1;
+  bool keep = 2;
+}
+message MoveToSmaller {
+  string offer_id = 1;
+  google.protobuf.Timestamp start_at = 2;
+}
+// Changes when a task's computers are still to be rented. A round whose
+// computer was already asked for is not touched.
+message ChangeRounds {
+  // The operation of the rent that was agreed to.
+  string approval_id = 1;
+  // Rounds to rent for as well, at today's price, this month or the next.
+  repeated google.protobuf.Timestamp add = 2;
+  repeated google.protobuf.Timestamp leave_out = 3;
+  // Leave out every round that is not in add.
+  bool leave_out_rest = 4;
+}
+// Copy a leftover disk, check the copy, then delete the disk.
+message DeleteLeftover { string leftover_id = 1; }
+
+message Change {
+  // Empty for rent, change_rounds and delete_leftover.
+  string computer_id = 1;
+  oneof action {
+    Rent rent = 2;
+    ChangeEnd change_end = 3;
+    Keep keep = 4;
+    EndNow end_now = 5;
+    EndAfterTasks end_after_tasks = 6;
+    Stay stay = 7;
+    Park park = 8;
+    BringBack bring_back = 9;
+    MoveToSmaller move_to_smaller = 10;
+    DeleteLeftover delete_leftover = 11;
+    ChangeRounds change_rounds = 12;
+  }
+}
+
+// ---- what the review says before anything happens ----
+
+message Consequence {
+  // task_ends, task_moves, task_waits, website_offline, files_erased,
+  // task_stays, task_starts_over and task_misses (it is parked with its
+  // computer: it waits, it ran and begins again, or its time in at may pass
+  // first, and then it starts as soon as the computer is back),
+  // files_copied, watcher_lost, deployment_ends, only_while_on,
+  // billed_by_full_hour, full_key_held, keeps_charging (it runs on out of
+  // sight after a disconnect), tasks_unknown (System Monitor does not
+  // answer, so what runs there is not known), stays_yours (a disk or address
+  // you attached is not part of the rental, and goes on charging), price_unknown
+  // (it costs money nobody knows the amount of, so the limit is without it).
+  string kind = 1;
+  // The task, computer or deployment it is about.
+  string subject = 2;
+  string subject_id = 3;
+  // Where it goes, when it goes somewhere.
+  string destination = 4;
+  // When it happens there.
+  google.protobuf.Timestamp at = 5;
+  // How much is copied and how long that takes, for files.
+  int64 bytes = 6;
+  google.protobuf.Duration takes = 7;
+  // For keeps_charging and stays_yours. Absent when the price is not known.
+  vrooli.compute_manager.v1.shared.Money monthly = 8;
+}
+
+message LimitCheck {
+  vrooli.compute_manager.v1.shared.Money limit = 1;
+  // Already spent and already promised for this month.
+  vrooli.compute_manager.v1.shared.Money due = 2;
+  // What this change could add this month.
+  vrooli.compute_manager.v1.shared.Money adds = 3;
+  // How far over it would go. Absent when it fits.
+  vrooli.compute_manager.v1.shared.Money over_by = 4;
+}
+
+// The later rounds this change leaves agreed to.
+message AgreedRounds {
+  repeated google.protobuf.Timestamp at = 1;
+  // The most one of them can cost.
+  vrooli.compute_manager.v1.shared.Money at_most_each = 2;
+  // The most they can cost together.
+  vrooli.compute_manager.v1.shared.Money at_most = 3;
+}
+
+message Review {
+  // Binds Apply to exactly this change, price and owner.
+  string digest = 1;
+  Change change = 2;
+  // What the change itself adds from now on, and the most it can add. For a
+  // computer kept on, the rest of this month. Negative when it saves.
+  vrooli.compute_manager.v1.shared.Money about = 3;
+  vrooli.compute_manager.v1.shared.Money at_most = 4;
+  // What it adds to the monthly bill from now on. Negative when it saves.
+  vrooli.compute_manager.v1.shared.Money monthly = 5;
+  google.protobuf.Timestamp ready_about = 6;
+  google.protobuf.Timestamp ends_at = 7;
+  google.protobuf.Timestamp latest_end_at = 8;
+  repeated Consequence consequences = 9;
+  LimitCheck limit = 10;
+  Gate gate = 11;
+  string gate_reason = 12;
+  google.protobuf.Timestamp expires_at = 13;
+  // How long bringing it back takes, for a park.
+  google.protobuf.Duration back_in = 14;
+  // For a rent that repeats, about and at_most are the first computer's, and
+  // this is what comes after it.
+  AgreedRounds rounds = 15;
+  // What becomes of the files, for a change that rents a computer, moves its
+  // end or ends it. Absent when the change leaves that alone.
+  vrooli.compute_manager.v1.computers.FilesPlan files = 16;
+  // gate_reason for a page with its own words. A code it does not know is shown
+  // as gate_reason. The subject is what the words name, such as a task or a
+  // provider. The detail is another app's own sentence, which has no code.
+  string gate_code = 17;
+  string gate_subject = 18;
+  string gate_detail = 19;
+}
+// Comes with the error when a change is refused, and says the same as a review.
+message RefusalDetail {
+  Gate gate = 1;
+  string code = 2;
+  string subject = 3;
+  string detail = 4;
+}
+message ReviewChangeRequest { Change change = 1; }
+message ReviewChangeResponse { Review review = 1; }
+
+message ApplyChangeRequest {
+  string digest = 1;
+  // Stable for one press. A second send returns the first result.
+  string idempotency_key = 2;
+}
+message ApplyChangeResponse { Operation operation = 1; }
+
+enum OperationState {
+  OPERATION_STATE_UNSPECIFIED = 0;
+  // Held until starts_at. Can be cancelled at no cost.
+  OPERATION_STATE_HELD = 1;
+  // An agent asked. A person has not answered.
+  OPERATION_STATE_WAITING_FOR_ANSWER = 2;
+  OPERATION_STATE_WORKING = 3;
+  OPERATION_STATE_DONE = 4;
+  OPERATION_STATE_REFUSED = 5;
+  // Tried and not finished yet. Something may still be charging.
+  OPERATION_STATE_RETRYING = 6;
+  OPERATION_STATE_CANCELLED = 7;
+}
+message OperationStep {
+  // copy_files, ask_provider, confirm_gone, create, join, start_monitor (System
+  // Monitor, without which no task runs there), rest_tasks (its tasks leave its
+  // queue before the image is saved), save_image, restore, check,
+  // switch_address, tell_watcher.
+  string kind = 1;
+  // todo, working, done, failed, skipped (not possible there, and detail says why).
+  string state = 2;
+  google.protobuf.Timestamp at = 3;
+  string detail = 4;
+}
+message Operation {
+  string id = 1;
+  string computer_id = 2;
+  Change change = 3;
+  OperationState state = 4;
+  repeated OperationStep steps = 5;
+  string reason = 6;
+  google.protobuf.Timestamp created_at = 7;
+  google.protobuf.Timestamp updated_at = 8;
+  // The next best offer, when this one sold out or never started.
+  Offer next_best = 9;
+  // Who asked: person, or an agent's name.
+  string asked_by = 10;
+  // Until when a person can answer, while it waits for one. After that it is
+  // refused, and the agent has to ask again.
+  google.protobuf.Timestamp answer_by = 11;
+  // As in Review, for reason.
+  string reason_code = 12;
+  string reason_subject = 13;
+  string reason_detail = 14;
+}
+message GetOperationRequest {
+  oneof ref {
+    string id = 1;
+    string idempotency_key = 2;
+  }
+}
+message GetOperationResponse { Operation operation = 1; }
+message ListOperationsRequest {
+  // Only those not finished.
+  bool open = 1;
+  string computer_id = 2;
+}
+message ListOperationsResponse { repeated Operation operations = 1; }
+message CancelOperationRequest { string id = 1; }
+message CancelOperationResponse { Operation operation = 1; }
+// A person's answer to an agent.
+message AnswerRequestRequest {
+  string operation_id = 1;
+  bool approve = 2;
+  // Approve this cheaper offer instead.
+  string offer_id = 3;
+}
+message AnswerRequestResponse { Operation operation = 1; }
+
+// ---- proof ----
+
+message GoneFact {
+  // server, disk, address or image.
+  string kind = 1;
+  string provider_resource_id = 2;
+  google.protobuf.Timestamp confirmed_gone_at = 3;
+  // this_computer, watcher or provider.
+  string confirmed_by = 4;
+}
+// Something a person attached. It stays at the provider after the rental.
+message DiskLeft {
+  // disk or address.
+  string kind = 1;
+  string id = 2;
+  string name = 3;
+  int64 bytes = 4;
+  // Absent when the provider does not say.
+  vrooli.compute_manager.v1.shared.Money monthly = 5;
+}
+message FilesFact {
+  // none, copied, waiting, erased or lost.
+  string state = 1;
+  string place = 2;
+  int64 bytes = 3;
+  google.protobuf.Timestamp kept_until = 4;
+  // The folders this is about, and what was never part of the copy. Values
+  // as in FilesPlan.
+  repeated string folders = 5;
+  repeated string left_out = 6;
+  // Why they were lost.
+  string reason = 7;
+  reserved 8;
+  reserved "disks_left";
+  // What stays at the provider after the rental. Its files are not in the copy,
+  // and a disk without a computer cannot be copied yet.
+  repeated DiskLeft disks = 9;
+  // As in Review, for reason: what is the matter, and what caused it.
+  string reason_code = 10;
+  string cause_code = 11;
+  // When an older copy was made, when that is all there is.
+  google.protobuf.Timestamp made_at = 12;
+}
+message Receipt {
+  string rental_id = 1;
+  string computer_name = 2;
+  string provider_name = 3;
+  vrooli.compute_manager.v1.computers.Hardware hardware = 4;
+  google.protobuf.Timestamp started_at = 5;
+  google.protobuf.Timestamp ended_at = 6;
+  vrooli.compute_manager.v1.shared.Money cost = 7;
+  vrooli.compute_manager.v1.shared.Money at_most = 8;
+  vrooli.compute_manager.v1.shared.Basis basis = 9;
+  // One row for everything the rental was given. "Really gone" needs a time
+  // on every row and files that are not waiting.
+  repeated GoneFact gone = 10;
+  bool really_gone = 11;
+  FilesFact files = 12;
+  repeated string task_titles = 13;
+  // person, end_time, tasks_done, watcher or outside.
+  string ended_by = 14;
+  bool can_bring_back = 15;
+}
+message ListEndedRequest { int32 limit = 1; }
+message ListEndedResponse { repeated Receipt receipts = 1; }
+message GetReceiptRequest { string rental_id = 1; }
+message GetReceiptResponse { Receipt receipt = 1; }
+
+enum SpendCostState {
+  SPEND_COST_STATE_UNSPECIFIED = 0;
+  // Not over yet, or not known for certain. It counts in full.
+  SPEND_COST_STATE_OPEN = 1;
+  // It is over, and cost_minor is this digest's part of what it cost.
+  SPEND_COST_STATE_FINAL = 2;
+  // No operation exists for this digest, and none ever can.
+  SPEND_COST_STATE_UNUSED = 3;
+}
+message SpendCost {
+  string review_digest = 1;
+  SpendCostState state = 2;
+  // In the asked currency, rounded up.
+  int64 cost_minor = 3;
+}
+message GetSpendCostsRequest {
+  repeated string review_digests = 1;
+  string currency = 2;
+}
+message GetSpendCostsResponse { repeated SpendCost costs = 1; }
+
+service RentalService {
+  rpc ListOffers(ListOffersRequest) returns (ListOffersResponse);
+  rpc ReviewChange(ReviewChangeRequest) returns (ReviewChangeResponse);
+  rpc ApplyChange(ApplyChangeRequest) returns (ApplyChangeResponse);
+  rpc GetOperation(GetOperationRequest) returns (GetOperationResponse);
+  rpc ListOperations(ListOperationsRequest) returns (ListOperationsResponse);
+  rpc CancelOperation(CancelOperationRequest) returns (CancelOperationResponse);
+  rpc AnswerRequest(AnswerRequestRequest) returns (AnswerRequestResponse);
+  rpc ListEnded(ListEndedRequest) returns (ListEndedResponse);
+  rpc GetReceipt(GetReceiptRequest) returns (GetReceiptResponse);
+  // What agents' paid changes really cost, asked by Treasury so that an
+  // allowance counts no more than that. Same reading rule as the other reads.
+  rpc GetSpendCosts(GetSpendCostsRequest) returns (GetSpendCostsResponse);
+}

@@ -1,0 +1,13 @@
+{
+  "name": "Footstep Town",
+  "tree": {
+    "$className": "DataModel",
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "FootstepTown": {
+          "$path": "town.client.luau"
+        }
+      }
+    }
+  }
+}

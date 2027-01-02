@@ -1,0 +1,94 @@
+{
+  "edition": {
+    "interior_sha256": "317388f4beafe37c300343c725de97d88016f037b3faefb446070d953ce16c49",
+    "spreads": {
+      "spread-01": "1aaf56c754df3865e1f4785d25411d4cc479e757553ff6a623a8f73ff6d33757",
+      "spread-02": "a3396065015f05f075fc98d9d5d75d983e8feb632fa2c92ef6f7b6916b8a3909",
+      "spread-03": "35aa32016450ebb96fd670ac878fbcd98ba4116eb33d1b06d239759c984410ed",
+      "spread-04": "a5801768b92a3e7bf602865fc81caaad732de51b8d44b99b72029cb373bc1ca9",
+      "spread-05": "6984beafca7c82822a9a31d29ac0c443a68c77a48865cec51081c234e9e861f6",
+      "spread-06": "013dc36116ca0af5964c4f1edbb5d8c476f82c6a76056d916b01ab8427c3f513",
+      "spread-07": "99f1be18f39b8a5234fbf65dfb8ec45a04613dce8646f1a415ba06d3909ee647",
+      "spread-08": "af4d8a900212ec8004d7fda25dde39291dc01c11a5fea8ae368f203ec684cf10",
+      "spread-09": "0e6521a41ac17cecb8d9cdab5cfc92f8d6826c72f28d177a963cebe0c32b4a0d",
+      "spread-10": "2dd58e546b0181ed72a4e097d85be6a2e9858746fede584aa0cc1ea65e6fc2b0",
+      "spread-11": "5435fa565df4287b018f8a868e0e1c2b7863c09b92221fca0d908f332aeafbfd",
+      "spread-12": "eaa0cef393aaeaf12f36dc2b217c44ecce74d5670fa013c23887b58e27f286c1"
+    }
+  },
+  "cover_sha256": "adad892bd1c2861c8135680db5d8b31d71a4071d52f9240c39f52863bc7475d2",
+  "observations": {
+    "spread-01": {
+      "cast": "Painted profile with detailed eye differs from dot-eyed cover",
+      "material": "Brush shading on coat and hair",
+      "setting": "Night window facing wet garden",
+      "decision": "revise"
+    },
+    "spread-02": {
+      "cast": "Dot eyes return but the coat loses its three buttons",
+      "material": "Flat cut shapes",
+      "setting": "White road crosses a different pane",
+      "decision": "revise"
+    },
+    "spread-03": {
+      "cast": "Pale wings partly lost against reflection",
+      "material": "Ragged collage frame",
+      "setting": "Lit room seen from garden",
+      "decision": "revise"
+    },
+    "spread-04": {
+      "cast": "Round smiling moth replaces natural wings",
+      "material": "Torn sky and clouds",
+      "setting": "No readable window frame",
+      "decision": "revise"
+    },
+    "spread-05": {
+      "cast": "Bea's bob reaches her chin",
+      "material": "Soft painted face",
+      "setting": "Pale blue daylight replaces night",
+      "decision": "revise"
+    },
+    "spread-06": {
+      "cast": "Orange shoes replace dark boots",
+      "material": "Paper border around painted room",
+      "setting": "Four-pane daylight window",
+      "decision": "revise"
+    },
+    "spread-07": {
+      "cast": "No Bea and moth hard to find",
+      "material": "Strong layered torn leaves",
+      "setting": "Pot already outdoors before the handoff",
+      "decision": "revise"
+    },
+    "spread-08": {
+      "cast": "Long fringe and no buttons visible",
+      "material": "Painted hands and coat",
+      "setting": "Bright window without sill detail",
+      "decision": "revise"
+    },
+    "spread-09": {
+      "cast": "Hands only and tiny moth",
+      "material": "Faceted clay and hands",
+      "setting": "Clay rim close-up loses night light",
+      "decision": "revise"
+    },
+    "spread-10": {
+      "cast": "Back view with dark boots",
+      "material": "Cut moon on dark field",
+      "setting": "Outdoor pot already on ground",
+      "decision": "revise"
+    },
+    "spread-11": {
+      "cast": "White moth against leaf",
+      "material": "Deckled leaf edges",
+      "setting": "Pale ground loses night garden",
+      "decision": "revise"
+    },
+    "spread-12": {
+      "cast": "Short bob and buttons return",
+      "material": "Flat ochre coat",
+      "setting": "Eaves and rain outside shelter unclear",
+      "decision": "revise"
+    }
+  }
+}

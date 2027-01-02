@@ -1,0 +1,31 @@
+{
+  "_metadata": {
+    "schema_version": "1.0.0",
+    "module": "trials"
+  },
+  "requirements": [
+    {
+      "id": "IMG-P1-016",
+      "prd_ref": "OT-P1-016",
+      "title": "Try-outs",
+      "description": "Let three owner choices influence the next eligible pick. Explain the choice. Distinguish failed execution from policy refusals.",
+      "status": "complete",
+      "criticality": "P1",
+      "category": "trials",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/evidence/store_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/evidence/vectors_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    }
+  ]
+}

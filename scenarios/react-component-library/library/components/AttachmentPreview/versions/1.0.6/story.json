@@ -1,0 +1,358 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "mimeType": "application/pdf",
+        "name": "release-notes.pdf",
+        "sizeBytes": 248000,
+        "status": "success"
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "release-notes.pdf attachment",
+          "role": "region"
+        },
+        {
+          "kind": "text",
+          "value": "release-notes.pdf"
+        },
+        {
+          "kind": "text",
+          "value": "Ready to view"
+        }
+      ],
+      "id": "default",
+      "name": "Attachment ready to view",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "mimeType": "application/pdf",
+        "name": "release-notes.pdf",
+        "sizeBytes": 248000,
+        "status": "queued"
+      },
+      "axis": "status",
+      "covers": {
+        "status": [
+          "queued"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-status",
+          "kind": "attribute",
+          "selector": "[data-testid='media.attachment-preview']",
+          "value": "queued"
+        },
+        {
+          "kind": "text",
+          "value": "Waiting to upload"
+        }
+      ],
+      "id": "status-queued",
+      "name": "Queued status",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "mimeType": "application/pdf",
+        "name": "release-notes.pdf",
+        "progress": 40,
+        "sizeBytes": 248000,
+        "status": "uploading"
+      },
+      "axis": "status",
+      "covers": {
+        "status": [
+          "uploading"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-status",
+          "kind": "attribute",
+          "selector": "[data-testid='media.attachment-preview']",
+          "value": "uploading"
+        },
+        {
+          "kind": "text",
+          "value": "Upload progress"
+        },
+        {
+          "kind": "text",
+          "value": "40%"
+        },
+        {
+          "kind": "role",
+          "role": "progressbar"
+        }
+      ],
+      "id": "status-uploading",
+      "name": "Uploading status",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "mimeType": "application/pdf",
+        "name": "release-notes.pdf",
+        "progress": 80,
+        "sizeBytes": 248000,
+        "status": "scanning"
+      },
+      "axis": "status",
+      "covers": {
+        "status": [
+          "scanning"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-status",
+          "kind": "attribute",
+          "selector": "[data-testid='media.attachment-preview']",
+          "value": "scanning"
+        },
+        {
+          "kind": "text",
+          "value": "Safety check"
+        },
+        {
+          "kind": "text",
+          "value": "Scanning for a safe preview"
+        }
+      ],
+      "id": "status-scanning",
+      "name": "Scanning status",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "errorMessage": "The file is larger than the 25 MB limit.",
+        "mimeType": "application/pdf",
+        "name": "release-notes.pdf",
+        "sizeBytes": 248000,
+        "status": "error"
+      },
+      "axis": "status",
+      "covers": {
+        "status": [
+          "error"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-status",
+          "kind": "attribute",
+          "selector": "[data-testid='media.attachment-preview']",
+          "value": "error"
+        },
+        {
+          "kind": "role",
+          "role": "alert"
+        },
+        {
+          "kind": "text",
+          "value": "The file is larger than the 25 MB limit."
+        }
+      ],
+      "id": "status-error",
+      "name": "Error status",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "mimeType": "application/pdf",
+        "name": "release-notes.pdf",
+        "sizeBytes": 248000,
+        "status": "offline"
+      },
+      "axis": "status",
+      "covers": {
+        "status": [
+          "offline"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-status",
+          "kind": "attribute",
+          "selector": "[data-testid='media.attachment-preview']",
+          "value": "offline"
+        },
+        {
+          "kind": "role",
+          "role": "status"
+        },
+        {
+          "kind": "text",
+          "value": "You are offline. The attachment will resume when connection returns."
+        }
+      ],
+      "id": "status-offline",
+      "name": "Offline status",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "mimeType": "application/pdf",
+        "name": "release-notes.pdf",
+        "sizeBytes": 248000,
+        "status": "uploading"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Working…"
+        }
+      ],
+      "id": "uploading-indeterminate",
+      "name": "Upload without progress",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "mimeType": "application/pdf",
+        "name": "release-notes.pdf",
+        "sizeBytes": 248000,
+        "status": "error"
+      },
+      "composition": {
+        "specimen": {
+          "export": "WithHandlers",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "role": "alert"
+        },
+        {
+          "kind": "role",
+          "name": "Retry upload",
+          "role": "button"
+        },
+        {
+          "kind": "role",
+          "name": "Cancel",
+          "role": "button"
+        }
+      ],
+      "id": "failed-actions",
+      "name": "Failed upload with actions",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "mimeType": "application/pdf",
+        "name": "release-notes.pdf",
+        "sizeBytes": 248000,
+        "status": "success"
+      },
+      "composition": {
+        "specimen": {
+          "export": "WithHandlers",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Open",
+          "role": "button"
+        },
+        {
+          "kind": "role",
+          "name": "Download",
+          "role": "button"
+        },
+        {
+          "kind": "role",
+          "name": "Remove",
+          "role": "button"
+        }
+      ],
+      "id": "ready-actions",
+      "name": "Ready with actions",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "errorMessage": "",
+        "mimeType": "application/pdf",
+        "name": "release-notes.pdf",
+        "sizeBytes": 248000,
+        "status": "error"
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "role": "alert"
+        }
+      ],
+      "id": "empty",
+      "name": "Empty error message",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "mimeType": "application/pdf",
+        "name": "quarterly-release-evidence-with-a-deliberately-long-filename-for-wrapping-across-every-workspace.pdf",
+        "sizeBytes": 248000,
+        "status": "success"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "quarterly-release-evidence"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='media.attachment-preview']"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long file name wraps",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "errorMessage": "quarterly release evidence with a deliberately long filename for wrapping across every workspace.pdfquarterly release evidence with a deliberately long filename for wrapping across every workspace.pdf",
+        "mimeType": "application/pdf",
+        "name": "release-notes.pdf",
+        "sizeBytes": 248000,
+        "status": "error"
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "role": "alert"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='media.attachment-preview']"
+        }
+      ],
+      "id": "overflow-message",
+      "name": "Long error message wraps",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "AttachmentPreview"
+}

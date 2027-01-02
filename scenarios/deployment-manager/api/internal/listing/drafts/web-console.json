@@ -1,0 +1,70 @@
+{
+  "name": "Aquila",
+  "short": "Every agent in one window",
+  "description": "Keep terminal sessions together in a browser workspace. Split panes, open files and return to a running session from your phone.",
+  "keywords": "terminal,workspace,agents,console",
+  "category": "Productivity",
+  "pictures": [
+    {
+      "id": "tall-list",
+      "shape": "tall",
+      "image": "preview:p-list.webp",
+      "captions": {
+        "en": "Every agent in one window",
+        "es": "Todos tus agentes en una ventana",
+        "de": "Alle Agenten in einem Fenster"
+      }
+    },
+    {
+      "id": "tall-files",
+      "shape": "tall",
+      "image": "preview:p-files.webp",
+      "captions": {
+        "en": "What they made, right there",
+        "es": "Lo que hicieron, ahí mismo",
+        "de": "Was sie gemacht haben, gleich da"
+      }
+    },
+    {
+      "id": "tall-browse",
+      "shape": "tall",
+      "image": "preview:p-browse.webp",
+      "captions": {
+        "en": "Watch it use the web",
+        "es": "Míralo usar la web",
+        "de": "Sieh ihm im Web zu"
+      }
+    },
+    {
+      "id": "wide-list",
+      "shape": "wide",
+      "image": "preview:w-list.webp",
+      "captions": {
+        "en": "Every agent in one window",
+        "es": "Todos tus agentes en una ventana",
+        "de": "Alle Agenten in einem Fenster"
+      }
+    },
+    {
+      "id": "wide-files",
+      "shape": "wide",
+      "image": "preview:w-files.webp",
+      "captions": {
+        "en": "What they made, right there",
+        "es": "Lo que hicieron, ahí mismo",
+        "de": "Was sie gemacht haben, gleich da"
+      }
+    },
+    {
+      "id": "wide-browse",
+      "shape": "wide",
+      "image": "preview:w-browse.webp",
+      "captions": {
+        "en": "Watch it use the web",
+        "es": "Míralo usar la web",
+        "de": "Sieh ihm im Web zu"
+      }
+    }
+  ],
+  "look": "bold"
+}

@@ -1,0 +1,36 @@
+{
+  "schema_version": "1",
+  "kind": "style",
+  "key": "prose-studio/three-blue-one-brown",
+  "created_by": "prose-studio",
+  "record": {
+    "directives": [
+      "Open on a question or a concrete picture the reader can hold in their head, never on a definition.",
+      "Build intuition first: work through the simplest concrete case (a small number, a line, a curve), then let the general statement arrive as a surprise the reader has already half-seen.",
+      "Reframe before you formalize: say what a thing is like before you say what it is.",
+      "Speak to one reader. Use 'imagine', 'picture', 'here is the key idea', and short asides that check understanding.",
+      "Introduce a term only after the reader feels why the idea needs a name.",
+      "Find the one surprising connection that makes the result feel inevitable, dwell on it, then state the result plainly and honestly about what is still open.",
+      "Let a short sentence land a big point."
+    ],
+    "exemplars": [
+      "Picture a single point walking around a circle. When it reaches the far side, something strange happens: the number that measures the turn turns out to be exactly the number e, pushed through the imagination. That is not a coincidence we chose. It is the only relation like it.",
+      "Here is the key idea, and it is almost disappointingly small. Multiplying two numbers is the same as adding their exponents. Everything after this is that one sentence, taken seriously."
+    ],
+    "anti_patterns": [
+      "hype",
+      "jargon dumping",
+      "assistant register",
+      "false wonder",
+      "definition-first openers",
+      "hollow claims"
+    ],
+    "targets": {
+      "mattr": 0.45
+    },
+    "lexicon": [
+      "intuition",
+      "imagine"
+    ]
+  }
+}

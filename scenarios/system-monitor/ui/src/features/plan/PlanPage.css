@@ -1,0 +1,131 @@
+/* The Plan page. Shared pieces are named vc-, everything drawn here plan-. */
+.plan { --plan-cpu: var(--focus-blue); --plan-ram: var(--color-primary); --plan-vram: var(--color-gpu); padding-block: 12px 24px; }
+.plan h1 { margin: 0; font-size: 34px; line-height: 1.15; font-weight: 700; letter-spacing: var(--vc-head); color: var(--vc-ink); }
+.plan h1:focus { outline: 0; }
+.plan h2 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.015em; color: var(--vc-ink); }
+.plan p { margin: 0; }
+.plan ul { margin: 0; padding: 0; list-style: none; }
+
+.plan-head { display: flex; justify-content: space-between; align-items: center; gap: 20px; }
+.plan-head p { margin-top: 5px; min-height: 21px; }
+.plan-acts { display: flex; gap: 12px; align-items: center; }
+.plan-pick { position: relative; display: flex; align-items: center; min-width: 0; }
+.plan-pick select { appearance: none; max-width: 280px; height: 44px; padding: 0 42px 0 16px; border: 0; border-radius: 11px; background: var(--vc-card); box-shadow: inset 0 0 0 1px var(--vc-line); color: var(--vc-ink); font: inherit; font-weight: 600; text-overflow: ellipsis; }
+.plan-pick option { background: var(--vc-card); color: var(--vc-ink); }
+.plan-pick svg { position: absolute; right: 14px; pointer-events: none; }
+
+.plan-box { min-width: 0; padding: 22px 24px; border-radius: 20px; background: var(--vc-card); box-shadow: var(--vc-shade); }
+.plan-notes { margin-top: 14px; }
+.plan-stale { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 18px; padding: 8px 10px 8px 18px; border-radius: 14px; background: var(--vc-hotbg); }
+.plan-stale .vc-note { margin: 0; }
+.plan-locked { margin-top: 18px; }
+.plan-locked .sign-in-notice { margin-bottom: 0; }
+
+/* ---- what waits for the person ---- */
+
+.plan .vc-heads { margin-top: 24px; }
+.plan .vc-bell { background: var(--vc-card); box-shadow: var(--vc-shade); }
+
+/* ---- every computer's day ---- */
+.plan-lanes { margin-top: 22px; padding: 18px 22px 14px; }
+.plan-days { display: flex; align-items: center; justify-content: space-between; margin: -8px -10px 4px; }
+.plan-days b { text-align: center; }
+.plan-days button:disabled { color: var(--vc-soft); opacity: 0.45; cursor: default; }
+.plan-lane { display: grid; grid-template-columns: 222px minmax(0, 1fr); gap: 18px; align-items: center; padding: 7px 0; }
+.plan-lane-head { padding: 0; }
+.plan-who { display: grid; grid-template-columns: minmax(0, 1fr) 58px; align-content: center; align-items: center; gap: 0 12px; min-height: 44px; line-height: 1.25; border-radius: 8px; text-align: start; }
+.plan-who b, .plan-who small { grid-column: 1; overflow-wrap: break-word; }
+.plan-who .plan-hot { color: var(--vc-hot); }
+.plan-mini { grid-column: 2; grid-row: 1 / 3; display: grid; gap: 4px; }
+.plan-mini > span { height: 4px; border-radius: 2px; background: var(--vc-track); overflow: hidden; }
+.plan-mini i { display: block; height: 100%; border-radius: 2px; }
+.plan-cpu { background: var(--plan-cpu); }
+.plan-memory { background: var(--plan-ram); }
+.plan-graphics { background: var(--plan-vram); }
+/* A bar is as tall as its lane allows, not this app's touch height. The list below has every task at full size. */
+.plan .vc-track button { min-block-size: 0; }
+.plan-keys { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 9px; font-size: 13px; color: var(--vc-soft); }
+.plan .plan-keys { margin-top: 9px; }
+.plan-keys span { display: flex; align-items: center; gap: 7px; }
+.plan-keys i { width: 11px; height: 11px; border-radius: 3px; }
+.plan-keys .plan-hatch { background: repeating-linear-gradient(135deg, var(--vc-soft) 0 2px, transparent 2px 5px); opacity: 0.7; }
+.plan-fold > summary { display: flex; align-items: center; gap: 6px; min-height: 44px; margin-top: 6px; color: var(--vc-soft); font-weight: 600; cursor: pointer; list-style: none; }
+.plan-fold > summary::-webkit-details-marker { display: none; }
+.plan-fold[open] > summary svg { rotate: 180deg; }
+.plan-wait .plan-who b, .plan-wait .plan-who small, .plan-wait .plan-track { display: block; border-radius: 7px; background: var(--vc-track); animation: plan-breathe 1.4s ease-in-out infinite alternate; }
+.plan-wait .plan-who b { width: 60%; height: 13px; margin-bottom: 7px; }
+.plan-wait .plan-who small { width: 40%; height: 10px; }
+.plan-wait .plan-track { height: 46px; border-radius: 12px; opacity: 0.5; }
+@keyframes plan-breathe { to { opacity: 0.4; } }
+
+/* ---- lists below ---- */
+.plan-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; margin-top: 18px; }
+.plan-aside { display: grid; gap: 16px; min-width: 0; }
+.plan-tasks { margin: 0 -10px -8px; }
+.plan .plan-tasks { margin: 0 -10px -8px; }
+.plan h2.plan-sub { margin-top: 22px; }
+.plan-none { color: var(--vc-soft); }
+.plan .plan-none { margin-top: 8px; }
+.plan-rooms { margin-top: 6px; }
+.plan-rooms li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 11px 0; border-top: 1px solid var(--vc-line); }
+.plan-rooms li:first-child { border: 0; }
+.plan-rooms b, .plan-rooms small { display: block; }
+.plan-rooms strong { text-align: end; }
+.plan-more p { margin: 4px 0 14px; }
+.plan .plan-more p { margin: 4px 0 14px; }
+.plan-more .vc-b { width: 100%; }
+.plan-more .vc-link { display: flex; }
+
+/* ---- one computer ---- */
+.plan-one { display: grid; gap: 18px; margin-top: 18px; }
+.plan-one .plan-cols { margin-top: 0; }
+.plan-parts { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 16px; }
+.plan-title { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 16px; }
+.plan-title .vc-seg { margin: 0; min-width: min(360px, 100%); }
+.plan-read { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 18px; margin: 12px 0 26px; color: var(--vc-soft); }
+.plan .plan-read { margin: 12px 0 26px; }
+.plan-read span { display: flex; align-items: center; gap: 7px; }
+.plan-read i { width: 11px; height: 11px; border-radius: 3px; }
+.plan-read .plan-used { background: var(--vc-used); }
+.plan-read .plan-free { box-shadow: inset 0 0 0 1.5px var(--vc-soft); }
+.plan-chart { position: relative; height: 150px; margin-bottom: 6px; border-bottom: 1px solid var(--vc-line); cursor: crosshair; touch-action: pan-y; }
+.plan-chart:focus-visible { outline: 2.5px solid var(--vc-focus); outline-offset: 6px; border-radius: 8px; }
+.plan-chart svg { display: block; width: 100%; height: 100%; }
+.plan-chart small { position: absolute; inset-inline-start: 0; top: -20px; font-size: 12.5px; }
+.plan-chart > i { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--vc-ink); opacity: 0.55; pointer-events: none; }
+.plan-chart .plan-unknown { opacity: 1; width: auto; background: repeating-linear-gradient(135deg, var(--vc-line) 0 2px, transparent 2px 8px); }
+.plan-area { fill: var(--vc-tint); }
+.plan-line { fill: none; stroke: var(--vc-accent); stroke-width: 2; }
+.plan-held { margin-top: 6px; }
+.plan-held li { padding: 9px 0; border-top: 1px solid var(--vc-line); color: var(--vc-soft); }
+.plan-held li:first-child { border: 0; }
+.plan-held b { display: block; color: var(--vc-ink); overflow-wrap: break-word; }
+
+@media (max-width: 1180px) {
+  .plan-lane { grid-template-columns: 190px minmax(0, 1fr); }
+}
+@media (max-width: 960px) {
+  .plan-cols { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  .plan { padding-block: 4px 12px; }
+  .plan h1 { font-size: 28px; }
+  .plan-head { display: block; }
+  .plan-acts { flex-wrap: wrap; margin-top: 15px; }
+  .plan-pick { flex: 1; }
+  .plan-pick select { width: 100%; max-width: none; }
+  .plan-acts > .vc-b-go { flex: 1 1 100%; }
+  .plan-box { padding: 18px; }
+  .plan-cols { margin-top: 16px; }
+  .plan-stale { flex-wrap: wrap; padding: 12px 14px; }
+  .plan-stale .vc-b { width: 100%; }
+  .plan-lanes { padding: 14px 16px; }
+  .plan-lane { grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 9px 0; }
+  .plan-lane-head { padding: 0; }
+  .plan-lane-head > span:first-child { display: none; }
+  .plan-title .vc-seg { min-width: 100%; }
+  .plan-parts { gap: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .plan-wait .plan-who b, .plan-wait .plan-who small, .plan-wait .plan-track { animation: none; }
+}

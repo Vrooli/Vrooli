@@ -1,0 +1,31 @@
+{
+  "_metadata": {
+    "schema_version": "1.0.0",
+    "module": "ai-enhancement-breadth"
+  },
+  "requirements": [
+    {
+      "id": "IMG-P1-002",
+      "title": "Enhancement options",
+      "status": "complete",
+      "prd_ref": "OT-P1-002",
+      "category": "feature",
+      "description": "Present local cutout, upscaling and repair options with prerequisites and limits.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/ai/providers_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/selection/segment_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ],
+      "criticality": "P1"
+    }
+  ]
+}

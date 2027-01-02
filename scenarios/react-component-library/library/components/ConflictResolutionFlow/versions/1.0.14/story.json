@@ -1,0 +1,480 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "fields": [
+          {
+            "id": "title",
+            "label": "Title",
+            "local": "Q3 launch plan",
+            "remote": "Q3 launch plan (revised)"
+          },
+          {
+            "id": "owner",
+            "label": "Owner",
+            "local": "Priya Raman",
+            "remote": "Marcus Webb"
+          }
+        ],
+        "status": "default"
+      },
+      "description": "Each conflicting field shows a diff and lets the person keep their version or take the remote one.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-conflict-flow] [data-rcl-conflict-flow-field]",
+          "value": "2"
+        },
+        {
+          "kind": "role",
+          "name": "Your version for Title",
+          "role": "button"
+        },
+        {
+          "attribute": "aria-pressed",
+          "kind": "attribute",
+          "selector": "[aria-label='Your version for Title']",
+          "value": "true"
+        },
+        {
+          "kind": "role",
+          "name": "Save resolved version",
+          "role": "button"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Two conflicting fields",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "fields": [
+          {
+            "id": "title",
+            "label": "Title",
+            "local": "Q3 launch plan",
+            "remote": "Q3 launch plan (revised)"
+          },
+          {
+            "id": "owner",
+            "label": "Owner",
+            "local": "Priya Raman",
+            "remote": "Marcus Webb"
+          }
+        ]
+      },
+      "description": "Choosing the remote version presses it and releases the local one.",
+      "expect": [
+        {
+          "attribute": "aria-pressed",
+          "kind": "attribute",
+          "selector": "[aria-label='Remote version for Title']",
+          "value": "true"
+        },
+        {
+          "attribute": "aria-pressed",
+          "kind": "attribute",
+          "selector": "[aria-label='Your version for Title']",
+          "value": "false"
+        }
+      ],
+      "id": "choose-remote",
+      "interactions": [
+        {
+          "kind": "click",
+          "target": {
+            "name": "Remote version for Title",
+            "role": "button"
+          }
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Remote version chosen",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "fields": [
+          {
+            "id": "title",
+            "label": "Title",
+            "local": "Q3 launch plan",
+            "remote": "Q3 launch plan (revised)"
+          },
+          {
+            "id": "owner",
+            "label": "Owner",
+            "local": "Priya Raman",
+            "remote": "Marcus Webb"
+          }
+        ],
+        "status": "loading"
+      },
+      "axis": "status",
+      "covers": {
+        "status": [
+          "loading"
+        ]
+      },
+      "description": "While the latest version is fetched the choices and the save button are locked.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Checking the latest version…"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-conflict-flow] [data-rcl-conflict-flow-field]:disabled",
+          "value": "2"
+        }
+      ],
+      "id": "loading",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Checking the latest version",
+      "role": "axis",
+      "states": [
+        "loading"
+      ]
+    },
+    {
+      "args": {
+        "fields": [
+          {
+            "id": "title",
+            "label": "Title",
+            "local": "Q3 launch plan",
+            "remote": "Q3 launch plan (revised)"
+          },
+          {
+            "id": "owner",
+            "label": "Owner",
+            "local": "Priya Raman",
+            "remote": "Marcus Webb"
+          }
+        ],
+        "status": "submitting"
+      },
+      "axis": "status",
+      "covers": {
+        "status": [
+          "submitting"
+        ]
+      },
+      "description": "While the resolution is saved the form is locked and says so.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Saving your resolution…"
+        }
+      ],
+      "id": "submitting",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Saving",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "fields": [
+          {
+            "id": "title",
+            "label": "Title",
+            "local": "Q3 launch plan",
+            "remote": "Q3 launch plan (revised)"
+          },
+          {
+            "id": "owner",
+            "label": "Owner",
+            "local": "Priya Raman",
+            "remote": "Marcus Webb"
+          }
+        ],
+        "status": "success"
+      },
+      "axis": "status",
+      "covers": {
+        "status": [
+          "success"
+        ]
+      },
+      "description": "After saving, the flow confirms the conflict is resolved.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Conflict resolved and saved."
+        }
+      ],
+      "id": "success",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Resolved",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "fields": [
+          {
+            "id": "title",
+            "label": "Title",
+            "local": "Q3 launch plan",
+            "remote": "Q3 launch plan (revised)"
+          },
+          {
+            "id": "owner",
+            "label": "Owner",
+            "local": "Priya Raman",
+            "remote": "Marcus Webb"
+          }
+        ],
+        "status": "request-error"
+      },
+      "axis": "status",
+      "covers": {
+        "status": [
+          "request-error"
+        ]
+      },
+      "description": "A failed save keeps the choices and offers a retry.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "alert"
+        },
+        {
+          "kind": "role",
+          "name": "Retry resolution",
+          "role": "button"
+        }
+      ],
+      "id": "request-error",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Request error",
+      "role": "axis",
+      "states": [
+        "error"
+      ]
+    },
+    {
+      "args": {
+        "fields": [
+          {
+            "id": "title",
+            "label": "Title",
+            "local": "Q3 launch plan",
+            "remote": "Q3 launch plan (revised)"
+          },
+          {
+            "id": "owner",
+            "label": "Owner",
+            "local": "Priya Raman",
+            "remote": "Marcus Webb"
+          }
+        ],
+        "status": "retry"
+      },
+      "axis": "status",
+      "covers": {
+        "status": [
+          "retry"
+        ]
+      },
+      "description": "When the remote version changed again the flow offers a retry without losing choices.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Retry resolution",
+          "role": "button"
+        }
+      ],
+      "id": "retry",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Retry",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "fields": []
+      },
+      "description": "With no conflicting fields there is nothing to save.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-conflict-flow] [data-rcl-conflict-flow-field]",
+          "value": "0"
+        }
+      ],
+      "id": "empty",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "No conflicts",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "fields": [
+          {
+            "id": "title",
+            "label": "Title",
+            "local": "Q3 launch plan",
+            "remote": "Q3 launch plan (revised)"
+          }
+        ]
+      },
+      "description": "A single conflict is a form of one field.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-conflict-flow] [data-rcl-conflict-flow-field]",
+          "value": "1"
+        }
+      ],
+      "id": "one",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "One conflicting field",
+      "role": "boundary",
+      "states": [
+        "one"
+      ]
+    },
+    {
+      "args": {
+        "fields": [
+          {
+            "id": "title",
+            "label": "Title",
+            "local": "Q3 launch plan",
+            "remote": "Q3 launch plan (revised)"
+          },
+          {
+            "id": "owner",
+            "label": "Owner",
+            "local": "Priya Raman",
+            "remote": "Marcus Webb"
+          },
+          {
+            "id": "region",
+            "label": "Region",
+            "local": "North",
+            "remote": "South"
+          },
+          {
+            "id": "budget",
+            "label": "Budget",
+            "local": "12000",
+            "remote": "14500"
+          },
+          {
+            "id": "status",
+            "label": "Status",
+            "local": "Draft",
+            "remote": "In review"
+          },
+          {
+            "id": "due",
+            "label": "Due date",
+            "local": "2026-12-01",
+            "remote": "2026-12-15"
+          }
+        ]
+      },
+      "description": "A long list of conflicts keeps one group per field.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-conflict-flow] [data-rcl-conflict-flow-field]",
+          "value": "6"
+        }
+      ],
+      "id": "many",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Many conflicting fields",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    },
+    {
+      "args": {
+        "fields": [
+          {
+            "id": "notes",
+            "label": "Release notes",
+            "local": "Rolled out to every delegated administrator in the regional operations review record-0123456789abcdef",
+            "remote": "Rolled back for every delegated administrator pending the amended agreement record-0123456789abcdef"
+          }
+        ],
+        "title": "Resolve the conflicting release notes for the delegated administrator agreement record-0123456789abcdef"
+      },
+      "description": "Long values wrap inside the diff and the option buttons instead of spilling out.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-conflict-flow] [data-rcl-conflict-flow-field]",
+          "value": "1"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-conflict-flow]"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long values and an unbroken token",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "ConflictResolutionFlow"
+}

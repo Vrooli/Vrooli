@@ -1,0 +1,109 @@
+{
+  "active": {
+    "cover": {
+      "art_asset": null,
+      "composition": "unassigned",
+      "family": "unassigned",
+      "grid": {},
+      "palette": {
+        "accent": "#536451",
+        "ink": "#17212b",
+        "paper": "#f4f0e4"
+      },
+      "type_pairing": {
+        "body": "Georgia",
+        "display": "Georgia"
+      },
+      "variants": {
+        "decorated": true,
+        "low_ink": true,
+        "monochrome": true,
+        "plain": true
+      }
+    },
+    "id": "bk2-identity",
+    "revision": 2,
+    "schema_version": 1,
+    "style": {
+      "accent": "#536451",
+      "design_id": "BK2-field-observation",
+      "font_family": "Georgia",
+      "ink_mode": "low_ink",
+      "ornament": "plain",
+      "paper": "#f4f0e4"
+    }
+  },
+  "saved": {
+    "low-ink": {
+      "cover": {
+        "art_asset": null,
+        "composition": "unassigned",
+        "family": "unassigned",
+        "grid": {},
+        "palette": {
+          "accent": "#536451",
+          "ink": "#17212b",
+          "paper": "#f4f0e4"
+        },
+        "type_pairing": {
+          "body": "Georgia",
+          "display": "Georgia"
+        },
+        "variants": {
+          "decorated": true,
+          "low_ink": true,
+          "monochrome": true,
+          "plain": true
+        }
+      },
+      "id": "bk2-identity",
+      "revision": 2,
+      "schema_version": 1,
+      "style": {
+        "accent": "#536451",
+        "design_id": "BK2-field-observation",
+        "font_family": "Georgia",
+        "ink_mode": "low_ink",
+        "ornament": "plain",
+        "paper": "#f4f0e4"
+      }
+    }
+  },
+  "schema_version": 1,
+  "undo": [
+    {
+      "cover": {
+        "art_asset": null,
+        "composition": "unassigned",
+        "family": "unassigned",
+        "grid": {},
+        "palette": {
+          "accent": "#536451",
+          "ink": "#17212b",
+          "paper": "#f4f0e4"
+        },
+        "type_pairing": {
+          "body": "Georgia",
+          "display": "Georgia"
+        },
+        "variants": {
+          "decorated": true,
+          "low_ink": true,
+          "monochrome": true,
+          "plain": true
+        }
+      },
+      "id": "bk2-identity",
+      "revision": 1,
+      "schema_version": 1,
+      "style": {
+        "accent": "#536451",
+        "design_id": "BK2-field-observation",
+        "font_family": "Georgia",
+        "ink_mode": "standard",
+        "ornament": "decorated",
+        "paper": "#f4f0e4"
+      }
+    }
+  ]
+}

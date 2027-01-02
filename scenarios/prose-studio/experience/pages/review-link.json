@@ -1,0 +1,98 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "review-link",
+    "title": "Open a review",
+    "purpose": "Resolve a reminder by deliverable identity and recover an unlinked item in the original ledger.",
+    "prd_refs": [
+      "OT-P0-041"
+    ],
+    "routes": [
+      "/review",
+      "/review/:id",
+      "/review/:id?"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "Preserve the requested version."
+    },
+    {
+      "statement": "Keep an unlinked review reachable."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "description": "A link without an item opens the review filter.",
+      "setup": {
+        "route": "/review"
+      }
+    },
+    {
+      "id": "loading",
+      "description": "Look up the exact owner binding."
+    },
+    {
+      "id": "delivery",
+      "description": "An authorized match opens its piece with deliverable ID and version."
+    },
+    {
+      "id": "request-error",
+      "description": "An unavailable binding offers retry and the original review.",
+      "setup": {
+        "route": "/review/unavailable"
+      }
+    }
+  ],
+  "elements": [
+    {
+      "id": "shelf",
+      "role": "heading",
+      "description": "A general reminder opens the library."
+    },
+    {
+      "id": "retry",
+      "role": "button",
+      "description": "Retry a failed identity lookup."
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "shelf": {
+        "testid": "studio-library"
+      },
+      "retry": {
+        "testid": "review-retry"
+      }
+    }
+  },
+  "claims": [
+    {
+      "id": "show-shelf",
+      "type": "element-present",
+      "tier": "machine",
+      "statement": "A general reminder opens the library.",
+      "elements": [
+        "shelf"
+      ],
+      "states": [
+        "default"
+      ]
+    },
+    {
+      "id": "show-retry",
+      "type": "element-present",
+      "tier": "machine",
+      "statement": "Retry a failed identity lookup.",
+      "elements": [
+        "retry"
+      ],
+      "states": [
+        "request-error"
+      ]
+    }
+  ]
+}

@@ -39,9 +39,9 @@ export function ResponsiveListItem<E extends React.ElementType = "div">({
   return (
     <Component
       className={cn(
-        "py-3 md:py-0 md:rounded-xl md:border md:border-white/10 md:bg-slate-800/30 md:p-4",
+        "py-3 md:py-0 md:rounded-xl md:border md:border-white/10 md:bg-app-surface-muted/30 md:p-4",
         interactive &&
-          "md:transition md:hover:border-cyan-500/50 md:hover:bg-slate-800/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/40",
+          "md:transition md:hover:border-cyan-500/50 md:hover:bg-app-surface-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/40",
         className
       )}
       {...props}

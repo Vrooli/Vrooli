@@ -1,4 +1,5 @@
-import { Input, Switch } from "../../ui/primitives";
+import { Input } from "@vrooli/react-component-library/Input/1";
+import { Switch } from "@vrooli/react-component-library/Switch/1";
 import type { Config, DefaultsResponse, GlobalConfig } from "../../../lib/api";
 
 interface GeneralSettingsProps {

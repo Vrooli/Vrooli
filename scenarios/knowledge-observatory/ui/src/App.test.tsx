@@ -1,6 +1,7 @@
 // [REQ:KO-HD-001] Basic UI rendering test
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
+import { renderWithProviders } from "./test-utils";
 import userEvent from "@testing-library/user-event";
 import App from "./App";
 import { selectors } from "./consts/selectors";
@@ -72,18 +73,18 @@ describe("App", () => {
   });
 
   it("[REQ:KO-HD-001] renders without crashing", () => {
-    const { container } = render(<App />);
+    const { container } = renderWithProviders(<App />);
     expect(container).toBeTruthy();
   });
 
   it("[REQ:KO-HD-001] renders Knowledge Observatory title", () => {
-    render(<App />);
+    renderWithProviders(<App />);
     const titleElement = screen.getByText(/Knowledge Observatory/i);
     expect(titleElement).toBeDefined();
   });
 
   it("[REQ:KO-HD-002] renders feature cards", () => {
-    const { container } = render(<App />);
+    const { container } = renderWithProviders(<App />);
     expect(container.textContent?.length).toBeGreaterThan(0);
   });
 
@@ -91,7 +92,7 @@ describe("App", () => {
     window.innerWidth = 390;
     window.dispatchEvent(new Event("resize"));
 
-    render(<App />);
+    renderWithProviders(<App />);
     const user = userEvent.setup();
     const menuButton = screen.getByTestId(selectors.header.mobileMenuButton);
     const menuPanel = screen.getByTestId(selectors.header.mobileMenuPanel);
@@ -106,5 +107,46 @@ describe("App", () => {
     await user.click(menuButton);
     expect(menuButton.getAttribute("aria-expanded")).toBe("false");
     expect(menuPanel.className).toContain("ko-mobile-menu-panel-closed");
+  });
+
+  it("[REQ:KO-HD-001] closes mobile navigation when Escape is pressed", async () => {
+    window.innerWidth = 390;
+    window.dispatchEvent(new Event("resize"));
+
+    renderWithProviders(<App />);
+    const user = userEvent.setup();
+    const menuButton = screen.getByTestId(selectors.header.mobileMenuButton);
+
+    await user.click(menuButton);
+    expect(menuButton.getAttribute("aria-expanded")).toBe("true");
+
+    await user.keyboard("{Escape}");
+    expect(menuButton.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("[REQ:KO-HD-001] gives mobile navigation controls 44px minimum targets", () => {
+    window.innerWidth = 390;
+    window.dispatchEvent(new Event("resize"));
+
+    renderWithProviders(<App />);
+    const menuButton = screen.getByTestId(selectors.header.mobileMenuButton);
+    expect(menuButton.className).toContain("h-11");
+    expect(menuButton.className).toContain("w-11");
+
+    const mobileNav = screen.getByTestId(selectors.header.mobileMenuPanel);
+    const mobileNavLinks = [
+      selectors.nav.dashboard,
+      selectors.nav.search,
+      selectors.nav.explorer,
+      selectors.nav.graph,
+      selectors.nav.metrics,
+    ];
+
+    for (const testId of mobileNavLinks) {
+      const link = mobileNav.querySelector(`[data-testid="${testId}"]`);
+      expect(link).not.toBeNull();
+      expect(link?.className).toContain("min-h-11");
+      expect(link?.className).toContain("min-w-11");
+    }
   });
 });

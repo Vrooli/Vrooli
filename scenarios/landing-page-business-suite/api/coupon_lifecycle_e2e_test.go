@@ -59,8 +59,7 @@ func TestE2E_IntroCoupon_Apply_Use_RejectReuse(t *testing.T) {
 	assert.True(t, eligible, "new user should be eligible for intro coupon")
 
 	// Step 2: Create first checkout session (intro coupon should be applied)
-	session1, err := h.stripeService.CreateCheckoutSession("price_pro_e2e", "/success", "/cancel", "coupon-lifecycle@example.com")
-	require.NoError(t, err)
+	session1 := h.checkoutForAccount(t, "price_pro_e2e", "coupon-lifecycle@example.com")
 	require.NotNil(t, session1)
 
 	// Step 3: Simulate checkout.session.completed and mark intro used

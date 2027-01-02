@@ -1,0 +1,1448 @@
+{
+  "schemaVersion": 6,
+  "flowId": "mail.send.ledger",
+  "source": {
+    "contractPath": "api/internal/communication/flow/flow.json",
+    "contractSha256": "c4ff97d6e9743d1e5780889e8fcdf24b31bae32112d886fff63d27bcb33d0aed",
+    "generatorPath": "flow-verifier",
+    "generatorSha256": "1737e2a389135a2c6b6ee2dcfa653680a67b7d237f2d701cc60af362864e3090",
+    "generatorVersion": 7,
+    "modelPath": "api/internal/communication/flow/generated/model.qnt",
+    "modelSha256": "e4f751df82fdd4e93667ab11e40f55b4867f9b3b299cd22b649ffbb25a49f215",
+    "quintVersion": "0.32.0",
+    "verificationBackend": "apalache"
+  },
+  "commands": {
+    "run": [
+      "quint",
+      "run",
+      "api/internal/communication/flow/generated/model.qnt",
+      "--mbt",
+      "--seed",
+      "20261205",
+      "--max-samples",
+      "16",
+      "--n-traces",
+      "16",
+      "--max-steps",
+      "12",
+      "--out-itf",
+      "<temp-itf-pattern>"
+    ],
+    "test": [
+      "quint",
+      "test",
+      "api/internal/communication/flow/generated/model.qnt",
+      "--seed",
+      "20261205"
+    ],
+    "typecheck": [
+      "quint",
+      "typecheck",
+      "api/internal/communication/flow/generated/model.qnt"
+    ],
+    "verify": [
+      "quint",
+      "verify",
+      "api/internal/communication/flow/generated/model.qnt",
+      "--invariants",
+      "TypeOK",
+      "ClaimRequiresReady",
+      "RejectRequiresSubmitting",
+      "--max-steps",
+      "12"
+    ]
+  },
+  "states": [
+    "ready",
+    "submitting",
+    "uncertain",
+    "sent",
+    "rejected"
+  ],
+  "events": [
+    "claim",
+    "not_dispatched",
+    "mark_uncertain",
+    "receipt",
+    "reject"
+  ],
+  "transitions": [
+    {
+      "from": "ready",
+      "event": "claim",
+      "to": "submitting",
+      "wantError": false
+    },
+    {
+      "from": "ready",
+      "event": "not_dispatched",
+      "to": "ready",
+      "wantError": true
+    },
+    {
+      "from": "ready",
+      "event": "mark_uncertain",
+      "to": "ready",
+      "wantError": true
+    },
+    {
+      "from": "ready",
+      "event": "receipt",
+      "to": "ready",
+      "wantError": true
+    },
+    {
+      "from": "ready",
+      "event": "reject",
+      "to": "ready",
+      "wantError": true
+    },
+    {
+      "from": "submitting",
+      "event": "claim",
+      "to": "submitting",
+      "wantError": true
+    },
+    {
+      "from": "submitting",
+      "event": "not_dispatched",
+      "to": "ready",
+      "wantError": false
+    },
+    {
+      "from": "submitting",
+      "event": "mark_uncertain",
+      "to": "uncertain",
+      "wantError": false
+    },
+    {
+      "from": "submitting",
+      "event": "receipt",
+      "to": "sent",
+      "wantError": false
+    },
+    {
+      "from": "submitting",
+      "event": "reject",
+      "to": "rejected",
+      "wantError": false
+    },
+    {
+      "from": "uncertain",
+      "event": "claim",
+      "to": "uncertain",
+      "wantError": true
+    },
+    {
+      "from": "uncertain",
+      "event": "not_dispatched",
+      "to": "uncertain",
+      "wantError": true
+    },
+    {
+      "from": "uncertain",
+      "event": "mark_uncertain",
+      "to": "uncertain",
+      "wantError": true
+    },
+    {
+      "from": "uncertain",
+      "event": "receipt",
+      "to": "sent",
+      "wantError": false
+    },
+    {
+      "from": "uncertain",
+      "event": "reject",
+      "to": "uncertain",
+      "wantError": true
+    },
+    {
+      "from": "sent",
+      "event": "claim",
+      "to": "sent",
+      "wantError": true
+    },
+    {
+      "from": "sent",
+      "event": "not_dispatched",
+      "to": "sent",
+      "wantError": true
+    },
+    {
+      "from": "sent",
+      "event": "mark_uncertain",
+      "to": "sent",
+      "wantError": true
+    },
+    {
+      "from": "sent",
+      "event": "receipt",
+      "to": "sent",
+      "wantError": false
+    },
+    {
+      "from": "sent",
+      "event": "reject",
+      "to": "sent",
+      "wantError": true
+    },
+    {
+      "from": "rejected",
+      "event": "claim",
+      "to": "rejected",
+      "wantError": true
+    },
+    {
+      "from": "rejected",
+      "event": "not_dispatched",
+      "to": "rejected",
+      "wantError": true
+    },
+    {
+      "from": "rejected",
+      "event": "mark_uncertain",
+      "to": "rejected",
+      "wantError": true
+    },
+    {
+      "from": "rejected",
+      "event": "receipt",
+      "to": "rejected",
+      "wantError": true
+    },
+    {
+      "from": "rejected",
+      "event": "reject",
+      "to": "rejected",
+      "wantError": true
+    }
+  ],
+  "namedTraces": [
+    {
+      "name": "uncertain_then_confirmed",
+      "initial": "ready",
+      "steps": [
+        {
+          "event": "claim",
+          "want": "submitting",
+          "wantError": false
+        },
+        {
+          "event": "mark_uncertain",
+          "want": "uncertain",
+          "wantError": false
+        },
+        {
+          "event": "claim",
+          "want": "uncertain",
+          "wantError": true
+        },
+        {
+          "event": "reject",
+          "want": "uncertain",
+          "wantError": true
+        },
+        {
+          "event": "receipt",
+          "want": "sent",
+          "wantError": false
+        },
+        {
+          "event": "receipt",
+          "want": "sent",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "proven_not_dispatched_then_retry",
+      "initial": "ready",
+      "steps": [
+        {
+          "event": "claim",
+          "want": "submitting",
+          "wantError": false
+        },
+        {
+          "event": "not_dispatched",
+          "want": "ready",
+          "wantError": false
+        },
+        {
+          "event": "claim",
+          "want": "submitting",
+          "wantError": false
+        },
+        {
+          "event": "receipt",
+          "want": "sent",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "definitive_rejection",
+      "initial": "ready",
+      "steps": [
+        {
+          "event": "claim",
+          "want": "submitting",
+          "wantError": false
+        },
+        {
+          "event": "reject",
+          "want": "rejected",
+          "wantError": false
+        },
+        {
+          "event": "claim",
+          "want": "rejected",
+          "wantError": true
+        }
+      ]
+    }
+  ],
+  "generatedTraces": [
+    {
+      "name": "generated_model_001",
+      "initial": "ready",
+      "steps": [
+        {
+          "event": "not_dispatched",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "mark_uncertain",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "claim",
+          "want": "submitting",
+          "wantError": false
+        },
+        {
+          "event": "mark_uncertain",
+          "want": "uncertain",
+          "wantError": false
+        },
+        {
+          "event": "reject",
+          "want": "uncertain",
+          "wantError": true
+        },
+        {
+          "event": "mark_uncertain",
+          "want": "uncertain",
+          "wantError": true
+        },
+        {
+          "event": "not_dispatched",
+          "want": "uncertain",
+          "wantError": true
+        },
+        {
+          "event": "receipt",
+          "want": "sent",
+          "wantError": false
+        },
+        {
+          "event": "receipt",
+          "want": "sent",
+          "wantError": false
+        },
+        {
+          "event": "claim",
+          "want": "sent",
+          "wantError": true
+        },
+        {
+          "event": "reject",
+          "want": "sent",
+          "wantError": true
+        },
+        {
+          "event": "claim",
+          "want": "sent",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_002",
+      "initial": "ready",
+      "steps": [
+        {
+          "event": "mark_uncertain",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "not_dispatched",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "mark_uncertain",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "not_dispatched",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "not_dispatched",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "claim",
+          "want": "submitting",
+          "wantError": false
+        },
+        {
+          "event": "reject",
+          "want": "rejected",
+          "wantError": false
+        },
+        {
+          "event": "claim",
+          "want": "rejected",
+          "wantError": true
+        },
+        {
+          "event": "mark_uncertain",
+          "want": "rejected",
+          "wantError": true
+        },
+        {
+          "event": "reject",
+          "want": "rejected",
+          "wantError": true
+        },
+        {
+          "event": "claim",
+          "want": "rejected",
+          "wantError": true
+        },
+        {
+          "event": "reject",
+          "want": "rejected",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_003",
+      "initial": "ready",
+      "steps": [
+        {
+          "event": "reject",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "reject",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "receipt",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "not_dispatched",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "receipt",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "mark_uncertain",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "reject",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "receipt",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "reject",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "reject",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "reject",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "reject",
+          "want": "ready",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_004",
+      "initial": "ready",
+      "steps": [
+        {
+          "event": "not_dispatched",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "mark_uncertain",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "claim",
+          "want": "submitting",
+          "wantError": false
+        },
+        {
+          "event": "mark_uncertain",
+          "want": "uncertain",
+          "wantError": false
+        },
+        {
+          "event": "not_dispatched",
+          "want": "uncertain",
+          "wantError": true
+        },
+        {
+          "event": "not_dispatched",
+          "want": "uncertain",
+          "wantError": true
+        },
+        {
+          "event": "claim",
+          "want": "uncertain",
+          "wantError": true
+        },
+        {
+          "event": "reject",
+          "want": "uncertain",
+          "wantError": true
+        },
+        {
+          "event": "mark_uncertain",
+          "want": "uncertain",
+          "wantError": true
+        },
+        {
+          "event": "claim",
+          "want": "uncertain",
+          "wantError": true
+        },
+        {
+          "event": "mark_uncertain",
+          "want": "uncertain",
+          "wantError": true
+        },
+        {
+          "event": "claim",
+          "want": "uncertain",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_005",
+      "initial": "ready",
+      "steps": [
+        {
+          "event": "mark_uncertain",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "not_dispatched",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "receipt",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "mark_uncertain",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "reject",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "reject",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "receipt",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "not_dispatched",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "reject",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "not_dispatched",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "claim",
+          "want": "submitting",
+          "wantError": false
+        },
+        {
+          "event": "receipt",
+          "want": "sent",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "generated_model_006",
+      "initial": "ready",
+      "steps": [
+        {
+          "event": "mark_uncertain",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "not_dispatched",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "mark_uncertain",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "receipt",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "mark_uncertain",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "reject",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "mark_uncertain",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "receipt",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "receipt",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "receipt",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "claim",
+          "want": "submitting",
+          "wantError": false
+        },
+        {
+          "event": "mark_uncertain",
+          "want": "uncertain",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "generated_model_007",
+      "initial": "ready",
+      "steps": [
+        {
+          "event": "reject",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "not_dispatched",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "not_dispatched",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "claim",
+          "want": "submitting",
+          "wantError": false
+        },
+        {
+          "event": "not_dispatched",
+          "want": "ready",
+          "wantError": false
+        },
+        {
+          "event": "receipt",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "reject",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "not_dispatched",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "reject",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "receipt",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "claim",
+          "want": "submitting",
+          "wantError": false
+        },
+        {
+          "event": "claim",
+          "want": "submitting",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_008",
+      "initial": "ready",
+      "steps": [
+        {
+          "event": "mark_uncertain",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "mark_uncertain",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "claim",
+          "want": "submitting",
+          "wantError": false
+        },
+        {
+          "event": "not_dispatched",
+          "want": "ready",
+          "wantError": false
+        },
+        {
+          "event": "mark_uncertain",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "claim",
+          "want": "submitting",
+          "wantError": false
+        },
+        {
+          "event": "reject",
+          "want": "rejected",
+          "wantError": false
+        },
+        {
+          "event": "not_dispatched",
+          "want": "rejected",
+          "wantError": true
+        },
+        {
+          "event": "claim",
+          "want": "rejected",
+          "wantError": true
+        },
+        {
+          "event": "claim",
+          "want": "rejected",
+          "wantError": true
+        },
+        {
+          "event": "claim",
+          "want": "rejected",
+          "wantError": true
+        },
+        {
+          "event": "reject",
+          "want": "rejected",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_009",
+      "initial": "ready",
+      "steps": [
+        {
+          "event": "receipt",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "claim",
+          "want": "submitting",
+          "wantError": false
+        },
+        {
+          "event": "not_dispatched",
+          "want": "ready",
+          "wantError": false
+        },
+        {
+          "event": "claim",
+          "want": "submitting",
+          "wantError": false
+        },
+        {
+          "event": "reject",
+          "want": "rejected",
+          "wantError": false
+        },
+        {
+          "event": "claim",
+          "want": "rejected",
+          "wantError": true
+        },
+        {
+          "event": "mark_uncertain",
+          "want": "rejected",
+          "wantError": true
+        },
+        {
+          "event": "receipt",
+          "want": "rejected",
+          "wantError": true
+        },
+        {
+          "event": "claim",
+          "want": "rejected",
+          "wantError": true
+        },
+        {
+          "event": "mark_uncertain",
+          "want": "rejected",
+          "wantError": true
+        },
+        {
+          "event": "not_dispatched",
+          "want": "rejected",
+          "wantError": true
+        },
+        {
+          "event": "claim",
+          "want": "rejected",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_010",
+      "initial": "ready",
+      "steps": [
+        {
+          "event": "receipt",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "claim",
+          "want": "submitting",
+          "wantError": false
+        },
+        {
+          "event": "claim",
+          "want": "submitting",
+          "wantError": true
+        },
+        {
+          "event": "receipt",
+          "want": "sent",
+          "wantError": false
+        },
+        {
+          "event": "receipt",
+          "want": "sent",
+          "wantError": false
+        },
+        {
+          "event": "receipt",
+          "want": "sent",
+          "wantError": false
+        },
+        {
+          "event": "reject",
+          "want": "sent",
+          "wantError": true
+        },
+        {
+          "event": "not_dispatched",
+          "want": "sent",
+          "wantError": true
+        },
+        {
+          "event": "not_dispatched",
+          "want": "sent",
+          "wantError": true
+        },
+        {
+          "event": "claim",
+          "want": "sent",
+          "wantError": true
+        },
+        {
+          "event": "not_dispatched",
+          "want": "sent",
+          "wantError": true
+        },
+        {
+          "event": "mark_uncertain",
+          "want": "sent",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_011",
+      "initial": "ready",
+      "steps": [
+        {
+          "event": "receipt",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "receipt",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "reject",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "claim",
+          "want": "submitting",
+          "wantError": false
+        },
+        {
+          "event": "not_dispatched",
+          "want": "ready",
+          "wantError": false
+        },
+        {
+          "event": "mark_uncertain",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "mark_uncertain",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "not_dispatched",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "reject",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "claim",
+          "want": "submitting",
+          "wantError": false
+        },
+        {
+          "event": "claim",
+          "want": "submitting",
+          "wantError": true
+        },
+        {
+          "event": "claim",
+          "want": "submitting",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_012",
+      "initial": "ready",
+      "steps": [
+        {
+          "event": "reject",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "receipt",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "reject",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "mark_uncertain",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "mark_uncertain",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "mark_uncertain",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "claim",
+          "want": "submitting",
+          "wantError": false
+        },
+        {
+          "event": "claim",
+          "want": "submitting",
+          "wantError": true
+        },
+        {
+          "event": "mark_uncertain",
+          "want": "uncertain",
+          "wantError": false
+        },
+        {
+          "event": "receipt",
+          "want": "sent",
+          "wantError": false
+        },
+        {
+          "event": "mark_uncertain",
+          "want": "sent",
+          "wantError": true
+        },
+        {
+          "event": "not_dispatched",
+          "want": "sent",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_013",
+      "initial": "ready",
+      "steps": [
+        {
+          "event": "not_dispatched",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "reject",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "reject",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "reject",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "claim",
+          "want": "submitting",
+          "wantError": false
+        },
+        {
+          "event": "not_dispatched",
+          "want": "ready",
+          "wantError": false
+        },
+        {
+          "event": "claim",
+          "want": "submitting",
+          "wantError": false
+        },
+        {
+          "event": "mark_uncertain",
+          "want": "uncertain",
+          "wantError": false
+        },
+        {
+          "event": "reject",
+          "want": "uncertain",
+          "wantError": true
+        },
+        {
+          "event": "reject",
+          "want": "uncertain",
+          "wantError": true
+        },
+        {
+          "event": "claim",
+          "want": "uncertain",
+          "wantError": true
+        },
+        {
+          "event": "mark_uncertain",
+          "want": "uncertain",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_014",
+      "initial": "ready",
+      "steps": [
+        {
+          "event": "reject",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "claim",
+          "want": "submitting",
+          "wantError": false
+        },
+        {
+          "event": "reject",
+          "want": "rejected",
+          "wantError": false
+        },
+        {
+          "event": "reject",
+          "want": "rejected",
+          "wantError": true
+        },
+        {
+          "event": "receipt",
+          "want": "rejected",
+          "wantError": true
+        },
+        {
+          "event": "mark_uncertain",
+          "want": "rejected",
+          "wantError": true
+        },
+        {
+          "event": "claim",
+          "want": "rejected",
+          "wantError": true
+        },
+        {
+          "event": "reject",
+          "want": "rejected",
+          "wantError": true
+        },
+        {
+          "event": "receipt",
+          "want": "rejected",
+          "wantError": true
+        },
+        {
+          "event": "claim",
+          "want": "rejected",
+          "wantError": true
+        },
+        {
+          "event": "not_dispatched",
+          "want": "rejected",
+          "wantError": true
+        },
+        {
+          "event": "mark_uncertain",
+          "want": "rejected",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_015",
+      "initial": "ready",
+      "steps": [
+        {
+          "event": "claim",
+          "want": "submitting",
+          "wantError": false
+        },
+        {
+          "event": "claim",
+          "want": "submitting",
+          "wantError": true
+        },
+        {
+          "event": "not_dispatched",
+          "want": "ready",
+          "wantError": false
+        },
+        {
+          "event": "receipt",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "claim",
+          "want": "submitting",
+          "wantError": false
+        },
+        {
+          "event": "claim",
+          "want": "submitting",
+          "wantError": true
+        },
+        {
+          "event": "receipt",
+          "want": "sent",
+          "wantError": false
+        },
+        {
+          "event": "mark_uncertain",
+          "want": "sent",
+          "wantError": true
+        },
+        {
+          "event": "reject",
+          "want": "sent",
+          "wantError": true
+        },
+        {
+          "event": "receipt",
+          "want": "sent",
+          "wantError": false
+        },
+        {
+          "event": "claim",
+          "want": "sent",
+          "wantError": true
+        },
+        {
+          "event": "reject",
+          "want": "sent",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_016",
+      "initial": "ready",
+      "steps": [
+        {
+          "event": "receipt",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "receipt",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "mark_uncertain",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "mark_uncertain",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "receipt",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "receipt",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "receipt",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "receipt",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "receipt",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "claim",
+          "want": "submitting",
+          "wantError": false
+        },
+        {
+          "event": "not_dispatched",
+          "want": "ready",
+          "wantError": false
+        },
+        {
+          "event": "receipt",
+          "want": "ready",
+          "wantError": true
+        }
+      ]
+    }
+  ],
+  "invariants": [
+    "TypeOK",
+    "ClaimRequiresReady",
+    "RejectRequiresSubmitting"
+  ],
+  "generatedChecks": [
+    "transitionTable"
+  ],
+  "coverage": {
+    "transitionMatrixComplete": true,
+    "terminalTransitionsChecked": true,
+    "namedTraces": {
+      "allStatesCovered": true,
+      "allEventsCovered": true,
+      "coveredStates": [
+        "ready",
+        "submitting",
+        "uncertain",
+        "sent",
+        "rejected"
+      ],
+      "coveredEvents": [
+        "claim",
+        "not_dispatched",
+        "mark_uncertain",
+        "receipt",
+        "reject"
+      ]
+    },
+    "generatedTraces": {
+      "allStatesCovered": true,
+      "allEventsCovered": true,
+      "coveredStates": [
+        "ready",
+        "submitting",
+        "uncertain",
+        "sent",
+        "rejected"
+      ],
+      "coveredEvents": [
+        "claim",
+        "not_dispatched",
+        "mark_uncertain",
+        "receipt",
+        "reject"
+      ],
+      "coveredPairs": [
+        "ready/claim",
+        "ready/not_dispatched",
+        "ready/mark_uncertain",
+        "ready/receipt",
+        "ready/reject",
+        "submitting/claim",
+        "submitting/not_dispatched",
+        "submitting/mark_uncertain",
+        "submitting/receipt",
+        "submitting/reject",
+        "uncertain/claim",
+        "uncertain/not_dispatched",
+        "uncertain/mark_uncertain",
+        "uncertain/receipt",
+        "uncertain/reject",
+        "sent/claim",
+        "sent/not_dispatched",
+        "sent/mark_uncertain",
+        "sent/receipt",
+        "sent/reject",
+        "rejected/claim",
+        "rejected/not_dispatched",
+        "rejected/mark_uncertain",
+        "rejected/receipt",
+        "rejected/reject"
+      ],
+      "allPairsCovered": true
+    }
+  },
+  "checks": {
+    "typechecked": true,
+    "tested": true,
+    "verified": true,
+    "generatedFromContract": true,
+    "generatedFromModel": true
+  }
+}

@@ -1,0 +1,107 @@
+{
+  "schema_version": "vrooli.video.format/v1",
+  "id": "code-drawn-film",
+  "name": "Code-Drawn Style Film",
+  "category": "code-drawn",
+  "description": "A short film authored frame-by-frame in HTML/CSS/Canvas/SVG/WebGL using a named film style from templates/video/styles/catalog.json, with deterministic window.__renderAt(t) rendering, original sound and an operator-reviewable exact master.",
+  "promise": "A viewer recognizes a designed, specific visual world from the first frames and can follow a clear idea or feeling without wondering what tool made it.",
+  "runtime_seconds": {
+    "min": 6,
+    "max": 90,
+    "default": 14
+  },
+  "aspect_ratios": [
+    "9:16",
+    "16:9",
+    "1:1"
+  ],
+  "channels": [
+    "tiktok",
+    "reels",
+    "youtube-shorts",
+    "x",
+    "website"
+  ],
+  "hook": {
+    "archetype": "style-world-first-image",
+    "first_seconds": 1.5,
+    "guidance": "Open inside the style's world with a strong silhouette, material cue or giant type already in motion; never open on a blank frame, logo card or generic gradient."
+  },
+  "structure": [
+    {
+      "role": "style-hook",
+      "seconds": [0, 3],
+      "guidance": "Show the world's signature material and one clear subject by 1.5 s; state or imply the film's one idea."
+    },
+    {
+      "role": "turn",
+      "seconds": [3, 7],
+      "guidance": "One visible change of state, camera reveal or story turn; deliver the style's native move and the first payoff."
+    },
+    {
+      "role": "native-move",
+      "seconds": [7, 11],
+      "guidance": "The medium-native move at the emotional or explanatory peak; keep the subject large and readable, land sound and motion together."
+    },
+    {
+      "role": "echo-close",
+      "seconds": [11, 14],
+      "guidance": "Return to the opening image or idea changed; hold the final title/payoff long enough to read and end cleanly."
+    }
+  ],
+  "visual_grammar": "Pick one style record from templates/video/styles/catalog.json and keep its invariants fixed: palette, type behaviour, material texture, motion grammar, camera behaviour and sound palette. Direct the story fresh for the brief; never copy a reference film's characters, shots or logos. Fill the frame with one deliberate subject per shot, layered depth and purposeful negative space.",
+  "typography": "Use the chosen style's type rules. Titles and on-screen statements are large enough for a phone (about 2.6% of the short side minimum), placed in quiet areas, and never collide with the subject or rely on tiny labels to carry meaning.",
+  "motion": "Everything is driven deterministically by window.__renderAt(t): explicit easing, no CSS transitions/timers/random state in frames. Each shot resolves on a hold; vary pace and include one native move. Use renderer-family techniques from the style record.",
+  "sound": "Build an original score/SFX bed fitted to the style's sound palette plus voice only if it earns the space; keep stems separate, mix to -14 LUFS with -1.5 dBTP ceiling and include real silences and accents on state changes.",
+  "design_aesthetics": [
+    "japanese-swiss",
+    "surfaces-materials-finishes-thermal-gradient",
+    "reference-seeds-y2k-sony-ads"
+  ],
+  "quality_rules": [
+    "A single paused frame should identify the style before reading any title; preserve the style invariants recorded in its style record.",
+    "One deliberate hero subject per shot, large enough to read on a phone; no tiny centered mockup and no default fade slideshow.",
+    "Every shot resolves; use at least three distinct motion/entry devices or state changes over the film and one medium-native move at the peak.",
+    "All DOM text passes the layout audit: no off-canvas/clipped/overlap, minimum readable size, no fake page-chrome decoration.",
+    "Motion is deterministic from time alone with a fixed seed; no CSS transitions, wall-clock timers or frame-dependent randomness.",
+    "Recreate the story fresh for the brief: never copy a reference's characters, designs, shots, music, logos or protected assets.",
+    "Keep audio on every film over 6 s, mix to the short-form loudness target, preserve stems and check muted/phone review.",
+    "Record the style id, code source hash, exact render receipt, voice/audio provenance and export hashes; no unverified claims."
+  ],
+  "technologies": [
+    "html-film",
+    "ffmpeg",
+    "audio-tools",
+    "prose-studio"
+  ],
+  "skills": [
+    "video-production",
+    "video-styles"
+  ],
+  "generate_skill": true,
+  "skill_icon": "palette",
+  "skill_description": "Direct and render a short code-drawn film in a named visual style with fixed invariants, deterministic motion, original sound and a passed layout/film audit.",
+  "workflow": [
+    "Pick a style record that fits the brief and write a treatment with three candidate structures and one choice before opening any example code.",
+    "Create or adapt a deterministic composition in templates/video/code-film/ using the style's renderer family and palette/type invariants; keep one editable source folder.",
+    "Render storyboard frames and audit text layout; inspect delivered frames at phone size and fix the worst visible defect before the full render.",
+    "Generate original sound stems in the style's sound palette, assemble the film folder with swappable stems, run film/audio/text floors and register the exact master in Video Studio for operator review."
+  ],
+  "failure_modes": [
+    "Style cosplay that copies a reference film's characters or shots instead of its grammar",
+    "Flat vector shapes with no material, texture or lighting",
+    "Default slow fades and centered captions with no motion idea",
+    "Text colliding with the subject or falling outside phone safe zones",
+    "Sloppy procedural stand-in for a style that needed image generation",
+    "Using Math.random or wall-clock time so frames are not reproducible"
+  ],
+  "disclosure": "Disclose any AI-generated imagery, voice or music where required; record all third-party source references and keep only original or rights-cleared assets in the final film. Never claim a measured result or endorsement that is not in the evidence.",
+  "sources": [
+    "docs/research/video/code-drawn-film-styles-2026-12-16.md",
+    "templates/video/styles/catalog.json",
+    "templates/video/code-film/README.md",
+    "docs/research/video/external-skills-2026-12-16.md"
+  ],
+  "evidence_grade": "ship",
+  "status": "active"
+}

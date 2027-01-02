@@ -1,0 +1,67 @@
+{
+  "book_key": "clear-notes-at-work",
+  "title": "Clear Notes at Work",
+  "version": "0.3.0",
+  "store_version": "0.3.0-interactive",
+  "template_id": "interactive-lesson",
+  "lesson": "lesson.json",
+  "variants": [
+    {
+      "slug": "lesson-first",
+      "label": "Lesson first",
+      "style": "workbook-staged-writer",
+      "order": [
+        "cover",
+        "intro",
+        "lesson-1",
+        "lesson-2",
+        "lesson-3",
+        "quiz-1",
+        "write-1",
+        "quiz-2",
+        "write-2",
+        "keys"
+      ],
+      "store_version": "0.3.0-interactive-lesson-first"
+    },
+    {
+      "slug": "practice-first",
+      "label": "Practice first",
+      "style": "workbook-staged-writer",
+      "order": [
+        "cover",
+        "intro",
+        "quiz-1",
+        "write-1",
+        "lesson-1",
+        "lesson-2",
+        "lesson-3",
+        "quiz-2",
+        "write-2",
+        "keys"
+      ],
+      "store_version": "0.3.0-interactive-practice-first"
+    }
+  ],
+  "work_dir": "/tmp/opencode/vrooli-interactive-work/clear-notes",
+  "browser": true,
+  "catalog_output": "../../../../../../docs/library/catalog.json",
+  "notes": "Workbook-style interactive edition v0.3.0 for Clear Notes at Work: Part 1 lessons explain three message patterns; Part 2 has two quizzes and two writing tasks with answers held in a separate Part 3 answer key; cover/header slop removed; print companion rendered from the same structured source with writing lines and a separate answer-key section. Two variants compare lesson-first and practice-first sequencing; no human learner trial has run.",
+  "guidance": {
+    "posture": "adaptive",
+    "skills": [
+      "book-studio-interactive-design"
+    ],
+    "deviations": [
+      {
+        "note": "Removed cover/header filler and separated the answer key into Part 3.",
+        "owner": "book-studio interactive design"
+      },
+      {
+        "note": "Compared lesson-first and practice-first sequencing as two deliberate variants; no human learner trial has run.",
+        "owner": "book-studio interactive design"
+      }
+    ],
+    "note": "Explicit proof-config guidance recorded for reproducible builds; deviations reflect decisions recorded in the edition notes."
+  }
+}

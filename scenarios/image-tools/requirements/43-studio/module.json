@@ -1,0 +1,61 @@
+{
+  "_metadata": {
+    "schema_version": "1.0.0",
+    "module": "studio"
+  },
+  "requirements": [
+    {
+      "id": "IMG-P0-022",
+      "prd_ref": "OT-P0-022",
+      "title": "Studio",
+      "description": "Use one editable history for light, crop, repair, creation, effects and clips. A change may invalidate only dependent work. Ask before rerunning a slow step.",
+      "status": "complete",
+      "criticality": "P0",
+      "category": "studio",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/steps/vectors_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/studio/StudioPage.test.tsx",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "scripts/browser/studio.py",
+          "phase": "integration",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "scripts/browser/studio_tools.py",
+          "phase": "integration",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "scripts/browser/studio_finish.py",
+          "phase": "integration",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "scripts/browser/studio_clip.py",
+          "phase": "integration",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "scripts/browser/studio_recovery.py",
+          "phase": "integration",
+          "status": "implemented"
+        }
+      ]
+    }
+  ]
+}

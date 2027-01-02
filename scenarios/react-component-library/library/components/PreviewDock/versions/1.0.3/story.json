@@ -1,0 +1,117 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "label": "Preview controls"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Controls",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "The dock is a named toolbar holding the preview controls.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Preview controls",
+          "role": "toolbar"
+        },
+        {
+          "kind": "role",
+          "name": "Focus",
+          "role": "button"
+        },
+        {
+          "kind": "role",
+          "name": "Canvas",
+          "role": "button"
+        },
+        {
+          "kind": "role",
+          "name": "Desktop · 100%",
+          "role": "button"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Overlay controls",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "label": "Preview controls"
+      },
+      "composition": {
+        "specimen": {
+          "export": "ManyControls",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "More controls than fit on one row wrap onto further rows inside the dock.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Zoom out",
+          "role": "button"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='preview.preview-dock']"
+        }
+      ],
+      "id": "many",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Many controls",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    },
+    {
+      "args": {
+        "label": "Preview controls"
+      },
+      "description": "With nothing inside, the dock is still a named toolbar.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Preview controls",
+          "role": "toolbar"
+        },
+        {
+          "kind": "count",
+          "selector": "button",
+          "value": "0"
+        }
+      ],
+      "id": "empty",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "No controls",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    }
+  ],
+  "title": "PreviewDock"
+}

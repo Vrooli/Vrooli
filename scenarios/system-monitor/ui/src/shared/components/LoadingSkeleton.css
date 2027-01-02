@@ -1,0 +1,36 @@
+.loading-skeleton {
+  display: grid;
+  gap: var(--space-sm);
+  width: 100%;
+  color: var(--color-text-muted);
+}
+
+/* Hold the slot steady without announcing quick requests that need no indicator. */
+.loading-skeleton[data-loading-delayed] > * { visibility: hidden; }
+
+.loading-skeleton__item {
+  display: grid;
+  align-content: center;
+  gap: var(--space-sm);
+  min-width: 0;
+  min-height: 6rem;
+  overflow: hidden;
+}
+
+.loading-skeleton__item[data-loading-variant="card"] {
+  min-height: 10rem;
+  grid-template-rows: .7rem 3.25rem .7rem;
+}
+
+.loading-skeleton__item[data-loading-variant="list"] [data-rcl-skeleton]:first-child { inline-size: 58%; }
+.loading-skeleton__item[data-loading-variant="list"] [data-rcl-skeleton]:nth-child(2) { inline-size: 92%; }
+.loading-skeleton__item[data-loading-variant="list"] [data-rcl-skeleton]:nth-child(3) { inline-size: 72%; }
+.loading-skeleton__item[data-loading-variant="card"] [data-rcl-skeleton]:nth-child(2) { inline-size: 78%; }
+
+.loading-skeleton__simple {
+  justify-self: center;
+  padding: var(--space-md);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+

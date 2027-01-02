@@ -1,6 +1,7 @@
 import { cn } from "../../lib/utils";
 import type { ScenarioDetailTabKey } from "../../types";
 
+import { Button } from "@vrooli/react-component-library/Button/2";
 interface ScenarioDetailTabNavProps {
   activeTab: ScenarioDetailTabKey;
   onTabChange: (tab: ScenarioDetailTabKey) => void;
@@ -16,7 +17,7 @@ export function ScenarioDetailTabNav({ activeTab, onTabChange }: ScenarioDetailT
   return (
     <div className="flex border-b border-white/10">
       {TABS.map((tab) => (
-        <button
+        <Button
           key={tab.key}
           type="button"
           onClick={() => onTabChange(tab.key)}
@@ -32,7 +33,7 @@ export function ScenarioDetailTabNav({ activeTab, onTabChange }: ScenarioDetailT
           {activeTab === tab.key && (
             <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-gradient-to-r from-purple-500 to-cyan-500" />
           )}
-        </button>
+        </Button>
       ))}
     </div>
   );

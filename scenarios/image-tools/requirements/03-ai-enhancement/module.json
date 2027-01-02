@@ -1,0 +1,31 @@
+{
+  "_metadata": {
+    "schema_version": "1.0.0",
+    "module": "ai-enhancement"
+  },
+  "requirements": [
+    {
+      "id": "IMG-P0-003",
+      "title": "Restoration",
+      "status": "complete",
+      "prd_ref": "OT-P0-003",
+      "category": "core",
+      "description": "Keep source dimensions where the maker can transfer its change. For a masked repair, preserve every pixel outside the selected area.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/ai/enhancement_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/ai/maskcomposite_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ],
+      "criticality": "P0"
+    }
+  ]
+}

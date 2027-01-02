@@ -1,0 +1,65 @@
+.nooch .today-week-section.wstrip {
+  --i: 6;
+  overflow: hidden;
+  padding: 0;
+  min-inline-size: 0;
+  margin-inline: 0;
+}
+
+.today-week-section.wstrip > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding: 18px 20px 4px;
+}
+
+.today-week-section.wstrip > [role="status"] {
+  padding: 8px 20px 18px;
+}
+
+.today-week-section .ws-days {
+  margin: 0;
+  list-style: none;
+}
+
+.today-week-section .ws-day {
+  block-size: 100%;
+  text-decoration: none;
+}
+
+.today-week-section .ws-day > .xs {
+  font-weight: 700;
+}
+
+.today-week-section .ws-day > strong {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.today-week-section .ws-k {
+  margin-block-start: auto;
+}
+
+@media (max-width: 1023px) {
+  .nooch .today-week-section .ws-days {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 10px;
+    padding: 8px 10px 14px;
+    scrollbar-width: none;
+  }
+
+  .today-week-section .ws-days li {
+    flex: 0 0 96px;
+    min-inline-size: 0;
+    scroll-snap-align: start;
+  }
+
+  .today-week-section.wstrip > header > span {
+    order: 1;
+    flex-basis: 100%;
+  }
+}

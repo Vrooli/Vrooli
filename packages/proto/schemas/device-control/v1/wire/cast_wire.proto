@@ -1,0 +1,43 @@
+syntax = "proto3";
+
+package vrooli.device_control.v1.wire;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/wire;wire_v1";
+
+// CastMessage is the length-delimited protobuf envelope used by the Google Cast
+// TLS channel. The application payload is JSON text or binary and remains a
+// separate protocol layer.
+message CastMessage {
+  enum PayloadType {
+    STRING = 0;
+    BINARY = 1;
+  }
+
+  int32 protocol_version = 1;
+  string source_id = 2;
+  string destination_id = 3;
+  string namespace = 4;
+  PayloadType payload_type = 5;
+  optional string payload_utf8 = 6;
+  optional bytes payload_binary = 7;
+}
+
+// DeviceAuthMessage is the binary device-authentication payload carried by the
+// Cast channel. The challenge binds the connection to a fresh nonce; the
+// response carries the receiver certificate and signature over that nonce and
+// the TLS certificate bytes.
+message DeviceAuthMessage {
+  message Challenge {
+    optional bytes sender_nonce = 2;
+    optional uint64 hash_algorithm = 3;
+  }
+  message AuthResponse {
+    optional bytes signature = 1;
+    optional bytes certificate = 2;
+    optional uint64 hash_algorithm = 4;
+    optional bytes sender_nonce = 5;
+    optional uint64 signature_algorithm = 6;
+  }
+  Challenge challenge = 1;
+  AuthResponse response = 2;
+}

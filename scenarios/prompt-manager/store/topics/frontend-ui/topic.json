@@ -1,0 +1,20 @@
+{
+  "kind": "topic",
+  "schemaVersion": 1,
+  "id": "frontend-ui",
+  "name": "Frontend / UI",
+  "description": "Frontend, public website, and UI work: landing pages and service sites, in-product experience design, UX, UI health, design-system migration, and internationalization.",
+  "parentTopicId": "development",
+  "skills": [
+    "ui-health",
+    "ux",
+    "web-experience-design",
+    "architecture-lenses",
+    "ui-design-system-migration",
+    "ui-i18n-adoption"
+  ],
+  "status": "active",
+  "revision": 2,
+  "createdAt": "2026-06-04T17:35:21Z",
+  "updatedAt": "2026-12-10T03:12:00Z"
+}

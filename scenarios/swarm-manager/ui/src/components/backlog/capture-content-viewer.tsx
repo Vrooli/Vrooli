@@ -29,7 +29,7 @@ export function CaptureContentViewer({
 
   if (isLoading) {
     return (
-      <div className="flex items-center gap-2 rounded bg-slate-900 p-3 text-xs text-slate-400 dark:bg-slate-950">
+      <div className="flex items-center gap-2 rounded bg-slate-900 p-3 text-xs text-app-muted-foreground dark:bg-slate-950">
         <Loader2 className="h-3.5 w-3.5 animate-spin" />
         {loadingLabel}
       </div>

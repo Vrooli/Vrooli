@@ -1,0 +1,11 @@
+{
+  "web-console/staging": {
+    "deployment": "Web Console (staging)",
+    "provider": "hetzner",
+    "size": "cx23",
+    "regions": ["nbg1", "fsn1"],
+    "image": "ubuntu-24.04",
+    "ssh_user": "root",
+    "lifetime_seconds": 86400
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "collections": [
+    {
+      "labelField": "email",
+      "maximumCount": 50,
+      "maximumLabelCharacters": 128,
+      "primaryAction": "connect-account",
+      "property": "candidates",
+      "stableIdField": "id",
+      "typicalCount": 1
+    }
+  ],
+  "componentId": "react-component-library:GoogleAccountConnect",
+  "version": "1.0.0"
+}

@@ -1,0 +1,11 @@
+[Unit]
+Description=Vrooli Device Control Wayland desktop companion
+PartOf=graphical-session.target
+
+[Service]
+EnvironmentFile=%h/.config/vrooli/desktop-companion-wayland.env
+Environment=PATH=%h/.vrooli/bin:/usr/bin:/bin
+ExecStart=%h/.vrooli/bin/device-control-companion --wayland-session ${VROOLI_DESKTOP_SESSION} --wayland-compositor ${VROOLI_DESKTOP_COMPOSITOR}
+NoNewPrivileges=yes
+Restart=on-failure
+RestartSec=2s

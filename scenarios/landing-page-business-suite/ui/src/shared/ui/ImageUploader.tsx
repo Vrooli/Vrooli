@@ -70,7 +70,7 @@ export function ImageUploader({
 
     // Validate file size
     if (file.size > maxSize) {
-      setError(`File too large. Maximum size is ${Math.round(maxSize / 1024 / 1024)}MB`);
+      setError(`File too large. Maximum size is ${String(Math.round(maxSize / 1024 / 1024))}MB`);
       return;
     }
 
@@ -113,7 +113,7 @@ export function ImageUploader({
     event.preventDefault();
     event.stopPropagation();
 
-    const file = event.dataTransfer.files?.[0];
+    const file = event.dataTransfer.files[0];
     if (!file) return;
 
     // Check if file is an image
@@ -128,7 +128,7 @@ export function ImageUploader({
     const syntheticEvent = {
       target: { files: dataTransfer.files },
     } as React.ChangeEvent<HTMLInputElement>;
-    handleFileSelect(syntheticEvent);
+    void handleFileSelect(syntheticEvent);
   }, [handleFileSelect]);
 
   const handleDragOver = useCallback((event: React.DragEvent<HTMLDivElement>) => {
@@ -148,17 +148,17 @@ export function ImageUploader({
       >
         {/* Image Preview */}
         <div
-          className={`${sizeClasses[previewSize]} flex-shrink-0 rounded-lg border border-white/10 bg-slate-800 overflow-hidden flex items-center justify-center`}
+          className={`${sizeClasses[previewSize]} flex-shrink-0 rounded-lg border border-app-foreground/10 bg-app-surface overflow-hidden flex items-center justify-center`}
         >
           {resolvedUrl && !imageError ? (
             <img
               src={resolvedUrl}
               alt={alt}
               className="h-full w-full object-contain"
-              onError={() => setImageError(true)}
+              onError={() => { setImageError(true); }}
             />
           ) : (
-            <ImageIcon className="h-6 w-6 text-slate-500" />
+            <ImageIcon className="h-6 w-6 text-app-muted-foreground" />
           )}
         </div>
 
@@ -170,7 +170,7 @@ export function ImageUploader({
               ref={fileInputRef}
               type="file"
               accept={accept}
-              onChange={handleFileSelect}
+              onChange={(event) => { void handleFileSelect(event); }}
               className="hidden"
               disabled={disabled || uploading}
             />
@@ -198,9 +198,9 @@ export function ImageUploader({
                 type="button"
                 variant="ghost"
                 size="sm"
-                onClick={() => setShowUrlInput(true)}
+                onClick={() => { setShowUrlInput(true); }}
                 disabled={disabled || uploading}
-                className="text-slate-400 hover:text-slate-200"
+                className="text-app-muted-foreground hover:text-app-muted-foreground"
               >
                 or enter URL
               </Button>
@@ -214,7 +214,8 @@ export function ImageUploader({
                 size="sm"
                 onClick={handleClear}
                 disabled={disabled || uploading}
-                className="text-rose-400 hover:text-rose-300"
+                className="text-app-danger hover:text-app-danger"
+                aria-label="Clear image"
               >
                 <X className="h-4 w-4" />
               </Button>
@@ -227,9 +228,9 @@ export function ImageUploader({
               <input
                 type="url"
                 value={urlInputValue}
-                onChange={(e) => setUrlInputValue(e.target.value)}
+                onChange={(e) => { setUrlInputValue(e.target.value); }}
                 placeholder="https://example.com/image.png"
-                className="flex-1 rounded-lg border border-white/10 bg-slate-900/70 px-3 py-1.5 text-sm text-white"
+                className="flex-1 rounded-lg border border-app-foreground/10 bg-app-surface/70 px-3 py-1.5 text-sm text-app-foreground"
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
                     e.preventDefault();
@@ -264,21 +265,21 @@ export function ImageUploader({
 
           {/* Current value display */}
           {value && !showUrlInput && (
-            <p className="text-xs text-slate-500 truncate max-w-[300px]" title={value}>
+            <p className="text-xs text-app-muted-foreground truncate max-w-[300px]" title={value}>
               {value}
             </p>
           )}
 
           {/* Placeholder when no image */}
           {!value && !showUrlInput && (
-            <p className="text-xs text-slate-500">{placeholder}</p>
+            <p className="text-xs text-app-muted-foreground">{placeholder}</p>
           )}
         </div>
       </div>
 
       {/* Error message */}
       {error && (
-        <div className="flex items-center gap-2 text-sm text-rose-400">
+        <div className="flex items-center gap-2 text-sm text-app-danger">
           <AlertCircle className="h-4 w-4" />
           {error}
         </div>
@@ -286,7 +287,7 @@ export function ImageUploader({
 
       {/* Image load error */}
       {imageError && value && (
-        <div className="flex items-center gap-2 text-sm text-amber-400">
+        <div className="flex items-center gap-2 text-sm text-app-warning">
           <AlertCircle className="h-4 w-4" />
           Failed to load image preview
         </div>

@@ -1,8 +1,11 @@
 import { useState } from "react";
+import { statusTone } from "../lib/display";
+import { StatusBadge } from "@vrooli/react-component-library/StatusBadge/1";
 import { Edit, File, FolderOpen, Link2, Play, StickyNote, Tag, Trash2, XCircle } from "lucide-react";
-import { Badge } from "./ui/badge";
-import { Button } from "./ui/button";
-import { MarkdownRenderer } from "./markdown";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { MarkdownRenderer } from "@vrooli/react-component-library/markdown-renderer/0";
+import { openExternalMarkdownLink } from "../utils/markdownLinks";
 import { ContextAttachmentModal } from "./ContextAttachmentModal";
 import { formatStandardDateTime, formatStandardRelativeTime } from "../lib/dateTime";
 import type { ContextAttachmentData, Task } from "../types";
@@ -14,6 +17,8 @@ const taskStatusLabel = (status: TaskStatus): string => {
       return "queued";
     case TaskStatus.RUNNING:
       return "running";
+    case TaskStatus.COMPLETED:
+      return "completed";
     case TaskStatus.NEEDS_REVIEW:
       return "needs_review";
     case TaskStatus.APPROVED:
@@ -25,7 +30,7 @@ const taskStatusLabel = (status: TaskStatus): string => {
     case TaskStatus.CANCELLED:
       return "cancelled";
     default:
-      return "queued";
+      return "unknown";
   }
 };
 
@@ -52,24 +57,18 @@ export function TaskDetail({
       <div className="space-y-2">
         <div className="flex items-center gap-2 flex-wrap">
           <h3 className="text-lg font-semibold">{task.title}</h3>
-          <Badge
-            variant={
-              taskStatusLabel(task.status) as
-                | "queued"
-                | "running"
-                | "needs_review"
-                | "approved"
-                | "rejected"
-                | "failed"
-                | "cancelled"
-            }
-          >
+          <StatusBadge tone={statusTone(taskStatusLabel(task.status))}>
             {taskStatusLabel(task.status).replace("_", " ")}
-          </Badge>
+          </StatusBadge>
         </div>
+        {task.status === TaskStatus.RUNNING && !task.currentRunId && (
+          <p className="text-xs text-muted-foreground" role="note">
+            This legacy task has no recorded current run, so its active attempt cannot be matched.
+          </p>
+        )}
         {task.description ? (
           <div className="text-sm text-muted-foreground">
-            <MarkdownRenderer content={task.description} />
+            <MarkdownRenderer content={task.description} onLinkClick={openExternalMarkdownLink} />
           </div>
         ) : (
           <p className="text-sm text-muted-foreground">No description provided</p>
@@ -79,7 +78,7 @@ export function TaskDetail({
       {/* Actions */}
       <div className="flex flex-wrap gap-2">
         <Button
-          variant="outline"
+          variant="secondary"
           size="sm"
           onClick={() => onEdit(task)}
           className="gap-1"
@@ -90,7 +89,7 @@ export function TaskDetail({
         {task.status === TaskStatus.QUEUED && (
           <>
             <Button
-              variant="default"
+              variant="primary"
               size="sm"
               onClick={() => onRun(task)}
               className="gap-1"
@@ -99,7 +98,7 @@ export function TaskDetail({
               Run
             </Button>
             <Button
-              variant="outline"
+              variant="secondary"
               size="sm"
               onClick={() => onCancel(task.id)}
               className="text-destructive hover:text-destructive gap-1"
@@ -111,7 +110,7 @@ export function TaskDetail({
         )}
         {task.status === TaskStatus.CANCELLED && (
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             onClick={() => onDelete(task.id)}
             className="text-destructive hover:text-destructive gap-1"

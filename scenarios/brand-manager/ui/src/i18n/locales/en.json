@@ -1,0 +1,9 @@
+{
+  "app": {
+    "title": "Brand Manager",
+    "loading": "Opening the brand library…",
+    "error": "The library could not open.",
+    "retry": "Try again",
+    "slow": "Loading the editor took too long. Check your connection and try again."
+  }
+}

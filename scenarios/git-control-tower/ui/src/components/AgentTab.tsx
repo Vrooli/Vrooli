@@ -11,7 +11,7 @@ import {
   Image,
   ArrowDown,
 } from "lucide-react";
-import { Button } from "./ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import {
   useAgentProfiles,
   useAgentRuns,
@@ -28,7 +28,7 @@ import {
 import { buildScenarioEnvelope, composePrompt, resolveScreenshotPaths } from "../lib/agentContext";
 import { ContextPickerPopover } from "./ContextPickerPopover";
 import { ContextPreviewPopover } from "./ContextPreviewPopover";
-import { AttachmentPreview } from "./AttachmentPreview";
+import { AttachmentPreviewList } from "./AttachmentPreviewList";
 import { useAttachments } from "../hooks/useAttachments";
 import {
   StatusBadge,
@@ -45,10 +45,11 @@ import {
   RUN_STATUS,
   ACTIVE_STATUSES,
   uploadAgentAttachment,
+  deleteAgentAttachment,
   type AgentContextItem,
-  type AgentRunEvent,
   type RepoFileStats,
 } from "../lib/api";
+import { fetchExternalUrl } from "../lib/api-internals";
 import { buildChatMessages } from "./AgentTabTypes";
 
 const AGENT_PROFILE_KEY = "gct.agent.defaultProfileId";
@@ -105,8 +106,6 @@ export function AgentTab({
       setInternalRunId(id);
     }
   }, [onActiveRunIdChange]);
-  const [events, setEvents] = useState<AgentRunEvent[]>([]);
-  const [lastEventSequence, setLastEventSequence] = useState(-1);
   const [showRunHistory, setShowRunHistory] = useState(false);
 
   // Scroll tracking
@@ -121,11 +120,10 @@ export function AgentTab({
   useEffect(() => {
     if (!agentManagerAvailable) return;
     let cancelled = false;
-    fetch(`/embedded/agent-manager/external-url`)
-      .then(res => res.ok ? res.json() : null)
-      .then(data => {
-        if (!cancelled && data?.url) {
-          setAgentManagerBaseUrl(data.url as string);
+    fetchExternalUrl(`/embedded/agent-manager/external-url`)
+      .then((url) => {
+        if (!cancelled && url) {
+          setAgentManagerBaseUrl(url);
         }
       })
       .catch(() => { /* keep fallback */ });
@@ -137,11 +135,10 @@ export function AgentTab({
   useEffect(() => {
     if (!workspaceSandboxAvailable) return;
     let cancelled = false;
-    fetch(`/embedded/workspace-sandbox/external-url`)
-      .then(res => res.ok ? res.json() : null)
-      .then(data => {
-        if (!cancelled && data?.url) {
-          setWorkspaceSandboxBaseUrl(data.url as string);
+    fetchExternalUrl(`/embedded/workspace-sandbox/external-url`)
+      .then((url) => {
+        if (!cancelled && url) {
+          setWorkspaceSandboxBaseUrl(url);
         }
       })
       .catch(() => { /* keep fallback */ });
@@ -154,7 +151,11 @@ export function AgentTab({
     async (file: File) => uploadAgentAttachment(file, repoId ?? undefined),
     [repoId]
   );
-  const { attachments, addAttachment, removeAttachment, clearAttachments, isUploading, getUploadedIds } = useAttachments(uploadAttachment);
+  const deleteAttachment = useCallback(
+    async (id: string) => deleteAgentAttachment(id, repoId ?? undefined),
+    [repoId]
+  );
+  const { attachments, addAttachment, removeAttachment, clearAttachments, isUploading, getUploadedIds } = useAttachments(uploadAttachment, deleteAttachment);
   const handleFileSelect = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) addAttachment(file);
@@ -164,12 +165,14 @@ export function AgentTab({
   const profiles = useAgentProfiles(agentManagerAvailable);
   const envelopeQuery = useScenarioEnvelope(scenarioSlug, agentManagerAvailable);
   const runs = useAgentRuns(scenarioSlug, agentManagerAvailable, repoId);
-  const activeRun = useAgentRun(activeRunId, agentManagerAvailable, repoId);
+  const activeRun = useAgentRun(activeRunId, scenarioSlug, agentManagerAvailable, repoId);
 
   const isActiveRun = activeRun.data && ([...ACTIVE_STATUSES, RUN_STATUS.NEEDS_REVIEW] as string[]).includes(activeRun.data.status);
+  const otherActiveRunCount = runs.data?.runs.filter(run => run.id !== activeRunId && (ACTIVE_STATUSES as readonly string[]).includes(run.status)).length ?? 0;
   const shouldPollDiff = activeRun.data?.status === RUN_STATUS.NEEDS_REVIEW && agentManagerAvailable;
-  const runEvents = useAgentRunEvents(activeRunId, lastEventSequence, agentManagerAvailable && !!activeRunId, repoId, activeRun.data?.status);
-  const runDiff = useAgentRunDiff(activeRunId, shouldPollDiff, repoId);
+  const runEvents = useAgentRunEvents(activeRunId, scenarioSlug, -1, agentManagerAvailable && !!activeRunId, repoId, activeRun.data?.status);
+  const events = runEvents.data?.events ?? [];
+  const runDiff = useAgentRunDiff(activeRunId, scenarioSlug, shouldPollDiff, repoId);
 
   const createRun = useCreateAgentRun(repoId);
   const continueRun = useContinueAgentRun(repoId);
@@ -185,36 +188,7 @@ export function AgentTab({
       );
       if (active) setActiveRunId(active.id);
     }
-  }, [activeRunId, runs.data]);
-
-  // Reset events when switching runs (handles all paths: auto-detect, history, parent change)
-  const prevRunIdRef = useRef<string | null | undefined>(activeRunId);
-  useEffect(() => {
-    if (activeRunId !== prevRunIdRef.current) {
-      prevRunIdRef.current = activeRunId;
-      setEvents([]);
-      setLastEventSequence(-1);
-    }
-  }, [activeRunId]);
-
-  // Accumulate events
-  useEffect(() => {
-    if (runEvents.data?.events?.length) {
-      const incoming = runEvents.data.events;
-      // Guard: ignore events from a different run
-      if (incoming[0]?.runId && incoming[0].runId !== activeRunId) return;
-      setEvents((prev) => {
-        const newEvents = incoming.filter(
-          (e) => !prev.some((p) => p.id === e.id)
-        );
-        if (newEvents.length === 0) return prev;
-        const merged = [...prev, ...newEvents].sort((a, b) => a.sequence - b.sequence);
-        const lastSeq = merged[merged.length - 1]?.sequence ?? 0;
-        setLastEventSequence(lastSeq);
-        return merged;
-      });
-    }
-  }, [runEvents.data, activeRunId]);
+  }, [activeRunId, runs.data, setActiveRunId]);
 
   // Scroll tracking
   const handleScroll = useCallback(() => {
@@ -264,7 +238,7 @@ export function AgentTab({
     const prompt = composePrompt(message, resolvedItems, envelope);
     if (!prompt.trim()) return;
 
-    const profileKey = selectedProfileId ? undefined : "git-control-tower-reviewer";
+    const profileKey = selectedProfileId ? undefined : "git-control-tower/reviewer";
     const uploadedIds = getUploadedIds();
 
     createRun.mutate(
@@ -278,11 +252,9 @@ export function AgentTab({
       {
         onSuccess: (resp) => {
           setActiveRunId(resp.runId);
-          setEvents([]);
-          setLastEventSequence(-1);
           setMessage("");
           onClearContext();
-          clearAttachments();
+          clearAttachments({ preserveIds: uploadedIds });
         },
       }
     );
@@ -297,7 +269,7 @@ export function AgentTab({
       {
         onSuccess: () => {
           setMessage("");
-          clearAttachments();
+          clearAttachments({ preserveIds: uploadedIds });
         },
       }
     );
@@ -389,26 +361,25 @@ export function AgentTab({
               >
                 <Clock className="h-3 w-3" />
                 Runs
+                {otherActiveRunCount > 0 && <span aria-label={`${otherActiveRunCount} other ${otherActiveRunCount === 1 ? "agent" : "agents"} running`} className="inline-flex min-w-4 items-center justify-center rounded-full bg-blue-900/70 px-1 text-[10px] font-semibold text-blue-200" data-testid="other-active-agent-count">{otherActiveRunCount}</span>}
                 {showRunHistory ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
               </button>
               {showRunHistory && (
-                <div className="absolute top-full mt-1 left-0 z-50 w-80 max-h-52 overflow-y-auto rounded-lg border border-slate-700 bg-slate-900 shadow-xl">
+                <div className="absolute top-full mt-1 left-0 z-50 w-80 max-h-52 overflow-y-auto rounded-lg border border-app-border bg-app-surface shadow-xl">
                   {runs.data.runs.map((run) => (
                     <button
                       key={run.id}
                       type="button"
                       onClick={() => {
                         setActiveRunId(run.id);
-                        setEvents([]);
-                        setLastEventSequence(-1);
                         setShowRunHistory(false);
                       }}
-                      className={`w-full flex items-center gap-2 px-3 py-2 text-xs hover:bg-slate-800/60 ${
-                        run.id === activeRunId ? "bg-slate-800" : ""
+                      className={`w-full flex items-center gap-2 px-3 py-2 text-xs hover:bg-app-surface-muted/60 ${
+                        run.id === activeRunId ? "bg-app-surface-muted" : ""
                       }`}
                     >
                       <StatusBadge status={run.status} />
-                      <span className="text-slate-400 text-[11px] truncate min-w-0 flex-1">
+                      <span className="text-app-muted-foreground text-[11px] truncate min-w-0 flex-1">
                         {run.promptPreview || run.id.slice(0, 8)}
                       </span>
                       <span className="text-[11px] text-slate-600 shrink-0">
@@ -436,11 +407,11 @@ export function AgentTab({
           )}
           {activeRun.data?.actions?.canStop && (
             <Button
-              variant="outline"
+              variant="secondary"
               size="sm"
               onClick={() => activeRunId && stop.mutate(activeRunId)}
               disabled={stop.isPending}
-              className="h-6 text-[11px] gap-1 text-red-400 border-red-800 hover:bg-red-950/50"
+              className="h-6 text-[11px] gap-1 text-app-danger border-red-800 hover:bg-red-950/50 !bg-transparent"
             >
               <Square className="h-3 w-3" />
               Stop
@@ -448,14 +419,12 @@ export function AgentTab({
           )}
           {!isActiveRun && activeRunId && activeRun.data?.status !== RUN_STATUS.NEEDS_REVIEW && (
             <Button
-              variant="outline"
+              variant="secondary"
               size="sm"
               onClick={() => {
                 setActiveRunId(null);
-                setEvents([]);
-                setLastEventSequence(-1);
               }}
-              className="h-6 text-[11px] gap-1"
+              className="h-6 text-[11px] gap-1 !bg-transparent"
             >
               New Run
             </Button>
@@ -476,7 +445,7 @@ export function AgentTab({
               {activeRunId ? "No messages available for this run" : "Send a message to start an agent run"}
             </p>
             {runEvents.error && (
-              <p className="text-[11px] text-red-400/70 mt-2 text-center max-w-xs">
+              <p className="text-[11px] text-app-danger/70 mt-2 text-center max-w-xs">
                 Failed to load events: {runEvents.error.message}
               </p>
             )}
@@ -531,11 +500,8 @@ export function AgentTab({
 
         {/* Progress bar for running state */}
         {activeRun.data?.progressPercent != null && activeRun.data.progressPercent > 0 && isRunning && (
-          <div className="h-1.5 bg-slate-800 rounded-full overflow-hidden">
-            <div
-              className="h-full bg-blue-500 rounded-full transition-all"
-              style={{ width: `${activeRun.data.progressPercent}%` }}
-            />
+          <div className="h-1.5 bg-app-surface-muted rounded-full overflow-hidden">
+            <svg aria-hidden="true" className="h-full w-full" viewBox="0 0 100 1" preserveAspectRatio="none"><rect className="fill-blue-500 transition-all" width={`${String(activeRun.data.progressPercent)}%`} height="1" /></svg>
           </div>
         )}
 
@@ -575,7 +541,7 @@ export function AgentTab({
       {/* Attachment previews above input */}
       {attachments.length > 0 && showInputBar && (
         <div className="border-t border-slate-800/50">
-          <AttachmentPreview attachments={attachments} onRemove={removeAttachment} />
+          <AttachmentPreviewList attachments={attachments} onRemove={removeAttachment} />
         </div>
       )}
 
@@ -589,7 +555,7 @@ export function AgentTab({
               <select
                 value={selectedProfileId}
                 onChange={(e) => handleSetDefaultProfile(e.target.value)}
-                className="h-7 px-2 bg-slate-800 border border-slate-700 rounded text-xs text-slate-300 focus:outline-none focus:border-blue-500"
+                className="h-7 px-2 bg-app-surface-muted border border-app-border rounded text-xs text-slate-300 focus:outline-none focus:border-blue-500"
               >
                 <option value="">Default</option>
                 {profiles.data.profiles.map((p) => (
@@ -611,7 +577,7 @@ export function AgentTab({
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="h-8 w-8 flex items-center justify-center rounded border border-slate-700 text-slate-400 hover:text-slate-200 hover:border-slate-600 transition-colors"
+              className="h-8 w-8 flex items-center justify-center rounded border border-app-border text-app-muted-foreground hover:text-slate-200 hover:border-slate-600 transition-colors"
               title="Attach image"
             >
               <Image className="h-4 w-4" />
@@ -639,14 +605,15 @@ export function AgentTab({
                 }
               }}
               placeholder={placeholder}
-              className="flex-1 min-h-[36px] max-h-[144px] px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-sm text-slate-200 placeholder-slate-500 resize-none focus:outline-none focus:border-blue-500"
+              className="flex-1 min-h-[36px] max-h-[144px] px-3 py-2 bg-app-surface border border-app-border rounded-lg text-sm text-slate-200 placeholder-slate-500 resize-none focus:outline-none focus:border-blue-500"
               disabled={inputDisabled}
               rows={1}
             />
             <Button
-              variant="default"
+              variant="primary"
               size="sm"
               onClick={handleInputSend}
+              aria-label={canContinue ? "Send follow-up" : "Send message"}
               disabled={inputDisabled || isUploading || (!message.trim() && contextItems.length === 0 && attachments.length === 0)}
               className="h-9 w-9 p-0 shrink-0"
             >
@@ -661,14 +628,12 @@ export function AgentTab({
       ) : (
         <div className="shrink-0 border-t border-slate-800 px-4 py-2 flex justify-center">
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             onClick={() => {
               setActiveRunId(null);
-              setEvents([]);
-              setLastEventSequence(-1);
             }}
-            className="h-8 text-xs gap-1"
+            className="h-8 text-xs gap-1 !bg-transparent"
           >
             Start New Run
           </Button>

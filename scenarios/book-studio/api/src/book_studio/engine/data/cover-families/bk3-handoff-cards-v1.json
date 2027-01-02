@@ -1,0 +1,39 @@
+{
+  "family_id": "bk3-handoff-cards-v1",
+  "book_id": "BK3",
+  "composition": "handoff-cards",
+  "palette": {
+    "paper": "#F9F8F2",
+    "ink": "#132A43",
+    "yellow": "#EAB83F",
+    "teal": "#3B8581"
+  },
+  "type_pairing": {
+    "display": "Arial Narrow, Impact, sans-serif; weight 800",
+    "text": "Arial, Helvetica, sans-serif; weight 400",
+    "audit": "System stacks only; no bundled font files. Licensing and glyph coverage unaudited."
+  },
+  "grid": {
+    "viewBox": "0 0 600 900",
+    "safeInset": 54,
+    "titleBand": [
+      55,
+      88,
+      490,
+      225
+    ],
+    "artSlot": [
+      95,
+      390,
+      445,
+      440
+    ],
+    "artScale": 1.1,
+    "displaySize": 58,
+    "titleAlign": "left"
+  },
+  "art_asset": "assets/covers/nb7/BK3/bk3-handoff-cards-v1.svg",
+  "source_family": "families/BK3/handoff-cards/family.json",
+  "art_sha256": "5e1769b45e2a73062effb0ee9d0e0d5a107c36a9768930028c02bdfc1f3efc7f",
+  "rights": "Original SVG geometry authored for this concept; no external assets."
+}

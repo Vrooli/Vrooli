@@ -1,0 +1,76 @@
+syntax = "proto3";
+
+package browser_automation_studio.v1.observability;
+
+import "google/protobuf/struct.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/observability;observability";
+
+// @stability beta
+//
+// Private operator diagnostics for Device Control's local browser driver.
+// The driver owns the snapshot structure. The API authenticates each
+// read on the command channel and filters provider errors.
+service ObservabilityService {
+  // Read a snapshot at the requested depth.
+  rpc GetObservability(GetObservabilityRequest) returns (GetObservabilityResponse);
+
+  // RefreshObservability invalidates the playwright-driver cache.
+  rpc RefreshObservability(RefreshObservabilityRequest) returns (RefreshObservabilityResponse);
+
+  // GetSessionList returns the inventory of browser sessions held by
+  // playwright-driver.
+  rpc GetSessionList(GetSessionListRequest) returns (GetSessionListResponse);
+
+  // GetMetrics returns the JSON-parsed Prometheus metrics snapshot.
+  rpc GetMetrics(GetMetricsRequest) returns (GetMetricsResponse);
+}
+
+// ---------------------------------------------------------------------------
+// GetObservability
+// ---------------------------------------------------------------------------
+
+message GetObservabilityRequest {
+  // Optional depth selector. One of: quick | standard | deep. Empty means
+  // server default (currently "standard").
+  string depth = 1;
+  // When true the server forces a fresh fetch instead of returning a
+  // cached snapshot.
+  bool no_cache = 2;
+}
+
+message GetObservabilityResponse {
+  // Free-form snapshot whose shape is owned by playwright-driver.
+  google.protobuf.Struct snapshot = 1;
+}
+
+// ---------------------------------------------------------------------------
+// RefreshObservability
+// ---------------------------------------------------------------------------
+
+message RefreshObservabilityRequest {}
+
+message RefreshObservabilityResponse {
+  // Open-shape playwright-driver acknowledgement (timestamp, etc.).
+  google.protobuf.Struct result = 1;
+}
+
+// ---------------------------------------------------------------------------
+// Sessions
+// ---------------------------------------------------------------------------
+
+message GetSessionListRequest {}
+
+message GetSessionListResponse {
+  google.protobuf.Struct result = 1;
+}
+
+// ---------------------------------------------------------------------------
+// Metrics
+// ---------------------------------------------------------------------------
+
+message GetMetricsRequest {}
+
+message GetMetricsResponse {
+  google.protobuf.Struct result = 1;
+}

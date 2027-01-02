@@ -1,0 +1,9 @@
+.copy-by-hand {
+  display: grid;
+  gap: var(--space-sm);
+  inline-size: 100%;
+}
+
+.copy-by-hand p {
+  margin: 0;
+}

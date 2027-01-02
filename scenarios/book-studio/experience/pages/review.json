@@ -1,0 +1,40 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "review",
+    "title": "Review",
+    "routes": [
+      "/review",
+      "/review/:key",
+      "/review/ledger"
+    ],
+    "purpose": "Work through the concepts waiting for the operator, most urgent first, in the same concept view; see across all books which feedback already flagged related books.",
+    "prd_refs": [
+      "OT-P0-001"
+    ]
+  },
+  "states": [
+    {
+      "id": "default",
+      "description": "The sidebar lists concepts awaiting review or with open feedback, ordered by priority, each with the reason it is in the queue."
+    },
+    {
+      "id": "empty",
+      "description": "Nothing is waiting; the queue says so."
+    },
+    {
+      "id": "success",
+      "description": "Feedback was sent; the composer reports how many related books were flagged and the message lists them under More."
+    },
+    {
+      "id": "loading",
+      "description": "The list or the selected item is loading; skeletons hold the layout."
+    },
+    {
+      "id": "request-error",
+      "description": "A request failed; the pane says what could not load and offers Try again."
+    }
+  ]
+}

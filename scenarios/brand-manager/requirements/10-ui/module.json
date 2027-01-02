@@ -1,0 +1,77 @@
+{
+  "_metadata": {
+    "description": "The Manual library, editor and app delivery preview.",
+    "module": "ui",
+    "prd_ref": "PRD.md",
+    "priority": "P1",
+    "schema_version": "1.0.0"
+  },
+  "requirements": [
+    {
+      "id": "UI-001",
+      "title": "Browse brands and apps together",
+      "status": "complete",
+      "prd_ref": "OT-P1-001",
+      "category": "ui",
+      "criticality": "P1",
+      "description": "Search and filter managed brands and discovered apps, including apps without artwork.",
+      "tags": [
+        "ui",
+        "library"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "phase": "integration",
+          "status": "passing",
+          "ref": "ui/tests/walkthrough.py",
+          "notes": "Search and filter managed brands and discovered apps, including apps without artwork."
+        }
+      ]
+    },
+    {
+      "id": "UI-002",
+      "title": "Create, approve and deliver a brand",
+      "status": "complete",
+      "prd_ref": "OT-P1-002",
+      "category": "ui",
+      "criticality": "P1",
+      "description": "Create a brand, reopen the saved result and preview the destination before confirming delivery.",
+      "tags": [
+        "ui",
+        "delivery"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "phase": "integration",
+          "status": "passing",
+          "ref": "api/manual_browser_test.go",
+          "notes": "Create a brand, reopen the saved result and preview the destination before confirming delivery."
+        }
+      ]
+    },
+    {
+      "id": "UI-003",
+      "title": "Preview light and dark app icons",
+      "status": "complete",
+      "prd_ref": "OT-P1-003",
+      "category": "ui",
+      "criticality": "P1",
+      "description": "Show the exact exported PNGs on both surfaces before applying the brand.",
+      "tags": [
+        "ui",
+        "theme"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "phase": "integration",
+          "status": "passing",
+          "ref": "api/manual_browser_test.go",
+          "notes": "Show the exact exported PNGs on both surfaces before applying the brand."
+        }
+      ]
+    }
+  ]
+}

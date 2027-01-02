@@ -1,0 +1,93 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "settings",
+    "title": "Settings",
+    "routes": [
+      "/settings"
+    ],
+    "purpose": "Review configuration and change preferences."
+  },
+  "priorities": [
+    {
+      "statement": "Explain the scope of a setting before saving it."
+    }
+  ],
+  "states": [
+    {
+      "id": "loading",
+      "description": "Waiting for the first response."
+    },
+    {
+      "id": "ready",
+      "description": "Review configuration and change preferences."
+    },
+    {
+      "id": "partial",
+      "description": "Some checks are unavailable. Keep the remaining evidence visible."
+    },
+    {
+      "id": "request-error",
+      "description": "The request failed. Explain what could not be read."
+    }
+  ],
+  "regions": [
+    {
+      "id": "settings-results",
+      "purpose": "Review configuration and change preferences.",
+      "component": {
+        "library": {
+          "component": "experience-surface",
+          "version": "1.0.3"
+        }
+      },
+      "lifecycle": {
+        "kind": "async",
+        "states": [
+          "loading",
+          "ready",
+          "partial",
+          "error"
+        ]
+      }
+    }
+  ],
+  "elements": [
+    {
+      "id": "page",
+      "role": "region",
+      "name": "Settings"
+    }
+  ],
+  "claims": [
+    {
+      "id": "page-present",
+      "type": "element-present",
+      "statement": "Settings has a dedicated page region.",
+      "tier": "machine",
+      "elements": [
+        "page"
+      ]
+    },
+    {
+      "id": "evidence",
+      "type": "custom",
+      "statement": "Saved credentials must never be displayed in clear text.",
+      "tier": "manual"
+    }
+  ],
+  "bindings": {
+    "regions": {
+      "settings-results": {
+        "selector": "[data-experience-surface=\"settings-results\"]"
+      }
+    },
+    "elements": {
+      "page": {
+        "testid": "page-settings"
+      }
+    }
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "_metadata": {
+    "schema_version": "1.0.0",
+    "module": "look-style-library"
+  },
+  "requirements": [
+    {
+      "id": "IMG-P1-012",
+      "title": "Looks",
+      "status": "complete",
+      "prd_ref": "OT-P1-012",
+      "category": "feature",
+      "description": "Keep a reusable look as editable steps with named questions. Preserve existing tools on upgrade.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/steps/migrate_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/steps/engine_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ],
+      "criticality": "P1"
+    }
+  ]
+}

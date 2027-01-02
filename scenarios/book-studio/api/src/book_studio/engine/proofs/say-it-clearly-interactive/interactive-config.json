@@ -1,0 +1,65 @@
+{
+  "book_key": "say-it-clearly-at-work",
+  "title": "Say It Clearly at Work",
+  "version": "1.0.0",
+  "store_version": "1.0.0-interactive",
+  "template_id": "interactive-lesson",
+  "lesson": "lesson.json",
+  "variants": [
+    {
+      "slug": "interleaved-practice",
+      "label": "Interleaved practice",
+      "style": "cafe-roleplay-lesson",
+      "order": [
+        "cover",
+        "intro",
+        "lesson-1",
+        "quiz-1",
+        "lesson-2",
+        "write-1",
+        "quiz-2",
+        "write-2",
+        "keys"
+      ],
+      "store_version": "1.0.0-interactive-interleaved-practice"
+    },
+    {
+      "slug": "lessons-then-practice",
+      "label": "Lessons then practice",
+      "style": "workbook-staged-writer",
+      "order": [
+        "cover",
+        "intro",
+        "lesson-1",
+        "lesson-2",
+        "quiz-1",
+        "write-1",
+        "quiz-2",
+        "write-2",
+        "keys"
+      ],
+      "store_version": "1.0.0-interactive-lessons-then-practice"
+    }
+  ],
+  "work_dir": "/tmp/opencode/vrooli-interactive-work/say-it-clearly",
+  "browser": true,
+  "catalog_output": "../../../../../../docs/library/catalog.json",
+  "notes": "Workbook-style interactive edition v1.0.0 for Say It Clearly at Work (Unit 2 · Six for the road): Part 1 patterns, Part 2 quizzes and writing tasks, Part 3 separate answer key; cover/header slop removed; print companion designed from the same structured source with writing lines and answer-key section. Two variants compare interleaved practice in the cafe-roleplay style with lessons-then-practice in workbook-staged-writer style. No human learner trial has run.",
+  "guidance": {
+    "posture": "adaptive",
+    "skills": [
+      "book-studio-interactive-design"
+    ],
+    "deviations": [
+      {
+        "note": "Removed cover/header filler and kept answers in a separate Part 3 answer key.",
+        "owner": "book-studio interactive design"
+      },
+      {
+        "note": "Compared interleaved practice in the cafe-roleplay style with lessons-then-practice in workbook-staged-writer; no human learner trial has run.",
+        "owner": "book-studio interactive design"
+      }
+    ],
+    "note": "Explicit proof-config guidance recorded for reproducible builds; deviations reflect decisions recorded in the edition notes."
+  }
+}

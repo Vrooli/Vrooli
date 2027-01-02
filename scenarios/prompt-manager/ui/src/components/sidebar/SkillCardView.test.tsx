@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent } from '@/test-utils/renderWithProviders'
 import { SkillCardView } from './SkillCardView'
 import type { Skill } from '@/types'
 
@@ -76,6 +76,6 @@ describe('SkillCardView', () => {
   it('shows dirty indicator', () => {
     const skills = [skill({ id: '1' })]
     render(<SkillCardView {...defaultProps} skills={skills} dirtyItemIds={new Set(['1'])} />)
-    expect(document.querySelector('.bg-amber-500')).toBeInTheDocument()
+    expect(document.querySelector('.bg-app-warning')).toBeInTheDocument()
   })
 })

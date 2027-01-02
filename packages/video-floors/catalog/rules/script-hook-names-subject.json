@@ -1,0 +1,15 @@
+{
+  "id": "script-hook-names-subject",
+  "title": "Opening line names the subject",
+  "domain": "script",
+  "detector": "scriptHookNamesSubjectCheck",
+  "severity": "error",
+  "threshold": {
+    "maxWords": 15
+  },
+  "description": "The first 15 words name the subject; a declared device (puzzle, cold open) downgrades a miss to a warning.",
+  "fix": "Name the subject in the first sentence, or declare the opening device.",
+  "evidenceGrade": "ship",
+  "source": "video-story-and-formats/lists/03-hooks.md#hook-gate-first-line-topic",
+  "calibration": "script-hook-names-subject.json"
+}

@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "selectors": {
+    "shell.skip": {
+      "testId": "shell-skip",
+      "selector": "[data-testid=\"shell-skip\"]"
+    },
+    "shell.nav": {
+      "testId": "shell-nav",
+      "selector": "[data-testid=\"shell-nav\"]"
+    },
+    "shell.panel": {
+      "testId": "shell-panel",
+      "selector": "[data-testid=\"shell-panel\"]"
+    },
+    "shell.computer": {
+      "testId": "shell-computer",
+      "selector": "[data-testid=\"shell-computer\"]"
+    },
+    "shell.world": {
+      "testId": "shell-world",
+      "selector": "[data-testid=\"shell-world\"]"
+    },
+    "apps.find": {
+      "testId": "apps-find",
+      "selector": "[data-testid=\"apps-find\"]"
+    },
+    "apps.more": {
+      "testId": "apps-more-find",
+      "selector": "[data-testid=\"apps-more-find\"]"
+    },
+    "first.next": {
+      "testId": "first-next",
+      "selector": "[data-testid=\"first-next\"]"
+    },
+    "keys.find": {
+      "testId": "keys-find",
+      "selector": "[data-testid=\"keys-find\"]"
+    },
+    "keys.paste": {
+      "testId": "keys-paste",
+      "selector": "[data-testid=\"keys-paste\"]"
+    },
+    "keys.pick": {
+      "testId": "keys-pick-find",
+      "selector": "[data-testid=\"keys-pick-find\"]"
+    },
+    "keys.starts": {
+      "testId": "keys-starts-find",
+      "selector": "[data-testid=\"keys-starts-find\"]"
+    },
+    "keys.outside": {
+      "testId": "keys-outside-find",
+      "selector": "[data-testid=\"keys-outside-find\"]"
+    },
+    "computers.answer": {
+      "testId": "computers-answer",
+      "selector": "[data-testid=\"computers-answer\"]"
+    },
+    "rules.find": {
+      "testId": "rules-find",
+      "selector": "[data-testid=\"rules-find\"]"
+    },
+    "advanced.find": {
+      "testId": "advanced-find",
+      "selector": "[data-testid=\"advanced-find\"]"
+    },
+    "parts.find": {
+      "testId": "parts-find-tool",
+      "selector": "[data-testid=\"parts-find-tool\"]"
+    },
+    "library.forms.search-input.root": {
+      "testId": "forms.search-input",
+      "selector": "[data-testid=\"forms.search-input\"]"
+    },
+    "library.controls.button.root": {
+      "testId": "controls.button",
+      "selector": "[data-testid=\"controls.button\"]"
+    },
+    "library.controls.button.icon": {
+      "testId": "controls.button.icon",
+      "selector": "[data-testid=\"controls.button.icon\"]"
+    },
+    "library.controls.button.label": {
+      "testId": "controls.button.label",
+      "selector": "[data-testid=\"controls.button.label\"]"
+    },
+    "library.react-component-library:StatusBadge.root": {
+      "testId": "react-component-library:StatusBadge",
+      "selector": "[data-testid=\"react-component-library:StatusBadge\"]"
+    }
+  },
+  "dynamicSelectors": {},
+  "sources": {
+    "ui/src/consts/selectors.library.ts": "b7078154c77daecffe58b09e5962e7da641479427050dd7dcb31c491b03dde1e",
+    "ui/src/consts/selectors.ts": "4ab1ccd087e72bf5d49437f9a1374964c28244b5d124e4c71516ae25a4ebef68"
+  }
+}

@@ -10,10 +10,10 @@ import {
   ExternalLink,
   FileText,
   GitBranch,
-  Network,
   Heart,
   Inbox,
   Users,
+  Map,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { PromptSection } from '@/lib/schemas'
@@ -29,54 +29,59 @@ const KIND_META: Record<
 > = {
   'agent-file': {
     icon: FileText,
-    color: 'bg-blue-500/15 text-blue-400 border-blue-500/25',
+    color: 'bg-app-primary/15 text-app-primary border-app-primary/25',
     badgeLabel: 'Agent file',
   },
-  'team-shared-charter': {
+  'active-task-brief': {
+    icon: Heart,
+    color: 'bg-app-info/15 text-app-info border-app-info/25',
+    badgeLabel: 'Brief',
+  },
+  'team-operating-policy': {
     icon: FileText,
-    color: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/25',
-    badgeLabel: 'Team',
+    color: 'bg-app-surface/15 text-app-muted-foreground border-app-border/25',
+    badgeLabel: 'Policy',
   },
   'team-responsibilities': {
     icon: Users,
-    color: 'bg-green-500/15 text-green-400 border-green-500/25',
+    color: 'bg-app-success/15 text-app-success border-app-success/25',
     badgeLabel: 'Team',
   },
   'team-org-context': {
     icon: GitBranch,
-    color: 'bg-purple-500/15 text-purple-400 border-purple-500/25',
-    badgeLabel: 'Team',
-  },
-  'team-coordination': {
-    icon: Network,
-    color: 'bg-orange-500/15 text-orange-400 border-orange-500/25',
+    color: 'bg-app-accent/15 text-app-accent border-app-accent/25',
     badgeLabel: 'Team',
   },
   'team-inbox': {
     icon: Inbox,
-    color: 'bg-yellow-500/15 text-yellow-400 border-yellow-500/25',
+    color: 'bg-app-warning/15 text-app-warning border-app-warning/25',
     badgeLabel: 'Team',
   },
-  'team-durable-state': {
-    icon: Network,
-    color: 'bg-cyan-500/15 text-cyan-400 border-cyan-500/25',
-    badgeLabel: 'Team',
+  'team-storage-map': {
+    icon: Map,
+    color: 'bg-app-info/15 text-app-info border-app-info/25',
+    badgeLabel: 'Storage',
   },
   'last-handoff': {
     icon: GitBranch,
-    color: 'bg-indigo-500/15 text-indigo-400 border-indigo-500/25',
+    color: 'bg-app-primary/15 text-app-primary border-app-primary/25',
     badgeLabel: 'History',
   },
   'heartbeat-task': {
     icon: Heart,
-    color: 'bg-red-500/15 text-red-400 border-red-500/25',
+    color: 'bg-app-danger/15 text-app-danger border-app-danger/25',
     badgeLabel: 'Team',
+  },
+  'task-reminder': {
+    icon: Heart,
+    color: 'bg-app-danger/15 text-app-danger border-app-danger/25',
+    badgeLabel: 'Reminder',
   },
 }
 
 const FALLBACK_META: { icon: typeof FileText; color: string; badgeLabel: string } = {
   icon: FileText,
-  color: 'bg-blue-500/15 text-blue-400 border-blue-500/25',
+  color: 'bg-app-primary/15 text-app-primary border-app-primary/25',
   badgeLabel: 'Agent file',
 }
 

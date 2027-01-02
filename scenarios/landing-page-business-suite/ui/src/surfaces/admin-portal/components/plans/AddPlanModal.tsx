@@ -1,14 +1,7 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Check, Loader2, Plus, Search } from 'lucide-react';
 import { Button } from '../../../../shared/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '../../../../shared/ui/dialog';
+import { Dialog } from '@vrooli/react-component-library/Dialog/1';
 import { Input } from '../../../../shared/ui/input';
 import { Label } from '../../../../shared/ui/label';
 import { Textarea } from '../../../../shared/ui/textarea';
@@ -20,8 +13,9 @@ import {
   SelectValue,
 } from '../../../../shared/ui/select';
 import { Switch } from '../../../../shared/ui/switch';
-import { Callout } from '../Callout';
+import { AdminCallout } from '../AdminCallout';
 import { createBundlePrice, verifyStripePrice, type CreateBundlePricePayload } from '../../../../shared/api/billing';
+import { OverlayActionBar } from '@vrooli/react-component-library/OverlayActionBar/1';
 
 interface AddPlanModalProps {
   bundleKey: string;
@@ -45,6 +39,13 @@ interface FormState {
   ctaLabel: string;
   highlight: boolean;
   featuresText: string;
+  appEntitlements: AppEntitlementDraft[];
+}
+
+interface AppEntitlementDraft {
+  appKey: string;
+  featuresText: string;
+  limitsText: string;
 }
 
 interface VerifiedStripePrice {
@@ -72,7 +73,35 @@ const DEFAULT_FORM: FormState = {
   ctaLabel: '',
   highlight: false,
   featuresText: '',
+  appEntitlements: [],
 };
+
+function buildAppEntitlements(drafts: AppEntitlementDraft[]): NonNullable<CreateBundlePricePayload['app_entitlements']> {
+  const result: NonNullable<CreateBundlePricePayload['app_entitlements']> = {};
+  for (const [index, draft] of drafts.entries()) {
+    const appKey = draft.appKey.trim();
+    const features = draft.featuresText.split('\n').map((value) => value.trim()).filter(Boolean);
+    const limits: Record<string, number> = {};
+    for (const line of draft.limitsText.split('\n').map((value) => value.trim()).filter(Boolean)) {
+      const separator = line.indexOf('=');
+      const key = separator < 0 ? '' : line.slice(0, separator).trim();
+      const raw = separator < 0 ? '' : line.slice(separator + 1).trim();
+      const limit = Number(raw);
+      if (!key || !/^\d+$/.test(raw) || !Number.isSafeInteger(limit)) {
+        throw new Error(`App entitlement ${index + 1}: limits must use name=non-negative-integer lines.`);
+      }
+      if (Object.prototype.hasOwnProperty.call(limits, key)) throw new Error(`App entitlement ${index + 1}: duplicate limit "${key}".`);
+      limits[key] = limit;
+    }
+    if (!appKey && !features.length && !Object.keys(limits).length) continue;
+    if (!appKey) throw new Error(`App entitlement ${index + 1}: app key is required.`);
+    if (!/^[a-z0-9][a-z0-9._-]*$/.test(appKey)) throw new Error(`App entitlement ${index + 1}: use a lowercase app key (letters, numbers, dots, underscores, hyphens).`);
+    if (Object.prototype.hasOwnProperty.call(result, appKey)) throw new Error(`App entitlement app key "${appKey}" is declared more than once.`);
+    if (!features.length && !Object.keys(limits).length) throw new Error(`App entitlement ${index + 1}: add a feature or limit.`);
+    result[appKey] = { ...(features.length ? { features } : {}), ...(Object.keys(limits).length ? { limits } : {}) };
+  }
+  return result;
+}
 
 const normalizeStripeInterval = (interval?: string | null): string | null => {
   const raw = interval?.trim().toLowerCase();
@@ -90,6 +119,7 @@ export function AddPlanModal({ bundleKey, isOpen, onClose, onSuccess }: AddPlanM
   const [stripeDetails, setStripeDetails] = useState<VerifiedStripePrice | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const stripePriceInputRef = useRef<HTMLInputElement>(null);
 
   const handleChange = useCallback(
     <K extends keyof FormState>(field: K, value: FormState[K]) => {
@@ -223,6 +253,7 @@ export function AddPlanModal({ bundleKey, isOpen, onClose, onSuccess }: AddPlanM
         .split('\n')
         .map((f) => f.trim())
         .filter((f) => f.length > 0);
+      const appEntitlements = buildAppEntitlements(form.appEntitlements);
 
       const payload: CreateBundlePricePayload = {
         stripe_price_id: stripePriceId,
@@ -234,6 +265,7 @@ export function AddPlanModal({ bundleKey, isOpen, onClose, onSuccess }: AddPlanM
         display_enabled: form.displayEnabled,
         highlight: form.highlight,
         features: features.length > 0 ? features : undefined,
+        app_entitlements: Object.keys(appEntitlements).length ? appEntitlements : undefined,
       };
 
       payload.amount_cents = amountCents;
@@ -277,20 +309,22 @@ export function AddPlanModal({ bundleKey, isOpen, onClose, onSuccess }: AddPlanM
   }, [onClose]);
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open: boolean) => !open && handleClose()}>
-      <DialogContent className="max-w-lg max-h-[85vh] flex flex-col">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Plus className="h-5 w-5" />
-            Add New Plan
-          </DialogTitle>
-          <DialogDescription>
-            Create a new pricing plan. Enter a Stripe Price ID (starts with price_) and verify it to auto-fill details.
-          </DialogDescription>
-        </DialogHeader>
+    <Dialog
+      open={isOpen}
+      onClose={handleClose}
+      title="Add New Plan"
+      description="Create a new pricing plan. Enter a Stripe Price ID (starts with price_) and verify it to auto-fill details."
+      closeLabel="Close plan form"
+      initialFocusRef={stripePriceInputRef}
+      panelClassName="max-h-[85vh] max-w-lg"
+      footer={<OverlayActionBar actions={[
+        { id: 'create-plan', label: saving ? 'Creating...' : 'Create Plan', onSelect: () => { void handleSave(); }, disabled: saving, primary: true },
+        { id: 'cancel', label: 'Cancel', onSelect: handleClose, disabled: saving },
+      ]} />}
+    >
 
         <div className="flex-1 overflow-y-auto space-y-4 py-4">
-          {error && <Callout type="error" message={error} />}
+          {error && <AdminCallout type="error" message={error} />}
 
           {/* Stripe Price ID with Verify */}
           <div className="space-y-2">
@@ -298,31 +332,33 @@ export function AddPlanModal({ bundleKey, isOpen, onClose, onSuccess }: AddPlanM
             <div className="flex gap-2">
               <Input
                 id="stripe-price-id"
+                ref={stripePriceInputRef}
                 placeholder="price_..."
                 value={form.stripePriceId}
-                onChange={(e) => handleChange('stripePriceId', e.target.value)}
+                onChange={(e) => { handleChange('stripePriceId', e.target.value); }}
                 className="flex-1 font-mono text-sm"
               />
               <Button
                 type="button"
                 variant="outline"
-                onClick={handleVerify}
+                onClick={() => { void handleVerify(); }}
                 disabled={verifying || !form.stripePriceId.trim()}
+                aria-label="Verify Stripe price"
               >
                 {verifying ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : verified ? (
-                  <Check className="h-4 w-4 text-emerald-400" />
+                  <Check className="h-4 w-4 text-app-success" />
                 ) : (
                   <Search className="h-4 w-4" />
                 )}
               </Button>
             </div>
             {verifyError && (
-              <p className="text-xs text-red-400">{verifyError}</p>
+              <p className="text-xs text-app-danger">{verifyError}</p>
             )}
             {verified && (
-              <p className="text-xs text-emerald-400">Price verified and fields auto-filled</p>
+              <p className="text-xs text-app-success">Price verified and fields auto-filled</p>
             )}
           </div>
 
@@ -333,7 +369,7 @@ export function AddPlanModal({ bundleKey, isOpen, onClose, onSuccess }: AddPlanM
               id="plan-name"
               placeholder="Pro Monthly"
               value={form.planName}
-              onChange={(e) => handleChange('planName', e.target.value)}
+              onChange={(e) => { handleChange('planName', e.target.value); }}
             />
           </div>
 
@@ -341,7 +377,7 @@ export function AddPlanModal({ bundleKey, isOpen, onClose, onSuccess }: AddPlanM
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label>Plan Tier *</Label>
-              <Select value={form.planTier} onValueChange={(v) => handleChange('planTier', v)}>
+              <Select value={form.planTier} onValueChange={(v) => { handleChange('planTier', v); }}>
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
@@ -356,7 +392,7 @@ export function AddPlanModal({ bundleKey, isOpen, onClose, onSuccess }: AddPlanM
             </div>
             <div className="space-y-2">
               <Label>Billing Interval *</Label>
-              <Select value={form.billingInterval} onValueChange={(v) => handleChange('billingInterval', v)}>
+              <Select value={form.billingInterval} onValueChange={(v) => { handleChange('billingInterval', v); }}>
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
@@ -378,12 +414,12 @@ export function AddPlanModal({ bundleKey, isOpen, onClose, onSuccess }: AddPlanM
                 type="number"
                 placeholder="7900"
                 value={form.amountCents}
-                onChange={(e) => handleChange('amountCents', e.target.value)}
+                onChange={(e) => { handleChange('amountCents', e.target.value); }}
               />
             </div>
             <div className="space-y-2">
               <Label>Currency</Label>
-              <Select value={form.currency} onValueChange={(v) => handleChange('currency', v)}>
+              <Select value={form.currency} onValueChange={(v) => { handleChange('currency', v); }}>
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
@@ -404,7 +440,7 @@ export function AddPlanModal({ bundleKey, isOpen, onClose, onSuccess }: AddPlanM
               type="number"
               placeholder="10"
               value={form.displayWeight}
-              onChange={(e) => handleChange('displayWeight', e.target.value)}
+              onChange={(e) => { handleChange('displayWeight', e.target.value); }}
             />
           </div>
 
@@ -416,7 +452,7 @@ export function AddPlanModal({ bundleKey, isOpen, onClose, onSuccess }: AddPlanM
               type="number"
               placeholder="1000000"
               value={form.monthlyIncludedCredits}
-              onChange={(e) => handleChange('monthlyIncludedCredits', e.target.value)}
+              onChange={(e) => { handleChange('monthlyIncludedCredits', e.target.value); }}
             />
           </div>
 
@@ -424,22 +460,22 @@ export function AddPlanModal({ bundleKey, isOpen, onClose, onSuccess }: AddPlanM
           <div className="flex items-center justify-between">
             <div className="space-y-0.5">
               <Label>Display Enabled</Label>
-              <p className="text-xs text-slate-400">Show this plan on the pricing page</p>
+              <p className="text-xs text-app-muted-foreground">Show this plan on the pricing page</p>
             </div>
             <Switch
               checked={form.displayEnabled}
-              onCheckedChange={(checked: boolean) => handleChange('displayEnabled', checked)}
+              onCheckedChange={(checked: boolean) => { handleChange('displayEnabled', checked); }}
             />
           </div>
 
           <div className="flex items-center justify-between">
             <div className="space-y-0.5">
               <Label>Highlight</Label>
-              <p className="text-xs text-slate-400">Feature this plan as recommended</p>
+              <p className="text-xs text-app-muted-foreground">Feature this plan as recommended</p>
             </div>
             <Switch
               checked={form.highlight}
-              onCheckedChange={(checked: boolean) => handleChange('highlight', checked)}
+              onCheckedChange={(checked: boolean) => { handleChange('highlight', checked); }}
             />
           </div>
 
@@ -450,7 +486,7 @@ export function AddPlanModal({ bundleKey, isOpen, onClose, onSuccess }: AddPlanM
               id="subtitle"
               placeholder="For growing teams"
               value={form.subtitle}
-              onChange={(e) => handleChange('subtitle', e.target.value)}
+              onChange={(e) => { handleChange('subtitle', e.target.value); }}
             />
           </div>
 
@@ -461,7 +497,7 @@ export function AddPlanModal({ bundleKey, isOpen, onClose, onSuccess }: AddPlanM
                 id="badge"
                 placeholder="Popular"
                 value={form.badge}
-                onChange={(e) => handleChange('badge', e.target.value)}
+                onChange={(e) => { handleChange('badge', e.target.value); }}
               />
             </div>
             <div className="space-y-2">
@@ -470,7 +506,7 @@ export function AddPlanModal({ bundleKey, isOpen, onClose, onSuccess }: AddPlanM
                 id="cta-label"
                 placeholder="Get Started"
                 value={form.ctaLabel}
-                onChange={(e) => handleChange('ctaLabel', e.target.value)}
+                onChange={(e) => { handleChange('ctaLabel', e.target.value); }}
               />
             </div>
           </div>
@@ -482,31 +518,33 @@ export function AddPlanModal({ bundleKey, isOpen, onClose, onSuccess }: AddPlanM
               id="features"
               placeholder="Unlimited projects&#10;Priority support&#10;Advanced analytics"
               value={form.featuresText}
-              onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => handleChange('featuresText', e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => { handleChange('featuresText', e.target.value); }}
               rows={4}
             />
           </div>
+
+          <section className="space-y-3 border-t border-app-border pt-4" aria-label="App entitlements">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-medium">App entitlements</h3>
+                <p className="text-xs text-app-muted-foreground">Declare app-specific features and limits included with this plan.</p>
+              </div>
+              <Button type="button" variant="outline" onClick={() => handleChange('appEntitlements', [...form.appEntitlements, { appKey: '', featuresText: '', limitsText: '' }])}>Add app</Button>
+            </div>
+            {form.appEntitlements.map((entry, index) => (
+              <fieldset key={index} className="space-y-2 rounded border border-app-border p-3">
+                <legend className="px-1 text-xs text-app-muted-foreground">App {index + 1}</legend>
+                <div className="flex gap-2">
+                  <Input aria-label={`App ${index + 1} key`} placeholder="audio-tools" value={entry.appKey} onChange={(event) => handleChange('appEntitlements', form.appEntitlements.map((item, itemIndex) => itemIndex === index ? { ...item, appKey: event.target.value } : item))} />
+                  <Button type="button" variant="outline" aria-label={`Remove app ${index + 1}`} onClick={() => handleChange('appEntitlements', form.appEntitlements.filter((_, itemIndex) => itemIndex !== index))}>Remove</Button>
+                </div>
+                <Textarea aria-label={`App ${index + 1} features`} placeholder={'audio:transcribe\naudio:summarize'} rows={2} value={entry.featuresText} onChange={(event) => handleChange('appEntitlements', form.appEntitlements.map((item, itemIndex) => itemIndex === index ? { ...item, featuresText: event.target.value } : item))} />
+                <Textarea aria-label={`App ${index + 1} limits`} placeholder={'ai_credits=1000\nminutes=60'} rows={2} value={entry.limitsText} onChange={(event) => handleChange('appEntitlements', form.appEntitlements.map((item, itemIndex) => itemIndex === index ? { ...item, limitsText: event.target.value } : item))} />
+              </fieldset>
+            ))}
+          </section>
         </div>
 
-        <DialogFooter className="border-t border-slate-700 pt-4">
-          <Button variant="outline" onClick={handleClose} disabled={saving}>
-            Cancel
-          </Button>
-          <Button onClick={handleSave} disabled={saving}>
-            {saving ? (
-              <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Creating...
-              </>
-            ) : (
-              <>
-                <Plus className="mr-2 h-4 w-4" />
-                Create Plan
-              </>
-            )}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
     </Dialog>
   );
 }

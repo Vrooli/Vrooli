@@ -1,0 +1,191 @@
+syntax = "proto3";
+
+package vrooli.tunnel_manager.v1.exposure;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/tunnel-manager/v1/exposure;exposure_v1";
+
+// A saved address can be switched on for a time or until explicitly
+// stopped. Running an app never publishes it. Legacy CORE routes are
+// independent of these grants and must be managed through RoutesService.
+service ExposureService {
+  // CheckLocalApp sends an unauthenticated HTTP HEAD to the loopback port.
+  rpc CheckLocalApp(CheckLocalAppRequest) returns (CheckLocalAppResponse);
+
+  // Expose ensures the scenario has a LEASED route, is running, and has live
+  // ingress; returns the lease and the reachable public URL. Idempotent:
+  // calling twice for an already-exposed scenario extends/returns the lease
+  // rather than duplicating ingress.
+  rpc Expose(ExposeRequest) returns (ExposeResponse);
+
+  // ExtendLease pushes a lease's expiry out by ttl_seconds from now.
+  rpc ExtendLease(ExtendLeaseRequest) returns (ExtendLeaseResponse);
+
+  // RevokeLease ends a lease immediately and retracts ingress unless the
+  // scenario is also CORE.
+  rpc RevokeLease(RevokeLeaseRequest) returns (RevokeLeaseResponse);
+
+  // Unexpose revokes a scenario's active lease BY SCENARIO NAME (a friendlier
+  // surface than looking up a lease id), retracting ingress and the TM-created
+  // DNS record unless the scenario is also CORE. NotFound when no active lease
+  // exists. It is the thin server-side primitive behind the `unexpose` alias.
+  rpc Unexpose(UnexposeRequest) returns (UnexposeResponse);
+
+  // ListLeases returns leases, optionally filtered by status.
+  rpc ListLeases(ListLeasesRequest) returns (ListLeasesResponse);
+
+  // ListExposures returns the reconciled exposure state per scenario (tier,
+  // route, lease, reachability) — the data behind the Exposure UI surface.
+  rpc ListExposures(ListExposuresRequest) returns (ListExposuresResponse);
+
+  // IsExposed reports whether a scenario is currently reachable and, if so,
+  // its public URL — the read backing app-monitor new-tab.
+  rpc IsExposed(IsExposedRequest) returns (IsExposedResponse);
+
+  // Reconcile ends expired grants and retries interrupted closures.
+  rpc Reconcile(ReconcileRequest) returns (ReconcileResponse);
+}
+
+// LeaseStatus is the lifecycle state of a lease.
+enum LeaseStatus {
+  LEASE_STATUS_UNSPECIFIED = 0;
+  LEASE_STATUS_ACTIVE = 1;
+  LEASE_STATUS_EXPIRED = 2;
+  LEASE_STATUS_REVOKED = 3;
+  // Remote removal is pending. Never treat this as verified off.
+  LEASE_STATUS_CLOSING = 4;
+}
+
+// Lease records an on-demand exposure grant for a scenario.
+message Lease {
+  string id = 1;
+  string scenario = 2;
+  // Who requested the exposure (a scenario name or operator identifier).
+  string requested_by = 3;
+  google.protobuf.Timestamp created_at = 4;
+  google.protobuf.Timestamp expires_at = 5;
+  // How many times the lease has been extended.
+  int32 extended_count = 6;
+  LeaseStatus status = 7;
+  // True when there is no automatic deadline. In that case expires_at is absent.
+  bool until_stopped = 8;
+}
+
+// Exposure is the reconciled view of one scenario's exposure state.
+message Exposure {
+  string scenario = 1;
+  string subdomain = 2;
+  string public_url = 3;
+  int32 local_port = 4;
+  // "core" or "leased".
+  string tier = 5;
+  bool enabled = 6;
+  // Set when tier == leased.
+  Lease lease = 7;
+}
+
+message ExposeRequest {
+  string scenario = 1;
+  // Requested lease duration in seconds; 0 uses the default (~1 week).
+  int64 ttl_seconds = 2;
+  // Optional caller identity recorded on the lease.
+  string requested_by = 3;
+  // Choose at most one of ttl_seconds, until_stopped and expires_at.
+  bool until_stopped = 4;
+  google.protobuf.Timestamp expires_at = 5;
+  // Required for loopback apps. Repeat CheckLocalApp when the process changes.
+  string local_owner_id = 6;
+}
+
+message ExposeResponse {
+  Lease lease = 1;
+  // Reachable URL for the scenario (https://<subdomain>.<domain>).
+  string public_url = 2;
+  // The local port that ingress forwards to (the scenario's fixed UI port).
+  int32 local_port = 3;
+  // True if Tunnel Manager just assigned/pinned a fixed port for a scenario
+  // that previously only declared a port *range*. In this case the scenario
+  // process is restarted so it binds the newly pinned port.
+  bool port_assigned = 4;
+}
+
+message ExtendLeaseRequest {
+  string lease_id = 1;
+  // New duration from now in seconds; 0 uses the default.
+  int64 ttl_seconds = 2;
+  // Choose at most one of ttl_seconds, until_stopped and expires_at.
+  bool until_stopped = 3;
+  google.protobuf.Timestamp expires_at = 4;
+}
+
+message ExtendLeaseResponse {
+  Lease lease = 1;
+}
+
+message RevokeLeaseRequest {
+  string lease_id = 1;
+}
+
+message RevokeLeaseResponse {
+  // True when ingress was retracted; false when the scenario is also CORE and
+  // stays exposed.
+  bool retracted = 1;
+}
+
+message UnexposeRequest {
+  // Scenario whose active lease should be revoked.
+  string scenario = 1;
+}
+
+message UnexposeResponse {
+  // True when ingress (and the TM-created DNS record) was retracted; false when
+  // the scenario is also CORE and stays exposed.
+  bool retracted = 1;
+  // The revoked lease id, for operator confirmation.
+  string lease_id = 2;
+}
+
+message ListLeasesRequest {
+  // Optional status filter; LEASE_STATUS_UNSPECIFIED returns all.
+  LeaseStatus status = 1;
+}
+
+message ListLeasesResponse {
+  repeated Lease leases = 1;
+}
+
+message ListExposuresRequest {}
+
+message ListExposuresResponse {
+  repeated Exposure exposures = 1;
+}
+
+message IsExposedRequest {
+  string scenario = 1;
+}
+
+message IsExposedResponse {
+  bool exposed = 1;
+  string public_url = 2;
+}
+
+message ReconcileRequest {}
+
+message ReconcileResponse {
+  // Was core_ensured. Nothing is published because it is kept running.
+  reserved 1;
+  reserved "core_ensured";
+  // Number of expired leases reaped.
+  int32 leases_reaped = 2;
+}
+
+message CheckLocalAppRequest {
+  int32 port = 1;
+}
+
+message CheckLocalAppResponse {
+  int32 status = 1;
+  // Opaque identity of the listener that answered this check.
+  string owner_id = 2;
+}

@@ -1,0 +1,600 @@
+{
+  "metadata": {
+    "name": "settings-panes-remembered",
+    "description": "Given a private test workspace, when each settings section is opened, then its own controls appear and the section is marked current; reopening /settings returns to the last section used.",
+    "requirement": "PLAN-P0-001",
+    "version": "1",
+    "labels": {
+      "reset": "none",
+      "routed_isolation": "true",
+      "requires_confirmation": "true",
+      "safety": "fixture-only",
+      "surface": "settings"
+    },
+    "execution_mode": "mutating"
+  },
+  "settings": {
+    "viewport_width": 1280,
+    "viewport_height": 800
+  },
+  "nodes": [
+    {
+      "id": "navigate-01",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "personal-planner",
+          "scenario_path": "/settings",
+          "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE",
+          "timeout_ms": 30000
+        },
+        "metadata": {
+          "label": "Open Settings"
+        }
+      }
+    },
+    {
+      "id": "wait-02",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "body[data-scene=\"settings\"]",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "Settings scene is active"
+        }
+      }
+    },
+    {
+      "id": "click-03",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "nav[aria-label=\"Settings sections\"] >> role=button[name=\"Appearance\"]",
+          "scroll_into_view": true
+        },
+        "metadata": {
+          "label": "Open Appearance"
+        }
+      }
+    },
+    {
+      "id": "wait-04",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "nav[aria-label=\"Settings sections\"] button[aria-current=\"page\"]:has-text(\"Appearance\")",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "Appearance is marked current"
+        }
+      }
+    },
+    {
+      "id": "assert-05",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "role=radiogroup[name=\"Scenery\"]",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "Appearance shows its own controls"
+        },
+        "metadata": {
+          "label": "Appearance shows its own controls"
+        }
+      }
+    },
+    {
+      "id": "click-06",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "nav[aria-label=\"Settings sections\"] >> role=button[name=\"Your hours\"]",
+          "scroll_into_view": true
+        },
+        "metadata": {
+          "label": "Open Your hours"
+        }
+      }
+    },
+    {
+      "id": "wait-07",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "nav[aria-label=\"Settings sections\"] button[aria-current=\"page\"]:has-text(\"Your hours\")",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "Your hours is marked current"
+        }
+      }
+    },
+    {
+      "id": "assert-08",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "main:has-text(\"When Planner may place work\")",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "Your hours shows its own controls"
+        },
+        "metadata": {
+          "label": "Your hours shows its own controls"
+        }
+      }
+    },
+    {
+      "id": "click-09",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "nav[aria-label=\"Settings sections\"] >> role=button[name=\"Planning\"]",
+          "scroll_into_view": true
+        },
+        "metadata": {
+          "label": "Open Planning"
+        }
+      }
+    },
+    {
+      "id": "wait-10",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "nav[aria-label=\"Settings sections\"] button[aria-current=\"page\"]:has-text(\"Planning\")",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "Planning is marked current"
+        }
+      }
+    },
+    {
+      "id": "assert-11",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "main:has-text(\"Daily buffer\")",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "Planning shows its own controls"
+        },
+        "metadata": {
+          "label": "Planning shows its own controls"
+        }
+      }
+    },
+    {
+      "id": "click-12",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "nav[aria-label=\"Settings sections\"] >> role=button[name=\"Reminders\"]",
+          "scroll_into_view": true
+        },
+        "metadata": {
+          "label": "Open Reminders"
+        }
+      }
+    },
+    {
+      "id": "wait-13",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "nav[aria-label=\"Settings sections\"] button[aria-current=\"page\"]:has-text(\"Reminders\")",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "Reminders is marked current"
+        }
+      }
+    },
+    {
+      "id": "assert-14",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "main:has-text(\"Quiet hours\")",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "Reminders shows its own controls"
+        },
+        "metadata": {
+          "label": "Reminders shows its own controls"
+        }
+      }
+    },
+    {
+      "id": "click-15",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "nav[aria-label=\"Settings sections\"] >> role=button[name=\"Calendars & apps\"]",
+          "scroll_into_view": true
+        },
+        "metadata": {
+          "label": "Open Calendars & apps"
+        }
+      }
+    },
+    {
+      "id": "wait-16",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "nav[aria-label=\"Settings sections\"] button[aria-current=\"page\"]:has-text(\"Calendars & apps\")",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "Calendars & apps is marked current"
+        }
+      }
+    },
+    {
+      "id": "assert-17",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "main:has-text(\"Just so I know\")",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "Calendars & apps shows its own controls"
+        },
+        "metadata": {
+          "label": "Calendars & apps shows its own controls"
+        }
+      }
+    },
+    {
+      "id": "click-18",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "nav[aria-label=\"Settings sections\"] >> role=button[name=\"Sharing\"]",
+          "scroll_into_view": true
+        },
+        "metadata": {
+          "label": "Open Sharing"
+        }
+      }
+    },
+    {
+      "id": "wait-19",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "nav[aria-label=\"Settings sections\"] button[aria-current=\"page\"]:has-text(\"Sharing\")",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "Sharing is marked current"
+        }
+      }
+    },
+    {
+      "id": "assert-20",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "main:has-text(\"Share a promise read-only\")",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "Sharing shows its own controls"
+        },
+        "metadata": {
+          "label": "Sharing shows its own controls"
+        }
+      }
+    },
+    {
+      "id": "click-21",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "nav[aria-label=\"Settings sections\"] >> role=button[name=\"Your data\"]",
+          "scroll_into_view": true
+        },
+        "metadata": {
+          "label": "Open Your data"
+        }
+      }
+    },
+    {
+      "id": "wait-22",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "nav[aria-label=\"Settings sections\"] button[aria-current=\"page\"]:has-text(\"Your data\")",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "Your data is marked current"
+        }
+      }
+    },
+    {
+      "id": "assert-23",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "main:has-text(\"Back up everything\")",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "Your data shows its own controls"
+        },
+        "metadata": {
+          "label": "Your data shows its own controls"
+        }
+      }
+    },
+    {
+      "id": "click-24",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "nav[aria-label=\"Settings sections\"] >> role=button[name=\"About\"]",
+          "scroll_into_view": true
+        },
+        "metadata": {
+          "label": "Open About"
+        }
+      }
+    },
+    {
+      "id": "wait-25",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "nav[aria-label=\"Settings sections\"] button[aria-current=\"page\"]:has-text(\"About\")",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "About is marked current"
+        }
+      }
+    },
+    {
+      "id": "assert-26",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "main:has-text(\"Diagnostics\")",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "About shows its own controls"
+        },
+        "metadata": {
+          "label": "About shows its own controls"
+        }
+      }
+    },
+    {
+      "id": "pause-27",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "duration_ms": 1500
+        },
+        "metadata": {
+          "label": "Let the last section be saved before reopening"
+        }
+      }
+    },
+    {
+      "id": "navigate-28",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "personal-planner",
+          "scenario_path": "/settings",
+          "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE",
+          "timeout_ms": 30000
+        },
+        "metadata": {
+          "label": "Reopen Settings"
+        }
+      }
+    },
+    {
+      "id": "wait-29",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "nav[aria-label=\"Settings sections\"] button[aria-current=\"page\"]:has-text(\"About\")",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "Settings reopens on the last section used"
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-01",
+      "source": "navigate-01",
+      "target": "wait-02",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-02",
+      "source": "wait-02",
+      "target": "click-03",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-03",
+      "source": "click-03",
+      "target": "wait-04",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-04",
+      "source": "wait-04",
+      "target": "assert-05",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-05",
+      "source": "assert-05",
+      "target": "click-06",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-06",
+      "source": "click-06",
+      "target": "wait-07",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-07",
+      "source": "wait-07",
+      "target": "assert-08",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-08",
+      "source": "assert-08",
+      "target": "click-09",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-09",
+      "source": "click-09",
+      "target": "wait-10",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-10",
+      "source": "wait-10",
+      "target": "assert-11",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-11",
+      "source": "assert-11",
+      "target": "click-12",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-12",
+      "source": "click-12",
+      "target": "wait-13",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-13",
+      "source": "wait-13",
+      "target": "assert-14",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-14",
+      "source": "assert-14",
+      "target": "click-15",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-15",
+      "source": "click-15",
+      "target": "wait-16",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-16",
+      "source": "wait-16",
+      "target": "assert-17",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-17",
+      "source": "assert-17",
+      "target": "click-18",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-18",
+      "source": "click-18",
+      "target": "wait-19",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-19",
+      "source": "wait-19",
+      "target": "assert-20",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-20",
+      "source": "assert-20",
+      "target": "click-21",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-21",
+      "source": "click-21",
+      "target": "wait-22",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-22",
+      "source": "wait-22",
+      "target": "assert-23",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-23",
+      "source": "assert-23",
+      "target": "click-24",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-24",
+      "source": "click-24",
+      "target": "wait-25",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-25",
+      "source": "wait-25",
+      "target": "assert-26",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-26",
+      "source": "assert-26",
+      "target": "pause-27",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-27",
+      "source": "pause-27",
+      "target": "navigate-28",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-28",
+      "source": "navigate-28",
+      "target": "wait-29",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    }
+  ]
+}

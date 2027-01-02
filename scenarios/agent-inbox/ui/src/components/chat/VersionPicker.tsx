@@ -6,7 +6,7 @@
  * has siblings (alternative versions).
  */
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { Tooltip } from "../ui/tooltip";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@vrooli/react-component-library/Tooltip/1";
 
 interface VersionPickerProps {
   /** Current version (1-based index) */
@@ -42,7 +42,7 @@ export function VersionPicker({
       className={`inline-flex items-center gap-0.5 text-xs ${className}`}
       data-testid="version-picker"
     >
-      <Tooltip content="Previous version" side="top">
+      <Tooltip placement="top" delay={300}><TooltipTrigger asChild>
         <button
           onClick={onPrevious}
           disabled={disabled || !hasPrevious}
@@ -55,7 +55,7 @@ export function VersionPicker({
         >
           <ChevronLeft className="h-3.5 w-3.5" />
         </button>
-      </Tooltip>
+      </TooltipTrigger><TooltipContent>Previous version</TooltipContent></Tooltip>
 
       <span
         className="min-w-[2.5rem] text-center text-slate-400 select-none"
@@ -64,7 +64,7 @@ export function VersionPicker({
         {current}/{total}
       </span>
 
-      <Tooltip content="Next version" side="top">
+      <Tooltip placement="top" delay={300}><TooltipTrigger asChild>
         <button
           onClick={onNext}
           disabled={disabled || !hasNext}
@@ -77,7 +77,7 @@ export function VersionPicker({
         >
           <ChevronRight className="h-3.5 w-3.5" />
         </button>
-      </Tooltip>
+      </TooltipTrigger><TooltipContent>Next version</TooltipContent></Tooltip>
     </div>
   );
 }

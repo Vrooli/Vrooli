@@ -140,28 +140,30 @@ This keeps deployments organized and makes it easy to add future platforms (iOS,
 
 3. **Add template metadata** to API's template list
 
-4. **Test generation**:
-```bash
-scenario-to-desktop generate test-scenario --template my-template
-```
+4. **Test generation** through the scenario UI, then inspect the durable
+   pipeline with `scenario-to-desktop pipeline list`.
 
 ## Development
 
 ### Building the Generator
 ```bash
 cd build-tools
-npm install
+npm ci --prefer-offline --ignore-scripts
 npm run build
 ```
 
 ### Testing Template Generation
 ```bash
-# Generate test app
-node build-tools/dist/template-generator.js \
-  --config test-config.json
+# Generate test app (config is a positional JSON file path)
+node build-tools/dist/template-generator.js test-config.json
 
 # Verify output
 ls -la /tmp/test-desktop-app/
+
+# Config presentation fields
+# - exact approved notice bytes: `license_text` (non-empty) -> assets/license.txt + license page
+# - no approved notice: omit `license_text` (private unsigned local test introduction;
+#   signing/store channels and contradictory `license_provenance` fail before output)
 ```
 
 ### Modifying Templates

@@ -1,0 +1,168 @@
+{
+  "schema": "vrooli.outreach.directory-sources/v1",
+  "generated_at": "2026-12-15T14:28:48Z",
+  "source_campaign": "aquila-launch-partners",
+  "note": "Public-source provenance for directory entries. Contact details are intentionally not included in the public directory.",
+  "entries": [
+    {
+      "lead_id": "AQ-008",
+      "name": "Hacker News Show HN",
+      "url": "https://news.ycombinator.com/show",
+      "category": "Communities",
+      "last_verified": "2026-12-15",
+      "source_family": "community launch post"
+    },
+    {
+      "lead_id": "AQ-012",
+      "name": "Indie Hackers",
+      "url": "https://www.indiehackers.com/",
+      "category": "Communities",
+      "last_verified": "2026-12-15",
+      "source_family": "founder community"
+    },
+    {
+      "lead_id": "AQ-016",
+      "name": "Lobsters",
+      "url": "https://lobste.rs/",
+      "category": "Communities",
+      "last_verified": "2026-12-15",
+      "source_family": "technical community"
+    },
+    {
+      "lead_id": "AQ-013",
+      "name": "r/selfhosted",
+      "url": "https://www.reddit.com/r/selfhosted/",
+      "category": "Communities",
+      "last_verified": "2026-12-15",
+      "source_family": "community"
+    },
+    {
+      "lead_id": "AQ-014",
+      "name": "r/SideProject",
+      "url": "https://www.reddit.com/r/SideProject/",
+      "category": "Communities",
+      "last_verified": "2026-12-15",
+      "source_family": "community"
+    },
+    {
+      "lead_id": "AQ-011",
+      "name": "AlternativeTo",
+      "url": "https://alternativeto.net/submit-app/",
+      "category": "Launch Directories",
+      "last_verified": "2026-12-15",
+      "source_family": "software directory"
+    },
+    {
+      "lead_id": "AQ-015",
+      "name": "Awesome Selfhosted",
+      "url": "https://github.com/awesome-selfhosted/awesome-selfhosted",
+      "category": "Launch Directories",
+      "last_verified": "2026-12-15",
+      "source_family": "open-source directory / PR"
+    },
+    {
+      "lead_id": "AQ-007",
+      "name": "BetaList",
+      "url": "https://betalist.com/submissions/new",
+      "category": "Launch Directories",
+      "last_verified": "2026-12-15",
+      "source_family": "startup directory"
+    },
+    {
+      "lead_id": "AQ-017",
+      "name": "Dev Resources",
+      "url": "https://devresourc.es/",
+      "category": "Launch Directories",
+      "last_verified": "2026-12-15",
+      "source_family": "developer resources directory"
+    },
+    {
+      "lead_id": "AQ-005",
+      "name": "DevHunt",
+      "url": "https://devhunt.org/",
+      "category": "Launch Directories",
+      "last_verified": "2026-12-15",
+      "source_family": "developer-tool launch directory"
+    },
+    {
+      "lead_id": "AQ-018",
+      "name": "DevPages",
+      "url": "https://devpages.io/submit-a-tool",
+      "category": "Launch Directories",
+      "last_verified": "2026-12-15",
+      "source_family": "public developer channel page + web-search discovery"
+    },
+    {
+      "lead_id": "AQ-019",
+      "name": "IndieNeed",
+      "url": "https://www.indieneed.com/submit",
+      "category": "Launch Directories",
+      "last_verified": "2026-12-15",
+      "source_family": "public developer channel page + web-search discovery"
+    },
+    {
+      "lead_id": "AQ-006",
+      "name": "MicroLaunch",
+      "url": "https://microlaunch.net/",
+      "category": "Launch Directories",
+      "last_verified": "2026-12-15",
+      "source_family": "indie launch platform"
+    },
+    {
+      "lead_id": "AQ-010",
+      "name": "Peerlist Launchpad",
+      "url": "https://peerlist.io/launchpad",
+      "category": "Launch Directories",
+      "last_verified": "2026-12-15",
+      "source_family": "launch platform"
+    },
+    {
+      "lead_id": "AQ-009",
+      "name": "Product Hunt",
+      "url": "https://www.producthunt.com/posts/new",
+      "category": "Launch Directories",
+      "last_verified": "2026-12-15",
+      "source_family": "product launch platform"
+    },
+    {
+      "lead_id": "AQ-001",
+      "name": "Console.dev",
+      "url": "https://console.dev/",
+      "category": "Newsletters & Editorial",
+      "last_verified": "2026-12-15",
+      "source_family": "curated newsletter / email pitch"
+    },
+    {
+      "lead_id": "AQ-002",
+      "name": "Cooperpress (JavaScript Weekly / Node Weekly)",
+      "url": "https://cooperpress.com/",
+      "category": "Newsletters & Editorial",
+      "last_verified": "2026-12-15",
+      "source_family": "newsletter editor / email pitch"
+    },
+    {
+      "lead_id": "AQ-020",
+      "name": "DB Weekly (devtools.directory)",
+      "url": "https://devtools.directory/newsletters/db-weekly/",
+      "category": "Newsletters & Editorial",
+      "last_verified": "2026-12-15",
+      "source_family": "public developer channel page + web-search discovery"
+    },
+    {
+      "lead_id": "AQ-003",
+      "name": "Hacker Newsletter",
+      "url": "https://hackernewsletter.com/",
+      "category": "Newsletters & Editorial",
+      "last_verified": "2026-12-15",
+      "source_family": "curated weekly newsletter / submit link"
+    },
+    {
+      "lead_id": "AQ-004",
+      "name": "Web Tools Weekly",
+      "url": "https://webtoolsweekly.com/",
+      "category": "Newsletters & Editorial",
+      "last_verified": "2026-12-15",
+      "source_family": "newsletter / submission page"
+    }
+  ]
+}

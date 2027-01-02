@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="Nooch sprout and bowl">
+  <rect width="512" height="512" fill="#19372a"/>
+  <path d="M256 360V212" fill="none" stroke="#f7f4ee" stroke-width="27" stroke-linecap="round"/>
+  <path d="M254 250c-62 0-99-34-101-94 59-2 100 32 101 94Z" fill="#df8158"/>
+  <path d="M258 224c14-59 60-88 112-73-14 56-55 82-112 73Z" fill="#b8c79e"/>
+  <path d="M157 342h198c-4 31-19 56-44 73H201c-25-17-40-42-44-73Z" fill="#f7f4ee"/>
+  <path d="M184 342c14 23 31 39 52 48h40c21-9 38-25 52-48" fill="none" stroke="#19372a" stroke-width="11" stroke-linecap="round"/>
+</svg>

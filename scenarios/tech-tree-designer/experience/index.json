@@ -1,0 +1,98 @@
+{
+  "kind": "experience-index",
+  "contract": {
+    "kind": "scenario-experience",
+    "schema": "scenario-experience-spec/v1"
+  },
+  "schemaVersion": "1.0.0",
+  "scenario": "tech-tree-designer",
+  "description": "Atlas common selection, planning, evidence and review journeys. The scenario supports the routes. Acceptance of individual outcomes depends on their own evidence.",
+  "pages": [
+    {
+      "id": "overview",
+      "title": "Plan and shared understanding",
+      "path": "pages/overview.json",
+      "status": "draft"
+    },
+    {
+      "id": "graph",
+      "title": "Systems and inventory",
+      "path": "pages/graph.json",
+      "status": "draft"
+    },
+    {
+      "id": "ontology",
+      "title": "Plan hierarchy and measures",
+      "path": "pages/ontology.json",
+      "status": "draft"
+    },
+    {
+      "id": "planning",
+      "title": "Design proposals and contracts",
+      "path": "pages/planning.json",
+      "status": "draft"
+    },
+    {
+      "id": "settings",
+      "title": "Preferences and source inspection",
+      "path": "pages/settings.json",
+      "status": "draft"
+    },
+    {
+      "id": "connect",
+      "path": "pages/connect.json",
+      "status": "draft",
+      "title": "Connect responsibilities and providers"
+    },
+    {
+      "id": "strategy",
+      "path": "pages/strategy.json",
+      "status": "draft",
+      "title": "Compare paths"
+    }
+  ],
+  "journeys": [
+    {
+      "id": "bottom-up-design",
+      "title": "Bottom-up documentation-first proposal",
+      "path": "journeys/bottom-up-design.json",
+      "status": "draft"
+    },
+    {
+      "id": "top-down-learning",
+      "title": "Top-down refinement from implementation",
+      "path": "journeys/top-down-learning.json",
+      "status": "draft"
+    },
+    {
+      "id": "apply-and-recover",
+      "title": "Revision-bound apply and recovery",
+      "path": "journeys/apply-and-recover.json",
+      "status": "draft"
+    },
+    {
+      "id": "degraded-observation",
+      "title": "Useful bounded design with degraded sources",
+      "path": "journeys/degraded-observation.json",
+      "status": "draft"
+    },
+    {
+      "id": "decision-history",
+      "title": "Recover the reason for a decision",
+      "path": "journeys/decision-history.json",
+      "status": "draft"
+    },
+    {
+      "id": "change-a-reader",
+      "title": "Evaluate a shared reply change",
+      "path": "journeys/change-a-reader.json",
+      "status": "draft"
+    },
+    {
+      "id": "path-decision",
+      "title": "Reconsider an investment",
+      "path": "journeys/path-decision.json",
+      "status": "draft"
+    }
+  ]
+}

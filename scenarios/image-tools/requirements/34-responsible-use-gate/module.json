@@ -1,0 +1,31 @@
+{
+  "_metadata": {
+    "schema_version": "1.0.0",
+    "module": "responsible-use-gate"
+  },
+  "requirements": [
+    {
+      "id": "IMG-P1-015",
+      "title": "Consistent decisions",
+      "status": "complete",
+      "prd_ref": "OT-P1-015",
+      "category": "feature",
+      "description": "Preserve protections across profiles and callers. Test holds, refused results, consent and sales evidence.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/safety/decision_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/decision_wiring_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ],
+      "criticality": "P1"
+    }
+  ]
+}

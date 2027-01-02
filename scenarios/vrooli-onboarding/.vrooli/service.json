@@ -1,15 +1,85 @@
 {
   "$schema": "../../../../.vrooli/schemas/service.schema.json",
   "version": "1.0.0",
+  "storage": {
+    "entries": {
+      "operator_state": {
+        "rung": "owned",
+        "kind": "file",
+        "class": "config",
+        "regenerable": false,
+        "budget": {
+          "max_bytes": "1MiB",
+          "rationale": "Operator choices are authoritative durable configuration; the byte ceiling detects unexpected growth but never authorizes deletion."
+        },
+        "rationale": "Per-install operator choices are persisted atomically through the routed operator-state authority and must survive retention cycles."
+      },
+      "support_invitation": {
+        "rung": "owned",
+        "kind": "file",
+        "class": "state",
+        "subpath": "support.json",
+        "regenerable": false,
+        "budget": {
+          "max_bytes": "4KiB",
+          "rationale": "Two small fields; the ceiling detects unexpected growth and never authorizes deletion."
+        },
+        "rationale": "When the request for support was last seen, and whether the person said not to ask again. An update must keep it, or they would be asked again."
+      },
+      "supporter_record": {
+        "rung": "pinned",
+        "kind": "file",
+        "class": "data",
+        "path": "$USER_HOME/.vrooli/data/vrooli/support/supporter.json",
+        "regenerable": false,
+        "budget": {
+          "max_bytes": "64KiB",
+          "rationale": "One signed record; the ceiling detects unexpected growth and never authorizes deletion."
+        },
+        "rationale": "The website's signed supporter record, shared by every app on this computer and read offline. An update must keep it."
+      },
+      "deployment_report": {
+        "rung": "owned",
+        "kind": "file",
+        "class": "data",
+        "subpath": "deployment/deployment-report.json",
+        "regenerable": false,
+        "budget": {
+          "max_bytes": "1MiB",
+          "rationale": "The report is durable deployment evidence; it measured 5500 bytes on 2026-09-09, so the 1 MiB ceiling detects unexpected growth without authorizing deletion."
+        },
+        "rationale": "Scenario Dependency Analyzer generates this durable deployment report in the scenario data namespace; its provenance must survive retention cycles even though the analyzer can refresh it."
+      },
+      "retention_receipts": {
+        "rung": "owned",
+        "kind": "dir",
+        "class": "state",
+        "subpath": "retention",
+        "regenerable": true,
+        "reclaim": {
+          "pruner": "builtin"
+        },
+        "budget": {
+          "max_age": "30d",
+          "max_bytes": "1MiB",
+          "rationale": "The framework rewrites the enforcement receipt on each retention cycle; 30 days and 1 MiB bound regenerable operational bookkeeping."
+        },
+        "rationale": "The shared retention engine writes the scenario's enforcement receipt beneath the routed state namespace."
+      }
+    },
+    "rationale": "The scenario owns routed operator configuration and one generated deployment report; credential values and runtime databases remain owned by their authorities."
+  },
   "service": {
     "parent": "vrooli",
     "name": "vrooli-onboarding",
     "displayName": "Vrooli Onboarding",
-    "description": "Central configuration hub guiding users through Vrooli resource setup with guided flows, secret validation, and health visualization",
+    "description": "Set up Vrooli, choose apps, run a first job on a copy of a project, and look after this computer and others you connect.",
     "version": "0.0.1",
     "type": "business-application",
     "category": "ai_tools",
     "tags": [
+      "onboarding",
+      "app-management",
       "react-ui",
       "go-api"
     ],
@@ -30,7 +100,53 @@
     "documentation": "https://github.com/Vrooli/Vrooli/tree/master/docs",
     "support": {
       "issues": "https://github.com/Vrooli/Vrooli/issues"
-    }
+    },
+    "system_required": true
+  },
+  "authentication": {
+    "version": 1,
+    "profile": "hybrid",
+    "default_mode": "personal_local",
+    "supported_modes": [
+      "personal_local",
+      "local_multi_user",
+      "remote_vrooli",
+      "shared_provider"
+    ],
+    "human_sign_in": "optional",
+    "provider": "cloudflare-access",
+    "resource": "vrooli-onboarding",
+    "offline": true,
+    "protected_routes": [
+      "/api"
+    ],
+    "capabilities": [
+      {
+        "id": "vrooli-onboarding:read",
+        "effect": "read",
+        "agent_eligible": true
+      },
+      {
+        "id": "vrooli-onboarding:write",
+        "effect": "write",
+        "agent_eligible": false
+      },
+      {
+        "id": "vrooli-onboarding:destructive",
+        "effect": "destructive",
+        "agent_eligible": false
+      }
+    ],
+    "team_domain": "${VROOLI_CLOUDFLARE_ACCESS_TEAM_DOMAIN}",
+    "audience": "${VROOLI_CLOUDFLARE_ACCESS_AUDIENCE}",
+    "scenario_audience": "scenario-authenticator:vrooli-onboarding",
+    "policy_mode": "operator_managed",
+    "public_asset_path": "/public",
+    "owner": "tunnel-manager"
+  },
+  "runtime": {
+    "kind": "long_running",
+    "auto_restart_default": true
   },
   "ports": {
     "api": {
@@ -41,12 +157,12 @@
     "ui": {
       "env_var": "UI_PORT",
       "description": "React UI",
-      "range": "35000-39999"
-    },
-    "websocket": {
-      "env_var": "WS_PORT",
-      "description": "WebSocket channel",
-      "range": "25000-29999"
+      "range": "20000-24999"
+    }
+  },
+  "generation": {
+    "template": {
+      "id": "react-vite"
     }
   },
   "lifecycle": {
@@ -64,7 +180,7 @@
           "type": "http",
           "target": "http://localhost:${API_PORT}/health",
           "timeout": 10000,
-          "interval": 30000,
+          "interval": 2000,
           "critical": true
         },
         {
@@ -72,132 +188,164 @@
           "type": "http",
           "target": "http://localhost:${UI_PORT}/health",
           "timeout": 5000,
-          "interval": 30000,
+          "interval": 2000,
           "critical": false
-        }
-      ]
-    },
-    "setup": {
-      "description": "Build API & UI, install CLI",
-      "condition": {
-        "checks": [
-          {
-            "type": "binaries",
-            "targets": ["api/vrooli-onboarding-api"]
-          },
-          {
-            "type": "cli",
-            "command": "vrooli-onboarding"
-          },
-          {
-            "type": "ui-bundle",
-            "bundle_path": "ui/dist/index.html",
-            "source_dir": "ui/src"
-          }
-        ]
-      },
-      "steps": [
-        {
-          "name": "install-cli",
-          "run": "cd cli && ./install.sh",
-          "description": "Install CLI into ~/.vrooli/bin"
-        },
-        {
-          "name": "build-api",
-          "run": "cd api && GOWORK=off go mod download && GOWORK=off go build -o vrooli-onboarding-api .",
-          "description": "Build Go API server"
-        },
-        {
-          "name": "install-ui-deps",
-          "run": "if [ -f ui/package.json ]; then cd ui && (corepack pnpm install --ignore-workspace || pnpm install --ignore-workspace); else echo 'ui/ not present yet'; fi",
-          "description": "Install UI dependencies",
-          "condition": {
-            "file_exists": "ui/package.json"
-          }
-        },
-        {
-          "name": "build-ui",
-          "run": "cd ui && pnpm run build",
-          "description": "Build production UI bundle"
-        },
-        {
-          "name": "show-urls",
-          "run": "echo \"API: http://localhost:${API_PORT}\" && echo \"UI: http://localhost:${UI_PORT}\"",
-          "description": "Display access URLs"
-        }
-      ]
-    },
-    "develop": {
-      "description": "Launch API and production UI bundle server",
-      "steps": [
-        {
-          "name": "start-api",
-          "run": "cd api && ./vrooli-onboarding-api",
-          "background": true,
-          "description": "Start Go API server in background",
-          "condition": {
-            "file_exists": "api/vrooli-onboarding-api"
-          }
-        },
-        {
-          "name": "build-ui",
-          "run": "cd ui && pnpm run build",
-          "description": "Build production UI bundle if needed",
-          "condition": {
-            "file_exists": "ui/package.json"
-          }
-        },
-        {
-          "name": "start-ui",
-          "run": "cd ui && node server.js",
-          "background": true,
-          "description": "Serve production UI bundle",
-          "condition": {
-            "file_exists": "ui/dist/index.html"
-          }
-        },
-        {
-          "name": "show-urls",
-          "run": "echo \"API: http://localhost:${API_PORT}\" && echo \"UI: http://localhost:${UI_PORT}\"",
-          "description": "Display access URLs"
-        }
-      ]
-    },
-    "test": {
-      "description": "Execute phased test suite via test-genie",
-      "steps": [
-        {
-          "name": "run-tests",
-          "run": "test-genie execute vrooli-onboarding --preset comprehensive",
-          "description": "Run all test phases via test-genie"
-        }
-      ]
-    },
-    "stop": {
-      "description": "Stop background processes",
-      "steps": [
-        {
-          "name": "stop-api",
-          "run": "pkill -f 'vrooli-onboarding-api' || true",
-          "description": "Stop Go API"
-        },
-        {
-          "name": "stop-ui",
-          "run": "pkill -f 'node server.js' || true",
-          "description": "Stop UI server"
         }
       ]
     }
   },
+  "cli": {
+    "enabled": true,
+    "command": "vrooli-onboarding",
+    "adapter": {
+      "kind": "go_module",
+      "module_dir": "cli"
+    },
+    "invoke": {
+      "kind": "installed_command",
+      "command": "vrooli-onboarding"
+    },
+    "freshness": {
+      "inputs": [
+        "api/**",
+        "cli/**",
+        ".vrooli/service.json"
+      ]
+    },
+    "source_build": {
+      "kind": "go_module"
+    }
+  },
   "dependencies": {
-    "resources": {
-      "postgres": {
-        "type": "postgres",
-        "enabled": true,
-        "required": true,
-        "description": "Primary relational data store",
-        "schema": "vrooli-onboarding"
+    "resources": {},
+    "scenarios": {
+      "agent-manager": {
+        "required": false,
+        "startup_policy": "try_start",
+        "runtime_only": true,
+        "runtime_only_rationale": "Vrooli Onboarding gives a first job to a coding agent through Agent Manager's typed service, and reads which agents there are from its role catalog. It does not import its code.",
+        "description": "Gives a person's first job to a coding agent, on a copy of their project.",
+        "degraded_behavior": "The first job says that it cannot start and why. The rule \"Who does the work\" is left out. Everything else works.",
+        "uses": [
+          {
+            "id": "first-job",
+            "name": "First job",
+            "description": "Run a project's tests and fix what fails, on a copy",
+            "group": "agents"
+          }
+        ],
+        "config": {
+          "declarations": {
+            "reconcile": true,
+            "profileMode": "update_if_unmodified",
+            "sources": [
+              ".vrooli/agent-manager/first-job.json"
+            ]
+          }
+        }
+      },
+      "workspace-sandbox": {
+        "required": false,
+        "startup_policy": "try_start",
+        "runtime_only": true,
+        "runtime_only_rationale": "Vrooli Onboarding runs a project's tests on a copy and takes a kept job back through Workspace Sandbox's routes. It does not import its code.",
+        "description": "Keeps the copies a first job works on, and undoes what was kept.",
+        "degraded_behavior": "The first job says that it cannot start and why. Everything else works."
+      },
+      "data-backup-manager": {
+        "required": false,
+        "startup_policy": "ignore",
+        "runtime_only": true,
+        "runtime_only_rationale": "Vrooli Onboarding reads where copies go, starts a practice restore and saves app data through Data Backup Manager's existing targets, plans, runs and typed services. It does not import its code.",
+        "description": "Says where copies go, saves app data now and practises putting copies back.",
+        "degraded_behavior": "The rule about copies is left out, and the recovery page says that nobody can tell whether there is a copy."
+      },
+      "notification-hub": {
+        "required": false,
+        "startup_policy": "ignore",
+        "runtime_only": true,
+        "runtime_only_rationale": "Vrooli Onboarding reads quiet hours through Notification Hub's typed service. It does not import its code.",
+        "description": "Says when nothing may ring.",
+        "degraded_behavior": "The rule about quiet hours is left out."
+      },
+      "vrooli-bridge": {
+        "required": false,
+        "startup_policy": "try_start",
+        "runtime_only": true,
+        "runtime_only_rationale": "Vrooli Onboarding lists, adds and asks a person's other computers through Vrooli Bridge's typed services and the shared way to reach them. It does not import bridge implementation code.",
+        "description": "Reaches a person's other computers.",
+        "degraded_behavior": "This computer works as before. The list shows only it and says that Vrooli Bridge does not answer; changes for others go on waiting. Joining from another computer's invitation also needs the exact signed release with its Bridge CLI and agent; on Windows x64, Connect this computer can review and install that small managed bundle, while other computers say plainly which matching signed release is missing."
+      },
+      "compute-manager": {
+        "required": false,
+        "startup_policy": "ignore",
+        "runtime_only": true,
+        "runtime_only_rationale": "Vrooli Onboarding reads what rented computers cost and asks for the end of a rental through Compute Manager's typed services. It does not import its code.",
+        "description": "Says which computers are rented and what they cost, and gives one back.",
+        "degraded_behavior": "The list says that nobody can see the bills now, and nothing is given back."
+      },
+      "scenario-authenticator": {
+        "required": false,
+        "startup_policy": "ignore",
+        "runtime_only": true,
+        "runtime_only_rationale": "The sign-in service checks account credentials when an installation uses account sign-in.",
+        "description": "Verifies an account sign-in.",
+        "degraded_behavior": "Account sign-in is unavailable. Local and verified tunnel access follow the installation’s existing policy."
+      },
+      "tunnel-manager": {
+        "required": false,
+        "startup_policy": "ignore",
+        "runtime_only": true,
+        "runtime_only_rationale": "The library requests a published address through the exposure service only for devices outside this network.",
+        "description": "Finds the public address for an app that the owner has published.",
+        "degraded_behavior": "Opening an app remotely can report that it has no usable address. Local apps still open on this computer."
       }
     }
+  },
+  "components": {
+    "api": {
+      "role": "api",
+      "build": {
+        "kind": "go_module",
+        "dir": "api"
+      },
+      "run": {
+        "argv": [
+          "{{bin.api}}"
+        ],
+        "port": "api",
+        "cwd": "api"
+      }
+    },
+    "ui": {
+      "role": "ui",
+      "build": {
+        "kind": "pnpm_vite",
+        "dir": "ui"
+      },
+      "run": {
+        "argv": [
+          "node",
+          "server.js"
+        ],
+        "cwd": "ui",
+        "port": "ui"
+      }
+    }
+  },
+  "skills": {
+    "usage": {
+      "source": "skills/vrooli-onboarding/SKILL.md",
+      "programs": []
+    },
+    "improve": {
+      "source": "skills/vrooli-onboarding-improve/SKILL.md",
+      "programs": []
+    },
+    "feature": [],
+    "learning": {
+      "scope": "vrooli-onboarding-usage"
+    },
+    "waivers": {}
   }
 }

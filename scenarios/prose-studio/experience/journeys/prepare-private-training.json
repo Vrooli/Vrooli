@@ -1,0 +1,52 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-journey",
+  "schemaVersion": "1.0.0",
+  "journey": {
+    "id": "prepare-private-training",
+    "title": "Review a private writing set",
+    "purpose": "Inspect permissions and readiness before committing resources.",
+    "prd_refs": [
+      "OT-P0-042",
+      "OT-P0-043"
+    ]
+  },
+  "steps": [
+    {
+      "page": "training",
+      "state": "new",
+      "intent": "Describe the writing and intended use.",
+      "via": "New training set"
+    },
+    {
+      "page": "training",
+      "state": "add",
+      "intent": "Stage original material and inspect the author.",
+      "via": "Add samples"
+    },
+    {
+      "page": "training",
+      "state": "samples",
+      "intent": "Check excluded examples and held-out membership.",
+      "via": "tabs"
+    },
+    {
+      "page": "training",
+      "state": "train",
+      "intent": "Review the local plan without submitting it.",
+      "via": "tabs"
+    },
+    {
+      "page": "settings",
+      "state": "training",
+      "intent": "Check trainer availability and return to the same set.",
+      "via": "Training settings"
+    },
+    {
+      "page": "training",
+      "state": "train",
+      "intent": "Recheck the plan and stop before authorization.",
+      "via": "Back to training"
+    }
+  ]
+}

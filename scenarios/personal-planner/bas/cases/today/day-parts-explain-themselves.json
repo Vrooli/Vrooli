@@ -1,0 +1,563 @@
+{
+  "metadata": {
+    "name": "today-day-parts-explain-themselves",
+    "description": "Given a private test workspace, when each day part under the fit bar is opened, then it explains what is in it, Escape closes it, Open calendar goes to Calendar and Start early goes to Review.",
+    "requirement": "PLAN-P0-004",
+    "version": "1",
+    "labels": {
+      "reset": "none",
+      "routed_isolation": "true",
+      "requires_confirmation": "true",
+      "safety": "fixture-only",
+      "surface": "today"
+    },
+    "execution_mode": "mutating"
+  },
+  "settings": {
+    "viewport_width": 1280,
+    "viewport_height": 800
+  },
+  "nodes": [
+    {
+      "id": "navigate-01",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "personal-planner",
+          "scenario_path": "/",
+          "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE",
+          "timeout_ms": 30000
+        },
+        "metadata": {
+          "label": "Open Today"
+        }
+      }
+    },
+    {
+      "id": "wait-02",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "body[data-scene=\"today\"]",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "Today scene is active"
+        }
+      }
+    },
+    {
+      "id": "click-03",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": ".fitlegend >> role=button[name=/^Meetings /]",
+          "scroll_into_view": true
+        },
+        "metadata": {
+          "label": "Open the Meetings part"
+        }
+      }
+    },
+    {
+      "id": "assert-04",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "[role=\"menu\"]:has-text(\"Meetings ·\")",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "The Meetings part names itself"
+        },
+        "metadata": {
+          "label": "The Meetings part names itself"
+        }
+      }
+    },
+    {
+      "id": "assert-05",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "[role=\"menu\"]:has-text(\"Overlapping meetings count once.\")",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "The Meetings part says how it is counted"
+        },
+        "metadata": {
+          "label": "The Meetings part says how it is counted"
+        }
+      }
+    },
+    {
+      "id": "key-06",
+      "action": {
+        "type": "ACTION_TYPE_KEYBOARD",
+        "keyboard": {
+          "key": "Escape",
+          "action": "KEY_ACTION_PRESS"
+        },
+        "metadata": {
+          "label": "Close the Meetings part"
+        }
+      }
+    },
+    {
+      "id": "assert-07",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "role=menu",
+          "mode": "ASSERTION_MODE_NOT_EXISTS",
+          "timeout_ms": 10000,
+          "failure_message": "The Meetings part closes"
+        },
+        "metadata": {
+          "label": "The Meetings part closes"
+        }
+      }
+    },
+    {
+      "id": "click-08",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": ".fitlegend >> role=button[name=/^Buffer /]",
+          "scroll_into_view": true
+        },
+        "metadata": {
+          "label": "Open the Buffer part"
+        }
+      }
+    },
+    {
+      "id": "assert-09",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "[role=\"menu\"]:has-text(\"Buffer ·\")",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "The Buffer part names itself"
+        },
+        "metadata": {
+          "label": "The Buffer part names itself"
+        }
+      }
+    },
+    {
+      "id": "assert-10",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "[role=\"menu\"]:has-text(\"Kept free for overruns and surprises.\")",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "The Buffer part says how it is counted"
+        },
+        "metadata": {
+          "label": "The Buffer part says how it is counted"
+        }
+      }
+    },
+    {
+      "id": "key-11",
+      "action": {
+        "type": "ACTION_TYPE_KEYBOARD",
+        "keyboard": {
+          "key": "Escape",
+          "action": "KEY_ACTION_PRESS"
+        },
+        "metadata": {
+          "label": "Close the Buffer part"
+        }
+      }
+    },
+    {
+      "id": "assert-12",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "role=menu",
+          "mode": "ASSERTION_MODE_NOT_EXISTS",
+          "timeout_ms": 10000,
+          "failure_message": "The Buffer part closes"
+        },
+        "metadata": {
+          "label": "The Buffer part closes"
+        }
+      }
+    },
+    {
+      "id": "click-13",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": ".fitlegend >> role=button[name=/^Free /]",
+          "scroll_into_view": true
+        },
+        "metadata": {
+          "label": "Open the Free part"
+        }
+      }
+    },
+    {
+      "id": "assert-14",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "[role=\"menu\"]:has-text(\"Free ·\")",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "The Free part names itself"
+        },
+        "metadata": {
+          "label": "The Free part names itself"
+        }
+      }
+    },
+    {
+      "id": "assert-15",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "[role=\"menu\"]:has-text(\"Free time is what’s left after the buffer\")",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "The Free part says how it is counted"
+        },
+        "metadata": {
+          "label": "The Free part says how it is counted"
+        }
+      }
+    },
+    {
+      "id": "key-16",
+      "action": {
+        "type": "ACTION_TYPE_KEYBOARD",
+        "keyboard": {
+          "key": "Escape",
+          "action": "KEY_ACTION_PRESS"
+        },
+        "metadata": {
+          "label": "Close the Free part"
+        }
+      }
+    },
+    {
+      "id": "assert-17",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "role=menu",
+          "mode": "ASSERTION_MODE_NOT_EXISTS",
+          "timeout_ms": 10000,
+          "failure_message": "The Free part closes"
+        },
+        "metadata": {
+          "label": "The Free part closes"
+        }
+      }
+    },
+    {
+      "id": "click-18",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": ".fitlegend >> role=button[name=/^Planned /]",
+          "scroll_into_view": true
+        },
+        "metadata": {
+          "label": "Open the Planned part"
+        }
+      }
+    },
+    {
+      "id": "assert-19",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "[role=\"menu\"]:has-text(\"Planned ·\")",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "The Planned part names itself"
+        },
+        "metadata": {
+          "label": "The Planned part names itself"
+        }
+      }
+    },
+    {
+      "id": "key-20",
+      "action": {
+        "type": "ACTION_TYPE_KEYBOARD",
+        "keyboard": {
+          "key": "Escape",
+          "action": "KEY_ACTION_PRESS"
+        },
+        "metadata": {
+          "label": "Close the Planned part"
+        }
+      }
+    },
+    {
+      "id": "click-21",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": ".agenda-card >> role=button[name=\"Open calendar\"]",
+          "scroll_into_view": true
+        },
+        "metadata": {
+          "label": "Open the calendar from the agenda"
+        }
+      }
+    },
+    {
+      "id": "wait-22",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "body[data-scene=\"cal\"]",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "The agenda link opens Calendar"
+        }
+      }
+    },
+    {
+      "id": "navigate-23",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "personal-planner",
+          "scenario_path": "/",
+          "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE",
+          "timeout_ms": 30000
+        },
+        "metadata": {
+          "label": "Return to Today"
+        }
+      }
+    },
+    {
+      "id": "wait-24",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "body[data-scene=\"today\"]",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "Today scene is active"
+        }
+      }
+    },
+    {
+      "id": "click-25",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": ".closenudge >> role=button[name=\"Start early\"]",
+          "scroll_into_view": true
+        },
+        "metadata": {
+          "label": "Start closing the day early"
+        }
+      }
+    },
+    {
+      "id": "wait-26",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "body[data-scene=\"review\"]",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "Start early opens Review"
+        }
+      }
+    },
+    {
+      "id": "assert-27",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": ".serif:has-text(\"What got done?\")",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "Review starts at what got done"
+        },
+        "metadata": {
+          "label": "Review starts at what got done"
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-01",
+      "source": "navigate-01",
+      "target": "wait-02",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-02",
+      "source": "wait-02",
+      "target": "click-03",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-03",
+      "source": "click-03",
+      "target": "assert-04",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-04",
+      "source": "assert-04",
+      "target": "assert-05",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-05",
+      "source": "assert-05",
+      "target": "key-06",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-06",
+      "source": "key-06",
+      "target": "assert-07",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-07",
+      "source": "assert-07",
+      "target": "click-08",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-08",
+      "source": "click-08",
+      "target": "assert-09",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-09",
+      "source": "assert-09",
+      "target": "assert-10",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-10",
+      "source": "assert-10",
+      "target": "key-11",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-11",
+      "source": "key-11",
+      "target": "assert-12",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-12",
+      "source": "assert-12",
+      "target": "click-13",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-13",
+      "source": "click-13",
+      "target": "assert-14",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-14",
+      "source": "assert-14",
+      "target": "assert-15",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-15",
+      "source": "assert-15",
+      "target": "key-16",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-16",
+      "source": "key-16",
+      "target": "assert-17",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-17",
+      "source": "assert-17",
+      "target": "click-18",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-18",
+      "source": "click-18",
+      "target": "assert-19",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-19",
+      "source": "assert-19",
+      "target": "key-20",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-20",
+      "source": "key-20",
+      "target": "click-21",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-21",
+      "source": "click-21",
+      "target": "wait-22",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-22",
+      "source": "wait-22",
+      "target": "navigate-23",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-23",
+      "source": "navigate-23",
+      "target": "wait-24",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-24",
+      "source": "wait-24",
+      "target": "click-25",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-25",
+      "source": "click-25",
+      "target": "wait-26",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-26",
+      "source": "wait-26",
+      "target": "assert-27",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    }
+  ]
+}

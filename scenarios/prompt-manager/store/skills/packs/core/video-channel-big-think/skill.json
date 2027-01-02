@@ -1,0 +1,35 @@
+{
+  "createdAt": "2026-12-16T00:00:00Z",
+  "description": "Reference channel decomposition: Big Think. Put a serious expert's argument in front of the viewer and let them make the case, with evidence and nuance.",
+  "entry": "SKILL.md",
+  "icon": "youtube",
+  "id": "video-channel-big-think",
+  "kind": "skill",
+  "license": "CC-BY-4.0",
+  "modes": [
+    "practice"
+  ],
+  "name": "video-channel-big-think",
+  "origin": {
+    "kind": "authored"
+  },
+  "requires": {
+    "commands": [
+      "python3 tools/media-production/video_registry.py channels show",
+      "python3 tools/media-production/video_capabilities.py plan"
+    ],
+    "scenarios": [
+      "prompt-manager",
+      "video-studio"
+    ]
+  },
+  "revision": 1,
+  "schemaVersion": 1,
+  "status": "active",
+  "tags": [
+    "video",
+    "channel",
+    "educational"
+  ],
+  "updatedAt": "2026-12-16T00:00:00Z"
+}

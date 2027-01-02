@@ -1,0 +1,399 @@
+
+/* Aquila's page: the launcher, then a conversation about the app, in the app's own colours. */
+.nx-aquila {
+  --bg:#071a33;
+  --line:#23405f;
+  --soft:#a9bdd8;
+  --lime:#d6ff3f;
+}
+html:has(.nx-aquila) {
+  background:#071a33;
+  scroll-padding-top:100px;
+}
+.nx-aquila {
+  color:#e8f0fb;
+  font:500 18px/1.6 NightJakarta,system-ui,sans-serif;
+}
+:where(.nx-aquila) .go {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-height:58px;
+  padding:0 28px;
+  border-radius:29px;
+  background:var(--lime);
+  color:#17240a;
+  font-weight:750;
+  font-size:18px;
+  text-decoration:none;
+  transition:background .16s,transform .16s;
+}
+:where(.nx-aquila) .go:hover {
+  background:#e7ff8c;
+}
+:where(.nx-aquila) .go:active {
+  transform:scale(.98);
+}
+:where(.nx-aquila) .launch {
+  position:relative;
+  padding:clamp(110px,17vh,190px) var(--gut) 80px;
+  display:grid;
+  grid-template-columns:minmax(0,1.25fr) minmax(0,.9fr);
+  gap:clamp(30px,5vw,90px);
+  align-items:end;
+  min-height:min(100svh,980px);
+}
+:where(.nx-aquila) .sky {
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  overflow:hidden;
+}
+:where(.nx-aquila) .sky img {
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  object-position:50% 40%;
+  display:block;
+}
+:where(.nx-aquila) .sky::after {
+  content:"";
+  position:absolute;
+  inset:0;
+  background:linear-gradient(#07152aa6,#07152a40 30%,transparent 48%,#071a33d9 82%,var(--bg));
+}
+:where(.nx-aquila) h1 {
+  font-size:clamp(46px,6.3vw,108px);
+  line-height:.98;
+  font-weight:650;
+  letter-spacing:-.055em;
+  word-spacing:.08em;
+}
+:where(.nx-aquila) .hello p {
+  margin-top:24px;
+  font-size:clamp(18px,1.45vw,21px);
+  max-width:27em;
+  color:#e2ebf8;
+}
+:where(.nx-aquila) .start {
+  background:#0a1f3cf2;
+  border:1px solid #35557d;
+  border-radius:26px;
+  padding:8px 8px 18px;
+  box-shadow:0 40px 110px #0009;
+}
+:where(.nx-aquila) .p-launcher {
+  --tall:513px;
+  color:#7dd3fc;
+  border-radius:20px;
+  overflow:hidden;
+}
+:where(.nx-aquila) .start .go {
+  display:flex;
+  margin:6px 10px 0;
+}
+:where(.nx-aquila) .work {
+  display:grid;
+  grid-template-columns:290px minmax(0,1fr);
+  border-top:1px solid var(--line);
+}
+:where(.nx-aquila) .list {
+  position:sticky;
+  top:0;
+  height:100vh;
+  height:100dvh;
+  padding-top:92px;
+  background:#0f2542;
+  border-right:1px solid var(--line);
+  overflow:auto;
+}
+:where(.nx-aquila) .list h2 {
+  font-size:15px;
+  font-weight:600;
+  color:var(--soft);
+  padding:0 20px 12px;
+}
+:where(.nx-aquila) .list ol {
+  list-style:none;
+  margin:0;
+  padding:0 8px;
+}
+:where(.nx-aquila) .list li {
+  border-left:4px solid var(--c);
+  margin-bottom:5px;
+  font-size:17px;
+}
+:where(.nx-aquila) .list a {
+  display:block;
+  position:relative;
+  text-decoration:none;
+  padding:12px 34px 12px 14px;
+  border:1px solid transparent;
+  border-left:0;
+  min-height:52px;
+}
+:where(.nx-aquila) .list b {
+  display:block;
+  font-weight:600;
+  line-height:1.3;
+}
+:where(.nx-aquila) .list small {
+  color:var(--soft);
+  font-size:13.5px;
+}
+:where(.nx-aquila) .list a::after {
+  content:"";
+  position:absolute;
+  right:14px;
+  top:20px;
+  width:9px;
+  height:9px;
+  border-radius:50%;
+  background:var(--lime);
+  transition:background .3s;
+}
+:where(.nx-aquila) .list a.read::after {
+  background:#5b7597;
+}
+:where(.nx-aquila) .list a:hover {
+  background:#17335a;
+}
+:where(.nx-aquila) .list a[aria-current] {
+  background:#14294a;
+  border-color:#6f8f35;
+}
+:where(.nx-aquila) .thread {
+  padding:0 clamp(16px,4.4vw,76px) 40px;
+}
+:where(.nx-aquila) .turn {
+  padding-top:clamp(90px,14vh,150px);
+  max-width:1120px;
+  margin:auto;
+}
+:where(.nx-aquila) .you {
+  margin-left:auto;
+  width:fit-content;
+  max-width:min(88%,17em);
+  background:var(--lime);
+  color:#17240a;
+  border-radius:28px 28px 6px 28px;
+  padding:16px 26px 19px;
+  font-size:clamp(25px,2.9vw,42px);
+  line-height:1.1;
+  font-weight:700;
+  letter-spacing:-.035em;
+}
+:where(.nx-aquila) .say {
+  margin:28px 0 24px;
+  font-size:clamp(22px,2vw,29px);
+  line-height:1.3;
+  letter-spacing:-.02em;
+}
+:where(.nx-aquila) .note {
+  color:var(--soft);
+  margin-top:18px;
+  max-width:38em;
+  font-size:16px;
+}
+:where(.nx-aquila) .window {
+  border-radius:16px;
+  overflow:hidden;
+  box-shadow:0 0 0 1px #2c4d73,0 40px 100px #0008;
+  color:#7dd3fc;
+}
+:where(.nx-aquila) .p-pane {
+  --tall:640px;
+}
+:where(.nx-aquila) .p-workspace {
+  --tall:660px;
+}
+:where(.nx-aquila) .p-files {
+  --tall:500px;
+}
+:where(.nx-aquila) .p-voice {
+  --tall:118px;
+}
+:where(.nx-aquila) .p-tab {
+  --tall:291px;
+}
+:where(.nx-aquila) .web {
+  position:relative;
+  padding:12vh var(--gut) 16vh;
+}
+:where(.nx-aquila) .web h2,
+:where(.nx-aquila) .last h2 {
+  font-size:clamp(46px,7vw,124px);
+  line-height:.96;
+  letter-spacing:-.055em;
+  word-spacing:.08em;
+  font-weight:650;
+}
+:where(.nx-aquila) .web>p {
+  margin-top:18px;
+  font-size:clamp(20px,1.8vw,27px);
+  color:var(--soft);
+}
+:where(.nx-aquila) .screen {
+  margin-top:clamp(28px,5vh,54px);
+}
+:where(.nx-aquila) .p-browser {
+  max-width:1100px;
+  margin:auto;
+  --tall:min(858px,calc((100vw - 2*var(--gut))*.70 + 90px));
+  color:#7dd3fc;
+  border-radius:20px;
+  overflow:hidden;
+  box-shadow:0 0 0 1px #35557d,0 60px 160px #000d,0 0 160px #2a6bb533;
+}
+:where(.nx-aquila) .last {
+  padding:20vh var(--gut) 60px;
+}
+:where(.nx-aquila) .fare {
+  --rule:#35557d;
+  --face:#0a1f3c;
+  --hover:#14345f;
+  margin-top:clamp(30px,5vh,60px);
+}
+:where(.nx-aquila) .last>p {
+  margin-top:24px;
+  color:var(--soft);
+  font-size:16.5px;
+}
+:where(.nx-aquila) footer {
+  padding:0 var(--gut) 34px;
+}
+@media(max-width:1080px) {
+  :where(.nx-aquila) .launch {
+    grid-template-columns:1fr;
+    align-items:start;
+  }
+  :where(.nx-aquila) .start {
+    max-width:620px;
+    width:100%;
+  }
+}
+@media(max-width:860px) {
+  :where(.nx-aquila) .launch {
+    padding:128px 14px 60px;
+    gap:36px;
+  }
+  :where(.nx-aquila) .hello {
+    padding:0 6px;
+  }
+  :where(.nx-aquila) h1 {
+    font-size:clamp(44px,13vw,80px);
+  }
+  :where(.nx-aquila) .sky {
+    bottom:auto;
+    height:700px;
+  }
+  :where(.nx-aquila) .sky img {
+    object-position:50% 0;
+  }
+  :where(.nx-aquila) .sky::after {
+    background:linear-gradient(#07152ad9,#07152ab8 46%,#071a33d9 72%,var(--bg));
+  }
+  :where(.nx-aquila) .work {
+    display:block;
+    border:0;
+  }
+  :where(.nx-aquila) .list {
+    top:0;
+    z-index:4;
+    height:auto;
+    padding:76px 0 0;
+    border:0;
+    background:linear-gradient(var(--bg) 84%,transparent);
+    overflow:visible;
+  }
+  :where(.nx-aquila) .list h2,
+  :where(.nx-aquila) .list small,
+  :where(.nx-aquila) .list a::after {
+    display:none;
+  }
+  :where(.nx-aquila) .list ol {
+    display:flex;
+    gap:7px;
+    overflow-x:auto;
+    scrollbar-width:none;
+    padding:8px 14px;
+  }
+  :where(.nx-aquila) .list li {
+    flex:none;
+    border:0;
+    margin:0;
+  }
+  :where(.nx-aquila) .list a {
+    min-height:44px;
+    padding:9px 15px;
+    border-radius:22px;
+    background:#12294aee;
+    border:1px solid #2c4d73;
+    font-size:15px;
+  }
+  :where(.nx-aquila) .list a[aria-current] {
+    background:#20431f;
+    border-color:var(--lime);
+    color:var(--lime);
+  }
+  html:has(.nx-aquila) {
+    scroll-padding-top:90px;
+  }
+  :where(.nx-aquila) .thread {
+    padding:0 10px;
+  }
+  :where(.nx-aquila) .say,
+  :where(.nx-aquila) .note {
+    padding:0 8px;
+  }
+  :where(.nx-aquila) .window {
+    border-radius:14px;
+  }
+  :where(.nx-aquila) .p-launcher {
+    --tall:513px;
+  }
+  :where(.nx-aquila) .p-pane {
+    --tall:600px;
+  }
+  :where(.nx-aquila) .p-workspace {
+    --tall:620px;
+  }
+  :where(.nx-aquila) .p-files {
+    --tall:560px;
+  }
+  :where(.nx-aquila) .p-voice {
+    --tall:137px;
+  }
+  :where(.nx-aquila) .p-tab {
+    --tall:382px;
+  }
+  :where(.nx-aquila) .web {
+    padding:9vh 10px 10vh;
+  }
+  :where(.nx-aquila) .web h2,
+  :where(.nx-aquila) .web>p {
+    padding:0 8px;
+  }
+  :where(.nx-aquila) .web h2,
+  :where(.nx-aquila) .last h2 {
+    font-size:clamp(46px,13.4vw,90px);
+  }
+  :where(.nx-aquila) .p-browser {
+    --tall:calc((100vw - 40px)*.679 + 108px);
+    border-radius:14px;
+  }
+  :where(.nx-aquila) .last {
+    padding:14vh 14px 40px;
+  }
+  :where(.nx-aquila) footer {
+    padding:0 18px 30px;
+  }
+}
+@media(max-width:350px) {
+  :where(.nx-aquila) .p-voice {
+    --tall:163px;
+  }
+  :where(.nx-aquila) .p-tab {
+    --tall:508px;
+  }
+}

@@ -1,6 +1,9 @@
 package pipeline
 
 import (
+	"encoding/json"
+
+	validationmatrix "github.com/vrooli/vrooli/packages/delivery-ramp-go/validationmatrix"
 	"scenario-to-desktop-api/build"
 	"scenario-to-desktop-api/bundle"
 	"scenario-to-desktop-api/generation"
@@ -10,14 +13,18 @@ import (
 
 // StageInput carries data between pipeline stages.
 type StageInput struct {
-	// Config is the pipeline configuration.
-	Config *Config `json:"config,omitempty"`
+	// PipelineConfig is the pipeline configuration.
+	Config *PipelineConfig `json:"config,omitempty"`
 
 	// PipelineID is the ID of the current pipeline run.
 	PipelineID string `json:"pipeline_id,omitempty"`
 
 	// ScenarioPath is the path to the scenario directory.
 	ScenarioPath string `json:"scenario_path,omitempty"`
+
+	// ResourceDeploymentPlan is the immutable target/resource selection made
+	// before packaging. Bundle staging and the runtime consume this exact plan.
+	ResourceDeploymentPlan *ResourceDeploymentPlan `json:"resource_deployment_plan,omitempty"`
 
 	// DesktopPath is the path to the generated desktop wrapper.
 	DesktopPath string `json:"desktop_path,omitempty"`
@@ -36,6 +43,8 @@ type StageInput struct {
 
 	// SmokeTestResult contains the output from the smoke test stage.
 	SmokeTestResult *smoketest.Status `json:"smoke_test_result,omitempty"`
+
+	ValidationMatrixResult *validationmatrix.MatrixRun `json:"validation_matrix_result,omitempty"`
 
 	// DeployResult contains the output from the deploy stage.
 	DeployResult *DeployResult `json:"deploy_result,omitempty"`
@@ -82,6 +91,63 @@ type StageResult struct {
 
 	// Logs contains log messages from stage execution.
 	Logs []string `json:"logs,omitempty"`
+}
+
+// UnmarshalJSON restores the same concrete details consumed by follow-up
+// stages and the Connect API. Decoding Details as a map loses readiness
+// warnings and other evidence as soon as the builder restarts.
+func (r *StageResult) UnmarshalJSON(data []byte) error {
+	type result StageResult
+	var saved struct {
+		result
+		Details json.RawMessage `json:"details"`
+	}
+	if err := json.Unmarshal(data, &saved); err != nil {
+		return err
+	}
+	*r = StageResult(saved.result)
+	if len(saved.Details) == 0 || string(saved.Details) == "null" {
+		return nil
+	}
+	switch r.Stage {
+	case StageResolveDeployment:
+		r.Details = &ResourceDeploymentPlan{}
+	case StageBundle:
+		r.Details = &bundle.PackageResult{}
+	case StagePreflight:
+		r.Details = &preflight.Response{}
+	case StageGenerate:
+		r.Details = &generation.GenerateResponse{}
+	case StageBuild:
+		r.Details = &build.Status{}
+	case StageSmokeTest:
+		// A smoke run, one exact validation matrix, and a cross-platform
+		// build have distinct receipt types. Decoding a matrix as a smoke
+		// status silently discarded every gate and its artifact identity.
+		var identity struct {
+			RunID string `json:"run_id"`
+		}
+		switch {
+		case saved.Details[0] == '[':
+			var matrices []*validationmatrix.MatrixRun
+			if err := json.Unmarshal(saved.Details, &matrices); err == nil {
+				r.Details = matrices
+				return nil
+			}
+		case json.Unmarshal(saved.Details, &identity) == nil && identity.RunID != "":
+			r.Details = &validationmatrix.MatrixRun{}
+		default:
+			r.Details = &smoketest.Status{}
+		}
+	case StageDeploy:
+		r.Details = &DeployResult{}
+	}
+	// Keep the receipt readable across builder versions, even when this
+	// version doesn't recognize a stage's payload.
+	if r.Details == nil || json.Unmarshal(saved.Details, r.Details) != nil {
+		r.Details = saved.Details
+	}
+	return nil
 }
 
 // IsComplete returns true if the stage has finished executing.
@@ -135,37 +201,4 @@ type ProcessDiagnosticInfo struct {
 	ExitCode   int    `json:"exit_code,omitempty"`
 	RuntimeMs  int64  `json:"runtime_ms,omitempty"`
 	LastOutput string `json:"last_output,omitempty"`
-}
-
-// RunRequest is the HTTP request body for starting a pipeline.
-type RunRequest struct {
-	Config
-	VersionUpdate *VersionUpdateRequest `json:"version_update,omitempty"`
-}
-
-// RunResponse is the HTTP response for starting a pipeline.
-type RunResponse struct {
-	PipelineID string `json:"pipeline_id"`
-	StatusURL  string `json:"status_url"`
-	Message    string `json:"message,omitempty"`
-}
-
-// CancelResponse is the HTTP response for cancelling a pipeline.
-type CancelResponse struct {
-	Status  string `json:"status"`
-	Message string `json:"message,omitempty"`
-}
-
-// ResumeResponse is the HTTP response for resuming a pipeline.
-type ResumeResponse struct {
-	PipelineID       string `json:"pipeline_id"`
-	ParentPipelineID string `json:"parent_pipeline_id"`
-	StatusURL        string `json:"status_url"`
-	ResumeFromStage  string `json:"resume_from_stage"`
-	Message          string `json:"message,omitempty"`
-}
-
-// ListResponse is the HTTP response for listing pipelines.
-type ListResponse struct {
-	Pipelines []*Status `json:"pipelines"`
 }

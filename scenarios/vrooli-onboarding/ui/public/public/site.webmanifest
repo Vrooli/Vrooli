@@ -1,0 +1,23 @@
+{
+  "background_color": "#16193f",
+  "categories": [
+    "productivity",
+    "utilities"
+  ],
+  "description": "Your apps, in one house.",
+  "display": "standalone",
+  "icons": [
+    {
+      "purpose": "any maskable",
+      "sizes": "512x512",
+      "src": "logo.webp",
+      "type": "image/webp"
+    }
+  ],
+  "id": "/vrooli-onboarding",
+  "name": "Vrooli",
+  "scope": "../",
+  "short_name": "Vrooli",
+  "start_url": "../",
+  "theme_color": "#16193f"
+}

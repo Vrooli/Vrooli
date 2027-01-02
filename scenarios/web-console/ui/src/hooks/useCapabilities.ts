@@ -1,6 +1,6 @@
-// DOC: docs/internal/SEAMS.md#capability-registry-seam
-import { useQuery } from "@tanstack/react-query";
-import { fetchCapabilities, type CapabilitiesResponse } from "../lib/api";
+// DOC: docs/internal/SEAMS.md#capability-registry-seam-api
+import { useActionQuery } from "../lib/actionQueries";
+import { fetchCapabilities, type CapabilitiesResponse } from "../api/capabilities";
 
 /**
  * React-query hook for polling dependency capabilities.
@@ -9,10 +9,11 @@ import { fetchCapabilities, type CapabilitiesResponse } from "../lib/api";
  * @param enabled - Pass false to pause fetching (e.g. when the settings modal is closed).
  */
 export function useCapabilities(enabled = true) {
-  return useQuery<CapabilitiesResponse, Error>({
+  return useActionQuery<CapabilitiesResponse, Error>({
     queryKey: ["capabilities"],
     queryFn: fetchCapabilities,
     refetchInterval: 30_000,
     enabled,
+    meta: { operation: "capabilities.list" },
   });
 }

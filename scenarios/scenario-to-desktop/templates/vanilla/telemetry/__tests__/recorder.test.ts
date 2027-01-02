@@ -200,6 +200,21 @@ describe("createTelemetryRecorder", () => {
             expect(parsed.details.ready_at).toBe("2024-01-01T00:00:05Z");
         });
 
+        it("shares readiness with the window lifecycle and records a single normal exit", async () => {
+            const recorder = createTelemetryRecorder(fs, config);
+            await recorder.initialize();
+            recorder.setSessionStarted("2024-01-01T00:00:00Z");
+            expect(recorder.session.readyAt).toBeNull();
+            recorder.setSessionReady("2024-01-01T00:00:01Z");
+            expect(recorder.session.readyAt).toBe("2024-01-01T00:00:01Z");
+            await Promise.all([recorder.recordSessionOutcome(), recorder.recordSessionOutcome()]);
+            expect(fs._appendCalls).toHaveLength(2);
+            expect(JSON.parse(fs._appendCalls[1]!.content)).toMatchObject({
+                event: "app_session_succeeded",
+                details: { started_at: recorder.session.startedAt, ready_at: recorder.session.readyAt, reason: "" },
+            });
+        });
+
         it("records failure when readyAt is not set", async () => {
             const recorder = createTelemetryRecorder(fs, config);
             await recorder.initialize();
@@ -309,13 +324,13 @@ describe("readTelemetryEvents", () => {
         expect(events[9]).toEqual({ event: "9" });
     });
 
-    it("throws on invalid JSON", async () => {
+    it("reports the line number without exposing malformed telemetry", async () => {
         fs._files.set("/telemetry.jsonl",
-            '{"event":"a"}\nnot json\n{"event":"c"}\n'
+            '{"event":"a"}\nprivate test value\n{"event":"c"}\n'
         );
 
         await expect(readTelemetryEvents(fs, "/telemetry.jsonl"))
-            .rejects.toThrow("Telemetry line 2 is invalid JSON");
+            .rejects.toThrow(/^Telemetry line 2 is invalid JSON$/);
     });
 
     it("throws on missing file", async () => {

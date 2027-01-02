@@ -1,0 +1,15 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["deliverable_id", "version", "artifact_sha256", "experiment", "route", "scope", "role"],
+  "properties": {
+    "deliverable_id": {"type": "string"},
+    "version": {"type": "string"},
+    "artifact_sha256": {"type": "string"},
+    "experiment": {"type": "string"},
+    "route": {"type": "string"},
+    "scope": {"type": "string", "enum": ["edition-increment"]},
+    "role": {"type": "string", "enum": ["maker", "reviewer"]},
+    "review_sha256": {"type": "string"}
+  }
+}

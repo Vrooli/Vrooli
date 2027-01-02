@@ -1,0 +1,13 @@
+{
+  "$schema": "https://vrooli.dev/schemas/test-genie-phase-descriptor.schema.json",
+  "schemaVersion": "1.0.0",
+  "scenario": "vrooli-onboarding",
+  "evidenceProducers": {
+    "journey-qualification": {
+      "argv": ["test-genie", "inspect-package", "--service", "api=api-binary", "--service", "ui=ui-bundle", "--output", "{output_dir}"],
+      "workingDirectory": ".",
+      "timeout": "6m",
+      "maximumOutputBytes": 65536
+    }
+  }
+}

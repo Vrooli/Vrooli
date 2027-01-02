@@ -1,0 +1,55 @@
+syntax = "proto3";
+
+package vrooli.live_change.v1;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/live-change/v1;livechangev1";
+
+// =============================================================================
+// SHARED LIVE CHANGE FEED
+// =============================================================================
+//
+// @stability beta
+//
+// Typed long-poll contract for authenticated live change notifications.
+// Scenarios expose ChangeFeedService through their existing authenticated
+// Connect transport so clients share one protocol instead of ad hoc cursor
+// endpoints. The request carries only the last observed cursor; the server
+// derives the caller's scope exclusively from the authenticated transport
+// context. No workspace, dataset, tenant, or user identifier appears in this
+// contract.
+//
+// =============================================================================
+
+message WatchChangesRequest {
+  // Opaque cursor observed by the caller on the previous successful response.
+  // Empty on the initial request, which returns the current scoped cursor
+  // immediately.
+  string after = 1;
+}
+
+message WatchChangesResponse {
+  // Opaque, stable cursor for the authenticated scope. It is stable across
+  // reconnects and repeated reads while the scoped state is unchanged.
+  // Clients must persist and replay it byte-for-byte without parsing it. A
+  // cursor different from the last applied value means application data for
+  // the scope may have changed.
+  string cursor = 1;
+}
+
+// WatchChanges is a unary long-poll RPC. For each call the server resolves the
+// caller's authenticated scope and reads that scope's current cursor:
+//
+//   - If `after` is empty or does not equal the current cursor, return the
+//     current cursor immediately.
+//   - If `after` equals the current cursor, wait for a change and return the
+//     changed cursor as soon as it is observed, or return the same cursor
+//     after at most eight seconds when no change occurs.
+//
+// The server enforces authentication and scope authorization before reading or
+// waiting; unauthenticated requests fail with Connect's unauthenticated code.
+// A cursor from another scope does not grant access to that scope: it differs
+// from the caller's current cursor and is replaced by the caller's cursor.
+// Request cancellation interrupts any wait.
+service ChangeFeedService {
+  rpc WatchChanges(WatchChangesRequest) returns (WatchChangesResponse);
+}

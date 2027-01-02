@@ -1,0 +1,37 @@
+{
+  "_metadata": {
+    "schema_version": "1.0.0",
+    "module": "batch-watch-folder"
+  },
+  "requirements": [
+    {
+      "id": "IMG-P1-005",
+      "title": "Apply to many",
+      "status": "complete",
+      "prd_ref": "OT-P1-005",
+      "category": "feature",
+      "description": "Preview three before continuing. Report misses and support one undo for the completed set.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "scripts/browser/studio_batch.py",
+          "phase": "integration",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/steps/compound_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/steps/batch_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ],
+      "criticality": "P1"
+    }
+  ]
+}

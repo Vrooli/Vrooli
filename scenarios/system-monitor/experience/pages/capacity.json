@@ -1,0 +1,58 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "capacity",
+    "title": "Plan",
+    "routes": [
+      "/plan",
+      "/capacity"
+    ],
+    "purpose": "See every computer's tasks on one timeline, and plan, move or rent for a task with the price first.",
+    "prd_refs": [
+      "OT-P0-007",
+      "OT-P0-011",
+      "OT-P0-012"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "Show what is unknown as unknown, and show a price and its consequences before anything starts or is rented."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "description": "The person opens Plan with every computer shown."
+    }
+  ],
+  "elements": [
+    {
+      "id": "page-heading",
+      "role": "heading",
+      "name": "Plan"
+    }
+  ],
+  "claims": [
+    {
+      "id": "route-identity",
+      "type": "element-present",
+      "statement": "The Plan heading identifies the destination.",
+      "tier": "machine",
+      "elements": [
+        "page-heading"
+      ],
+      "states": [
+        "default"
+      ]
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "page-heading": {
+        "selector": "[data-testid=\"system-monitor-capacity\"]"
+      }
+    }
+  }
+}

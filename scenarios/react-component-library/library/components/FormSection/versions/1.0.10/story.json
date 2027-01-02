@@ -1,0 +1,265 @@
+{
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "children": "Invoices are emailed to the address on file.",
+        "collapsible": false,
+        "defaultOpen": true,
+        "description": "Where invoices and receipts are sent.",
+        "errorCount": 0,
+        "title": "Billing details"
+      },
+      "expect": [
+        {
+          "attribute": "data-open",
+          "kind": "attribute",
+          "selector": "[data-rcl-form-section]",
+          "value": "true"
+        },
+        {
+          "kind": "text",
+          "value": "Billing details"
+        },
+        {
+          "kind": "text",
+          "value": "Invoices are emailed to the address on file."
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-form-section-toggle]",
+          "value": "0"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Static section",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "children": "Invoices are emailed to the address on file.",
+        "collapsible": true,
+        "defaultOpen": true,
+        "description": "Where invoices and receipts are sent.",
+        "errorCount": 0,
+        "title": "Billing details"
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Collapse Billing details",
+          "role": "button"
+        },
+        {
+          "attribute": "aria-expanded",
+          "kind": "attribute",
+          "selector": "[data-rcl-form-section-toggle]",
+          "value": "true"
+        }
+      ],
+      "id": "collapsible-open",
+      "name": "Collapsible, open",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "children": "Invoices are emailed to the address on file.",
+        "collapsible": true,
+        "defaultOpen": false,
+        "description": "Where invoices and receipts are sent.",
+        "errorCount": 0,
+        "title": "Billing details"
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Expand Billing details",
+          "role": "button"
+        },
+        {
+          "attribute": "data-open",
+          "kind": "attribute",
+          "selector": "[data-rcl-form-section]",
+          "value": "false"
+        }
+      ],
+      "id": "collapsible-closed",
+      "name": "Collapsible, closed",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "children": "Invoices are emailed to the address on file.",
+        "collapsible": true,
+        "defaultOpen": true,
+        "description": "Where invoices and receipts are sent.",
+        "errorCount": 0,
+        "title": "Billing details"
+      },
+      "expect": [
+        {
+          "attribute": "data-open",
+          "kind": "attribute",
+          "selector": "[data-rcl-form-section]",
+          "value": "false"
+        },
+        {
+          "attribute": "aria-expanded",
+          "kind": "attribute",
+          "selector": "[data-rcl-form-section-toggle]",
+          "value": "false"
+        }
+      ],
+      "id": "toggle",
+      "inert": {
+        "reason": "Clicking the toggle ends in the same closed section that defaultOpen=false draws; the story proves the click closes it.",
+        "sameAs": "collapsible-closed"
+      },
+      "interactions": [
+        {
+          "kind": "click",
+          "target": {
+            "selector": "[data-rcl-form-section-toggle]"
+          }
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Toggling closes the section",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "children": "Invoices are emailed to the address on file.",
+        "collapsible": false,
+        "defaultOpen": true,
+        "description": "Where invoices and receipts are sent.",
+        "errorCount": 1,
+        "title": "Billing details"
+      },
+      "composition": {
+        "specimen": {
+          "export": "WithInvalidField",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "role": "status"
+        },
+        {
+          "kind": "text",
+          "value": "1 issue to review"
+        },
+        {
+          "kind": "role",
+          "role": "alert"
+        },
+        {
+          "kind": "text",
+          "value": "Enter a valid email address."
+        }
+      ],
+      "id": "error",
+      "name": "Issues to review",
+      "role": "boundary",
+      "states": [
+        "error"
+      ]
+    },
+    {
+      "args": {
+        "children": "Invoices are emailed to the address on file.",
+        "collapsible": true,
+        "defaultOpen": false,
+        "description": "Where invoices and receipts are sent.",
+        "errorCount": 0,
+        "summary": "Visa ending 4242, billed monthly",
+        "title": "Billing details"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Visa ending 4242, billed monthly"
+        }
+      ],
+      "id": "summary",
+      "name": "Collapsed summary",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "children": "",
+        "collapsible": false,
+        "defaultOpen": true,
+        "description": "",
+        "errorCount": 0,
+        "title": "Billing details"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Billing details"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-form-section-description]",
+          "value": "0"
+        }
+      ],
+      "id": "empty",
+      "name": "No description or content",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "children": "Invoices are emailed to the address on file.",
+        "collapsible": false,
+        "defaultOpen": true,
+        "description": "Invoices go to billing-operations-eu-central-1-finance-shared-mailbox-for-all-subsidiaries@example.com unless overridden.",
+        "errorCount": 0,
+        "title": "Billing and invoicing details for every legal entity, subsidiary and cost centre attached to this workspace"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Billing and invoicing details for every legal entity"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-form-section-title]"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-form-section-description]"
+        }
+      ],
+      "geometry": {
+        "width": "320px"
+      },
+      "id": "overflow",
+      "name": "Long title and description",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "FormSection"
+}

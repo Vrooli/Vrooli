@@ -1,0 +1,309 @@
+{
+  "metadata": {
+    "name": "today-fit-day-parts-groups",
+    "description": "Given any workspace, when Today opens at desktop width, then it states how the day fits, names the four day parts, groups work as Scheduled and Any time today, offers Close the day, and draws the agenda with its link to Calendar.",
+    "requirement": "PLAN-P0-004",
+    "version": "1",
+    "labels": {
+      "reset": "none",
+      "surface": "today"
+    },
+    "execution_mode": "observer"
+  },
+  "settings": {
+    "viewport_width": 1280,
+    "viewport_height": 800
+  },
+  "nodes": [
+    {
+      "id": "navigate-01",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "personal-planner",
+          "scenario_path": "/",
+          "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE",
+          "timeout_ms": 30000
+        },
+        "metadata": {
+          "label": "Open Today"
+        }
+      }
+    },
+    {
+      "id": "wait-02",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "body[data-scene=\"today\"]",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "Today scene is active"
+        }
+      }
+    },
+    {
+      "id": "assert-03",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": ".fit-sentence:text-matches(\"Your day fits|over by|day off\")",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "The fit sentence states the day as fits, over by, or a day off"
+        },
+        "metadata": {
+          "label": "The fit sentence states the day as fits, over by, or a day off"
+        }
+      }
+    },
+    {
+      "id": "assert-04",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": ".fitlegend >> role=button[name=/^Meetings /]",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "The legend names the Meetings part of the day"
+        },
+        "metadata": {
+          "label": "The legend names the Meetings part of the day"
+        }
+      }
+    },
+    {
+      "id": "assert-05",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": ".fitlegend >> role=button[name=/^Planned /]",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "The legend names the Planned part of the day"
+        },
+        "metadata": {
+          "label": "The legend names the Planned part of the day"
+        }
+      }
+    },
+    {
+      "id": "assert-06",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": ".fitlegend >> role=button[name=/^Buffer /]",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "The legend names the Buffer part of the day"
+        },
+        "metadata": {
+          "label": "The legend names the Buffer part of the day"
+        }
+      }
+    },
+    {
+      "id": "assert-07",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": ".fitlegend >> role=button[name=/^Free /]",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "The legend names the Free part of the day"
+        },
+        "metadata": {
+          "label": "The legend names the Free part of the day"
+        }
+      }
+    },
+    {
+      "id": "assert-08",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": ".fitlegend button.hours:text-matches(\"Day off|Your hours [0-9]{2}:[0-9]{2}.[0-9]{2}:[0-9]{2}\")",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "The legend shows the working hours, or that the day is off"
+        },
+        "metadata": {
+          "label": "The legend shows the working hours, or that the day is off"
+        }
+      }
+    },
+    {
+      "id": "assert-09",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": ".group-h .label:text-matches(\"^Scheduled · [0-9]+$\", \"i\")",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "Work scheduled for today is counted"
+        },
+        "metadata": {
+          "label": "Work scheduled for today is counted"
+        }
+      }
+    },
+    {
+      "id": "assert-10",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": ".group-h .label:text-matches(\"^Any time today · [0-9]+$\", \"i\")",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "Work with no set time is counted"
+        },
+        "metadata": {
+          "label": "Work with no set time is counted"
+        }
+      }
+    },
+    {
+      "id": "assert-11",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": ".closenudge:has-text(\"Close the day\")",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "Close the day is offered"
+        },
+        "metadata": {
+          "label": "Close the day is offered"
+        }
+      }
+    },
+    {
+      "id": "assert-12",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": ".closenudge >> role=button[name=\"Start early\"]",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "Close the day can start early"
+        },
+        "metadata": {
+          "label": "Close the day can start early"
+        }
+      }
+    },
+    {
+      "id": "assert-13",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": ".agenda-card:has-text(\"Your day\")",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "The agenda is titled Your day"
+        },
+        "metadata": {
+          "label": "The agenda is titled Your day"
+        }
+      }
+    },
+    {
+      "id": "assert-14",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": ".agenda-card >> role=button[name=\"Open calendar\"]",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "The agenda links to Calendar"
+        },
+        "metadata": {
+          "label": "The agenda links to Calendar"
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-01",
+      "source": "navigate-01",
+      "target": "wait-02",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-02",
+      "source": "wait-02",
+      "target": "assert-03",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-03",
+      "source": "assert-03",
+      "target": "assert-04",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-04",
+      "source": "assert-04",
+      "target": "assert-05",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-05",
+      "source": "assert-05",
+      "target": "assert-06",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-06",
+      "source": "assert-06",
+      "target": "assert-07",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-07",
+      "source": "assert-07",
+      "target": "assert-08",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-08",
+      "source": "assert-08",
+      "target": "assert-09",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-09",
+      "source": "assert-09",
+      "target": "assert-10",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-10",
+      "source": "assert-10",
+      "target": "assert-11",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-11",
+      "source": "assert-11",
+      "target": "assert-12",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-12",
+      "source": "assert-12",
+      "target": "assert-13",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-13",
+      "source": "assert-13",
+      "target": "assert-14",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    }
+  ]
+}

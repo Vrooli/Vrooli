@@ -14,7 +14,7 @@ describe('API Request Routing', () => {
   let ctx: TestContext
 
   beforeAll(async () => {
-    ctx = await setupTestEnvironment(3000) // Use unique port offset
+    ctx = await setupTestEnvironment()
   }, 60000)
 
   afterAll(async () => {

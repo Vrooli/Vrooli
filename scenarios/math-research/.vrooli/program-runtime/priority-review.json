@@ -1,0 +1,45 @@
+{
+  "$schema": "../../../program-runtime/schemas/program-contract.schema.json",
+  "name": "math-research.priority-review",
+  "version": "1",
+  "purpose": "Record a reviewer's explicit comparison of a public candidate packet against one exact claim, with dated coverage and evidence pins.",
+  "owner_skill": "math-research-proof-research",
+  "helpers": {"program": "1"},
+  "inputs": {
+    "packet": {"type": "object", "required": true, "description": "The exact priority-discovery signals.packet, including all coverage sources."},
+    "packet_sha256": {"type": "string", "required": true, "description": "The priority-discovery signals.packet_sha256."},
+    "reviewer": {"type": "string", "required": true, "description": "Named reviewer who inspected the primary statement and the comparison evidence."},
+    "reviewed_at": {"type": "string", "required": true, "description": "Stable ISO 8601 review timestamp with time zone."},
+    "primary_reference_notes": {"type": "string", "required": true, "description": "What the versioned primary document says and how the exact pinned scope follows."},
+    "comparisons": {"type": "object", "required": true, "description": "Each candidate ID maps to outcome, attribution and result notes. Add method_comparison for a material proof-method comparison. Direct matches and method comparisons require evidence_url and evidence_sha256."}
+  },
+  "assumptions": ["The reviewer has inspected the versioned primary material and the relevant candidate evidence."],
+  "invariants": [
+    "Every collected candidate receives an explicit scoped review, including unrelated work, own submissions and unresolved evidence.",
+    "Direct matches require external attribution and a pinned evidence locator and digest.",
+    "A proof-method comparison is recorded separately from the result comparison and can apply to related work on a different instance.",
+    "Search gaps are retained independently of positive matches. Earlier direct matches remain available on a refreshed claim.",
+    "The Math Research owner stores a content-addressed claim. Retrying the same review inputs resolves to the same owner record."
+  ],
+  "bindings": [
+    {"id": "math-research/claim/get", "effect": "read", "optional": true},
+    {"id": "math-research/claim/record", "effect": "write"}
+  ],
+  "verbs": [],
+  "outputs": {
+    "status": {"enum": ["ok", "failed", "refused", "unavailable"], "note": "Ok reports an immutable owner record. Read the priority-preflight disposition for the operational conclusion."},
+    "phase": {"enum": ["validate", "collect", "act", "report"]},
+    "signals": {
+      "claim_id": "Exact reviewed claim ID.",
+      "packet_sha256": "Discovery packet digest retained with each reviewed observation.",
+      "observation_count": "Count of saved source coverage, candidate and primary-document observations."
+    },
+    "errors": {"classes": ["invalid_input", "invalid_response", "not_found", "scenario_unreachable", "no_grant", "not_run_eligible", "ambiguous_response", "deadline_exceeded", "binding_error", "kernel_runtime", "remote_error", "no_governed_binding"]},
+    "evidence": "Immutable Math Research claim ID and exact discovery packet digest."
+  },
+  "budget": {"wall_ms": 30000, "inference_calls": 0, "delegated_runs": 0, "materialize_limit": 20},
+  "fixtures": [
+    {"id": "invalid-packet", "inputs": {"packet": {}, "packet_sha256": "fixture", "reviewer": "Fixture", "reviewed_at": "2026-11-30T00:00:00Z", "primary_reference_notes": "Fixture", "comparisons": {}}, "expect": {"status": ["failed"], "signals": {"claim_id": ""}}}
+  ],
+  "rung": "S3"
+}

@@ -11,9 +11,9 @@ export interface PageHeaderProps {
   description?: string;
   /** Lucide icon component */
   icon: LucideIcon;
-  /** Tailwind background class for icon container (e.g., 'bg-emerald-500/10') */
+  /** Tailwind background class for icon container (e.g., 'bg-app-success/10') */
   iconBgClass: string;
-  /** Tailwind text color class for icon (e.g., 'text-emerald-400') */
+  /** Tailwind text color class for icon (e.g., 'text-app-success') */
   iconColorClass: string;
   /** Optional action buttons rendered in header */
   actions?: ReactNode;
@@ -40,7 +40,7 @@ export function PageHeader(props: PageHeaderProps) {
       asChild
       variant="ghost"
       size="icon"
-      className="text-slate-300 hover:text-white"
+      className="text-app-muted-foreground hover:text-app-foreground"
       data-testid="page-docs-link"
       aria-label={docLink.label}
       title={docLink.label}
@@ -59,7 +59,7 @@ export function PageHeader(props: PageHeaderProps) {
       <div className="flex-1">
         <h1 className="text-3xl font-semibold">{title}</h1>
         {description && (
-          <p className="text-slate-400 mt-1">{description}</p>
+          <p className="text-app-muted-foreground mt-1">{description}</p>
         )}
       </div>
       {(docAction || actions) && (

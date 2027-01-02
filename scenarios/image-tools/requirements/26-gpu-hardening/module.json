@@ -1,0 +1,39 @@
+{
+  "_metadata": {
+    "schema_version": "1.0.0",
+    "module": "gpu-hardening"
+  },
+  "requirements": [
+    {
+      "category": "integration",
+      "dependencies": [],
+      "description": "Gather release-specific evidence on each supported GPU and OS combination.",
+      "id": "IMG-P2-003",
+      "prd_ref": "OT-P2-003",
+      "status": "planned",
+      "title": "Hardware qualification",
+      "validation": [
+        {
+          "type": "manual",
+          "ref": "docs/internal/PROGRESS.md",
+          "phase": "business",
+          "status": "planned",
+          "notes": "Gather release-specific evidence on each supported GPU and OS combination."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/ai/gpu_capability_live_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/ai/providers_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ],
+      "criticality": "P2"
+    }
+  ]
+}

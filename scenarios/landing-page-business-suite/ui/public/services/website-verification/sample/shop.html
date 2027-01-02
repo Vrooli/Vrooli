@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Weekend pickup · Juniper Coffee sample</title>
+<style>
+* { box-sizing: border-box }
+body { margin: 0; color: #293431; background: #fdf8ef; font: 18px/1.5 'DejaVu Sans', sans-serif }
+main { margin: auto; width: min(100%, 1150px); padding: 7vh 5%; display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 6% }
+figure { margin: 0; background: #bd572c; overflow: hidden; aspect-ratio: 4/5; border-radius: 50% 50% 14px 14px; display: grid; place-items: center }
+svg { width: 100% }
+h1, header { font-family: Georgia, 'DejaVu Serif', serif; font-weight: normal }
+header { color: #224d3f; text-align: center; margin: 0 6%; padding: 24px 0; border-bottom: 1px solid #c7c1af; font-size: 23px; letter-spacing: -.9px }
+header i { font-size: 17px }
+h1 { font-size: clamp(40px, 4.7vw, 68px); line-height: 1.04; letter-spacing: -.05em; margin: 0 }
+p { margin: 18px 0 26px }
+button { width: 100%; background: #164938; color: white; padding: 16px 21px; border: 0; border-radius: 7px; font: 600 16px/1.35 'DejaVu Sans', sans-serif; display: flex; justify-content: space-between; cursor: pointer }
+button::after { content: '+'; font-size: 20px; line-height: 1 }
+button[aria-expanded=true]::after { content: '−' }
+#hours { margin-top: 13px; border-block: 1px solid #c7c1af }
+#hours p { display: flex; justify-content: space-between; margin: 0; padding-block: 17px }
+#hours p + p { border-top: 1px solid #ddd5c4 }
+@media(max-width: 760px) {
+  html:not(.fixed) #hours { min-width: 492px }
+  header { padding: 15px 0; font-size: 22px }
+  body { font-size: 16px }
+  main { display: block; padding: 22px 24px }
+  figure { aspect-ratio: 1.65; border-radius: 10px; margin-block-end: 25px }
+  svg { width: 100%; transform: translateY(-18%) }
+  p { margin: 13px 0 22px }
+}
+</style>
+</head>
+<body>
+<header>Juniper <i>Coffee</i></header>
+<main>
+<figure aria-hidden="true">
+  <svg viewBox="0 0 400 400">
+    <path d="M0 282L400 82V440H0Z" fill="#dd8045"/>
+    <path d="M0 292L400 92M0 304L400 104" stroke="#ffc37f" stroke-width="3"/>
+    <ellipse cx="216" cy="235" rx="127" ry="119" fill="#8e3923"/>
+    <circle cx="193" cy="207" r="127" fill="#fff3d8"/>
+    <circle cx="193" cy="207" r="115" fill="none" stroke="#d1b28b" stroke-width="3"/>
+    <circle cx="209" cy="221" r="80" fill="#d1b28b"/>
+    <g transform="rotate(-26 193 200)">
+      <rect x="256" y="179" width="48" height="41" rx="18" fill="none" stroke="#fff3d8" stroke-width="16"/>
+      <circle cx="193" cy="200" r="82" fill="#28604e"/>
+      <circle cx="193" cy="200" r="76" fill="#fff3d8"/>
+      <circle cx="193" cy="200" r="69" fill="#692f20"/>
+      <circle cx="193" cy="200" r="63" fill="#ad552c"/>
+      <g fill="#fff4d6">
+        <path d="M193 247C107 182 172 127 193 169C216 127 277 182 193 247"/>
+        <path d="M193 221C141 178 180 155 193 183C207 155 245 178 193 221" fill="#b7693b"/>
+        <path d="M193 209C166 184 187 177 193 191C199 177 220 184 193 209"/>
+      </g>
+    </g>
+    <g fill="#3d201b" stroke="#ca7341" stroke-width="2">
+      <ellipse cx="51" cy="108" rx="12" ry="17" transform="rotate(-42 51 108)"/>
+      <path d="M39 95Q50 100 51 108T63 121" fill="none"/>
+      <ellipse cx="44" cy="152" rx="12" ry="17" transform="rotate(18 44 152)"/>
+      <path d="M49 135Q40 140 44 152T39 169" fill="none"/>
+      <ellipse cx="340" cy="273" rx="12" ry="17" transform="rotate(30 340 273)"/>
+      <path d="M350 259Q338 263 340 273T330 287" fill="none"/>
+    </g>
+  </svg>
+</figure>
+<section>
+  <h1>Weekend pickup</h1>
+  <p>Find your order at the garden window. We’ll have a fresh pot on.</p>
+  <button type="button" aria-controls="hours" aria-expanded="false" aria-label="Show hours">Show hours</button>
+  <div id="hours" hidden>
+    <p><strong>Saturday</strong><span>9 am – 2 pm</span></p>
+    <p><strong>Sunday</strong><span>10 am – 1 pm</span></p>
+  </div>
+</section>
+</main>
+<script>
+if (location.search === '?fixed') document.documentElement.classList.add('fixed');
+const toggle = document.querySelector('button');
+const hours = document.getElementById('hours');
+toggle.onclick = () => {
+  hours.hidden = !hours.hidden;
+  toggle.setAttribute('aria-expanded', String(!hours.hidden));
+};
+</script>
+</body>
+</html>

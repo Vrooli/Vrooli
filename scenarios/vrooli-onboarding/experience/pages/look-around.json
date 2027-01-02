@@ -1,0 +1,84 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "look-around",
+    "title": "Looking around",
+    "routes": [
+      "/welcome/look"
+    ],
+    "purpose": "What this computer has, so that a person can choose with open eyes.",
+    "prd_refs": [
+      "OT-P0-001",
+      "OT-P0-011"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "What could not be seen is said, never guessed."
+    },
+    {
+      "statement": "It can be skipped."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "description": "What was found, and the way on.",
+      "setup": {
+        "route": "/welcome/look"
+      }
+    },
+    {
+      "id": "loading",
+      "description": "It is looking. Skipping is possible."
+    },
+    {
+      "id": "request-error",
+      "description": "The computer did not answer. The reason is said, with one button to ask again."
+    }
+  ],
+  "elements": [
+    {
+      "id": "title",
+      "role": "heading",
+      "description": "The one sentence that says where you are or what is going on."
+    },
+    {
+      "id": "choose",
+      "role": "link",
+      "description": "The way to the wishes."
+    }
+  ],
+  "claims": [
+    {
+      "id": "says-where-you-are",
+      "type": "element-present",
+      "statement": "One title says in a whole sentence or a name what this screen is about.",
+      "tier": "machine",
+      "elements": [
+        "title"
+      ],
+      "states": [
+        "default"
+      ]
+    },
+    {
+      "id": "no-guess",
+      "type": "custom",
+      "statement": "A thing we could not see has no tick and says so.",
+      "tier": "manual"
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "title": {
+        "selector": "main h1"
+      },
+      "choose": {
+        "selector": "main a[href*='welcome/want']"
+      }
+    }
+  }
+}

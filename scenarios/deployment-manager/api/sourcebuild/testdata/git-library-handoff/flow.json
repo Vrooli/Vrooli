@@ -1,0 +1,10 @@
+{
+  "scenario": "demo",
+  "version": "1.2.3",
+  "commit": "905fb6a17e5294f21db27761771c75cdadadb30d",
+  "review_sha256": "c9bf699ebf549b9161d4151e6e05bd28732d75ca3d26b81dfda60f797782eee8",
+  "artifact_sha256": "967345603af4c3f5c1f8a4097826e0d38c9f1298f21c2ace24d47528ff56e6ed",
+  "entry_sha256": "c51bfafcd76e90fc2dbaac4765a5f5c8a154da209c94159babf873e5274c930c",
+  "signed_entry_sha256": "678b6325fd6134d92873ccf42e2589a066d15d95f9c6b0e552c4e79467e7cec8",
+  "stage_handle": "gitstage-OadmBbsAQ5oj5sXajmgCtw7d"
+}

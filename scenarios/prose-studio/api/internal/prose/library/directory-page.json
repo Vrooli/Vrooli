@@ -1,0 +1,16 @@
+{
+  "namedDraft": true,
+  "id": "directory-page",
+  "title": "Directory page",
+  "description": "Searchable niche directory, category hub, local listing detail or comparison page for choosing between real options.",
+  "instructions": "Identify the visitor’s decision, geography, category and inclusion rule. Write a useful page for that query. Default to a search title, concise snippet, H1, immediate answer, scannable records and a next action. For a hub, group by the field that changes the decision, link to supplied detail pages and offer filters only where supported. For a detail page, lead with suitability, restrictions, current practical details, source and a direct verification or booking path. Normalize comparable units, deduplicate locations, preserve source links and checked dates by record. Mark material unknowns as unverified. Never invent listings, availability, prices, links, reviews, search volumes or local experience. If no records exist deliver a collection brief and page structure instead of fake listings. Avoid thin city swaps and generic introductions. Separate clearly disclosed paid placements from neutral ordering. For two versions compare an answer-first shortlist to a criterion-first guide. Only if asked for a build plan include stable IDs, source mapping, hub-to-detail paths, unique inclusion threshold, stale-record refresh and a useful tool based on actual fields. Show the actual page, using a heading and one line per listing. No generic summary paragraph. Put the deciding fact first and keep the checked date visible. Write labels around the actual choice, not generic marketing. Layer the immediate answer and comparable facts above deeper evidence, and link each material fact to its primary source when available. Match filter labels and comparison criteria to verified fields. A directory should help the visitor choose or rule out an option without opening every listing. State what the dataset does not cover and when the facts were checked. Present the visitor-facing page separately from any operator notes.",
+  "skills": [],
+  "examples": [
+    "Build a driving range directory page from these dated records for a beginner without clubs.",
+    "Write a location detail page and mark any unverified booking restrictions."
+  ],
+  "sources": [
+    "https://x.com/keywordian/status/2129374594083492225",
+    "https://www.nngroup.com/articles/writing-domain-experts/"
+  ]
+}

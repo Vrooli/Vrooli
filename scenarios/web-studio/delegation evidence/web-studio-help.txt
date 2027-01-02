@@ -1,0 +1,65 @@
+web-studio — design work studio CLI
+
+Usage:
+  web-studio health [--json]
+  web-studio overview [--json]
+  web-studio projects list | create --name <name> [--description <text>]
+  web-studio templates [--json]
+  web-studio init <title> [--project <name>] [--id <slug>] [--target <target>] [--scope <key>] [--template presentation|review-shell|before-after|gallery]
+  web-studio works list [--archived|--all] [--json] | create --title <title> [--project <id|name>] [--target <target>]
+                     [--artifact html|component|image] [--scope full|page|pageset|component|componentset|oneoff]
+  web-studio works resume <work-id> [--json]
+  web-studio works sync [folder-id ...] [--root <dir>] [--dry-run] [--watch] [--interval 5] [--json]
+  web-studio works submit <folder> [--work <id>] [--title <title>] [--project <name>] [--force]
+  web-studio works archive <work-id> | unarchive <work-id> | delete <work-id> --yes [--keep-source]
+  web-studio works primary <work-id> <version-label>
+  web-studio work open <path> [--work <id>] [--entry <file>] [--label v1] [--notes <text>] [--capture]
+                     [--title <title>] [--project <name>] [--target <target>] [--artifact <kind>] [--scope <key>]
+  web-studio work show <work-id> [--json]
+  web-studio versions add <work-id> <path> [--entry <file>] [--label v2] [--notes <text>] [--media html|image] [--capture]
+  web-studio versions update <work-id> <label> <path> [--entry <file>] [--notes <text>]  # amend an unreviewed version in place
+  web-studio versions upload <work-id> <archive.zip|file.html|image> [--entry <file>] [--label v2] [--notes <text>]
+  web-studio versions list <work-id>
+  web-studio capture <work-id> <label> | <work-id>--<label> [--json]
+  web-studio metrics <work-id> [--format table|json]
+  web-studio compare <work-id> [--base <label>] [--compare <label>] [--json]
+  web-studio brief <work-id> [<label>] [--json]
+  web-studio briefs create FILE | list [--work ID] | get ID [--json]
+  web-studio lab list | batch FILE | review FILE | schedule FILE | claim AGENT | complete ID FILE
+  web-studio lab dispatch --dry-run | --run
+  web-studio evidence list [--version-id ID] [--kind KIND] [--resource-id ID] [--revision REV] [--context work|showcase]
+  web-studio evidence rate --file FILE
+  web-studio inputs confirm <folder> <label> --uses FILE [--model PROVIDER/MODEL] [--execution RUN_ID]
+    --plan and --uses take JSON arrays of {kind,resourceId,revision,reason}. Confirm replaces the full used list before sync.
+    Rate with {versionId,kind,resourceId,revision,context,source,note} plus supported 1-5 ratings (fidelity, execution, effectiveness, reliability).
+  web-studio inputs compose <folder> <label> (--brief FILE | --request ID) [--research online|local|off] [--motion auto|still|quiet|expressive|immersive] [--decisions FILE] [--direction FILE] [--grounding FILE] [--references FILE] [--kit FILE] [--skills LIST] [--plan FILE] [--agent NAME] [--posture adaptive] [--from work|work--label]
+    Research defaults to online. Compose writes instructions for the designer without conducting research.
+    Decisions JSON accepts {"version":1,"fields":[{"id":"density","label":"Density","group":"Layout","value":"compact","origin":"user"}]}.
+    Values may be any JSON. Each field may include guidance and source strings.
+  web-studio inputs show <work-id> <label> [--json]
+  web-studio inputs record <work-id> <label> --file trace.json
+  web-studio findings list <work-id> <label> [--json]
+  web-studio findings add <work-id> <label> --title <text> [--severity blocker|high|medium|low]
+                     [--facet <facet>] [--detail <text>] [--evidence <text>] [--fix <text>] [--skill <skill>]
+  web-studio findings resolve <work-id> <label> <finding-id>
+  web-studio findings reopen <work-id> <label> <finding-id>
+  web-studio feedback show <work-id> <label> [--json]
+  web-studio feedback record <work-id> <label> --verdict "Needs work|Promising|Approve" [--notes <text>]
+                     [--scores clarity=8,art=9,motion=7,craft=8,conversion=7]
+  web-studio feedback export <work-id> <label>
+  web-studio decisions list [--json]
+  web-studio decisions request <work-id> <label> --question <text> --recommendation <text>
+                     [--rationale <text>] [--template ux-redesign|compare-before-after|choose-drafts|plan-tradeoffs|approve-action|batch-group]
+                     [--fidelity captured|composited|rendered|sketch] [--packet <path>] [--send | --record-only] [--dry-run]
+  web-studio decisions show <id> [--json]
+  web-studio decisions send <id> [--dry-run]
+  web-studio decisions sync <id>
+  web-studio decisions answer <id> <option-key>
+  web-studio decisions page <id>
+  web-studio review-queue [--json]
+  web-studio quality [--json]
+  web-studio seed
+  web-studio version
+
+Global environment:
+  WEB_STUDIO_API_URL, API_BASE_URL, API_PORT, or --api-url locate the running scenario API.

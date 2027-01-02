@@ -1,0 +1,52 @@
+{
+  "book_key": "the-map-in-the-margins",
+  "title": "The Map in the Margins",
+  "version": "0.1.0",
+  "store_version": "0.1.0-generated-proof",
+  "template_id": "chapter-book",
+  "book_type": "chapter-book",
+  "source": "../../source/the-map-in-the-margins.json",
+  "package_root": "/tmp/vrooli-book-proof-packages",
+  "work_dir": "/tmp/opencode/vrooli-book-proof-work/the-map-in-the-margins-010",
+  "covers": [
+    {
+      "name": "map-v1-mystery-thriller-cover",
+      "spec": "specs/map-v1-mystery-thriller-cover.json"
+    },
+    {
+      "name": "map-v2-family-adventure-cover",
+      "spec": "specs/map-v2-family-adventure-cover.json"
+    },
+    {
+      "name": "map-v3-graphic-novel-cover",
+      "spec": "specs/map-v3-graphic-novel-cover.json"
+    }
+  ],
+  "art_directions": [
+    "art-directions/map-scene-1-shop.json",
+    "art-directions/map-scene-2-table.json",
+    "art-directions/map-scene-3-square.json",
+    "art-directions/map-scene-4-archive.json"
+  ],
+  "cover_directions": [
+    "cover-directions/map-cover-1-mystery-thriller-cover.json",
+    "cover-directions/map-cover-2-family-adventure-cover.json",
+    "cover-directions/map-cover-3-graphic-novel-cover.json"
+  ],
+  "require_unique_art": true,
+  "ocr": true,
+  "cover_legibility": false,
+  "epubcheck": "~/.vrooli/data/vrooli/book-studio/toolchain/epubcheck-5.4.0/epubcheck.jar",
+  "catalog_output": "../../../../../../docs/library/catalog.json",
+  "notes": "Generated chapter-book proof v0.1.0 through the Book Studio proof builder: original source, 300 dpi local image-tools art, three distinct generated cover directions with live type, PDF+EPUB/EPUBCheck, proof audit, edition-store retention, deliverable registration and catalog refresh.",
+  "guidance": {
+    "posture": "adaptive",
+    "skills": [
+      "book-studio-book-design",
+      "book-studio-cover-design",
+      "book-studio-illustration-design"
+    ],
+    "deviations": [],
+    "note": "Explicit proof-config guidance recorded for reproducible builds; deviations reflect decisions recorded in the edition notes."
+  }
+}

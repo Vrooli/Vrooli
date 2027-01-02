@@ -1,0 +1,113 @@
+{
+  "id": "before-after-demo",
+  "name": "Before / After Transformation",
+  "category": "social-ads",
+  "description": "One visible transformation shown as a visual argument: same frame split, morph, or matched before/after with one criterion.",
+  "promise": "The viewer immediately sees the change and can point to the evidence.",
+  "runtime_seconds": {
+    "min": 8,
+    "max": 45,
+    "default": 15
+  },
+  "aspect_ratios": [
+    "1:1",
+    "4:5",
+    "9:16",
+    "16:9"
+  ],
+  "channels": [
+    "meta-ads",
+    "tiktok",
+    "landing-page",
+    "x"
+  ],
+  "hook": {
+    "archetype": "visible-before-after",
+    "first_seconds": 1,
+    "guidance": "Show both states or the result in frame 0 with one short label (WITHOUT/WITH, BEFORE/AFTER, NOOB/PRO)."
+  },
+  "structure": [
+    {
+      "role": "contrast",
+      "seconds": [
+        0,
+        3
+      ],
+      "guidance": "Both states visible; one label names the difference."
+    },
+    {
+      "role": "transformation",
+      "seconds": [
+        3,
+        9
+      ],
+      "guidance": "The change happens once, clearly, with matched framing or one morph."
+    },
+    {
+      "role": "proof",
+      "seconds": [
+        9,
+        13
+      ],
+      "guidance": "Hold on the result and the one measurable or observable difference."
+    },
+    {
+      "role": "cta",
+      "seconds": [
+        13,
+        15
+      ],
+      "guidance": "One action, link or offer; no list of features."
+    }
+  ],
+  "visual_grammar": "Matched camera/framing/light for both states; same object under comparable conditions; split screen or single morph; no chart for a comparison the eye can judge.",
+  "typography": "Two short labels maximum; 1-3 words each; high contrast against both halves; optional metric numeral at 2-3x label size.",
+  "motion": "One decisive transform; circular wipe, cross-warp morph or beat-freeze cut; do not add both a split and a morph.",
+  "sound": "Let the transformation land on a beat or designed silence; optional short voice; avoid noisy transitions.",
+  "design_aesthetics": [
+    "botanical",
+    "surfaces-materials-finishes-thermal-gradient"
+  ],
+  "quality_rules": [
+    "First frame is never black or a bare logo; show a face, the result, or one legible claim by 1.0 s.",
+    "One idea per beat; every claim is traceable to supplied evidence or marked as a hypothesis.",
+    "Text set for phone width: headline <= 6 words, body labels >= 2.6% of the short side, safe inside platform masks.",
+    "Use at least three distinct entry/motion devices over a 30 s film; never animate every layer with the same fade.",
+    "Vary caption/overlay family by section (hook lockup, calm explanation, proof callout); keep words translatable as sidecar data.",
+    "Never bake demo, sample, draft, mock, status or production labels into an audience frame; keep provenance in the manifest.",
+    "Both states are captured under comparable conditions and the result is real, not an illustration.",
+    "No ungraded percentage or claim that the footage does not demonstrate."
+  ],
+  "technologies": [
+    "hyperframes",
+    "browser-automation-studio",
+    "image-tools",
+    "ffmpeg"
+  ],
+  "skills": [
+    "video-production",
+    "video-marketing-ads"
+  ],
+  "generate_skill": true,
+  "skill_icon": "split",
+  "skill_description": "Create a before/after comparison ad or proof clip with matched conditions, a single legible transformation and honest visual evidence.",
+  "workflow": [
+    "Capture true before and after under matched framing, light and processing conditions.",
+    "Choose split or single morph; add only two labels and one criterion.",
+    "Check the change is understandable muted at phone width and the metric is supported."
+  ],
+  "failure_modes": [
+    "Mismatched conditions",
+    "Too many labels",
+    "Chart for a visible comparison",
+    "Fake or simulated result presented as capture"
+  ],
+  "disclosure": "Label simulated or generated demonstrations; never present a synthetic result as customer evidence.",
+  "sources": [
+    "library/marketing-creative/lists/01-video-style-vocabulary.md#before-after",
+    "library/marketing-creative/lists/06-top-ads-tiktok-meta.md"
+  ],
+  "evidence_grade": "E1",
+  "status": "active",
+  "schema_version": "vrooli.video.format/v1"
+}

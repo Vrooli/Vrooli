@@ -6,20 +6,20 @@
   gap: 1rem;
   padding: 4rem 2rem;
   text-align: center;
-  color: var(--app-text-muted);
+  color: var(--color-muted-foreground);
   font-size: 0.95rem;
 }
 
 .tab-state-view--error {
-  color: var(--app-danger);
+  color: var(--color-danger);
 }
 
 .tab-state-view__retry {
   padding: 0.5rem 1rem;
   border-radius: 0.5rem;
-  border: 1px solid var(--app-accent);
-  background: var(--app-accent);
-  color: var(--app-text-primary);
+  border: 1px solid var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-foreground);
   font-weight: 500;
   cursor: pointer;
   transition: opacity 0.2s ease;

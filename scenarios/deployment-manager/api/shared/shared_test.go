@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -588,18 +586,6 @@ func TestEnvConfigResolver_ResolveAnalyzerURL_FromEnv(t *testing.T) {
 	}
 }
 
-func TestEnvConfigResolver_ResolveSecretsManagerURL_FromEnv(t *testing.T) {
-	t.Setenv("SECRETS_MANAGER_URL", "http://secrets:8080/")
-	r := NewEnvConfigResolver()
-	got, err := r.ResolveSecretsManagerURL()
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if got != "http://secrets:8080" {
-		t.Errorf("ResolveSecretsManagerURL() = %q, want %q", got, "http://secrets:8080")
-	}
-}
-
 func TestEnvConfigResolver_ResolveDesktopPackagerURL_FromEnv(t *testing.T) {
 	t.Setenv("SCENARIO_TO_DESKTOP_URL", "http://packager:5000")
 	r := NewEnvConfigResolver()
@@ -609,34 +595,6 @@ func TestEnvConfigResolver_ResolveDesktopPackagerURL_FromEnv(t *testing.T) {
 	}
 	if got != "http://packager:5000" {
 		t.Errorf("ResolveDesktopPackagerURL() = %q, want %q", got, "http://packager:5000")
-	}
-}
-
-func TestEnvConfigResolver_ResolveTelemetryDir_FromEnv(t *testing.T) {
-	t.Setenv("DEPLOYMENT_MANAGER_TELEMETRY_DIR", "/custom/telemetry")
-	r := NewEnvConfigResolver()
-	got := r.ResolveTelemetryDir()
-	if got != "/custom/telemetry" {
-		t.Errorf("ResolveTelemetryDir() = %q, want %q", got, "/custom/telemetry")
-	}
-}
-
-func TestEnvConfigResolver_ResolveTelemetryDir_Default(t *testing.T) {
-	t.Setenv("DEPLOYMENT_MANAGER_TELEMETRY_DIR", "")
-	r := NewEnvConfigResolver()
-	got := r.ResolveTelemetryDir()
-
-	home, err := os.UserHomeDir()
-	if err != nil || home == "" {
-		want := filepath.Join(".", ".vrooli", "deployment", "telemetry")
-		if got != want {
-			t.Errorf("ResolveTelemetryDir() = %q, want %q", got, want)
-		}
-	} else {
-		want := filepath.Join(home, ".vrooli", "deployment", "telemetry")
-		if got != want {
-			t.Errorf("ResolveTelemetryDir() = %q, want %q", got, want)
-		}
 	}
 }
 
@@ -659,32 +617,18 @@ func TestSetAndGetConfigResolver(t *testing.T) {
 
 // staticConfigResolver is a test double for ConfigResolver.
 type staticConfigResolver struct {
-	analyzerURL  string
-	analyzerErr  error
-	secretsURL   string
-	secretsErr   error
-	desktopURL   string
-	desktopErr   error
-	telemetryDir string
+	analyzerURL string
+	analyzerErr error
+	desktopURL  string
+	desktopErr  error
 }
 
 func (s *staticConfigResolver) ResolveAnalyzerURL() (string, error) {
 	return s.analyzerURL, s.analyzerErr
 }
 
-func (s *staticConfigResolver) ResolveSecretsManagerURL() (string, error) {
-	return s.secretsURL, s.secretsErr
-}
-
 func (s *staticConfigResolver) ResolveDesktopPackagerURL() (string, error) {
 	return s.desktopURL, s.desktopErr
-}
-
-func (s *staticConfigResolver) ResolveTelemetryDir() string {
-	if s.telemetryDir != "" {
-		return s.telemetryDir
-	}
-	return "/tmp/test-telemetry"
 }
 
 // containsSubstring reports whether s contains substr.

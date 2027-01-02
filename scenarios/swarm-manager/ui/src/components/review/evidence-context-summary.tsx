@@ -5,7 +5,7 @@
  */
 
 import { AlertTriangle, Check, FileText, Image, Terminal, Diff, Video, HelpCircle } from "lucide-react";
-import { renderMarkdown } from "../../lib/render-markdown";
+import { MarkdownRenderer } from "@vrooli/react-component-library/markdown-renderer/0";
 import { selectors } from "../../consts/selectors";
 import type { ReviewRound, EvidenceItem } from "../../services/review-service";
 
@@ -37,7 +37,7 @@ export function EvidenceContextSummary({ rounds, selectable, selectedIds, onTogg
 
   return (
     <div
-      className="rounded-md border border-slate-700 bg-slate-800/50 p-3 space-y-2"
+      className="rounded-md border border-slate-700 bg-app-surface-muted/50 p-3 space-y-2"
       data-testid={selectors.review.evidenceContextSummary}
     >
       <div className="flex items-center gap-2">
@@ -51,7 +51,7 @@ export function EvidenceContextSummary({ rounds, selectable, selectedIds, onTogg
       </div>
 
       {latest.agent_assessment && (
-        <div className="prose-sm-slate text-[11px] leading-relaxed text-slate-400" dangerouslySetInnerHTML={{ __html: renderMarkdown(latest.agent_assessment) }} />
+        <MarkdownRenderer content={latest.agent_assessment} className="prose-sm-slate text-[11px] leading-relaxed text-app-muted-foreground" />
       )}
 
       {latest.evidence.length > 0 && (
@@ -76,7 +76,7 @@ export function EvidenceContextSummary({ rounds, selectable, selectedIds, onTogg
               </>
             );
             return selectable ? (
-              <label key={item.id} className="flex items-center gap-1.5 text-[11px] text-slate-500 cursor-pointer hover:text-slate-400">
+              <label key={item.id} className="flex items-center gap-1.5 text-[11px] text-slate-500 cursor-pointer hover:text-app-muted-foreground">
                 {inner}
               </label>
             ) : (

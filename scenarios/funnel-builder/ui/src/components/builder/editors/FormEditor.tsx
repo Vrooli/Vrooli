@@ -1,5 +1,10 @@
 import { FormContent, FormField } from '../../../types'
 import { Plus, Trash2 } from 'lucide-react'
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/1";
+import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
+
 
 interface FormEditorProps {
   content: FormContent
@@ -51,7 +56,7 @@ const FormEditor = ({ content, onChange }: FormEditorProps) => {
                   <label className="block text-xs font-medium text-gray-600 mb-1">
                     Label
                   </label>
-                  <input
+                  <RclInput
                     type="text"
                     value={field.label}
                     onChange={(e) => handleFieldChange(index, { label: e.target.value })}
@@ -63,25 +68,19 @@ const FormEditor = ({ content, onChange }: FormEditorProps) => {
                   <label className="block text-xs font-medium text-gray-600 mb-1">
                     Type
                   </label>
-                  <select
+                  <RclSelect options={[...fieldTypes.map((type) => ({ value: String(type.value), label: String(type.label) }))]}
                     value={field.type}
-                    onChange={(e) => handleFieldChange(index, { type: e.target.value as FormField['type'] })}
+                    onValueChange={(selectedValue) => handleFieldChange(index, { type: selectedValue as FormField['type'] })}
                     className="input w-full text-sm"
-                  >
-                    {fieldTypes.map((type) => (
-                      <option key={type.value} value={type.value}>
-                        {type.label}
-                      </option>
-                    ))}
-                  </select>
+                  ></RclSelect>
                 </div>
               </div>
-              <button
+              <RclButton type="submit"
                 onClick={() => removeField(index)}
                 className="ml-3 p-1.5 hover:bg-red-50 rounded transition-colors"
               >
                 <Trash2 className="w-4 h-4 text-red-500" />
-              </button>
+              </RclButton>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
@@ -89,7 +88,7 @@ const FormEditor = ({ content, onChange }: FormEditorProps) => {
                 <label className="block text-xs font-medium text-gray-600 mb-1">
                   Placeholder
                 </label>
-                <input
+                <RclInput
                   type="text"
                   value={field.placeholder || ''}
                   onChange={(e) => handleFieldChange(index, { placeholder: e.target.value })}
@@ -98,15 +97,7 @@ const FormEditor = ({ content, onChange }: FormEditorProps) => {
                 />
               </div>
               <div className="flex items-end">
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={field.required || false}
-                    onChange={(e) => handleFieldChange(index, { required: e.target.checked })}
-                    className="rounded border-gray-300"
-                  />
-                  <span className="text-sm text-gray-700">Required</span>
-                </label>
+                <RclCheckbox className="flex items-center gap-2" label={<><span className="text-sm text-gray-700">Required</span></>} checked={field.required || false} onChange={(e) => handleFieldChange(index, { required: e.target.checked })} />
               </div>
             </div>
 
@@ -115,7 +106,7 @@ const FormEditor = ({ content, onChange }: FormEditorProps) => {
                 <label className="block text-xs font-medium text-gray-600 mb-1">
                   Options (comma-separated)
                 </label>
-                <input
+                <RclInput
                   type="text"
                   value={field.options?.join(', ') || ''}
                   onChange={(e) => handleFieldChange(index, { 
@@ -130,19 +121,19 @@ const FormEditor = ({ content, onChange }: FormEditorProps) => {
         ))}
       </div>
 
-      <button
+      <RclButton type="submit"
         onClick={addField}
         className="btn btn-secondary w-full"
       >
         <Plus className="w-4 h-4 mr-2" />
         Add Field
-      </button>
+      </RclButton>
 
       <div className="mt-6">
         <label className="block text-sm font-medium text-gray-700 mb-2">
           Submit Button Text
         </label>
-        <input
+        <RclInput
           type="text"
           value={content.submitText || 'Submit'}
           onChange={(e) => onChange({ ...content, submitText: e.target.value })}

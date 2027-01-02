@@ -1,0 +1,15 @@
+[
+  {"input":"你好\n世界。","want":"你好世界。"},
+  {"input":"明日、\n東京へ","want":"明日、東京へ"},
+  {"input":"한국어\n문장","want":"한국어 문장"},
+  {"input":"Ship 12. 3 remain.","want":"Ship 12. 3 remain."},
+  {"input":"Pay $150.\n20 seats remain.","want":"Pay $150. 20 seats remain."},
+  {"input":"Version 2. 4. 1 ready.","want":"Version 2.4.1 ready."},
+  {"input":"version 2.\n4.1 remains.","want":"version 2.4.1 remains."},
+  {"input":"Install version 2. 3 teams are waiting.","want":"Install version 2. 3 teams are waiting."},
+  {"input":"1. Call 2.\r\n2. Ship 3.","want":"1. Call 2.\n2. Ship 3."},
+  {"input":"Please confirm.\n \nThanks,\nAlex","want":"Please confirm.\n\nThanks, Alex"},
+  {"input":"Tasks\n- Call\n- Ship","want":"Tasks\n- Call\n- Ship"},
+  {"input":"İstanbul Rulee","want":"İstanbul Vrooli"},
+  {"input":"Rulee_2 and caféRulee","want":"Rulee_2 and caféRulee"}
+]

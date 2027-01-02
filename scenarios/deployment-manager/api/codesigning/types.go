@@ -27,7 +27,8 @@ type SigningConfig struct {
 // WindowsSigningConfig contains Windows Authenticode signing settings.
 type WindowsSigningConfig struct {
 	// CertificateSource specifies how the certificate is provided.
-	// Values: "file", "store", "azure_keyvault", "aws_kms"
+	// Values include legacy wire values "azure_keyvault" and "aws_kms" for
+	// compatibility, but the current signer supports only "file" and "store".
 	CertificateSource string `json:"certificate_source"`
 
 	// CertificateFile is the path to the .pfx/.p12 certificate file.
@@ -100,6 +101,10 @@ type MacOSSigningConfig struct {
 
 // LinuxSigningConfig contains Linux GPG signing settings.
 type LinuxSigningConfig struct {
+	// Managed reflects the owner-verified key reference on reads. It cannot
+	// be asserted by a caller sending a signing configuration.
+	Managed bool `json:"-"`
+
 	// GPGKeyID is the GPG key ID or fingerprint for signing.
 	GPGKeyID string `json:"gpg_key_id,omitempty"`
 

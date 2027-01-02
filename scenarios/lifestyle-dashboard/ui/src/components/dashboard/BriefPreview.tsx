@@ -21,7 +21,7 @@ interface BriefPreviewProps {
 export default function BriefPreview({ brief, isLoading, error }: BriefPreviewProps) {
   if (isLoading) {
     return (
-      <Card padding="lg" data-testid="brief-preview">
+      <Card padding="spacious" data-testid="brief-preview">
         <div className="animate-pulse space-y-3">
           <div className="flex items-center gap-2">
             <div className="w-5 h-5 bg-white/10 rounded" />
@@ -36,7 +36,7 @@ export default function BriefPreview({ brief, isLoading, error }: BriefPreviewPr
 
   if (error) {
     return (
-      <Card padding="lg" data-testid="brief-preview">
+      <Card padding="spacious" data-testid="brief-preview">
         <div className="flex items-center gap-3 text-red-400">
           <AlertCircle className="w-5 h-5 flex-shrink-0" />
           <span className="text-sm">Unable to load brief</span>
@@ -47,7 +47,7 @@ export default function BriefPreview({ brief, isLoading, error }: BriefPreviewPr
 
   if (!brief) {
     return (
-      <Card padding="lg" data-testid="brief-preview">
+      <Card padding="spacious" data-testid="brief-preview">
         <div className="text-center text-gray-400 py-4">
           <p className="text-sm">No brief available</p>
         </div>
@@ -67,7 +67,7 @@ export default function BriefPreview({ brief, isLoading, error }: BriefPreviewPr
 
   return (
     <Link to="/briefs" data-testid="brief-preview">
-      <Card interactive padding="lg" className="group">
+      <Card interactive padding="spacious" className="group">
         {/* Header */}
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2">

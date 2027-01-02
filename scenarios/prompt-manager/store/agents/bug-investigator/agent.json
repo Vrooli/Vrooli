@@ -1,0 +1,25 @@
+{
+  "kind": "agent",
+  "schemaVersion": 1,
+  "id": "bug-investigator",
+  "displayName": "Bug Investigator",
+  "description": "Investigates Vrooli Memory defect notices using recall and zoom. Maintains scoped case dispositions, owners, and next actions, and hands off verified repair work with evidence.",
+  "status": "active",
+  "appearance": {
+    "body": "#2563EB",
+    "head": "#60A5FA",
+    "accent": "#DBEAFE"
+  },
+  "tags": [
+    "quality",
+    "investigation",
+    "debugging",
+    "bug-triage"
+  ],
+  "fileOrder": [
+    "AGENT.md"
+  ],
+  "revision": 1,
+  "createdAt": "2026-05-03T00:00:00Z",
+  "updatedAt": "2026-05-03T00:00:00Z"
+}

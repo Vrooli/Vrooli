@@ -1,0 +1,520 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Evidence decision page",
+  "description": "Evidence comparisons or one pinned deliverable presented as a Hub decision.",
+  "type": "object",
+  "required": [
+    "options"
+  ],
+  "oneOf": [
+    { "required": ["record"] },
+    { "required": ["records"] },
+    { "required": ["review"] }
+  ],
+  "not": { "required": ["review", "comparison"] },
+  "additionalProperties": false,
+  "properties": {
+    "record": {
+      "$ref": "#/$defs/evidence",
+      "description": "Evidence comparison presented for a decision."
+    },
+    "records": {
+      "type": "array",
+      "minItems": 2,
+      "description": "Several distinct evidence comparisons for the same one decision, in reading order.",
+      "items": { "$ref": "#/$defs/evidence" }
+    },
+    "comparison": {
+      "type": "object",
+      "description": "Decision-first presentation for an artifact comparison, including individual playback of video clips.",
+      "additionalProperties": false,
+      "required": ["question"],
+      "properties": {
+        "question": { "type": "string", "minLength": 1, "maxLength": 200, "pattern": "\\S", "description": "The exact decision question from the cover." },
+        "context": { "type": "string", "minLength": 1, "maxLength": 320, "description": "A brief statement of what the artifacts test or which differences the operator should judge." },
+        "noAnswer": { "type": "string", "minLength": 1, "maxLength": 200, "description": "What happens if the operator leaves this unanswered." }
+      }
+    },
+    "review": {
+      "type": "object",
+      "description": "Review of a single recorded deliverable using its attached version.",
+      "additionalProperties": false,
+      "required": ["title", "version", "date", "attachment", "sha256", "expires"],
+      "not": { "required": ["preview", "post"] },
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 120, "description": "Name of the deliverable." },
+        "version": { "type": "string", "minLength": 1, "description": "Version pinned by the owner's manifest." },
+        "date": { "type": "string", "format": "date", "description": "Recorded publication date." },
+        "attachment": { "type": "string", "minLength": 1, "description": "Filename of the exact copy attached to the decision." },
+        "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$", "description": "Digest of the reviewed attachment." },
+        "expires": { "type": "string", "format": "date-time", "description": "Deadline after which the optional review closes without a verdict." },
+        "context": { "type": "string", "minLength": 1, "maxLength": 1200, "description": "What the owner recorded about the work and what the operator should judge." },
+        "prompt": { "type": "string", "minLength": 1, "maxLength": 200, "description": "The exact question the operator should judge." },
+        "preview": {
+          "type": "object",
+          "description": "Small visual derived from the exact primary attachment.",
+          "additionalProperties": false,
+          "required": ["src", "alt"],
+          "properties": {
+            "src": { "type": "string", "maxLength": 160000, "pattern": "^data:image/jpeg;base64,[A-Za-z0-9+/=]+$", "description": "Inline JPEG thumbnail from the verified primary attachment." },
+            "alt": { "type": "string", "minLength": 1, "maxLength": 140, "description": "What part of the primary attachment the thumbnail shows." }
+          }
+        },
+        "post": {
+          "type": "object",
+          "description": "Selectable social post preview from the exact attached source.",
+          "additionalProperties": false,
+          "required": ["channel", "body"],
+          "properties": {
+            "channel": { "type": "string", "minLength": 1, "maxLength": 40, "pattern": "\\S", "description": "Publishing channel name, such as Reddit, X, Instagram or TikTok." },
+            "layout": { "enum": ["forum", "feed", "caption"], "description": "Post layout. Forum emphasizes the community and title, feed emphasizes the author and text, and caption uses a compact social byline. Defaults to feed." },
+            "destination": { "type": "string", "minLength": 1, "maxLength": 100, "description": "Community, profile or placement, when known." },
+            "author": { "type": "string", "minLength": 1, "maxLength": 100, "description": "Author name or handle proposed for publication, when known." },
+            "title": { "type": "string", "minLength": 1, "maxLength": 300, "description": "Exact title of the proposed post, if one will be published." },
+            "body": { "type": "string", "minLength": 1, "maxLength": 12000, "pattern": "\\S", "description": "Complete authored post body from the pinned attachment." },
+            "format": { "enum": ["text", "markdown"], "description": "Format of the body. Defaults to text. Markdown includes a selectable source disclosure." }
+          }
+        },
+        "partner": {
+          "type": "object",
+          "description": "The exact optional partner preview and summary the operator can approve.",
+          "additionalProperties": false,
+          "required": ["attachment", "sha256", "summary"],
+          "properties": {
+            "attachment": { "type": "string", "minLength": 1, "description": "Filename of the exact attachment proposed for partner preview." },
+            "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$", "description": "Digest of the exact partner preview attachment." },
+            "summary": { "type": "string", "minLength": 1, "description": "Exact owner-written summary proposed for partner preview." }
+          }
+        }
+      }
+    },
+    "options": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 5,
+      "description": "Decision choices that prefill the Hub answer.",
+      "items": {
+        "type": "object",
+        "required": [
+          "key",
+          "label"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Answer key."
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Choice label."
+          },
+          "effect": {
+            "type": "string",
+            "maxLength": 240,
+            "description": "What this answer records and what happens as a result."
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "evidence": {
+      "type": "object",
+      "required": [
+        "id",
+        "title",
+        "format",
+        "decidedBy",
+        "sides",
+        "verdict",
+        "method",
+        "limits"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Stable evidence identifier."
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Short comparison title."
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "image",
+            "audio",
+            "video",
+            "text",
+            "fields",
+            "ui",
+            "measure",
+            "markdown",
+            "pdf"
+          ],
+          "description": "Viewer format. Markdown compares readable document previews; PDF embeds the attached PDF pages."
+        },
+        "decidedBy": {
+          "type": "string",
+          "enum": [
+            "automated",
+            "agent",
+            "needs-review",
+            "operator"
+          ],
+          "description": "Who made the verdict."
+        },
+        "workstream": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Workstream ID this evidence supports."
+        },
+        "sides": {
+          "type": "object",
+          "required": [
+            "a",
+            "b"
+          ],
+          "additionalProperties": false,
+          "description": "Compared inputs, keyed by side.",
+          "properties": {
+            "a": {
+              "type": "object",
+              "required": [
+                "label"
+              ],
+              "additionalProperties": false,
+              "description": "One side of a comparison.",
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "maxLength": 40,
+                  "description": "Side label."
+                },
+                "fidelity": {
+                  "type": "string",
+                  "enum": [
+                    "captured",
+                    "composited",
+                    "rendered",
+                    "sketch"
+                  ],
+                  "description": "How this UI image was produced; shown as a fidelity chip."
+                },
+                "src": {
+                  "type": "string",
+                  "maxLength": 240,
+                  "description": "Attachment-relative media path, including folder attachment name."
+                },
+                "text": {
+                  "type": "string",
+                  "maxLength": 12000,
+                  "description": "Compared text."
+                },
+                "fields": {
+                  "type": "object",
+                  "description": "Compared structured fields.",
+                  "additionalProperties": {
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean",
+                      "null",
+                      "object",
+                      "array"
+                    ]
+                  }
+                },
+                "fps": {
+                  "type": "number",
+                  "minimum": 0.1,
+                  "description": "Video frame rate."
+                },
+                "duration": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "Media duration in seconds."
+                },
+                "transcript": {
+                  "type": "array",
+                  "description": "Timed transcript words for audio follow.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "word",
+                      "start",
+                      "end"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "word": {
+                        "type": "string",
+                        "maxLength": 80,
+                        "description": "Transcript word."
+                      },
+                      "start": {
+                        "type": "number",
+                        "minimum": 0,
+                        "description": "Word start in seconds."
+                      },
+                      "end": {
+                        "type": "number",
+                        "minimum": 0,
+                        "description": "Word end in seconds."
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "b": {
+              "type": "object",
+              "required": [
+                "label"
+              ],
+              "additionalProperties": false,
+              "description": "One side of a comparison.",
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "maxLength": 40,
+                  "description": "Side label."
+                },
+                "fidelity": {
+                  "type": "string",
+                  "enum": [
+                    "captured",
+                    "composited",
+                    "rendered",
+                    "sketch"
+                  ],
+                  "description": "How this UI image was produced; shown as a fidelity chip."
+                },
+                "src": {
+                  "type": "string",
+                  "maxLength": 240,
+                  "description": "Attachment-relative media path, including folder attachment name."
+                },
+                "text": {
+                  "type": "string",
+                  "maxLength": 12000,
+                  "description": "Compared text."
+                },
+                "fields": {
+                  "type": "object",
+                  "description": "Compared structured fields.",
+                  "additionalProperties": {
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean",
+                      "null",
+                      "object",
+                      "array"
+                    ]
+                  }
+                },
+                "fps": {
+                  "type": "number",
+                  "minimum": 0.1,
+                  "description": "Video frame rate."
+                },
+                "duration": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "Media duration in seconds."
+                },
+                "transcript": {
+                  "type": "array",
+                  "description": "Timed transcript words for audio follow.",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "word",
+                      "start",
+                      "end"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "word": {
+                        "type": "string",
+                        "maxLength": 80,
+                        "description": "Transcript word."
+                      },
+                      "start": {
+                        "type": "number",
+                        "minimum": 0,
+                        "description": "Word start in seconds."
+                      },
+                      "end": {
+                        "type": "number",
+                        "minimum": 0,
+                        "description": "Word end in seconds."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "verdict": {
+          "type": "object",
+          "required": [
+            "text"
+          ],
+          "additionalProperties": false,
+          "description": "Concise outcome.",
+          "properties": {
+            "headline": {
+              "type": "string",
+              "maxLength": 48,
+              "description": "The result in a few bold words, shown first, e.g. 'Same output.' or '83x faster.'"
+            },
+            "text": {
+              "type": "string",
+              "maxLength": 140,
+              "description": "One short verdict sentence. Follows the headline; do not repeat it."
+            },
+            "recommendation": {
+              "type": "string",
+              "maxLength": 90,
+              "description": "Optional recommended choice."
+            }
+          }
+        },
+        "items": {
+          "type": "array",
+          "description": "Named comparison items (image and measurement inputs).",
+          "items": {
+            "type": "object",
+            "required": [
+              "label",
+              "a",
+              "b"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "type": "string",
+                "maxLength": 90,
+                "description": "Item label."
+              },
+              "a": {
+                "type": [
+                  "string",
+                  "number",
+                  "array"
+                ],
+                "description": "Side A value or attachment path.",
+                "items": {
+                  "type": "number",
+                  "description": "One observed measurement."
+                }
+              },
+              "b": {
+                "type": [
+                  "string",
+                  "number",
+                  "array"
+                ],
+                "description": "Side B value or attachment path.",
+                "items": {
+                  "type": "number",
+                  "description": "One observed measurement."
+                }
+              },
+              "unit": {
+                "type": "string",
+                "maxLength": 20,
+                "description": "Measurement unit."
+              },
+              "prompt": {
+                "type": "string",
+                "maxLength": 90,
+                "description": "Input prompt or case label."
+              }
+            }
+          }
+        },
+        "facts": {
+          "type": "array",
+          "description": "Supporting facts shown on demand.",
+          "items": {
+            "type": "object",
+            "required": [
+              "label",
+              "a",
+              "b"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "type": "string",
+                "maxLength": 90,
+                "description": "Fact label."
+              },
+              "a": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "null",
+                  "object",
+                  "array"
+                ],
+                "description": "Side A fact."
+              },
+              "b": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "null",
+                  "object",
+                  "array"
+                ],
+                "description": "Side B fact."
+              },
+              "win": {
+                "enum": [
+                  "a",
+                  "b"
+                ],
+                "description": "The side that is better on this fact; drawn in the success colour."
+              }
+            }
+          }
+        },
+        "method": {
+          "type": "array",
+          "maxItems": 8,
+          "description": "Short method notes.",
+          "items": {
+            "type": "string",
+            "maxLength": 90,
+            "description": "One method step."
+          }
+        },
+        "limits": {
+          "type": "array",
+          "maxItems": 8,
+          "description": "Short limitations.",
+          "items": {
+            "type": "string",
+            "maxLength": 90,
+            "description": "One limitation."
+          }
+        }
+      },
+      "description": "The reusable evidence record schema, embedded here so Hub template validators can compile it without external file references."
+    }
+  }
+}

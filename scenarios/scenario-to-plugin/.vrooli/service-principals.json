@@ -1,0 +1,18 @@
+{
+  "principals": [
+    {
+      "name": "scenario-to-plugin",
+      "resource": "deployment-manager",
+      "audience": "scenario-authenticator:deployment-manager",
+      "scopes": ["deployment-manager:write"]
+    },
+    {
+      "name": "scenario-to-plugin-deployment-reader",
+      "resource": "deployment-manager",
+      "audience": "scenario-authenticator:deployment-manager",
+      "scopes": [
+        "deployment-manager:read"
+      ]
+    }
+  ]
+}

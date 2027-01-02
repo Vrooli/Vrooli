@@ -45,7 +45,8 @@ func (r *ExecGitRunner) LogDetails(ctx context.Context, repoDir string, limit in
 	args := readArgs(repoDir,
 		"log",
 		"--name-only",
-		"--pretty=format:%H%x00%an%x00%ad%x00%s",
+		"-z",
+		"--pretty=format:%x1e%H%x00%an%x00%ad%x00%B%x00",
 		"--date=iso",
 		"-n", fmt.Sprintf("%d", limit),
 	)
@@ -67,33 +68,29 @@ func (r *ExecGitRunner) LogDetails(ctx context.Context, repoDir string, limit in
 }
 
 func (r *ExecGitRunner) ShowCommitDiff(ctx context.Context, repoDir string, commit string, path string) ([]byte, error) {
-	if strings.TrimSpace(commit) == "" {
-		return nil, fmt.Errorf("commit hash is required")
+	if strings.TrimSpace(commit) == "" || strings.HasPrefix(commit, "-") {
+		return nil, fmt.Errorf("a commit reference is required and must not start with a dash")
 	}
 
-	// Use git diff with explicit parent reference instead of git show.
-	// git show produces "combined diffs" for merge commits which often show
-	// empty diffs for files that came cleanly from one parent.
-	// git diff <commit>^..<commit> explicitly shows changes from first parent.
-
-	// First, check if this commit has a parent
-	parentCheck := exec.CommandContext(ctx, r.gitPath(), readArgs(repoDir, "rev-parse", "--verify", "--quiet", commit+"^")...)
-	hasParent := parentCheck.Run() == nil
-
-	var args []string
-	if hasParent {
-		// Normal commit with parent - use git diff
-		args = readArgs(repoDir, "diff", "--no-color", commit+"^", commit)
-	} else {
-		// Root commit (no parent) - use git show
-		args = readArgs(repoDir, "show", "--no-color", "--format=", commit)
-	}
+	// diff-tree handles root commits and compares merge commits with their
+	// first parent. This keeps the history diff to one Git subprocess instead
+	// of probing for a parent before running the diff.
+	args := readArgs(repoDir,
+		"diff-tree",
+		"--root",
+		"--no-commit-id",
+		"-p",
+		"--diff-merges=first-parent",
+		"-r",
+		"--no-color",
+		commit,
+	)
 
 	if path != "" {
 		args = append(args, "--", path)
 	}
 
-	cmd := exec.CommandContext(ctx, r.gitPath(), args...)
+	cmd := exec.CommandContext(ctx, r.gitPath(), args...) // #nosec G702 -- The revision is checked above, and the optional path is a separate argument following --.
 	out, err := cmd.Output()
 	if err == nil {
 		return out, nil
@@ -107,8 +104,8 @@ func (r *ExecGitRunner) ShowCommitDiff(ctx context.Context, repoDir string, comm
 }
 
 func (r *ExecGitRunner) ShowFileAtCommit(ctx context.Context, repoDir string, commit string, path string) ([]byte, error) {
-	if strings.TrimSpace(commit) == "" {
-		return nil, fmt.Errorf("commit hash is required")
+	if strings.TrimSpace(commit) == "" || strings.HasPrefix(commit, "-") {
+		return nil, fmt.Errorf("a commit reference is required and must not start with a dash")
 	}
 	if strings.TrimSpace(path) == "" {
 		return nil, fmt.Errorf("file path is required")
@@ -124,9 +121,9 @@ func (r *ExecGitRunner) ShowFileAtCommit(ctx context.Context, repoDir string, co
 		return nil, err
 	}
 
-	args := readArgs(repoDir, "show", object)
+	args := readArgs(repoDir, "show", "--no-ext-diff", "--no-textconv", object)
 
-	cmd := exec.CommandContext(ctx, r.gitPath(), args...)
+	cmd := exec.CommandContext(ctx, r.gitPath(), args...) // #nosec G702 -- The revision rejects options and the complete object expression is passed as one argument.
 	out, err := cmd.Output()
 	if err == nil {
 		return out, nil
@@ -141,7 +138,7 @@ func (r *ExecGitRunner) ShowFileAtCommit(ctx context.Context, repoDir string, co
 
 func (r *ExecGitRunner) catFileSize(ctx context.Context, repoDir string, object string) (int64, error) {
 	args := readArgs(repoDir, "cat-file", "-s", object)
-	cmd := exec.CommandContext(ctx, r.gitPath(), args...)
+	cmd := exec.CommandContext(ctx, r.gitPath(), args...) // #nosec G702 -- The only caller constructs the object from a checked revision and a path; it cannot start with an option.
 	out, err := cmd.Output()
 	if err != nil {
 		exitErr := &exec.ExitError{}

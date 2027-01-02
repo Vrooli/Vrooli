@@ -1,0 +1,108 @@
+<Rive version="1" kind="fragment">
+  <!--
+    Board: one row of the Shelf's `boards` list, bound to the Board view model.
+    (x, y) is the left end of the board's front-top edge, the line the books
+    stand on; `width` runs to the right. The top face recedes up and to the left
+    with the same oblique projection as the books (0.42, 0.34) over a depth of
+    36 px; the front edge is 7 px thick. Position and width ease when the host
+    moves a board, so shelves glide when the grouping changes.
+  -->
+  <Artboard isComponent="true" clip="false" defaultStateMachineId="3:900" viewModelId="4:200" viewModelInstanceId="4:250" styleId="3:2" x="400" y="900" width="200" height="60" name="Board" id="3:1">
+    <LayoutComponentStyle layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="Board Style" id="3:2"/>
+
+    <Node name="Pos" id="3:10">
+      <DataBindContext sourcePathIds="4:200-4:201" propertyKey="13" converterId="5:50"/>
+      <DataBindContext sourcePathIds="4:200-4:202" propertyKey="14" converterId="5:50"/>
+      <!-- retired: the host fades a board out before removing it. -->
+      <DataBindContext sourcePathIds="4:200-4:204" propertyKey="18" converterId="5:53"/>
+      <Node name="Appear" id="3:16">
+
+      <!-- Hairline on the front-top edge. -->
+      <Shape name="Edge" id="3:11">
+        <Rectangle originX="0" originY="0.5" width="200" height="0.75" name="R">
+          <DataBindContext sourcePathIds="4:200-4:203" propertyKey="20" converterId="5:50"/>
+        </Rectangle>
+        <Fill name="F"><SolidColor colorValue="59141414" name="C">
+          <DataBindContext sourcePathIds="4:1-4:12" propertyKey="37"/>
+        </SolidColor></Fill>
+      </Shape>
+
+      <!-- Front edge of the board. -->
+      <Shape name="Front" id="3:12">
+        <Rectangle originX="0" originY="0" width="200" height="7" name="R">
+          <DataBindContext sourcePathIds="4:200-4:203" propertyKey="20" converterId="5:50"/>
+        </Rectangle>
+        <Fill name="F"><SolidColor colorValue="FFD3D0C9" name="C">
+          <DataBindContext sourcePathIds="4:1-4:11" propertyKey="37"/>
+        </SolidColor></Fill>
+      </Shape>
+
+      <!-- Left end of the board, in shade. -->
+      <Shape name="End" id="3:13">
+        <PointsPath isClosed="true" isClockwise="false" name="P">
+          <StraightVertex x="0" y="0"/>
+          <StraightVertex x="-15.12" y="-12.24"/>
+          <StraightVertex x="-15.12" y="-5.24"/>
+          <StraightVertex x="0" y="7"/>
+        </PointsPath>
+        <Fill name="F"><SolidColor colorValue="FFD3D0C9" name="C">
+          <DataBindContext sourcePathIds="4:1-4:11" propertyKey="37"/>
+        </SolidColor></Fill>
+        <Fill name="Shade"><SolidColor colorValue="2E000000" name="C">
+          <DataBindContext sourcePathIds="4:1-4:15" propertyKey="37"/>
+        </SolidColor></Fill>
+      </Shape>
+
+      <!-- Top face. -->
+      <Shape name="Top" id="3:14">
+        <PointsPath isClosed="true" isClockwise="false" name="P">
+          <StraightVertex x="0" y="0"/>
+          <StraightVertex x="200" y="0">
+            <DataBindContext sourcePathIds="4:200-4:203" propertyKey="24" converterId="5:50"/>
+          </StraightVertex>
+          <StraightVertex x="184.88" y="-12.24">
+            <DataBindContext sourcePathIds="4:200-4:203" propertyKey="24" converterId="5:51"/>
+          </StraightVertex>
+          <StraightVertex x="-15.12" y="-12.24"/>
+        </PointsPath>
+        <Fill name="F"><SolidColor colorValue="FFE6E3DD" name="C">
+          <DataBindContext sourcePathIds="4:1-4:10" propertyKey="37"/>
+        </SolidColor></Fill>
+      </Shape>
+
+      <!-- Soft shadow under the ledge. -->
+      <Shape name="Under" id="3:15">
+        <Rectangle originX="0" originY="0" y="5" width="200" height="6" name="R">
+          <DataBindContext sourcePathIds="4:200-4:203" propertyKey="20" converterId="5:50"/>
+        </Rectangle>
+        <Fill fillRule="clockwise" name="Soft">
+          <SolidColor colorValue="40000000" name="C">
+            <DataBindContext sourcePathIds="4:1-4:13" propertyKey="37"/>
+          </SolidColor>
+          <Feather strength="8" offsetY="4" name="Feather"/>
+        </Fill>
+      </Shape>
+      </Node>
+    </Node>
+
+    <StateMachine name="Board" id="3:900">
+      <StateMachineLayer name="Appear" id="3:910">
+        <AnyState x="320" y="-120"/>
+        <ExitState x="480" y="-120"/>
+        <EntryState x="0" y="0"><StateTransition stateToId="3:911"/></EntryState>
+        <AnimationState animationId="3:950" x="160" y="0" id="3:911"/>
+      </StateMachineLayer>
+    </StateMachine>
+
+    <!-- Appear: 0.3 s fade, once per row. -->
+    <LinearAnimation duration="18" name="Appear" id="3:950">
+      <KeyedObject objectId="3:16">
+        <KeyedProperty property="opacity">
+          <KeyFrameDouble value="0" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.25" y1="0.1" x2="0.25" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble value="1" frame="18"/>
+        </KeyedProperty>
+      </KeyedObject>
+    </LinearAnimation>
+  </Artboard>
+  <ComponentAsset artboardId="3:1" name="Board"/>
+</Rive>

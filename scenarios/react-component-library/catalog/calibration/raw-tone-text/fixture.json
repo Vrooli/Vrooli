@@ -1,0 +1,10 @@
+{
+  "gate": "raw-tone-text",
+  "assetId": "calibration.raw-tone-text",
+  "kind": "component",
+  "runner": "static",
+  "requiredFailureCode": "catalog.raw_tone_text",
+  "source": "broken.tsx",
+  "catalogAsset": "asset.json",
+  "description": "Paints an error message with the danger fill token instead of the tone's readable text token."
+}

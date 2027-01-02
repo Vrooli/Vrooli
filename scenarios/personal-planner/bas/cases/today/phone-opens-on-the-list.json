@@ -1,0 +1,181 @@
+{
+  "metadata": {
+    "name": "today-phone-list-first",
+    "description": "Given a 390 by 844 phone, when Today opens, then the fit card and the List and Agenda switch are shown, List is chosen, and the agenda card is not drawn until asked for.",
+    "requirement": "PLAN-P0-005",
+    "version": "1",
+    "labels": {
+      "reset": "none",
+      "surface": "today",
+      "viewport": "phone"
+    },
+    "execution_mode": "observer"
+  },
+  "settings": {
+    "viewport_width": 390,
+    "viewport_height": 844
+  },
+  "nodes": [
+    {
+      "id": "navigate-01",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "personal-planner",
+          "scenario_path": "/",
+          "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE",
+          "timeout_ms": 30000
+        },
+        "metadata": {
+          "label": "Open Today on a phone"
+        }
+      }
+    },
+    {
+      "id": "wait-02",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "body[data-scene=\"today\"]",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "Today scene is active"
+        }
+      }
+    },
+    {
+      "id": "assert-03",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": ".fitcard",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "The fit card is shown"
+        },
+        "metadata": {
+          "label": "The fit card is shown"
+        }
+      }
+    },
+    {
+      "id": "assert-04",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "role=radiogroup[name=\"Today view\"] >> role=radio[name=\"List\"][checked]",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "List is the chosen phone view"
+        },
+        "metadata": {
+          "label": "List is the chosen phone view"
+        }
+      }
+    },
+    {
+      "id": "assert-05",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "role=radiogroup[name=\"Today view\"] >> role=radio[name=\"Agenda\"]",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "Agenda is offered"
+        },
+        "metadata": {
+          "label": "Agenda is offered"
+        }
+      }
+    },
+    {
+      "id": "assert-06",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": ".listcard",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "The work list is drawn"
+        },
+        "metadata": {
+          "label": "The work list is drawn"
+        }
+      }
+    },
+    {
+      "id": "assert-07",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": ".agenda-card",
+          "mode": "ASSERTION_MODE_NOT_EXISTS",
+          "timeout_ms": 10000,
+          "failure_message": "The agenda card waits until it is asked for"
+        },
+        "metadata": {
+          "label": "The agenda card waits until it is asked for"
+        }
+      }
+    },
+    {
+      "id": "capture-08",
+      "action": {
+        "type": "ACTION_TYPE_SCREENSHOT",
+        "screenshot": {
+          "full_page": true
+        },
+        "metadata": {
+          "label": "Capture Today on a phone"
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-01",
+      "source": "navigate-01",
+      "target": "wait-02",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-02",
+      "source": "wait-02",
+      "target": "assert-03",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-03",
+      "source": "assert-03",
+      "target": "assert-04",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-04",
+      "source": "assert-04",
+      "target": "assert-05",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-05",
+      "source": "assert-05",
+      "target": "assert-06",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-06",
+      "source": "assert-06",
+      "target": "assert-07",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-07",
+      "source": "assert-07",
+      "target": "capture-08",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    }
+  ]
+}

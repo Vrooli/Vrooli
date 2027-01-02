@@ -1,0 +1,49 @@
+{
+  "$schema": "../../../program-runtime/schemas/program-contract.schema.json",
+  "name": "research-desk.claim-search-evidence",
+  "version": "1",
+  "purpose": "Read Math Research's reviewed search coverage and selected discovery and watch receipts for one exact claim, with a Markdown view for the Research Desk file reader.",
+  "owner_skill": "research-desk",
+  "helpers": {"program": "2"},
+  "inputs": {
+    "claim_id": {"type": "string", "required": true, "description": "Immutable Math Research reviewed claim ID."},
+    "collection_program_id": {"type": "string", "default": "", "description": "Optional retained math-research.priority-discovery execution ID."},
+    "watch_program_id": {"type": "string", "default": "", "description": "Optional retained math-research.active-claim-watch execution ID."},
+    "research_home": {"type": "string", "default": "", "description": "Absolute caller-authorized research home, required with an artifact path."},
+    "collection_artifact_path": {"type": "string", "default": "", "description": "Optional saved discovery-run.json from Program Runtime's library run, relative to research_home. Alternative to collection_program_id."},
+    "watch_artifact_path": {"type": "string", "default": "", "description": "Optional watch receipt file below research_home. Alternative to watch_program_id for watches produced by a separate run."},
+    "max_age_hours": {"type": "integer", "default": 48, "description": "Maximum age of reviewed search observations and the selected receipts, from 1 to 8760 hours."}
+  },
+  "assumptions": [
+    "Math Research owns the exact claim and scientific dispositions; Program Runtime retains selected executions."
+  ],
+  "invariants": [
+    "Use Math Research priority preflight for reviewed dispositions; never run a search, refresh a watch, or write a file.",
+    "Verify retained execution identity and exact claim linkage. Identify local artifacts by path and SHA-256.",
+    "Keep missing selection, empty response, incomplete coverage, stale evidence and unavailable owner evidence distinguishable.",
+    "Discovery and watch leads do not establish novelty or change the reviewed claim disposition."
+  ],
+  "bindings": [
+    {"id": "math-research/claim/get", "effect": "read"},
+    {"id": "program-runtime/programs/get", "effect": "read", "note": "Read only explicitly selected, retained discovery and watch executions."}
+  ],
+  "verbs": ["lib"],
+  "outputs": {
+    "status": {"enum": ["ok", "partial", "failed", "refused", "unavailable"], "note": "Partial carries usable evidence alongside stale, incomplete or unavailable signals. Individual source states remain explicit."},
+    "phase": {"enum": ["validate", "collect", "report"]},
+    "signals": {
+      "observed_at": "Timestamp when the projection read the selected records.",
+      "reviewed": "Exact claim source, reviewed observations and owner disposition, or owner read state.",
+      "collection": "Selected Math Research discovery packet identity, source coverage and candidate links, or read state.",
+      "watch": "Selected Math Research watch receipt identity, source coverage and changed leads, or read state.",
+      "markdown": "The same read-only report with accessible headings and source links. Suitable for the existing Research Desk file reader."
+    },
+    "errors": {"classes": ["invalid_input", "invalid_response", "not_found", "scenario_unreachable", "no_grant", "not_run_eligible", "ambiguous_response", "deadline_exceeded", "binding_error", "kernel_runtime", "remote_error", "no_governed_binding", "owner_unavailable"]},
+    "evidence": "Exact claim ID and selected execution, packet and receipt identities accepted for projection."
+  },
+  "budget": {"wall_ms": 30000, "inference_calls": 0, "delegated_runs": 0, "materialize_limit": 20, "output_bytes": 65536},
+  "fixtures": [
+    {"id": "invalid-claim", "inputs": {"claim_id": "fixture"}, "expect": {"status": ["failed"]}}
+  ],
+  "rung": "S3"
+}

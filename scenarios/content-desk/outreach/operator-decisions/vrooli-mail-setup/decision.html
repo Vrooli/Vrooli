@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Finish Vrooli Mail setup for outreach</title>
+<style>
+  .eyebrow { margin: 0 0 .25rem; font-size: .8125rem; color: var(--hub-muted); }
+  .verdict { display: flex; gap: .5rem; align-items: baseline; flex-wrap: wrap; margin: .25rem 0 1rem; }
+  .stat { display: grid; grid-template-columns: auto 1fr; gap: .25rem .875rem; align-items: baseline; margin: 1rem 0; }
+  .stat strong { font-size: 1.75rem; line-height: 1; font-variant-numeric: tabular-nums; }
+  .stat span { color: var(--hub-muted); }
+</style>
+</head>
+<body>
+  <p class="eyebrow">Only the owner can connect mail</p>
+  <h1>Finish Mail setup so approved outreach drafts can reach review</h1>
+  <div class="verdict"><span class="hub-chip is-primary">I recommend completing setup</span><span>It changes nothing until you approve an exact draft later.</span></div>
+
+  <section class="hub-command">
+    <p class="hub-command__where">In an independent owner terminal on the Vrooli computer <small>after binding the Gmail connections</small></p>
+    <div class="hub-command__line"><code>scenario-authenticator auth grant-scope --local-owner --scope vrooli-mail:write</code><button type="button" class="is-quiet" data-hub-copy>Copy</button></div>
+    <ol class="hub-command__steps">
+      <li>Connect and bind the two Gmail sender mailboxes recorded in the private setup (`solo` and `vrooli`) in Integration Hub to Vrooli Mail with context <code>mailbox</code>.</li>
+      <li>Run the owner grant above. Grant <code>vrooli-mail:read</code> too if you want account listing from the agent.</li>
+      <li>Register each bound connection with your owner terminal command and a future expiry; it prints the account and binding IDs.</li>
+      <li>Put each printed account ID in the private operator setup file, set its confirmation and status to ready, and keep it readable only by you.</li>
+    </ol>
+    <p><strong>What this does not do:</strong> it does not send, schedule or approve any message. Every draft still needs submission to Vrooli Mail, exact-revision review and a separate send grant.</p>
+    <p><strong>Undo:</strong> revoke the Mail draft/send grants or disconnect the Gmail binding in Integration Hub; no campaign has been sent.</p>
+  </section>
+
+  <div class="stat"><strong>0</strong><span>messages sent; 17 first-touch packets and 2 reply-capable campaign sets remain prepared only</span></div>
+
+  <h2>Why it has to be you</h2>
+  <p>Mail account binding and owner grants are deliberately refused inside an agent run. I can prepare exact packets, proof assets, suppression and reply scripts, but only you can connect a mailbox and give the approval surface permission to operate.</p>
+
+  <h2>What is already ready</h2>
+  <ul>
+    <li>75 real public leads across 5 campaigns; 60 pass every evidence gate they need.</li>
+    <li>10 complete branching sequences covering 22 reply classes, including stop, referral, price and no.</li>
+    <li>17 exact approval packets and 21 prepared proof assets, with SCRYR identities kept out of the repository.</li>
+    <li>Search, discovery receipts, review mining, directories, a browser-only free tool, and recovery/doctor checks.</li>
+  </ul>
+
+  <h2>Your choices</h2>
+  <div class="hub-tradeoffs">
+    <section class="is-recommended">
+      <span class="hub-chip is-primary">Recommended</span>
+      <h3>Complete setup</h3>
+      <p>You bind the two sender mailboxes and confirm their identity details. Agents can then submit exact unsent drafts for your review; nothing sends without a later exact approval and send grant.</p>
+      <button type="button" data-answer="complete">Choose this</button>
+    </section>
+    <section>
+      <h3>Keep preparation-only</h3>
+      <p>Everything stays exactly as it is. No drafts can be submitted, and the 17 prepared packets remain unsubmitted.</p>
+      <button type="button" class="is-quiet" data-answer="hold">Choose this</button>
+    </section>
+  </div>
+
+  <div class="hub-callout"><strong>If you do not answer,</strong> nothing changes: all strategies stay prepared-only and no Mail draft is created.</div>
+
+  <script>
+    document.addEventListener("click", function (e) {
+      var b = e.target.closest && e.target.closest("[data-answer]");
+      if (b && window.hub && window.hub.prefill) window.hub.prefill("answer", b.getAttribute("data-answer"));
+    });
+  </script>
+</body>
+</html>

@@ -62,17 +62,18 @@ function createSeparatorRow(
   alignments: (string | null)[]
 ): string {
   const separators: string[] = []
+  const dashes = '-'.repeat(3)
 
   for (let i = 0; i < columnCount; i++) {
     const align = alignments[i]
     if (align === 'center') {
-      separators.push(':---:')
+      separators.push(`:${dashes}:`)
     } else if (align === 'right') {
-      separators.push('---:')
+      separators.push(`${dashes}:`)
     } else if (align === 'left') {
-      separators.push(':---')
+      separators.push(`:${dashes}`)
     } else {
-      separators.push('---')
+      separators.push(dashes)
     }
   }
 

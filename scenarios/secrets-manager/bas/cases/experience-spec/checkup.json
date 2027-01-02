@@ -1,0 +1,67 @@
+{
+  "metadata": {
+    "name": "experience-checkup",
+    "description": "Open Checkup at /checkup. Verify the requested route and its primary control or the locked screen.",
+    "requirement": "SEC-CHECKUP-002",
+    "version": "1",
+    "execution_mode": "observer",
+    "labels": {
+      "reset": "none",
+      "spec_entry_id": "checkup",
+      "surface": "experience-checkup",
+      "requirements_json": "[\"SEC-CHECKUP-002\"]"
+    }
+  },
+  "nodes": [
+    {
+      "id": "open-checkup",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "@scenario/self",
+          "scenario_path": "/checkup",
+          "wait_until": "NAVIGATE_WAIT_EVENT_DOMCONTENTLOADED",
+          "timeout_ms": 30000
+        },
+        "metadata": {
+          "label": "Open Checkup"
+        }
+      }
+    },
+    {
+      "id": "assert-route",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/route.checkup",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 15000,
+          "failure_message": "Checkup did not show the requested destination."
+        },
+        "metadata": {
+          "label": "Verify the requested destination"
+        }
+      }
+    },
+    {
+      "id": "assert-ready",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/ready.checkup",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 15000,
+          "failure_message": "Checkup did not show its main control or lock screen."
+        },
+        "metadata": {
+          "label": "Verify its main control or lock screen"
+        }
+      }
+    }
+  ],
+  "settings": {
+    "viewport_width": 1280,
+    "viewport_height": 844
+  }
+}

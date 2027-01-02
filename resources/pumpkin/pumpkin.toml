@@ -1,0 +1,26 @@
+default_level_name = '''${RESOURCE_DATA_DIR}/world'''
+default_gamemode = "Spectator"
+
+[networking.java]
+address = "127.0.0.1:${RESOURCE_PORT_JAVA}"
+view_distance = 5
+simulation_distance = 4
+
+[networking.bedrock]
+enabled = false
+
+[networking.management]
+enabled = false
+
+[plugins]
+allow_unsigned = false
+
+[update_checker]
+enabled = false
+
+[telemetry]
+enabled = false
+
+[commands]
+use_console = true
+use_tty = false

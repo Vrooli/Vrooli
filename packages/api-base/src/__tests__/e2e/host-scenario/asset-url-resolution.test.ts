@@ -16,7 +16,7 @@ describe('Asset URL Resolution from Nested Routes', () => {
   let ctx: TestContext
 
   beforeAll(async () => {
-    ctx = await setupTestEnvironment(3000) // Use port offset to avoid conflicts
+    ctx = await setupTestEnvironment()
   }, 60000)
 
   afterAll(async () => {

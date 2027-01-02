@@ -1,0 +1,192 @@
+{
+  "schemaVersion": 1,
+  "selectors": {
+    "layout.main": {
+      "testId": "layout-main",
+      "selector": "[data-testid=\"layout-main\"]"
+    },
+    "layout.brand": {
+      "testId": "layout-brand",
+      "selector": "[data-testid=\"layout-brand\"]"
+    },
+    "layout.navigation": {
+      "testId": "layout-navigation",
+      "selector": "[data-testid=\"layout-navigation\"]"
+    },
+    "layout.activity": {
+      "testId": "layout-activity",
+      "selector": "[data-testid=\"layout-activity\"]"
+    },
+    "layout.theme": {
+      "testId": "layout-theme",
+      "selector": "[data-testid=\"layout-theme\"]"
+    },
+    "home.attention": {
+      "testId": "home-attention",
+      "selector": "[data-testid=\"home-attention\"]"
+    },
+    "home.computers": {
+      "testId": "home-computers",
+      "selector": "[data-testid=\"home-computers\"]"
+    },
+    "home.idle": {
+      "testId": "home-idle",
+      "selector": "[data-testid=\"home-idle\"]"
+    },
+    "home.search": {
+      "testId": "home-search",
+      "selector": "[data-testid=\"home-search\"]"
+    },
+    "home.loading": {
+      "testId": "home-loading",
+      "selector": "[data-testid=\"home-loading\"]"
+    },
+    "home.begin": {
+      "testId": "home-begin",
+      "selector": "[data-testid=\"home-begin\"]"
+    },
+    "computer.state": {
+      "testId": "computer-state",
+      "selector": "[data-testid=\"computer-state\"]"
+    },
+    "computer.problems": {
+      "testId": "computer-problems",
+      "selector": "[data-testid=\"computer-problems\"]"
+    },
+    "computer.readings": {
+      "testId": "computer-readings",
+      "selector": "[data-testid=\"computer-readings\"]"
+    },
+    "computer.tasks": {
+      "testId": "computer-tasks",
+      "selector": "[data-testid=\"computer-tasks\"]"
+    },
+    "computer.pay": {
+      "testId": "computer-pay",
+      "selector": "[data-testid=\"computer-pay\"]"
+    },
+    "computer.end": {
+      "testId": "computer-end",
+      "selector": "[data-testid=\"computer-end\"]"
+    },
+    "more.offers": {
+      "testId": "more-offers",
+      "selector": "[data-testid=\"more-offers\"]"
+    },
+    "more.alreadyHere": {
+      "testId": "more-already-here",
+      "selector": "[data-testid=\"more-already-here\"]"
+    },
+    "costs.soFar": {
+      "testId": "costs-so-far",
+      "selector": "[data-testid=\"costs-so-far\"]"
+    },
+    "costs.chart": {
+      "testId": "costs-chart",
+      "selector": "[data-testid=\"costs-chart\"]"
+    },
+    "costs.savings": {
+      "testId": "costs-savings",
+      "selector": "[data-testid=\"costs-savings\"]"
+    },
+    "costs.rows": {
+      "testId": "costs-rows",
+      "selector": "[data-testid=\"costs-rows\"]"
+    },
+    "accounts.providers": {
+      "testId": "accounts-providers",
+      "selector": "[data-testid=\"accounts-providers\"]"
+    },
+    "accounts.watcher": {
+      "testId": "accounts-watcher",
+      "selector": "[data-testid=\"accounts-watcher\"]"
+    },
+    "accounts.limit": {
+      "testId": "accounts-limit",
+      "selector": "[data-testid=\"accounts-limit\"]"
+    },
+    "accounts.agents": {
+      "testId": "accounts-agents",
+      "selector": "[data-testid=\"accounts-agents\"]"
+    },
+    "accounts.language": {
+      "testId": "accounts-language",
+      "selector": "[data-testid=\"accounts-language\"]"
+    },
+    "account.providers": {
+      "testId": "account-providers",
+      "selector": "[data-testid=\"account-providers\"]"
+    },
+    "watcher.choices": {
+      "testId": "watcher-choices",
+      "selector": "[data-testid=\"watcher-choices\"]"
+    },
+    "errorBoundary.root": {
+      "testId": "error-boundary-root",
+      "selector": "[data-testid=\"error-boundary-root\"]"
+    },
+    "errorBoundary.retryButton": {
+      "testId": "error-boundary-retry",
+      "selector": "[data-testid=\"error-boundary-retry\"]"
+    },
+    "library.react-component-library:StatusBadge.root": {
+      "testId": "react-component-library:StatusBadge",
+      "selector": "[data-testid=\"react-component-library:StatusBadge\"]"
+    },
+    "library.navigation.page-header.root": {
+      "testId": "navigation.page-header",
+      "selector": "[data-testid=\"navigation.page-header\"]"
+    },
+    "library.navigation.page-header.storyPageHeader": {
+      "testId": "navigation.page-header.story-page-header",
+      "selector": "[data-testid=\"navigation.page-header.story-page-header\"]"
+    },
+    "library.react-component-library:SettingsList.root": {
+      "testId": "react-component-library:SettingsList",
+      "selector": "[data-testid=\"react-component-library:SettingsList\"]"
+    },
+    "library.react-component-library:SettingsList.settingsListArbitraryChild": {
+      "testId": "react-component-library:SettingsList.settings-list-arbitrary-child",
+      "selector": "[data-testid=\"react-component-library:SettingsList.settings-list-arbitrary-child\"]"
+    },
+    "library.react-component-library:SettingsList.settingsListMeasurement": {
+      "testId": "react-component-library:SettingsList.settings-list-measurement",
+      "selector": "[data-testid=\"react-component-library:SettingsList.settings-list-measurement\"]"
+    },
+    "library.forms.select.root": {
+      "testId": "forms.select",
+      "selector": "[data-testid=\"forms.select\"]"
+    },
+    "library.data-display.data-table.root": {
+      "testId": "data-display.data-table",
+      "selector": "[data-testid=\"data-display.data-table\"]"
+    },
+    "library.data-display.data-table.content": {
+      "testId": "data-display.data-table.content",
+      "selector": "[data-testid=\"data-display.data-table.content\"]"
+    }
+  },
+  "dynamicSelectors": {
+    "layout.navLink": {
+      "description": "A page in the main navigation, at the top on a computer and at the bottom on a phone",
+      "selectorPattern": "[data-testid=\"layout-nav-${key}\"]",
+      "testIdPattern": "layout-nav-${key}",
+      "params": [
+        {
+          "name": "key",
+          "type": "enum",
+          "values": [
+            "home",
+            "more",
+            "costs",
+            "accounts"
+          ]
+        }
+      ]
+    }
+  },
+  "sources": {
+    "ui/src/consts/selectors.library.ts": "7a2bdf752d9d1c1f14d1437f979d7134654bb2aed3261ba4bb4a0735628ba339",
+    "ui/src/consts/selectors.ts": "e42a54c71ae4fca881457d0699046bba697bd1c001f4cddad6fd97ea379c97dc"
+  }
+}

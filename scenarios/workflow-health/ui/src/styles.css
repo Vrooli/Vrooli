@@ -1,0 +1,39 @@
+@import "./design-tokens.css";
+@import "./theme/tokens.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+  --rcl-safe-top: env(safe-area-inset-top);
+  --rcl-safe-right: env(safe-area-inset-right);
+  --rcl-safe-bottom: env(safe-area-inset-bottom);
+  --rcl-safe-left: env(safe-area-inset-left);
+}
+
+@media (max-width: 480px), (pointer: coarse) {
+  :root {
+    --tap-target-min: var(--touch-target);
+  }
+
+  :root [data-rcl-tap-target],
+  :root [data-rcl-app-shell-skip] {
+    min-inline-size: var(--tap-target-min);
+    min-block-size: var(--tap-target-min);
+  }
+}
+
+body {
+  background: var(--color-background);
+  color: var(--color-foreground);
+  font-family: var(--font-sans);
+  margin: 0;
+  padding: var(--rcl-safe-top) var(--rcl-safe-right) var(--rcl-safe-bottom) var(--rcl-safe-left);
+}
+
+:where(a, button, input, textarea, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}

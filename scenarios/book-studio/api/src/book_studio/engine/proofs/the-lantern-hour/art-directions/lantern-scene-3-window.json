@@ -1,0 +1,137 @@
+{
+  "variant": 1,
+  "role": "illustration",
+  "title": "The Lantern Hour",
+  "subject": "a clear glass of water on a windowsill catching late evening light, curtain edge and a long soft shadow",
+  "style_id": "editorial-ink-line-illustration",
+  "style_name": "Editorial Ink Line Illustration",
+  "summary": "Fine pen-and-ink line drawings with open paper and controlled crosshatching.",
+  "medium": "either",
+  "aesthetic_refs": [
+    "poster-looks-tested-recipes#bitmap-editorial",
+    "surfaces-materials-finishes#surfaces-materials-finishes-contour-lines"
+  ],
+  "form": {
+    "line_weight": {
+      "option": "fine-contour",
+      "prompt": "fine confident contour line with occasional heavier accent strokes",
+      "source": "random"
+    },
+    "hatching": {
+      "option": "stipple-shadow",
+      "prompt": "fine stipple texture in shadow areas",
+      "source": "random"
+    },
+    "collaboration": {
+      "option": "wash-accent",
+      "prompt": "black open line with optional one-colour flat accent wash",
+      "source": "random"
+    }
+  },
+  "form_axis_sources": {
+    "line_weight": "random",
+    "hatching": "random",
+    "collaboration": "random"
+  },
+  "prompt": "Interior book line illustration for a subject/place about a clear glass of water on a windowsill catching late evening light, curtain edge and a long soft shadow. Refined monochrome pen-and-ink line drawing, confident contour hierarchy, open paper, delicate crosshatching only in shadow, isolated readable silhouette, deliberate negative space and sophisticated hand-drawn mark-making. fine confident contour line with occasional heavier accent strokes fine stipple texture in shadow areas black open line with optional one-colour flat accent wash Preserve the requested subject only; no text, labels, borders or signatures. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge illustration; do not draw a book mockup, page border, or extra panels.",
+  "negative": "photograph, muddy grayscale wash, dense black fill, tiny scratchy detail, clutter, frame, lettering, text, watermark, signature, cropped subject, extra objects, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame",
+  "route": {
+    "id": "image-tools-ai",
+    "name": "Image Tools (local AI image generation)",
+    "why": "One command; hardware-aware selection picks the best installed fitting model; durable recipe generates, upscales and print_preps in one route; provenance and prompt/seed are retained.",
+    "owner": "scenarios/image-tools",
+    "model_policy": {
+      "operation": "text_to_image",
+      "selection": "installed_best_fit",
+      "rationale": "image-tools selector ranks GPU-fit quality-tier models above CPU fallbacks; query the live selector rather than hardcoding a checkpoint. Presets use model:auto so they inherit this choice.",
+      "reference_defaults": [
+        {
+          "when": "16GB NVIDIA GPU + installed quality tier",
+          "expected": "flux-2-klein-4b",
+          "why": "Apache-2.0, installed, recommended verdict, 4-step generation"
+        },
+        {
+          "when": "no GPU / CPU fallback",
+          "expected": "sd-1.5",
+          "why": "CPU-capable seeded default"
+        }
+      ],
+      "verify_command": "image-tools models select text_to_image --json"
+    },
+    "fallback_route": "programmatic-vector"
+  },
+  "post_routes": [
+    "deterministic-ops"
+  ],
+  "image_tools": {
+    "preset_id": "book_art_line_art",
+    "command": [
+      "image-tools",
+      "ai",
+      "book-art-line-art",
+      "--prompt",
+      "Interior book line illustration for a subject/place about a clear glass of water on a windowsill catching late evening light, curtain edge and a long soft shadow. Refined monochrome pen-and-ink line drawing, confident contour hierarchy, open paper, delicate crosshatching only in shadow, isolated readable silhouette, deliberate negative space and sophisticated hand-drawn mark-making. fine confident contour line with occasional heavier accent strokes fine stipple texture in shadow areas black open line with optional one-colour flat accent wash Preserve the requested subject only; no text, labels, borders or signatures. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge illustration; do not draw a book mockup, page border, or extra panels.",
+      "--negative",
+      "photograph, muddy grayscale wash, dense black fill, tiny scratchy detail, clutter, frame, lettering, text, watermark, signature, cropped subject, extra objects, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame",
+      "--width",
+      "992",
+      "--height",
+      "1536",
+      "--seed",
+      "420560515",
+      "--width-in",
+      "5.5",
+      "--height-in",
+      "8.5",
+      "--wait",
+      "--out",
+      "out/editorial-ink-line-illustration-v1.png"
+    ],
+    "shell_preview": "image-tools ai book-art-line-art --prompt \"Interior book line illustration for a subject/place about a clear glass of water on a windowsill catching late evening light, curtain edge and a long soft shadow. Refined monochrome pen-and-ink line drawing, confident contour hierarchy, open paper, delicate crosshatching only in shadow, isolated readable silhouette, deliberate negative space and sophisticated hand-drawn mark-making. fine confident contour line with occasional heavier accent strokes fine stipple texture in shadow areas black open line with optional one-colour flat accent wash Preserve the requested subject only; no text, labels, borders or signatures. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge illustration; do not draw a book mockup, page border, or extra panels.\" --negative \"photograph, muddy grayscale wash, dense black fill, tiny scratchy detail, clutter, frame, lettering, text, watermark, signature, cropped subject, extra objects, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame\" --width 992 --height 1536 --seed 420560515 --width-in 5.5 --height-in 8.5 --wait --out out/editorial-ink-line-illustration-v1.png",
+    "model_selection": "auto (resolved by image-tools models select text_to_image)"
+  },
+  "output": {
+    "width_px": 992,
+    "height_px": 1536,
+    "dpi": 300,
+    "print_box_in": {
+      "width": 5.5,
+      "height": 8.5
+    },
+    "placement": "page",
+    "live_type": "typeset text in the book layout, never inside the illustration"
+  },
+  "provenance": {
+    "style_source": "packages/asset-generation/styles",
+    "prompt_sha256": "2c8e4b6d41d8350b237cc92d07e60dbbaa4c08ec9ec7a62710e07ed1bbbbce7e",
+    "negative_sha256": "5dd5256e968c3b78e53d16b8ca6a6a0942d1c2270b76871c7e41a72c9b0d9e6d",
+    "seed": 420560515,
+    "aesthetic_refs": [
+      "poster-looks-tested-recipes#bitmap-editorial",
+      "surfaces-materials-finishes#surfaces-materials-finishes-contour-lines"
+    ],
+    "retain": [
+      "prompt",
+      "negative",
+      "model",
+      "seed",
+      "width_px",
+      "height_px",
+      "output_sha256",
+      "rights"
+    ]
+  },
+  "checks": [
+    "1bit-ink-readability",
+    "quiet-zone-clear",
+    "no-lettering-in-art"
+  ],
+  "evidence": [
+    "book-interiors 09/illustrated-novel",
+    "design-intelligence L14 print line art",
+    "book-interiors 07/art-share-floor"
+  ],
+  "defaults_why": "",
+  "book_type": "prompt-journal",
+  "job_name": "jart3"
+}

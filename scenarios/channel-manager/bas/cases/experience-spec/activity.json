@@ -1,0 +1,50 @@
+{
+  "metadata": {
+    "name": "experience-activity-spec-smoke",
+    "description": "Generated observer smoke for active experience page activity.",
+    "requirement": "OT-P0-019",
+    "version": "1",
+    "labels": {
+      "reset": "none",
+      "spec_entry_id": "activity",
+      "surface": "experience-activity"
+    },
+    "execution_mode": "observer"
+  },
+  "settings": {
+    "viewport_width": 1280,
+    "viewport_height": 800
+  },
+  "nodes": [
+    {
+      "id": "navigate-activity",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "channel-manager",
+          "scenario_path": "/#/activity",
+          "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE",
+          "timeout_ms": 30000
+        },
+        "metadata": {
+          "label": "Open Activity"
+        }
+      }
+    },
+    {
+      "id": "wait-activity-page",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/pages.activity",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "Activity page visible"
+        }
+      }
+    }
+  ]
+}

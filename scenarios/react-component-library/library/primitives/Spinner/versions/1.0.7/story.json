@@ -1,0 +1,44 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "label": "Loading"
+      },
+      "description": "A drawn ring that announces work in progress as a status.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Loading",
+          "role": "status"
+        },
+        {
+          "attribute": "data-spinner",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.spinner']",
+          "value": "true"
+        },
+        {
+          "kind": "layout",
+          "minHeight": 8,
+          "minWidth": 8,
+          "selector": "[data-testid='primitives.spinner']"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Spinner",
+      "role": "anatomy"
+    }
+  ],
+  "title": "Spinner"
+}

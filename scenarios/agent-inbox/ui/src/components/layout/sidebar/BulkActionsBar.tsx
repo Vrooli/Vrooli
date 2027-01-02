@@ -7,7 +7,7 @@ import {
   MailCheck,
   ArchiveRestore,
 } from "lucide-react";
-import { Tooltip } from "../../ui/tooltip";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@vrooli/react-component-library/Tooltip/1";
 import type { View, BulkOperation } from "./types";
 
 interface BulkActionsBarProps {
@@ -48,7 +48,7 @@ export function BulkActionsBar({
         </button>
       </div>
       <div className="flex gap-1 flex-wrap">
-        <Tooltip content="Delete selected">
+        <Tooltip placement="top" delay={300}><TooltipTrigger asChild>
           <button
             onClick={() => onBulkOperation("delete")}
             disabled={isBulkOperating}
@@ -57,9 +57,9 @@ export function BulkActionsBar({
           >
             <Trash2 className="h-4 w-4" />
           </button>
-        </Tooltip>
+        </TooltipTrigger><TooltipContent>Delete selected</TooltipContent></Tooltip>
         {currentView !== "archived" ? (
-          <Tooltip content="Archive selected">
+          <Tooltip placement="top" delay={300}><TooltipTrigger asChild>
             <button
               onClick={() => onBulkOperation("archive")}
               disabled={isBulkOperating}
@@ -68,9 +68,9 @@ export function BulkActionsBar({
             >
               <Archive className="h-4 w-4" />
             </button>
-          </Tooltip>
+          </TooltipTrigger><TooltipContent>Archive selected</TooltipContent></Tooltip>
         ) : (
-          <Tooltip content="Unarchive selected">
+          <Tooltip placement="top" delay={300}><TooltipTrigger asChild>
             <button
               onClick={() => onBulkOperation("unarchive")}
               disabled={isBulkOperating}
@@ -79,9 +79,9 @@ export function BulkActionsBar({
             >
               <ArchiveRestore className="h-4 w-4" />
             </button>
-          </Tooltip>
+          </TooltipTrigger><TooltipContent>Unarchive selected</TooltipContent></Tooltip>
         )}
-        <Tooltip content="Mark as read">
+        <Tooltip placement="top" delay={300}><TooltipTrigger asChild>
           <button
             onClick={() => onBulkOperation("mark_read")}
             disabled={isBulkOperating}
@@ -90,8 +90,8 @@ export function BulkActionsBar({
           >
             <MailOpen className="h-4 w-4" />
           </button>
-        </Tooltip>
-        <Tooltip content="Mark as unread">
+        </TooltipTrigger><TooltipContent>Mark as read</TooltipContent></Tooltip>
+        <Tooltip placement="top" delay={300}><TooltipTrigger asChild>
           <button
             onClick={() => onBulkOperation("mark_unread")}
             disabled={isBulkOperating}
@@ -100,8 +100,8 @@ export function BulkActionsBar({
           >
             <MailCheck className="h-4 w-4" />
           </button>
-        </Tooltip>
-        <Tooltip content="Star selected">
+        </TooltipTrigger><TooltipContent>Mark as unread</TooltipContent></Tooltip>
+        <Tooltip placement="top" delay={300}><TooltipTrigger asChild>
           <button
             onClick={() => {
               // Toggle star - not directly supported by bulk API
@@ -112,7 +112,7 @@ export function BulkActionsBar({
           >
             <Star className="h-4 w-4" />
           </button>
-        </Tooltip>
+        </TooltipTrigger><TooltipContent>Star selected</TooltipContent></Tooltip>
       </div>
       {isBulkOperating && (
         <div className="flex items-center gap-2 mt-2 text-xs text-slate-400">

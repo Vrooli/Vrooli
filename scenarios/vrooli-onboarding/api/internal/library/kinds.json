@@ -1,0 +1,30 @@
+{
+ "about": "What a room is, chosen from the words an app already uses to describe itself. No app is named here. A name counts 3, a tag 2, a description word 1. The first 12 words of a description count double.",
+ "kinds": [
+  {"id": "workbench", "label": "Code and tools", "words": "code coding developer develop git repo repository commit terminal console programming ide compiler refactor library component scaffold template cookbook sdk script framework"},
+  {"id": "watch", "label": "Watching over things", "words": "monitor monitoring health metrics uptime observability alert alerts anomaly dashboard status performance usage measure measures track tracker tracking logs statistics analytics"},
+  {"id": "search", "label": "Finding things out", "words": "search research discover discovery explore find lookup investigate reconstruct crawl scout forensics intelligence"},
+  {"id": "books", "label": "Notes and knowledge", "words": "book books knowledge note notes notetaking wiki document documents docs reader reading ebook memory reference bookmark bookmarks catalogue catalog archive learn"},
+  {"id": "post", "label": "Mail and messages", "words": "mail email inbox message messages messaging chat chatbot conversation conversations sms newsletter communication notification notifications irc social"},
+  {"id": "paint", "label": "Pictures and design", "words": "image images picture photo photos photographic design brand branding graphics graphic draw drawing visual icon art artwork color whiteboard diagram diagrams"},
+  {"id": "film", "label": "Film", "words": "video videos film movie movies tv television streaming media camera subtitle subtitles anime youtube"},
+  {"id": "sound", "label": "Sound and voice", "words": "music audio voice speech sound song songs podcast podcasts playlist radio listen audiobook audiobooks tts stt"},
+  {"id": "cook", "label": "Food", "words": "food meal meals recipe recipes cook cooking kitchen nutrition diet grocery groceries eat dinner"},
+  {"id": "plan", "label": "Plans and time", "words": "plan planner planning calendar task tasks todo schedule scheduling project projects focus habit commitments kanban goal goals backlog appointment time workout"},
+  {"id": "bank", "label": "Money", "words": "money finance financial ledger payment payments invoice invoices budget budgeting expense expenses treasury token tokens price pricing bitcoin lightning wallet economy bank spend spending bill subscription subscriptions crypto"},
+  {"id": "vault", "label": "Keys and safety", "words": "secret secrets security password passwords auth authentication authenticator identity encrypt encrypted encryption privacy vulnerability injection firewall vpn tor antivirus blocker"},
+  {"id": "lab", "label": "Trials and proof", "words": "test tests testing verify verification validate validates validator validation experiment proof math formal evidence audit auditor quality lint algorithm score scoring simulate rehearse standards debt"},
+  {"id": "garden", "label": "Home and nature", "words": "garden plant plants nature weather foliage home house family fitness wellness lifestyle personal life energy water smart pet"},
+  {"id": "map", "label": "Places", "words": "map maps travel local location places region regions route trip gps globe world geography cartographer"},
+  {"id": "press", "label": "Writing and publishing", "words": "writing writer publish publishing prose text story editorial content blog article marketing seo proofs page pages campaign rss news feed editor pdf website"},
+  {"id": "store", "label": "Files and copies", "words": "storage store backup backups file files data database sync upload cloud disk retention cleanup s3 csv archive share sharing torrent download downloads"},
+  {"id": "wires", "label": "Connections", "words": "network tunnel bridge gateway hub integration integrations connect connection proxy dns router routing route event events api apis relay switchboard node peer protocol channel channels interface"},
+  {"id": "engine", "label": "Building and running", "words": "deploy deployment infrastructure compute orchestrate orchestration orchestrator automation automate workflow workflows pipeline runtime supervisor server container containers docker governor lifecycle package provision cluster low-code"},
+  {"id": "shop", "label": "Selling", "words": "sales sell offer offers customer customers funnel lead leads product products business crm commerce ecommerce landing inventory order client clients"},
+  {"id": "crew", "label": "Agents and AI", "words": "agent agents ai assistant assistants team teams swarm model models llm prompt prompts skill skills persona gpt inference metareasoning"},
+  {"id": "play", "label": "Play", "words": "game games gaming fun play kids children bedtime wheel spinning puzzle chess retro arcade emulator toy minecraft"},
+  {"id": "gadget", "label": "Devices", "words": "device devices phone mobile android ios desktop extension extensions lighting light lights hardware printer printing 3d iot remote"},
+  {"id": "study", "label": "Everything else", "words": ""}
+ ],
+ "ignore": "go-api react-ui postgres-storage qdrant-vectors redis-cache nodejs-ui go-cli python-api ollama-ai n8n-workflows javascript-ui sqlite-storage vite sqlite windmill-ui"
+}

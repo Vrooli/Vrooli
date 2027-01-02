@@ -1,0 +1,157 @@
+{
+  "active": {
+    "cover": {
+      "art_asset": "assets/covers/BK4/bk4-open-page-v1/art.svg",
+      "composition": "open-page",
+      "family": "bk4-open-page-v1",
+      "grid": {
+        "artSlot": [
+          80,
+          490,
+          440,
+          260
+        ],
+        "safeInset": 54,
+        "titleBand": [
+          52,
+          70,
+          496,
+          340
+        ],
+        "viewBox": "0 0 600 900"
+      },
+      "palette": {
+        "accent": "#596B9C",
+        "ink": "#292D3A",
+        "paper": "#FBF8F2",
+        "secondary": "#D78E6E"
+      },
+      "type_pairing": {
+        "body": "Georgia, Times New Roman, serif",
+        "display": "DM Sans, Arial, sans-serif"
+      },
+      "variants": {
+        "decorated": false,
+        "low_ink": true,
+        "monochrome": true,
+        "plain": true
+      }
+    },
+    "id": "bk4-open-page-v1",
+    "revision": 2,
+    "schema_version": 1,
+    "style": {
+      "accent": "#596B9C",
+      "design_id": "BK4-reflection",
+      "font_family": "Georgia",
+      "ink_mode": "low_ink",
+      "ornament": "plain",
+      "paper": "#FBF8F2"
+    }
+  },
+  "saved": {
+    "low-ink": {
+      "cover": {
+        "art_asset": "assets/covers/BK4/bk4-open-page-v1/art.svg",
+        "composition": "open-page",
+        "family": "bk4-open-page-v1",
+        "grid": {
+          "artSlot": [
+            80,
+            490,
+            440,
+            260
+          ],
+          "safeInset": 54,
+          "titleBand": [
+            52,
+            70,
+            496,
+            340
+          ],
+          "viewBox": "0 0 600 900"
+        },
+        "palette": {
+          "accent": "#596B9C",
+          "ink": "#292D3A",
+          "paper": "#FBF8F2",
+          "secondary": "#D78E6E"
+        },
+        "type_pairing": {
+          "body": "Georgia, Times New Roman, serif",
+          "display": "DM Sans, Arial, sans-serif"
+        },
+        "variants": {
+          "decorated": false,
+          "low_ink": true,
+          "monochrome": true,
+          "plain": true
+        }
+      },
+      "id": "bk4-open-page-v1",
+      "revision": 2,
+      "schema_version": 1,
+      "style": {
+        "accent": "#596B9C",
+        "design_id": "BK4-reflection",
+        "font_family": "Georgia",
+        "ink_mode": "low_ink",
+        "ornament": "plain",
+        "paper": "#FBF8F2"
+      }
+    }
+  },
+  "schema_version": 1,
+  "undo": [
+    {
+      "cover": {
+        "art_asset": "assets/covers/BK4/bk4-open-page-v1/art.svg",
+        "composition": "open-page",
+        "family": "bk4-open-page-v1",
+        "grid": {
+          "artSlot": [
+            80,
+            490,
+            440,
+            260
+          ],
+          "safeInset": 54,
+          "titleBand": [
+            52,
+            70,
+            496,
+            340
+          ],
+          "viewBox": "0 0 600 900"
+        },
+        "palette": {
+          "accent": "#596B9C",
+          "ink": "#292D3A",
+          "paper": "#FBF8F2",
+          "secondary": "#D78E6E"
+        },
+        "type_pairing": {
+          "body": "Georgia, Times New Roman, serif",
+          "display": "DM Sans, Arial, sans-serif"
+        },
+        "variants": {
+          "decorated": true,
+          "low_ink": true,
+          "monochrome": true,
+          "plain": true
+        }
+      },
+      "id": "bk4-open-page-v1",
+      "revision": 1,
+      "schema_version": 1,
+      "style": {
+        "accent": "#596B9C",
+        "design_id": "BK4-reflection",
+        "font_family": "Georgia",
+        "ink_mode": "standard",
+        "ornament": "decorated",
+        "paper": "#FBF8F2"
+      }
+    }
+  ]
+}

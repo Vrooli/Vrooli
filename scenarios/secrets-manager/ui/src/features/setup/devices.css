@@ -1,0 +1,63 @@
+.device-tools,
+.device-tools form,
+.device-tools label {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  text-align: left;
+}
+.device-tools {
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.device-tools p,
+.device-tools h2,
+.device-tools h3 {
+  margin: 0;
+}
+.device-tools button {
+  min-height: 44px;
+}
+.device-tools button[aria-pressed="true"] {
+  outline: 2px solid currentColor;
+}
+.device-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.device-row span {
+  flex: 1;
+}
+.device-row small {
+  display: block;
+  opacity: 0.75;
+}
+.device-number,
+.way-back strong {
+  font: 700 1.35rem monospace;
+  letter-spacing: 0.13em;
+}
+.way-back {
+  border: 1px dashed currentColor;
+  padding: 16px;
+}
+.first-use {
+  max-width: 34rem;
+  margin: 1rem auto;
+  position: relative;
+  z-index: 2;
+}
+.way-back-print {
+  display: none;
+}
+@media print {
+  body:has(.way-back-print) > *:not(.way-back-print) {
+    display: none !important;
+  }
+  body > .way-back-print {
+    display: block !important;
+    color: #111 !important;
+    background: white !important;
+  }
+}

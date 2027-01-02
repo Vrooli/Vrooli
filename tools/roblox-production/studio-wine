@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Launch an explicitly selected Studio build in an isolated Wine prefix.
+set -euo pipefail
+
+usage() {
+    printf '%s\n' 'Usage: studio-wine PREFIX INSTALL_DIRECTORY status|launch [LOCAL_PLACE.rbxlx]' >&2
+}
+
+if [[ $# -lt 3 || $# -gt 4 || ! -d "$1" || ! -f "$2/RobloxStudioBeta.exe" ]]; then
+    usage
+    exit 2
+fi
+export WINEPREFIX
+WINEPREFIX=$(realpath -- "$1")
+studio=$(realpath -- "$2")
+case "$3" in
+    status)
+        if [[ $# != 3 ]]; then usage; exit 2; fi
+        command -v wine
+        printf 'Studio build: %s\nWine prefix: %s\n' "${studio##*/}" "$WINEPREFIX"
+        if ! xdpyinfo >/dev/null 2>&1; then
+            printf '%s\n' 'X11 display is inaccessible from this session.' >&2
+            exit 1
+        fi
+        printf 'X11 display: %s\n' "$DISPLAY"
+        ;;
+    launch)
+        args=()
+        if [[ $# == 4 ]]; then
+            if [[ ! -f "$4" || ! "$4" =~ \.(rbxlx|rbxl)$ ]]; then
+                printf 'Local place does not exist or has an unsupported extension: %s\n' "$4" >&2
+                exit 2
+            fi
+            place=$(realpath -- "$4")
+            # Wines map Unix root to Z: by default. Resolve custom drive mappings
+            # through Wine itself so the same command works in either case.
+            place=$(wine winepath -w "$place")
+            args=("$place")
+        fi
+        cd -- "$studio"
+        exec wine ./RobloxStudioBeta.exe "${args[@]}"
+        ;;
+    *)
+        usage
+        exit 2
+        ;;
+esac

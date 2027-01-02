@@ -31,6 +31,22 @@ describe("DiffReviewModal", () => {
     expect(screen.getByText(/1 file will be modified/)).toBeInTheDocument();
   });
 
+  it("keeps both source positions when edits shift the remaining lines", () => {
+    const result = makeResult({ diff: { before: "a\nb\nc", after: "a\nx\ny\nc" } });
+    render(<DiffReviewModal open results={[result]} onApply={vi.fn()} onCancel={vi.fn()} applying={false} />);
+    const file = screen.getByRole("region", { name: result.file_path });
+    const rows = Array.from(file.querySelectorAll<HTMLElement>("[data-rcl-diff-row]"), row => [
+      row.dataset.rclDiffRow, row.dataset.oldLine, row.dataset.newLine, row.querySelector("[data-rcl-diff-text]")?.textContent
+    ]);
+    expect(rows).toEqual([
+      ["context", "1", "1", "a"],
+      ["removed", "2", undefined, "b"],
+      ["added", undefined, "2", "x"],
+      ["added", undefined, "3", "y"],
+      ["context", "3", "4", "c"]
+    ]);
+  });
+
   it("deduplicates results by file_path", () => {
     const results = [
       makeResult({ file_path: "a/Makefile" }),
@@ -77,9 +93,8 @@ describe("DiffReviewModal", () => {
     render(
       <DiffReviewModal open={true} results={[makeResult()]} onApply={vi.fn()} onCancel={vi.fn()} applying={true} />
     );
-    expect(screen.getByText("Applying...")).toBeInTheDocument();
-    expect(screen.getByText("Cancel")).toBeDisabled();
-    expect(screen.getByText("Applying...")).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Applying..." })).toBeDisabled();
   });
 
   it("shows empty state when no valid diffs", () => {

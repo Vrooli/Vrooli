@@ -1,0 +1,65 @@
+{
+  "schema": "vrooli.video.channel/v1",
+  "id": "computerphile",
+  "name": "Computerphile",
+  "kind": "educational",
+  "url": "https://www.youtube.com/@Computerphile",
+  "promise": "Explain how computing actually works with an expert at a board, one concept at a time.",
+  "audience": "Programmers and technically curious viewers who want the mechanism, not a tutorial.",
+  "runtime": {
+    "min": 300,
+    "max": 1200,
+    "default": 600
+  },
+  "topic_selection": "Pick a foundational computing idea (compression, hashing, networks, security) and get an academic to explain it; topics are chosen for depth over novelty.",
+  "narrative": "A short framing question, then the expert builds the concept on paper/board, one layer at a time, with the presenter asking the viewer's questions.",
+  "audio": "Clean interview audio, room tone, a very quiet bed; the expert's voice leads; almost no SFX.",
+  "visual_grammar": "Shot face-on with paper and pen or a whiteboard; over-the-shoulder cut-ins on diagrams; minimal graphics; the diagram is hand-drawn live.",
+  "pacing": "Calm and linear; holds on the diagram as it is built; cuts when the explanation moves.",
+  "packaging": "Plain concept titles; thumbnails show a face and a hand-drawn diagram; long-running interview format.",
+  "signature_devices": [
+    "Live hand-drawn diagram built during the explanation",
+    "Presenter asks the naive question on the viewer's behalf",
+    "Over-the-shoulder cut-in on the board",
+    "Real expert, unscripted"
+  ],
+  "copy_without": [
+    "Stock-footage montage standing in for the diagram",
+    "Over-producing a genuinely simple explanation",
+    "Copying a specific episode's topic or expert",
+    "Cutting away before the diagram is complete"
+  ],
+  "routes": {
+    "formats": [
+      "desk-science-explainer"
+    ],
+    "styles": [
+      "desk-object-demo"
+    ],
+    "capabilities": [
+      "research",
+      "prose",
+      "capture",
+      "broll",
+      "voice",
+      "music",
+      "edit",
+      "approaches",
+      "styles",
+      "review",
+      "delivery",
+      "sourcing"
+    ],
+    "adapters": [
+      "ffmpeg",
+      "device-studio",
+      "audio-tools",
+      "video-studio"
+    ]
+  },
+  "status": "active",
+  "sources": [
+    "https://www.youtube.com/@Computerphile",
+    "templates/video/formats/desk-science-explainer.json"
+  ]
+}

@@ -1,0 +1,131 @@
+{
+  "metadata": {
+    "name": "device-control-onboarding-reprobe",
+    "description": "Check Android connection prerequisites and expose the latest report on an isolated authorized host.",
+    "requirement": "DVC-P1-008",
+    "version": "1",
+    "labels": {
+      "reset": "none",
+      "surface": "Devices",
+      "requires_confirmation": "true",
+      "routed_isolation": "true"
+    },
+    "execution_mode": "EXECUTION_MODE_MUTATING"
+  },
+  "id": "a1270e6d-a3a5-460e-9ff5-a57fc692f215",
+  "project_id": "device-control",
+  "name": "device-control-onboarding-reprobe",
+  "folder_path": "/bas/cases/02-operator",
+  "description": "Check Android connection prerequisites and expose the latest report on an isolated authorized host.",
+  "version": 1,
+  "flow_definition": {
+    "settings": {
+      "viewport_width": 1440,
+      "viewport_height": 900
+    },
+    "nodes": [
+      {
+        "id": "open-route",
+        "action": {
+          "type": "ACTION_TYPE_NAVIGATE",
+          "navigate": {
+            "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+            "scenario": "@scenario/self",
+            "scenario_path": "/devices",
+            "wait_until": "NAVIGATE_WAIT_EVENT_DOMCONTENTLOADED",
+            "timeout_ms": 30000
+          },
+          "metadata": {
+            "label": "Open Devices"
+          }
+        }
+      },
+      {
+        "id": "wait-connect",
+        "action": {
+          "type": "ACTION_TYPE_WAIT",
+          "wait": {
+            "selector": "@selector/pages.connect",
+            "state": "WAIT_STATE_VISIBLE",
+            "timeout_ms": 25000
+          },
+          "metadata": {
+            "label": "Offer another connection"
+          }
+        }
+      },
+      {
+        "id": "click-connect",
+        "action": {
+          "type": "ACTION_TYPE_CLICK",
+          "click": {
+            "selector": "@selector/pages.connect"
+          },
+          "metadata": {
+            "label": "Open connection choices"
+          }
+        }
+      },
+      {
+        "id": "click-chooseandroid",
+        "action": {
+          "type": "ACTION_TYPE_CLICK",
+          "click": {
+            "selector": "@selector/pages.chooseAndroid"
+          },
+          "metadata": {
+            "label": "Choose an Android phone or tablet"
+          }
+        }
+      },
+      {
+        "id": "click-reprobe",
+        "action": {
+          "type": "ACTION_TYPE_CLICK",
+          "click": {
+            "selector": "@selector/pages.reprobe"
+          },
+          "metadata": {
+            "label": "Check connection"
+          }
+        }
+      },
+      {
+        "id": "wait-onboardingreport",
+        "action": {
+          "type": "ACTION_TYPE_WAIT",
+          "wait": {
+            "selector": "@selector/pages.onboardingReport",
+            "state": "WAIT_STATE_VISIBLE",
+            "timeout_ms": 25000
+          },
+          "metadata": {
+            "label": "Read the latest report"
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "source": "open-route",
+        "target": "wait-connect"
+      },
+      {
+        "source": "wait-connect",
+        "target": "click-connect"
+      },
+      {
+        "source": "click-connect",
+        "target": "click-chooseandroid"
+      },
+      {
+        "source": "click-chooseandroid",
+        "target": "click-reprobe"
+      },
+      {
+        "source": "click-reprobe",
+        "target": "wait-onboardingreport"
+      }
+    ]
+  }
+}

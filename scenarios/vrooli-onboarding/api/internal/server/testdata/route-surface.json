@@ -1,0 +1,1052 @@
+{
+  "version": "1.0.0",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/health",
+      "surfaces": [
+        "cli",
+        "ui"
+      ],
+      "internal_reason": "cli-core status and browser infrastructure health use the root health route"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/health",
+      "surfaces": [
+        "ui"
+      ],
+      "internal_reason": "client API health alias"
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.operatorstate.OperatorStateService/GetOperatorState",
+      "surfaces": [
+        "cli"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.operatorstate.OperatorStateService/PatchOperatorState",
+      "surfaces": [
+        "cli"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.selection.SelectionService/CreateHandoff",
+      "surfaces": [],
+      "internal_reason": "scenario-to-cloud hands over what to set up with it"
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.apply.ApplyService/StartApply",
+      "surfaces": [],
+      "internal_reason": "Web Console asks for a yes to a prepared selection with it"
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.apply.ApplyService/GetApplyPlan",
+      "surfaces": [],
+      "internal_reason": "Web Console asks for a yes to a prepared selection with it"
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.apply.ApplyService/GetApplyRun",
+      "surfaces": [],
+      "internal_reason": "Web Console asks for a yes to a prepared selection with it"
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.apply.ApplyService/ReviewApply",
+      "surfaces": [],
+      "internal_reason": "Web Console asks for a yes to a prepared selection with it"
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.apply.ApplyService/CancelApply",
+      "surfaces": [],
+      "internal_reason": "Web Console asks for a yes to a prepared selection with it"
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.operatorinputs.OperatorInputsService/ListOperatorInputs",
+      "surfaces": [
+        "cli"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.operatorinputs.OperatorInputsService/ResolveOperatorInputs",
+      "surfaces": [
+        "cli"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.readiness.ReadinessService/GetReadiness",
+      "surfaces": [
+        "cli"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.credentials.CredentialsService/ProvisionCredential",
+      "surfaces": [
+        "cli",
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.credentials.CredentialsService/DiagnoseCredentials",
+      "surfaces": [
+        "cli"
+      ],
+      "internal_reason": "CLI credential diagnosis is the explicit terminal diagnosis affordance; the UI consumes the same metadata through readiness"
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.credentials.CredentialsService/RevealCredential",
+      "surfaces": [
+        "ui"
+      ],
+      "internal_reason": "The UI reveal is the authorized, confirmed, audited value view; the CLI keeps its local-terminal reveal instead of calling this RPC"
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.host.HostService/ListHostRequirements",
+      "surfaces": [
+        "cli",
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.host.HostService/ListHostCatalog",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.host.HostService/PlanPortableMedia",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.host.HostService/ApplyPortableMedia",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.host.HostService/RecheckPortableMedia",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.host.HostService/PlanAccountTool",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.host.HostService/ApplyAccountTool",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.host.HostService/PatchHostSafeguardConfig",
+      "surfaces": [],
+      "internal_reason": "Compatibility adapter retained while typed permission registry becomes the supported UI and CLI mutation path."
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.host.HostService/SetNotificationRecipient",
+      "surfaces": [
+        "cli"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.glossary.GlossaryService/SearchGlossary",
+      "surfaces": [
+        "cli"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.glossary.GlossaryService/SearchConfiguration",
+      "surfaces": [
+        "cli",
+        "search-hub"
+      ],
+      "internal_reason": "Safe metadata search returns stable settings routes and never configured values"
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.selection.SelectionService/GetHandoff",
+      "surfaces": [
+        "cli"
+      ],
+      "internal_reason": "Resolves only an authenticated owner-issued handoff after target and revision fences match"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v2/handoff",
+      "surfaces": [],
+      "internal_reason": "Authenticated Bridge compatibility adapter over the canonical onboarding selection handoff"
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.permissions.PermissionRegistryService/ListPermissions",
+      "surfaces": [
+        "api"
+      ],
+      "internal_reason": "Generic owner-defined onboarding permission transport; UI and CLI consumers are not yet migrated."
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.permissions.PermissionRegistryService/ReadPermission",
+      "surfaces": [
+        "api"
+      ],
+      "internal_reason": "Generic owner-defined onboarding permission transport; UI and CLI consumers are not yet migrated."
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.permissions.PermissionRegistryService/WritePermission",
+      "surfaces": [
+        "api"
+      ],
+      "internal_reason": "Generic owner-defined onboarding permission transport; UI and CLI consumers are not yet migrated."
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.library.LibraryService/GetOverview",
+      "surfaces": [
+        "cli",
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.library.LibraryService/ListApps",
+      "surfaces": [
+        "cli",
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.library.LibraryService/GetApp",
+      "surfaces": [
+        "cli",
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.library.LibraryService/ListParts",
+      "surfaces": [
+        "cli",
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.library.LibraryService/AwaitChange",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.library.LibraryService/OpenApp",
+      "surfaces": [
+        "cli",
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.library.LibraryService/PlanChange",
+      "surfaces": [
+        "cli",
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.library.LibraryService/ApplyChange",
+      "surfaces": [
+        "cli",
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.library.LibraryService/GetChange",
+      "surfaces": [
+        "cli",
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.library.LibraryService/ListChanges",
+      "surfaces": [
+        "cli",
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.house.HouseService/GetHouse",
+      "surfaces": [
+        "cli",
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.house.HouseService/SetWorld",
+      "surfaces": [
+        "cli",
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.keys.KeysService/ListKeys",
+      "surfaces": [
+        "cli",
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.keys.KeysService/CheckKey",
+      "surfaces": [
+        "cli",
+        "ui"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/library/icons/{app}",
+      "surfaces": [
+        "ui"
+      ],
+      "internal_reason": "an app's own picture is an image, not a message"
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.support.SupportService/GetSupport",
+      "surfaces": [
+        "ui",
+        "cli"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.support.SupportService/RefreshSupport",
+      "surfaces": [
+        "ui",
+        "cli"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.support.SupportService/SetInvitation",
+      "surfaces": [
+        "ui",
+        "cli"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.support.AccountService/GetAccount",
+      "surfaces": [
+        "ui",
+        "cli"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.support.AccountService/GetSignIn",
+      "surfaces": [
+        "ui",
+        "cli"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.support.AccountService/SignOut",
+      "surfaces": [
+        "ui",
+        "cli"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.support.AccountService/StartSignIn",
+      "surfaces": [
+        "ui",
+        "cli"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.firstjob.FirstJobService/DecideJob",
+      "surfaces": [
+        "ui",
+        "cli"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.firstjob.FirstJobService/GetJobForm",
+      "surfaces": [
+        "ui",
+        "cli"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.firstjob.FirstJobService/GetJobRun",
+      "surfaces": [
+        "ui",
+        "cli"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.firstjob.FirstJobService/ListRepeats",
+      "surfaces": [
+        "ui",
+        "cli"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.firstjob.FirstJobService/RemoveRepeat",
+      "surfaces": [
+        "ui",
+        "cli"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.firstjob.FirstJobService/SaveRepeat",
+      "surfaces": [
+        "ui",
+        "cli"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.firstjob.FirstJobService/StartJob",
+      "surfaces": [
+        "ui",
+        "cli"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.firstjob.FirstJobService/StopJob",
+      "surfaces": [
+        "ui",
+        "cli"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.setup.SetupService/ExportSetup",
+      "surfaces": [
+        "ui",
+        "cli"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.setup.SetupService/GetLeaving",
+      "surfaces": [
+        "ui",
+        "cli"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.setup.SetupService/GetRecovery",
+      "surfaces": [
+        "ui",
+        "cli"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.setup.SetupService/GetSetup",
+      "surfaces": [
+        "ui",
+        "cli"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.setup.SetupService/ListWants",
+      "surfaces": [
+        "ui",
+        "cli"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.setup.SetupService/PlanSetup",
+      "surfaces": [
+        "ui",
+        "cli"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.setup.SetupService/MakeRecoverySheet",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.setup.SetupService/StartPracticeRestore",
+      "surfaces": [
+        "ui",
+        "cli"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.ComputersService/PlanBring",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.ComputersService/StartBring",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.ComputersService/GetBring",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.ComputersService/StopBring",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.ComputersService/ContinueBring",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.ComputersService/ListComputers",
+      "surfaces": [
+        "ui",
+        "cli"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.ComputersService/CreateInvite",
+      "surfaces": [
+        "ui",
+        "cli"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.ComputersService/ListKnocks",
+      "surfaces": [
+        "ui",
+        "cli"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.ComputersService/AnswerKnock",
+      "surfaces": [
+        "ui",
+        "cli"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.ComputersService/ListWaiting",
+      "surfaces": [
+        "ui",
+        "cli"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.ComputersService/QueueChange",
+      "surfaces": [
+        "ui",
+        "cli"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.ComputersService/CancelWaiting",
+      "surfaces": [
+        "ui",
+        "cli"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.ComputersService/PlanMove",
+      "surfaces": [
+        "ui",
+        "cli"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.ComputersService/StartMove",
+      "surfaces": [
+        "ui",
+        "cli"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.ComputersService/GetMove",
+      "surfaces": [
+        "ui",
+        "cli"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.ComputersService/GiveBack",
+      "surfaces": [
+        "ui",
+        "cli"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.ComputersService/ListNearby",
+      "surfaces": [
+        "ui",
+        "cli"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.ComputersService/AskToJoin",
+      "surfaces": [
+        "ui",
+        "cli"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.ComputersService/GetAsk",
+      "surfaces": [
+        "ui",
+        "cli"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.ComputersService/AskForMore",
+      "surfaces": [
+        "ui",
+        "cli"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.ComputersService/RestartComputer",
+      "surfaces": [
+        "ui",
+        "cli"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.ComputersService/SetLevel",
+      "surfaces": [
+        "ui",
+        "cli"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.ComputersService/ForgetComputer",
+      "surfaces": [
+        "ui",
+        "cli"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.MovingService/HandOver",
+      "surfaces": [],
+      "internal_reason": "One computer asks another for it while an app moves. A person uses ComputersService.StartMove."
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.MovingService/TakeIn",
+      "surfaces": [],
+      "internal_reason": "One computer asks another for it while an app moves. A person uses ComputersService.StartMove."
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.MovingService/PackKeys",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.MovingService/KeptSizes",
+      "surfaces": [],
+      "internal_reason": "One computer asks another how much its apps keep, while a house is planned."
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.data_backup_manager.v1.heldcopy.HeldCopyService/DescribeCopy",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.data_backup_manager.v1.heldcopy.HeldCopyService/ListCopy",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.data_backup_manager.v1.heldcopy.HeldCopyService/StartRecovery",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.data_backup_manager.v1.heldcopy.HeldCopyService/GetRecovery",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.managed.ManagedService/GetManagedRuntime",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.managed.ManagedService/ReviewManagedRuntime",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.managed.ManagedService/ConfirmManagedRuntime",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.managed.ManagedService/ReviewManagedRollback",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.managed.ManagedService/ConfirmManagedRollback",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.managed.ManagedService/ReviewManagedRemoval",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.managed.ManagedService/ConfirmManagedRemoval",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.managed.ManagedService/GetCompanionChoice",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.managed.ManagedService/ReviewCompanionChoice",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.managed.ManagedService/ConfirmCompanionChoice",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.gitsource.GitSourceService/InspectGitSource",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.gitsource.GitSourceService/ExecuteGitSource",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.gitsource.GitSourceService/BindGitSource",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.gitsource.GitSourceService/PlanGitSource",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.library.LibraryService/InspectPackageSource",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.library.LibraryService/GetPackageProvenance",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.setup.SetupService/PlanLeaving",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.setup.SetupService/ConfirmLeaving",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.setup.SetupService/ExecuteLeaving",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.setup.SetupService/VerifyLeaving",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.backup.WorkBackupService/GetWorkBackup",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.backup.WorkBackupService/PlanWorkBackup",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.backup.WorkBackupService/StartWorkBackup",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.backup.WorkBackupService/GetWorkBackupRun",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.backup.WorkBackupService/GetWorkBackupCheck",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.backup.WorkBackupService/StartWorkBackupCheck",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.ComputersService/ReviewJoin",
+      "surfaces": [
+        "ui",
+        "cli"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.ComputersService/StartJoin",
+      "surfaces": [
+        "ui",
+        "cli"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.ComputersService/GetJoin",
+      "surfaces": [
+        "ui",
+        "cli"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.computers.ComputersService/CancelJoin",
+      "surfaces": [
+        "ui",
+        "cli"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.managed.FullSetupService/GetFullSetup",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.managed.FullSetupService/ReviewFullSetup",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.managed.FullSetupService/ConfirmFullSetup",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.managed.FullSetupService/VerifyFullSetup",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.managed.FullSetupService/ReviewFullSetupUpgrade",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.managed.FullSetupService/ConfirmFullSetupUpgrade",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.managed.FullSetupService/ReviewFullSetupRollback",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.managed.FullSetupService/ConfirmFullSetupRollback",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.managed.ReleaseService/CheckRelease",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.live_change.v1.ChangeFeedService/WatchChanges",
+      "surfaces": [
+        "ui"
+      ]
+    }
+  ]
+}

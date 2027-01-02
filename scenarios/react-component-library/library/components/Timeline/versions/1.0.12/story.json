@@ -1,0 +1,312 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "events": [
+          {
+            "date": "Oct 28",
+            "detail": "Opened by the release owner",
+            "label": "Created"
+          },
+          {
+            "date": "Oct 29",
+            "detail": "Two checks failed",
+            "label": "Reviewed",
+            "status": "warning"
+          },
+          {
+            "date": "Oct 30",
+            "label": "Published",
+            "status": "success"
+          }
+        ],
+        "state": "ready"
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Timeline",
+          "role": "list"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='data-display.timeline'] li",
+          "value": "3"
+        },
+        {
+          "kind": "text",
+          "value": "Opened by the release owner"
+        },
+        {
+          "kind": "text",
+          "value": "Oct 29"
+        },
+        {
+          "kind": "text",
+          "value": "Two checks failed"
+        }
+      ],
+      "id": "default",
+      "name": "Events with dates and detail",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "state": "loading"
+      },
+      "axis": "state",
+      "covers": {
+        "state": [
+          "loading"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "role": "status"
+        },
+        {
+          "kind": "text",
+          "value": "Loading timeline…"
+        }
+      ],
+      "id": "state-loading",
+      "name": "Loading",
+      "role": "axis",
+      "states": [
+        "loading"
+      ]
+    },
+    {
+      "args": {
+        "events": [],
+        "state": "empty"
+      },
+      "axis": "state",
+      "covers": {
+        "state": [
+          "empty"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "role": "status"
+        },
+        {
+          "kind": "text",
+          "value": "No events yet."
+        }
+      ],
+      "id": "state-empty",
+      "name": "Empty",
+      "role": "axis",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "state": "error"
+      },
+      "axis": "state",
+      "covers": {
+        "state": [
+          "error"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "role": "alert"
+        },
+        {
+          "kind": "text",
+          "value": "Timeline could not be loaded."
+        }
+      ],
+      "id": "state-error",
+      "name": "Error",
+      "role": "axis",
+      "states": [
+        "error"
+      ]
+    },
+    {
+      "args": {
+        "errorMessage": "The audit service did not answer.",
+        "state": "error"
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "role": "alert"
+        },
+        {
+          "kind": "text",
+          "value": "The audit service did not answer."
+        }
+      ],
+      "id": "error-message",
+      "name": "Custom error message",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "events": [
+          {
+            "date": "Oct 28",
+            "detail": "Opened by the release owner",
+            "label": "Created"
+          }
+        ],
+        "state": "ready"
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-testid='data-display.timeline'] li",
+          "value": "1"
+        },
+        {
+          "kind": "text",
+          "value": "Created"
+        }
+      ],
+      "id": "one",
+      "name": "One event",
+      "role": "boundary",
+      "states": [
+        "one"
+      ]
+    },
+    {
+      "args": {
+        "events": [
+          {
+            "date": "Oct 1",
+            "label": "Step 1"
+          },
+          {
+            "date": "Oct 2",
+            "label": "Step 2"
+          },
+          {
+            "date": "Oct 3",
+            "label": "Step 3"
+          },
+          {
+            "date": "Oct 4",
+            "label": "Step 4"
+          },
+          {
+            "date": "Oct 5",
+            "label": "Step 5"
+          },
+          {
+            "date": "Oct 6",
+            "label": "Step 6"
+          },
+          {
+            "date": "Oct 7",
+            "label": "Step 7"
+          },
+          {
+            "date": "Oct 8",
+            "label": "Step 8"
+          },
+          {
+            "date": "Oct 9",
+            "label": "Step 9"
+          },
+          {
+            "date": "Oct 10",
+            "label": "Step 10"
+          },
+          {
+            "date": "Oct 11",
+            "label": "Step 11"
+          },
+          {
+            "date": "Oct 12",
+            "label": "Step 12"
+          }
+        ],
+        "state": "ready"
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-testid='data-display.timeline'] li",
+          "value": "12"
+        },
+        {
+          "kind": "text",
+          "value": "Step 12"
+        }
+      ],
+      "id": "many",
+      "name": "Many events",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    },
+    {
+      "args": {
+        "events": [
+          {
+            "date": "Oct 28",
+            "detail": "A deliberately long timeline event title that names every workspace, scenario and deployment target it touched, and must wrap cleanly",
+            "label": "A deliberately long timeline event title that names every workspace, scenario and deployment target it touched, and must wrap cleanly"
+          }
+        ],
+        "state": "ready"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "A deliberately long timeline event title"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='data-display.timeline']"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long label and error wrap",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    },
+    {
+      "args": {
+        "errorMessage": "A deliberately long timeline event title that names every workspace, scenario and deployment target it touched, and must wrap cleanly",
+        "state": "error"
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "role": "alert"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='data-display.timeline']"
+        }
+      ],
+      "id": "overflow-error",
+      "name": "Long error message wraps",
+      "role": "boundary"
+    }
+  ],
+  "title": "Timeline"
+}

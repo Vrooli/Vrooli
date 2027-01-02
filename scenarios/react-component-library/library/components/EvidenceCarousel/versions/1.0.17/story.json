@@ -1,0 +1,315 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "items": [
+          {
+            "id": "screenshot",
+            "kind": "screenshot",
+            "label": "Screenshot",
+            "status": "available"
+          },
+          {
+            "id": "accessibility-tree",
+            "kind": "accessibility-tree",
+            "label": "Accessibility tree",
+            "status": "stale"
+          },
+          {
+            "id": "console",
+            "kind": "bas-console-log",
+            "status": "missing"
+          }
+        ],
+        "selectedId": "screenshot"
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Evidence types",
+          "role": "tablist"
+        },
+        {
+          "kind": "count",
+          "selector": "[role='tab']",
+          "value": "3"
+        },
+        {
+          "kind": "text",
+          "value": "1/3 captured"
+        },
+        {
+          "kind": "role",
+          "name": "Screenshot: Captured",
+          "role": "tab"
+        },
+        {
+          "kind": "role",
+          "name": "Accessibility tree: Stale capture",
+          "role": "tab"
+        },
+        {
+          "kind": "role",
+          "name": "Console Log: Not captured",
+          "role": "tab"
+        },
+        {
+          "attribute": "data-status",
+          "kind": "attribute",
+          "selector": "[role='tab'][data-selected='true']",
+          "value": "available"
+        }
+      ],
+      "id": "default",
+      "name": "Mixed capture status",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "items": [
+          {
+            "id": "screenshot",
+            "kind": "screenshot",
+            "label": "Screenshot",
+            "status": "available"
+          },
+          {
+            "id": "accessibility-tree",
+            "kind": "accessibility-tree",
+            "label": "Accessibility tree",
+            "status": "stale"
+          },
+          {
+            "id": "console",
+            "kind": "bas-console-log",
+            "status": "missing"
+          }
+        ],
+        "selectedId": "console"
+      },
+      "expect": [
+        {
+          "attribute": "data-status",
+          "kind": "attribute",
+          "selector": "[role='tab'][data-selected='true']",
+          "value": "missing"
+        },
+        {
+          "kind": "role",
+          "name": "Console Log",
+          "role": "tabpanel"
+        }
+      ],
+      "id": "selected-missing",
+      "name": "Missing capture selected",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "items": [
+          {
+            "id": "screenshot",
+            "kind": "screenshot",
+            "label": "Screenshot",
+            "status": "available"
+          },
+          {
+            "id": "accessibility-tree",
+            "kind": "accessibility-tree",
+            "label": "Accessibility tree",
+            "status": "stale"
+          },
+          {
+            "id": "console",
+            "kind": "bas-console-log",
+            "status": "missing"
+          }
+        ],
+        "selectedId": "screenshot"
+      },
+      "composition": {
+        "specimen": {
+          "export": "WithContent",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "screenshots/home-390.png"
+        },
+        {
+          "kind": "role",
+          "name": "Retake",
+          "role": "button"
+        }
+      ],
+      "id": "with-content",
+      "name": "Content and controls",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "items": []
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "No evidence captured."
+        },
+        {
+          "kind": "text",
+          "value": "0/0 captured"
+        }
+      ],
+      "id": "empty",
+      "name": "No evidence",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "items": [
+          {
+            "id": "screenshot",
+            "kind": "screenshot",
+            "label": "Screenshot",
+            "status": "available"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[role='tab']",
+          "value": "1"
+        },
+        {
+          "kind": "text",
+          "value": "1/1 captured"
+        }
+      ],
+      "id": "one",
+      "name": "One capture",
+      "role": "boundary",
+      "states": [
+        "one"
+      ]
+    },
+    {
+      "args": {
+        "items": [
+          {
+            "id": "capture-1",
+            "kind": "screenshot",
+            "label": "Capture 1",
+            "status": "available"
+          },
+          {
+            "id": "capture-2",
+            "kind": "screenshot",
+            "label": "Capture 2",
+            "status": "stale"
+          },
+          {
+            "id": "capture-3",
+            "kind": "screenshot",
+            "label": "Capture 3",
+            "status": "available"
+          },
+          {
+            "id": "capture-4",
+            "kind": "screenshot",
+            "label": "Capture 4",
+            "status": "stale"
+          },
+          {
+            "id": "capture-5",
+            "kind": "screenshot",
+            "label": "Capture 5",
+            "status": "available"
+          },
+          {
+            "id": "capture-6",
+            "kind": "screenshot",
+            "label": "Capture 6",
+            "status": "stale"
+          },
+          {
+            "id": "capture-7",
+            "kind": "screenshot",
+            "label": "Capture 7",
+            "status": "available"
+          },
+          {
+            "id": "capture-8",
+            "kind": "screenshot",
+            "label": "Capture 8",
+            "status": "stale"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[role='tab']",
+          "value": "8"
+        },
+        {
+          "kind": "text",
+          "value": "4/8 captured"
+        }
+      ],
+      "id": "many",
+      "name": "Eight captures",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    },
+    {
+      "args": {
+        "items": [
+          {
+            "id": "long",
+            "kind": "accessibility-tree",
+            "label": "Accessibility tree captured at three viewport widths across every connected workspace and deployment target",
+            "status": "available"
+          },
+          {
+            "id": "screenshot",
+            "kind": "screenshot",
+            "label": "Screenshot",
+            "status": "available"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Accessibility tree captured at three"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='visualization.evidence-carousel']"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long tab label",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "EvidenceCarousel"
+}

@@ -1,0 +1,40 @@
+{
+  "createdAt": "2026-12-16T00:00:00Z",
+  "description": "Create or select supporting inserts, generated plates, 3D scenes, explanatory graphics and owned media that earn their place, with honest medium/action description, licensing and provenance, and never as a substitute for real product proof.",
+  "entry": "SKILL.md",
+  "icon": "clapperboard",
+  "id": "video-broll",
+  "kind": "skill",
+  "license": "CC-BY-4.0",
+  "modes": [
+    "practice"
+  ],
+  "name": "video-broll",
+  "origin": {
+    "kind": "authored"
+  },
+  "requires": {
+    "scenarios": [
+      "prompt-manager",
+      "image-tools",
+      "graphics-studio",
+      "asset-studio"
+    ],
+    "commands": [
+      "prompt-manager skill read image-tools",
+      "prompt-manager skill read asset-3d",
+      "prompt-manager skill read graphics-studio"
+    ]
+  },
+  "revision": 1,
+  "schemaVersion": 1,
+  "status": "active",
+  "tags": [
+    "video",
+    "capability",
+    "broll",
+    "video-production",
+    "video-capture"
+  ],
+  "updatedAt": "2026-12-16T00:00:00Z"
+}

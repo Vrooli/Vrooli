@@ -1,0 +1,141 @@
+{
+  "variant": 1,
+  "role": "cover",
+  "title": "The Lantern Hour",
+  "subject": "a single pool of lamplight across a linen-covered desk with a blank notebook, pencil and a ceramic cup in a quiet evening room",
+  "style_id": "paper-essay-cover",
+  "style_name": "Paper Essay Cover",
+  "summary": "Minimal literary essay or poetry cover built from layered paper shapes, one quiet motif and generous open space.",
+  "medium": "either",
+  "aesthetic_refs": [
+    "historic-movements#historic-movements-minimalism",
+    "surfaces-materials-finishes#surfaces-materials-finishes-paper",
+    "surfaces-materials-finishes#surfaces-materials-finishes-water-ripples"
+  ],
+  "form": {
+    "palette": {
+      "option": "sage-cream-ochre",
+      "prompt": "pale sage, cream and muted ochre",
+      "source": "random"
+    },
+    "composition": {
+      "option": "rule-and-fold",
+      "prompt": "one long folded paper horizon and a tiny accent object below",
+      "source": "random"
+    },
+    "surface": {
+      "option": "cotton-paper",
+      "prompt": "soft cotton rag paper with visible fibre and tooth",
+      "source": "random"
+    }
+  },
+  "form_axis_sources": {
+    "palette": "random",
+    "composition": "random",
+    "surface": "random"
+  },
+  "prompt": "Standalone illustration artwork only: one visual scene, never a poster, mockup or typographic layout. Do not draw any writing, lettering, signage, labels, banners or letter-like marks anywhere. Wordless illustration of a single pool of lamplight across a linen-covered desk with a blank notebook, pencil and a ceramic cup in a quiet evening room. Minimal layered paper composition: one quiet abstract motif made from torn, cut and folded paper with delicate shadow and tactile fibre, generous empty field and restrained two-tone palette. pale sage, cream and muted ochre one long folded paper horizon and a tiny accent object below soft cotton rag paper with visible fibre and tooth Keep a large calm field for open calm space; no lettering, text, numerals, stamps or logos. Quiet minimalism: one small paper motif or abstract horizon, 60-75% calm negative space for calm open space/author, tactile material depth, strong thumbnail silhouette. No busy pattern, no collage of many pieces, no handwriting. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type.",
+  "negative": "busy collage, many shapes, glitter, 3d mockup, gradient mesh, photo-edit, typography, letters, numbers, watermark, signature, border, words, letters, title text, author name, typography",
+  "route": {
+    "id": "image-tools-ai",
+    "name": "Image Tools (local AI image generation)",
+    "why": "One command; hardware-aware selection picks the best installed fitting model; durable recipe generates, upscales and print_preps in one route; provenance and prompt/seed are retained.",
+    "owner": "scenarios/image-tools",
+    "model_policy": {
+      "operation": "text_to_image",
+      "selection": "installed_best_fit",
+      "rationale": "image-tools selector ranks GPU-fit quality-tier models above CPU fallbacks; query the live selector rather than hardcoding a checkpoint. Presets use model:auto so they inherit this choice.",
+      "reference_defaults": [
+        {
+          "when": "16GB NVIDIA GPU + installed quality tier",
+          "expected": "flux-2-klein-4b",
+          "why": "Apache-2.0, installed, recommended verdict, 4-step generation"
+        },
+        {
+          "when": "no GPU / CPU fallback",
+          "expected": "sd-1.5",
+          "why": "CPU-capable seeded default"
+        }
+      ],
+      "verify_command": "image-tools models select text_to_image --json"
+    },
+    "fallback_route": "programmatic-vector"
+  },
+  "post_routes": [
+    "live-type-composition",
+    "deterministic-ops"
+  ],
+  "image_tools": {
+    "preset_id": "book_art_cover",
+    "command": [
+      "image-tools",
+      "ai",
+      "book-art-cover",
+      "--prompt",
+      "Standalone illustration artwork only: one visual scene, never a poster, mockup or typographic layout. Do not draw any writing, lettering, signage, labels, banners or letter-like marks anywhere. Wordless illustration of a single pool of lamplight across a linen-covered desk with a blank notebook, pencil and a ceramic cup in a quiet evening room. Minimal layered paper composition: one quiet abstract motif made from torn, cut and folded paper with delicate shadow and tactile fibre, generous empty field and restrained two-tone palette. pale sage, cream and muted ochre one long folded paper horizon and a tiny accent object below soft cotton rag paper with visible fibre and tooth Keep a large calm field for open calm space; no lettering, text, numerals, stamps or logos. Quiet minimalism: one small paper motif or abstract horizon, 60-75% calm negative space for calm open space/author, tactile material depth, strong thumbnail silhouette. No busy pattern, no collage of many pieces, no handwriting. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type.",
+      "--negative",
+      "busy collage, many shapes, glitter, 3d mockup, gradient mesh, photo-edit, typography, letters, numbers, watermark, signature, border, words, letters, title text, author name, typography",
+      "--width",
+      "992",
+      "--height",
+      "1536",
+      "--seed",
+      "1723026333",
+      "--width-in",
+      "5.5",
+      "--height-in",
+      "8.5",
+      "--wait",
+      "--out",
+      "out/paper-essay-cover-v1.png"
+    ],
+    "shell_preview": "image-tools ai book-art-cover --prompt \"Standalone illustration artwork only: one visual scene, never a poster, mockup or typographic layout. Do not draw any writing, lettering, signage, labels, banners or letter-like marks anywhere. Wordless illustration of a single pool of lamplight across a linen-covered desk with a blank notebook, pencil and a ceramic cup in a quiet evening room. Minimal layered paper composition: one quiet abstract motif made from torn, cut and folded paper with delicate shadow and tactile fibre, generous empty field and restrained two-tone palette. pale sage, cream and muted ochre one long folded paper horizon and a tiny accent object below soft cotton rag paper with visible fibre and tooth Keep a large calm field for open calm space; no lettering, text, numerals, stamps or logos. Quiet minimalism: one small paper motif or abstract horizon, 60-75% calm negative space for calm open space/author, tactile material depth, strong thumbnail silhouette. No busy pattern, no collage of many pieces, no handwriting. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type.\" --negative \"busy collage, many shapes, glitter, 3d mockup, gradient mesh, photo-edit, typography, letters, numbers, watermark, signature, border, words, letters, title text, author name, typography\" --width 992 --height 1536 --seed 1723026333 --width-in 5.5 --height-in 8.5 --wait --out out/paper-essay-cover-v1.png",
+    "model_selection": "auto (resolved by image-tools models select text_to_image)"
+  },
+  "output": {
+    "width_px": 992,
+    "height_px": 1536,
+    "dpi": 300,
+    "print_box_in": {
+      "width": 5.5,
+      "height": 8.5
+    },
+    "placement": "cover",
+    "live_type": "compose separately with book-studio live-type-composition using packages/design-fonts"
+  },
+  "provenance": {
+    "style_source": "packages/asset-generation/styles",
+    "prompt_sha256": "be231073d78ad7fe5334e970329d84f36210143ebce2aa212260882448edad90",
+    "negative_sha256": "043e719691139b988f212cdd9a13c24089ed356031110863188516bf9df2d5a4",
+    "seed": 1723026333,
+    "aesthetic_refs": [
+      "historic-movements#historic-movements-minimalism",
+      "surfaces-materials-finishes#surfaces-materials-finishes-paper",
+      "surfaces-materials-finishes#surfaces-materials-finishes-water-ripples"
+    ],
+    "retain": [
+      "prompt",
+      "negative",
+      "model",
+      "seed",
+      "width_px",
+      "height_px",
+      "output_sha256",
+      "rights"
+    ]
+  },
+  "checks": [
+    "thumbnail-title-legibility",
+    "single-focal-point",
+    "no-lettering-in-art",
+    "title-contrast-on-art"
+  ],
+  "evidence": [
+    "book-interiors 09/novel-cover",
+    "design-intelligence L12 historic-movements#minimalism",
+    "design-intelligence L14 calm-zone cover design"
+  ],
+  "defaults_why": "Generate multiple complete cover directions by default using distinct styles; art route follows the style medium and tool availability, and live type is always composed separately.",
+  "book_type": "prompt-journal",
+  "job_name": "jcover2"
+}

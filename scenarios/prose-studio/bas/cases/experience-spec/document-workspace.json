@@ -1,0 +1,50 @@
+{
+  "metadata": {
+    "name": "experience-document-workspace-spec-smoke",
+    "description": "Check Document Workspace at /document without editing records.",
+    "requirement": "PS-P0-029",
+    "version": "2",
+    "labels": {
+      "reset": "none",
+      "spec_entry_id": "document-workspace",
+      "surface": "experience-document-workspace"
+    },
+    "execution_mode": "observer"
+  },
+  "settings": {
+    "viewport_width": 1280,
+    "viewport_height": 800
+  },
+  "nodes": [
+    {
+      "id": "open-document-workspace-1",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "prose-studio",
+          "scenario_path": "/document",
+          "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE",
+          "timeout_ms": 30000
+        },
+        "metadata": {
+          "label": "Open /document"
+        }
+      }
+    },
+    {
+      "id": "wait-document-workspace-1-1",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/pages.document",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "See pages.document"
+        }
+      }
+    }
+  ]
+}

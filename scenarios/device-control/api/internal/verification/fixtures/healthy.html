@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Workshop pickup</title>
+  <style>
+    * {box-sizing:border-box}
+    body {margin:0; min-height:100vh; display:grid; place-items:center; padding:24px; font:18px/1.5 system-ui,sans-serif; color:#173b36; background:#f4f1e8}
+    main {width:min(100%,32rem); border-top:5px solid #20654f}
+    h1 {font:700 clamp(48px,10vw,76px)/1 Georgia,serif; margin:40px 0 16px}
+    button {background:#18523f; color:white; padding:13px 22px; border:0; border-radius:7px; font:inherit; cursor:pointer}
+    section {margin-top:28px; border-top:1px solid #70857b}
+    h2 {font-size:20px}
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Ready for pickup</h1>
+    <p>Your bike is waiting at the workshop.</p>
+    <button type="button" aria-expanded="false" aria-controls="pickup">Show details</button>
+    <section id="pickup" hidden><h2>Details</h2><p>Bring your repair ticket to the front desk.</p></section>
+  </main>
+  <script>
+    document.querySelector('button').addEventListener('click', event => {
+      const region = document.querySelector('#pickup');
+      region.hidden = !region.hidden;
+      event.currentTarget.setAttribute('aria-expanded', String(!region.hidden));
+      event.currentTarget.textContent = region.hidden ? 'Show details' : 'Hide details';
+    });
+  </script>
+</body>
+</html>

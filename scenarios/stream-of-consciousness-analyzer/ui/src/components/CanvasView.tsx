@@ -9,6 +9,7 @@ import { useWindowDrag } from "../hooks/useWindowDrag";
 import { ErrorBanner } from "./ErrorBanner";
 import { KeyboardShortcutHelp } from "./KeyboardShortcutHelp";
 import type { Information } from "../lib/types";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 interface Props {
   schemeId: string;
@@ -185,7 +186,7 @@ export function CanvasView({ schemeId }: Props) {
             style={{ left: item.canvas_x, top: item.canvas_y }}
             className="absolute group rounded-lg border border-white/10 bg-slate-800/90 p-3 min-w-[140px] max-w-[280px] cursor-move select-none shadow-lg hover:border-white/20"
           >
-            <button
+            <RclButton type="submit"
               onClick={(e) => {
                 e.stopPropagation();
                 deleteMut.mutate(item.id);
@@ -194,7 +195,7 @@ export function CanvasView({ schemeId }: Props) {
               aria-label="Delete item"
             >
               <X className="h-3 w-3" aria-hidden="true" />
-            </button>
+            </RclButton>
             <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-1">{item.type}</div>
             <div className="text-sm text-slate-200 whitespace-pre-wrap break-words">{item.content}</div>
           </div>

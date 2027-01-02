@@ -5,20 +5,20 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
-	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
-	"github.com/google/uuid"
-	domainpb "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/domain"
-
 	"scenario-to-cloud/agentmanager"
+	"scenario-to-cloud/apphealth"
+	"scenario-to-cloud/bundle"
 	"scenario-to-cloud/domain"
 	"scenario-to-cloud/persistence"
 	"scenario-to-cloud/tasks/fix"
 	"scenario-to-cloud/tasks/investigate"
 	"scenario-to-cloud/tasks/shared"
+
+	"github.com/google/uuid"
+	domainpb "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/domain"
 )
 
 // Service orchestrates task execution for both investigation and fix workflows.
@@ -27,6 +27,9 @@ type Service struct {
 	agentSvc    *agentmanager.AgentService
 	progressHub ProgressBroadcaster
 	handlers    *HandlerRegistry
+	// Website asks a deployment's public names who answers. A repair counts as
+	// done only when the right release does.
+	Website func(ctx context.Context, deploymentID string) apphealth.Answers
 }
 
 // NewService creates a new task service with registered handlers.
@@ -116,7 +119,7 @@ func (s *Service) TriggerTask(ctx context.Context, req domain.CreateTaskRequest)
 	inv := &domain.Investigation{
 		ID:              uuid.New().String(),
 		DeploymentID:    req.DeploymentID,
-		DeploymentRunID: deployment.RunID,
+		DeploymentRunID: nil, // run_id retired (DL-05): operations own execution identity
 		Status:          domain.InvestigationStatusPending,
 		Progress:        0,
 		CreatedAt:       now,
@@ -128,21 +131,20 @@ func (s *Service) TriggerTask(ctx context.Context, req domain.CreateTaskRequest)
 	}
 
 	// Start background task
-	go s.runTask(inv.ID, deployment, &req, handler, sourceFindings)
+	go s.runTask(context.WithoutCancel(ctx), inv.ID, deployment, &req, handler, sourceFindings)
 
 	return inv, nil
 }
 
 // runTask executes the task in the background.
 func (s *Service) runTask(
+	ctx context.Context,
 	invID string,
 	deployment *domain.Deployment,
 	req *domain.CreateTaskRequest,
 	handler TaskHandler,
 	sourceFindings *string,
 ) {
-	ctx := context.Background()
-
 	// Update status to running
 	if err := s.repo.UpdateInvestigationStatus(ctx, invID, domain.InvestigationStatusRunning); err != nil {
 		log.Printf("[task] failed to update status to running: %v", err)
@@ -215,14 +217,8 @@ func (s *Service) runFixLoop(
 	handler TaskHandler,
 	sourceFindings *string,
 ) {
-	// Determine health check URL
-	healthURL := ""
-	if manifest.Edge.Domain != "" {
-		healthURL = fmt.Sprintf("https://%s/health", manifest.Edge.Domain)
-	}
-
 	// Create loop state
-	loopState := fix.NewLoopState(fix.DefaultLoopConfig(req.MaxIterations, healthURL))
+	loopState := fix.NewLoopState(fix.DefaultLoopConfig(req.MaxIterations))
 
 	// Broadcast start
 	s.broadcastProgress(deployment.ID, invID, EventFixStarted, 0, "Starting fix loop...")
@@ -282,8 +278,7 @@ func (s *Service) runFixLoop(
 		// Check if we should stop
 		shouldContinue, _ := handler.ShouldContinue(ctx, nil, agentResult)
 		if !shouldContinue {
-			// Run health check to confirm
-			healthy, _ := fix.RunHealthCheck(ctx, healthURL, 10*time.Second)
+			healthy := s.Website != nil && s.Website(ctx, deployment.ID).Proven()
 			loopState.FinalStatus = fix.DetermineOutcome(loopState, agentResult, healthy)
 			break
 		}
@@ -309,9 +304,9 @@ func (s *Service) executeAgent(
 	invID, tag, prompt string,
 	attachments []*domainpb.ContextAttachment,
 ) (*AgentResult, error) {
-	workingDir := os.Getenv("VROOLI_ROOT")
-	if workingDir == "" {
-		workingDir = filepath.Join(os.Getenv("HOME"), "Vrooli")
+	workingDir, err := bundle.FindRepoRootFromCWD()
+	if err != nil {
+		return nil, fmt.Errorf("failed to resolve repo root: %w", err)
 	}
 
 	// Use a timeout context (1 hour)

@@ -1,4 +1,11 @@
+import { createClient } from '@connectrpc/connect';
+import { fromJsonString, toJson } from '@bufbuild/protobuf';
+import { StructSchema } from '@bufbuild/protobuf/wkt';
+import { createScenarioConnectTransport } from '@vrooli/api-base';
+import { DownloadService, type AuthorizeDownloadRequest } from '@vrooli/proto-types/landing-page-business-suite/v1/download_pb';
+import type { DownloadApp as GeneratedDownloadApp, DownloadAsset as GeneratedDownloadAsset } from '@vrooli/proto-types/landing-page-business-suite/v1/shared/downloads_pb';
 import { apiCall } from './common';
+import { CONNECT_API_BASE } from './common';
 import { parseOrNull } from './safeParse';
 import {
   DownloadAssetSchema,
@@ -13,17 +20,7 @@ import {
 import { SuccessResponseSchema } from './schemas/common.schema';
 import type { DownloadApp, DownloadArtifact, DownloadAsset, DownloadStorageSettingsSnapshot, DownloadStorefront } from './types';
 
-export interface DownloadAssetInput {
-  platform: string;
-  artifact_url: string;
-  artifact_source?: 'direct' | 'managed';
-  artifact_id?: number;
-  release_version: string;
-  release_notes?: string;
-  checksum?: string;
-  requires_entitlement?: boolean;
-  metadata?: Record<string, unknown>;
-}
+const downloadClient = createClient(DownloadService, createScenarioConnectTransport({ baseUrl: CONNECT_API_BASE }));
 
 export interface DownloadAppInput {
   app_key?: string;
@@ -37,17 +34,22 @@ export interface DownloadAppInput {
   storefronts?: DownloadStorefront[];
   metadata?: Record<string, unknown>;
   display_order?: number;
-  platforms: DownloadAssetInput[];
 }
 
-export function requestDownload(appKey: string, platform: string, user?: string) {
-  const params = new URLSearchParams({ app: appKey, platform });
-  if (user) {
-    params.set('user', user);
-  }
+/** Delivery Asset.ID, not the managed storage ArtifactID. */
+export interface DownloadSelector { assetId: number }
 
-  return apiCall<DownloadAsset>(`/downloads?${params.toString()}`).then((resp) => {
-    const validated = parseOrNull(DownloadAssetSchema, resp, 'DownloadAsset');
+export function requestDownload(appKey: string, platform: string, user?: string, selector?: DownloadSelector) {
+  // Identity is derived from the authenticated session. The optional legacy
+  // user argument remains source-compatible but is never sent over the wire.
+  void user;
+  const request: Pick<AuthorizeDownloadRequest, 'app' | 'platform' | 'assetId'> = { app: appKey, platform };
+  if (selector) {
+    if (!Number.isSafeInteger(selector.assetId) || selector.assetId <= 0) return Promise.reject(new Error('Invalid download asset selector'));
+    request.assetId = BigInt(selector.assetId);
+  }
+  return downloadClient.authorizeDownload(request).then((response) => {
+    const validated = response.asset && parseOrNull(DownloadAssetSchema, downloadAssetFromProto(response.asset), 'DownloadAsset');
     if (!validated) {
       throw new Error('Invalid download asset response from API');
     }
@@ -56,57 +58,62 @@ export function requestDownload(appKey: string, platform: string, user?: string)
 }
 
 export function listDownloadAppsAdmin() {
-  return apiCall<{ apps: DownloadApp[] }>('/admin/download-apps').then((resp) => {
-    const validated = parseOrNull(DownloadAppsListResponseSchema, resp, 'DownloadAppsListResponse');
-    if (!validated) {
-      return { apps: [] };
-    }
-    return validated;
-  });
+  return downloadClient.listDownloadApps({}).then((response) => parseOrNull(DownloadAppsListResponseSchema, { apps: response.apps.map(downloadAppFromProto) }, 'DownloadAppsListResponse') ?? { apps: [] });
 }
 
 export function saveDownloadAppAdmin(appKey: string, payload: DownloadAppInput) {
-  return apiCall<DownloadApp>(`/admin/download-apps/${appKey}`, {
-    method: 'PUT',
-    body: JSON.stringify(payload),
-    headers: {
-      'Content-Type': 'application/json',
-    },
-  }).then((resp) => {
-    const validated = parseOrNull(DownloadAppSchema, resp, 'DownloadApp');
-    if (!validated) {
-      throw new Error('Invalid download app response from API');
-    }
-    return validated;
-  });
+  return downloadClient.saveDownloadApp({ appKey, app: downloadAppToProto(payload) }).then((response) => requireDownloadApp(response.app, 'SaveDownloadApp'));
 }
 
 export function createDownloadAppAdmin(payload: DownloadAppInput) {
-  return apiCall<DownloadApp>('/admin/download-apps', {
-    method: 'POST',
-    body: JSON.stringify(payload),
-    headers: {
-      'Content-Type': 'application/json',
-    },
-  }).then((resp) => {
-    const validated = parseOrNull(DownloadAppSchema, resp, 'DownloadApp');
-    if (!validated) {
-      throw new Error('Invalid download app response from API');
-    }
-    return validated;
-  });
+  return downloadClient.createDownloadApp({ app: downloadAppToProto(payload) }).then((response) => requireDownloadApp(response.app, 'CreateDownloadApp'));
 }
 
 export function deleteDownloadAppAdmin(appKey: string) {
-  return apiCall<{ success: boolean }>(`/admin/download-apps/${appKey}`, {
-    method: 'DELETE',
-  }).then((resp) => {
-    const validated = parseOrNull(SuccessResponseSchema, resp, 'DeleteDownloadAppResponse');
-    if (!validated) {
-      throw new Error('Invalid delete download app response from API');
-    }
-    return validated;
-  });
+  return downloadClient.deleteDownloadApp({ appKey }).then(() => ({}));
+}
+
+function downloadAssetFromProto(asset: GeneratedDownloadAsset): DownloadAsset {
+  return {
+    id: Number(asset.id), bundle_key: asset.bundleKey, app_key: asset.appKey, platform: asset.platform,
+    artifact_url: asset.artifactUrl, artifact_source: asset.artifactSource === 'managed' ? 'managed' : 'direct',
+    ...(asset.artifactId !== undefined ? { artifact_id: Number(asset.artifactId) } : {}),
+    release_version: asset.releaseVersion, release_notes: asset.releaseNotes || undefined,
+    checksum: asset.checksum || undefined, requires_entitlement: asset.requiresEntitlement,
+    metadata: asset.metadata,
+  };
+}
+
+function downloadAppFromProto(app: GeneratedDownloadApp): DownloadApp {
+  return {
+    bundle_key: app.bundleKey, app_key: app.appKey, name: app.name,
+    tagline: app.tagline || undefined, description: app.description || undefined,
+    icon_url: app.iconUrl || undefined, screenshot_url: app.screenshotUrl || undefined,
+    install_overview: app.installOverview || undefined, install_steps: app.installSteps,
+    storefronts: app.storefronts.map((store) => ({ store: store.store, label: store.label, url: store.url, badge: store.badge || undefined })),
+    metadata: app.metadata, display_order: app.displayOrder,
+    platforms: app.platforms.map(downloadAssetFromProto),
+  };
+}
+
+function downloadAppToProto(app: DownloadAppInput) {
+  return {
+    appKey: app.app_key ?? '', name: app.name, tagline: app.tagline ?? '', description: app.description ?? '',
+    iconUrl: app.icon_url ?? '', screenshotUrl: app.screenshot_url ?? '', installOverview: app.install_overview ?? '',
+    installSteps: app.install_steps ?? [], storefronts: app.storefronts?.map((store) => ({ store: store.store, label: store.label, url: store.url, badge: store.badge ?? '' })) ?? [],
+    metadata: downloadMetadataToProto(app.metadata), displayOrder: app.display_order ?? 0,
+  };
+}
+
+/** Generated Struct fields use JsonObject; reuse the protobuf JSON codec. */
+function downloadMetadataToProto(value?: Record<string, unknown>) {
+  return value === undefined ? undefined : toJson(StructSchema, fromJsonString(StructSchema, JSON.stringify(value)));
+}
+
+function requireDownloadApp(app: GeneratedDownloadApp | undefined, operation: string): DownloadApp {
+  const value = app && parseOrNull(DownloadAppSchema, downloadAppFromProto(app), 'DownloadApp');
+  if (!value) throw new Error(`Invalid download app response from ${operation}`);
+  return value;
 }
 
 export interface DownloadStorageSettingsUpdate {
@@ -242,7 +249,6 @@ export function commitDownloadArtifactAdmin(payload: {
   release_version?: string;
   sha256?: string;
   metadata?: Record<string, unknown>;
-  set_as_current?: boolean;
 }) {
   return apiCall<DownloadArtifact>('/admin/download-artifacts/commit', {
     method: 'POST',
@@ -260,55 +266,10 @@ export function commitDownloadArtifactAdmin(payload: {
 }
 
 export function presignDownloadArtifactGetAdmin(artifactId: number) {
-  return apiCall<{ url: string }>(`/admin/download-artifacts/${artifactId}/presign-get`).then((resp) => {
+  return apiCall<{ url: string }>(`/admin/download-artifacts/${String(artifactId)}/presign-get`).then((resp) => {
     const validated = parseOrNull(PresignGetResponseSchema, resp, 'PresignGetResponse');
     if (!validated) {
       throw new Error('Invalid presign get response from API');
-    }
-    return validated;
-  });
-}
-
-export function applyDownloadArtifactAdmin(payload: {
-  app_key: string;
-  platform: string;
-  artifact_id: number;
-  release_version?: string;
-  release_notes?: string;
-  checksum?: string;
-  requires_entitlement?: boolean;
-  metadata?: Record<string, unknown>;
-}) {
-  return apiCall<DownloadAsset>('/admin/download-assets/apply', {
-    method: 'POST',
-    body: JSON.stringify(payload),
-    headers: {
-      'Content-Type': 'application/json',
-    },
-  }).then((resp) => {
-    const validated = parseOrNull(DownloadAssetSchema, resp, 'DownloadAsset');
-    if (!validated) {
-      throw new Error('Invalid download asset response from API');
-    }
-    return validated;
-  });
-}
-
-export function setArtifactAsCurrentAdmin(payload: {
-  artifact_id: number;
-  app_key: string;
-  platform: string;
-}) {
-  return apiCall<DownloadAsset>('/admin/download-assets/set-current', {
-    method: 'POST',
-    body: JSON.stringify(payload),
-    headers: {
-      'Content-Type': 'application/json',
-    },
-  }).then((resp) => {
-    const validated = parseOrNull(DownloadAssetSchema, resp, 'DownloadAsset');
-    if (!validated) {
-      throw new Error('Invalid download asset response from API');
     }
     return validated;
   });

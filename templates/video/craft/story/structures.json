@@ -1,0 +1,117 @@
+{
+  "schema": "vrooli.video.structures/v1",
+  "source": "docs/research/video/corpora/video-story-and-formats/lists/04-story-structure.md",
+  "structures": [
+    {
+      "id": "pixar-spine",
+      "name": "Pixar spine",
+      "use": "short films, explainers, launch stories",
+      "beat_template": [
+        "Once upon a time...",
+        "Every day...",
+        "One day...",
+        "Because of that...",
+        "Because of that...",
+        "Until finally...",
+        "And ever since then..."
+      ],
+      "source": "video-story-and-formats/lists/04-story-structure.md#story-pixar-spine-template"
+    },
+    {
+      "id": "harmon-eight",
+      "name": "Harmon eight steps",
+      "use": "longer narrative loops and character arcs",
+      "beat_template": [
+        "You (comfort zone)",
+        "Need (something changes)",
+        "Go (cross the threshold)",
+        "Search (adapt)",
+        "Find (payoff)",
+        "Take (price)",
+        "Return (changed)",
+        "Change (new normal)"
+      ],
+      "source": "video-story-and-formats/lists/04-story-structure.md#story-harmon-eight-steps"
+    },
+    {
+      "id": "vonnegut-man-in-hole",
+      "name": "Vonnegut man in a hole",
+      "use": "problem/solution explainers and case studies",
+      "beat_template": [
+        "Character is fine",
+        "Something goes wrong",
+        "Problem deepens",
+        "They try to climb out",
+        "They get out changed"
+      ],
+      "source": "video-story-and-formats/lists/04-story-structure.md#story-vonnegut-man-in-hole"
+    },
+    {
+      "id": "vonnegut-cinderella",
+      "name": "Vonnegut Cinderella",
+      "use": "transformation, before/after and reversal stories",
+      "beat_template": [
+        "Low state",
+        "Rise",
+        "Good fortune",
+        "Setback",
+        "Climb again",
+        "Transformation"
+      ],
+      "source": "video-story-and-formats/lists/04-story-structure.md#story-vonnegut-cinderella"
+    },
+    {
+      "id": "jack-mason-six",
+      "name": "Six-part structure",
+      "use": "tight shorts and claim-proof scripts",
+      "beat_template": [
+        "Hook",
+        "Context",
+        "Conflict or question",
+        "Turn",
+        "Proof",
+        "Payoff"
+      ],
+      "source": "video-story-and-formats/lists/04-story-structure.md#story-jack-mason-six-parts"
+    },
+    {
+      "id": "explainer-ok-so-but",
+      "name": "Explainer OK / so / but pivot",
+      "use": "mechanism explainers and technical stories",
+      "beat_template": [
+        "OK, here is the common picture",
+        "So here is why it seems true",
+        "But this one thing breaks it",
+        "So here is what actually happens",
+        "Therefore the consequence"
+      ],
+      "source": "video-story-and-formats/lists/04-story-structure.md#story-explainer-ok-so-but-pivot"
+    },
+    {
+      "id": "counterfactual-two-step",
+      "name": "Counterfactual two-step",
+      "use": "what-if, paradox and consequence films",
+      "beat_template": [
+        "What if X happened?",
+        "To answer the what, ask the how",
+        "Step through the mechanism",
+        "Show the unexpected consequence",
+        "Resolve the original what-if"
+      ],
+      "source": "video-story-and-formats/lists/04-story-structure.md#story-counterfactual-two-step"
+    },
+    {
+      "id": "trailer-shape",
+      "name": "Trailer shape",
+      "use": "launch films and cinematic product trailers",
+      "beat_template": [
+        "Intrigue hook left unanswered",
+        "Premise stated plainly",
+        "Rising tension",
+        "Climax image or proof",
+        "Title/outro"
+      ],
+      "source": "video-story-and-formats/lists/04-story-structure.md#story-trailer-shape"
+    }
+  ]
+}

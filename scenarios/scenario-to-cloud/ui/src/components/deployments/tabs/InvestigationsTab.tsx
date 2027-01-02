@@ -1,3 +1,4 @@
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 import { useMemo } from "react";
 import {
   RefreshCw,
@@ -12,7 +13,7 @@ import {
   Search,
 } from "lucide-react";
 import { useInvestigations } from "../../../hooks/useInvestigation";
-import { Tooltip } from "../../ui/tooltip";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@vrooli/react-component-library/Tooltip/1";
 import { cn } from "../../../lib/utils";
 import type { InvestigationSummary, InvestigationStatus } from "../../../types/investigation";
 
@@ -31,15 +32,15 @@ interface InvestigationNode {
 function StatusIcon({ status }: { status: InvestigationStatus }) {
   switch (status) {
     case "completed":
-      return <CheckCircle2 className="h-4 w-4 text-emerald-400" />;
+      return <CheckCircle2 className="h-4 w-4 text-[color:var(--color-success-emerald-400)]" />;
     case "failed":
-      return <XCircle className="h-4 w-4 text-red-400" />;
+      return <XCircle className="h-4 w-4 text-[color:var(--color-danger-red-400)]" />;
     case "cancelled":
-      return <StopCircle className="h-4 w-4 text-slate-400" />;
+      return <StopCircle className="h-4 w-4 text-[color:var(--color-neutral-slate-400)]" />;
     case "running":
     case "pending":
     default:
-      return <Loader2 className="h-4 w-4 text-blue-400 animate-spin" />;
+      return <Loader2 className="h-4 w-4 text-[color:var(--color-primary-blue-400)] animate-spin" />;
   }
 }
 
@@ -68,39 +69,48 @@ function InvestigationItem({
   const label = isFixApplication ? "Fix Application" : "Investigation";
 
   return (
-    <button
+    <div
+      role="button"
+      tabIndex={0}
       onClick={onClick}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onClick();
+        }
+      }}
       className={cn(
         "w-full flex items-center gap-3 px-3 py-2 rounded-lg text-left transition-colors",
-        "hover:bg-white/5 border border-transparent hover:border-white/10",
+        "hover:bg-[color:var(--color-contrast-light)]/5 border border-transparent hover:border-[color:var(--color-contrast-light)]/10",
         isFixApplication && "ml-6"
       )}
     >
       <Icon className={cn(
         "h-4 w-4 flex-shrink-0",
-        isFixApplication ? "text-amber-400" : "text-blue-400"
+        isFixApplication ? "text-[color:var(--color-warning-amber-400)]" : "text-[color:var(--color-primary-blue-400)]"
       )} />
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2">
-          <span className="text-sm font-medium text-slate-200">{label}</span>
-          <span className="text-xs text-slate-500">{formatDate(investigation.created_at)}</span>
+          <span className="text-sm font-medium text-[color:var(--color-neutral-slate-200)]">{label}</span>
+          <span className="text-xs text-[color:var(--color-neutral-slate-500)]">{formatDate(investigation.created_at)}</span>
           {isOutdated && (
-            <Tooltip content="From a previous deployment run, not the current one." side="top">
-              <span className="text-[10px] uppercase tracking-wide text-amber-300 border border-amber-500/40 rounded-full px-2 py-0.5">
+            <Tooltip placement="top">
+              <TooltipTrigger asChild><button type="button" aria-label="Outdated deployment run" className="text-[10px] uppercase tracking-wide text-[color:var(--color-warning-amber-300)] border border-[color:var(--color-warning-amber-500)]/40 rounded-full px-2 py-0.5">
                 Outdated
-              </span>
+              </button></TooltipTrigger>
+              <TooltipContent>From a previous deployment run, not the current one.</TooltipContent>
             </Tooltip>
           )}
         </div>
         {investigation.error_message && (
-          <p className="text-xs text-red-400 truncate mt-0.5">
+          <p className="text-xs text-[color:var(--color-danger-red-400)] truncate mt-0.5">
             {investigation.error_message}
           </p>
         )}
       </div>
       <StatusIcon status={investigation.status} />
-      <ChevronRight className="h-4 w-4 text-slate-500" />
-    </button>
+      <ChevronRight className="h-4 w-4 text-[color:var(--color-neutral-slate-500)]" />
+    </div>
   );
 }
 
@@ -172,14 +182,14 @@ export function InvestigationsTab({ deploymentId, deploymentRunId, lastDeployedA
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-12">
-        <Loader2 className="h-8 w-8 animate-spin text-blue-400" />
+        <Loader2 className="h-8 w-8 animate-spin text-[color:var(--color-primary-blue-400)]" />
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="p-4 rounded-lg border border-red-500/30 bg-red-500/10 text-red-400">
+      <div className="p-4 rounded-lg border border-[color:var(--color-danger-red-500)]/30 bg-[color:var(--color-danger-red-500)]/10 text-[color:var(--color-danger-red-400)]">
         <div className="flex items-center gap-2">
           <AlertCircle className="h-5 w-5" />
           <span>Failed to load investigations: {error.message}</span>
@@ -192,18 +202,18 @@ export function InvestigationsTab({ deploymentId, deploymentRunId, lastDeployedA
     <div className="space-y-4">
       {/* Header with refresh */}
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2 text-slate-400">
+        <div className="flex items-center gap-2 text-[color:var(--color-neutral-slate-400)]">
           <Search className="h-4 w-4" />
           <span className="text-sm font-medium">
             {investigationTree.length} investigation{investigationTree.length !== 1 ? "s" : ""}
           </span>
         </div>
-        <button
+        <RclButton
           onClick={() => refetch()}
           disabled={isFetching}
           className={cn(
-            "flex items-center gap-2 px-3 py-1.5 rounded-lg border border-white/10",
-            "hover:bg-white/5 transition-colors text-sm font-medium",
+            "flex items-center gap-2 px-3 py-1.5 rounded-lg border border-[color:var(--color-contrast-light)]/10",
+            "hover:bg-[color:var(--color-contrast-light)]/5 transition-colors text-sm font-medium",
             isFetching && "opacity-50 cursor-not-allowed"
           )}
         >
@@ -213,20 +223,20 @@ export function InvestigationsTab({ deploymentId, deploymentRunId, lastDeployedA
             <RefreshCw className="h-4 w-4" />
           )}
           Refresh
-        </button>
+        </RclButton>
       </div>
 
       {/* Investigation list */}
       {investigationTree.length === 0 ? (
-        <div className="text-center py-12 border border-white/10 rounded-lg bg-slate-900/50">
-          <Bot className="h-12 w-12 text-slate-600 mx-auto mb-3" />
-          <p className="text-slate-400 mb-1">No investigations yet</p>
-          <p className="text-sm text-slate-500">
+        <div className="text-center py-12 border border-[color:var(--color-contrast-light)]/10 rounded-lg bg-[color:var(--color-neutral-slate-900)]/50">
+          <Bot className="h-12 w-12 text-[color:var(--color-neutral-slate-600)] mx-auto mb-3" />
+          <p className="text-[color:var(--color-neutral-slate-400)] mb-1">No investigations yet</p>
+          <p className="text-sm text-[color:var(--color-neutral-slate-500)]">
             Click "Investigate" on a failed deployment to analyze the issue
           </p>
         </div>
       ) : (
-        <div className="space-y-1 border border-white/10 rounded-lg bg-slate-900/50 p-2">
+        <div className="space-y-1 border border-[color:var(--color-contrast-light)]/10 rounded-lg bg-[color:var(--color-neutral-slate-900)]/50 p-2">
           {investigationTree.map((node) => (
             <div key={node.investigation.id}>
               <InvestigationItem

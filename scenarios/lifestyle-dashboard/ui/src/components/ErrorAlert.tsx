@@ -6,6 +6,7 @@
  */
 import { AlertCircle, RefreshCw, ArrowLeft, HelpCircle } from "lucide-react";
 import { APIError } from "../lib/api";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 interface ErrorAlertProps {
   error: Error | null;
@@ -114,22 +115,22 @@ export function ErrorAlert({ error, onRetry, onBack, className = "" }: ErrorAler
           {/* Recovery actions */}
           <div className="mt-3 flex flex-wrap gap-2">
             {action === "retry" && onRetry && (
-              <button
+              <RclButton type="submit"
                 onClick={onRetry}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-500/20 hover:bg-red-500/30 text-red-300 text-sm transition-colors"
               >
                 <RefreshCw className="w-4 h-4" />
                 Try Again
-              </button>
+              </RclButton>
             )}
             {action === "back" && onBack && (
-              <button
+              <RclButton type="submit"
                 onClick={onBack}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-500/20 hover:bg-slate-500/30 text-slate-300 text-sm transition-colors"
               >
                 <ArrowLeft className="w-4 h-4" />
                 Go Back
-              </button>
+              </RclButton>
             )}
             {action === "help" && (
               <a

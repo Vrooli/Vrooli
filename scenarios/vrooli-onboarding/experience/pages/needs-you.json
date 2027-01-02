@@ -1,0 +1,123 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "needs-you",
+    "title": "A light went out",
+    "routes": [
+      "/needs/:id"
+    ],
+    "purpose": "Say in plain words what stopped, who waits for it, and what mends it, best way first.",
+    "prd_refs": [
+      "OT-P0-001",
+      "OT-P0-005"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "What happened and what it means for the person."
+    },
+    {
+      "statement": "The best way out is first and is one press."
+    },
+    {
+      "statement": "Leaving it for later is allowed."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "description": "What stopped, who waits, and what to do."
+    },
+    {
+      "id": "success",
+      "description": "It is mended. The screen says so and leads home."
+    },
+    {
+      "id": "loading",
+      "description": "The answer is on its way. The title says what is being fetched."
+    },
+    {
+      "id": "request-error",
+      "description": "The computer did not answer. The reason is said, with one button to ask again."
+    }
+  ],
+  "elements": [
+    {
+      "id": "title",
+      "role": "heading",
+      "description": "The one sentence that says where you are or what is going on."
+    },
+    {
+      "id": "places",
+      "role": "navigation",
+      "description": "Home, Apps, Keys, Rules, Computers."
+    },
+    {
+      "id": "computer",
+      "role": "link",
+      "description": "The name of the computer this is about."
+    },
+    {
+      "id": "waiting",
+      "role": "button",
+      "description": "Unfolds the apps that wait."
+    }
+  ],
+  "claims": [
+    {
+      "id": "says-where-you-are",
+      "type": "element-present",
+      "statement": "One title says in a whole sentence or a name what this screen is about.",
+      "tier": "machine",
+      "elements": [
+        "title"
+      ],
+      "states": [
+        "default"
+      ]
+    },
+    {
+      "id": "the-places-stay",
+      "type": "element-present",
+      "statement": "The five places and the name of the computer are in view on every screen.",
+      "tier": "machine",
+      "elements": [
+        "places",
+        "computer"
+      ],
+      "states": [
+        "default"
+      ]
+    },
+    {
+      "id": "cause-not-list",
+      "type": "custom",
+      "statement": "The apps that wait are folded under one cause.",
+      "tier": "manual"
+    },
+    {
+      "id": "mended-says-so",
+      "type": "custom",
+      "statement": "After the light is back the same address says that all is good.",
+      "tier": "manual"
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "title": {
+        "selector": "main h1"
+      },
+      "places": {
+        "testid": "shell-nav"
+      },
+      "computer": {
+        "testid": "shell-computer"
+      },
+      "waiting": {
+        "selector": "main .fold button"
+      }
+    }
+  }
+}

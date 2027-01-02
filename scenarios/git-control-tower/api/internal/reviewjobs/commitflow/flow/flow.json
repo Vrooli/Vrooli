@@ -1,0 +1,83 @@
+{
+  "schemaVersion": 6,
+  "kind": "temporal",
+  "flowId": "git-control-tower.commit-reservation.api",
+  "domain": "git-control-tower",
+  "description": "Exact-head commit reservation lifecycle for a queue entry. Reservation survives uncertain mutation outcomes and settles only from a typed receipt or explicit recovery observation.",
+  "model": {
+    "module": "CommitReservationFlow",
+    "seed": "2026121003",
+    "maxSteps": 6,
+    "traceCount": 8,
+    "verify": { "invariants": ["TypeOK", "TerminalClosure", "IllegalTransitionsPreserveState"] }
+  },
+  "states": [
+    { "id": "queued", "quint": "Queued", "initial": true },
+    { "id": "staged", "quint": "Staged" },
+    { "id": "commit_pending", "quint": "CommitPending" },
+    { "id": "committed", "quint": "Committed", "terminal": true },
+    { "id": "stale", "quint": "Stale" },
+    { "id": "removed", "quint": "Removed", "terminal": true }
+  ],
+  "events": [
+    { "id": "reserve_head_commit", "quint": "ReserveHeadCommit" },
+    { "id": "commit_failed_needs_stage", "quint": "CommitFailedNeedsStage" },
+    { "id": "commit_failed_still_staged", "quint": "CommitFailedStillStaged" },
+    { "id": "commit_confirmed", "quint": "CommitConfirmed" },
+    { "id": "selection_mismatch", "quint": "SelectionMismatch" },
+    { "id": "remove_selection", "quint": "RemoveSelection" },
+    { "id": "refresh_selection", "quint": "RefreshSelection" }
+  ],
+  "transitionDefaults": {
+    "invalid": { "to": "self", "wantError": true },
+    "terminal": { "to": "self", "wantError": true }
+  },
+  "transitions": [
+    { "from": "queued", "event": "reserve_head_commit", "to": "commit_pending" },
+    { "from": "queued", "event": "remove_selection", "to": "removed" },
+    { "from": "staged", "event": "reserve_head_commit", "to": "commit_pending" },
+    { "from": "staged", "event": "remove_selection", "to": "removed" },
+    { "from": "commit_pending", "event": "commit_failed_needs_stage", "to": "queued" },
+    { "from": "commit_pending", "event": "commit_failed_still_staged", "to": "staged" },
+    { "from": "commit_pending", "event": "selection_mismatch", "to": "stale" },
+    { "from": "commit_pending", "event": "commit_confirmed", "to": "committed" },
+    { "from": "stale", "event": "refresh_selection", "to": "queued" },
+    { "from": "stale", "event": "remove_selection", "to": "removed" }
+  ],
+  "invariants": [
+    { "id": "type_ok", "quint": "TypeOK", "description": "Commit reservation states and events remain in their finite declared domains." },
+    { "id": "terminal_closure", "quint": "TerminalClosure", "description": "Committed and removed queue entries cannot be reopened." },
+    { "id": "illegal_transitions_preserve_state", "quint": "IllegalTransitionsPreserveState", "description": "Unknown or invalid commit events preserve the queue entry state." }
+  ],
+  "traces": [
+    {
+      "name": "exact_head_commit_and_uncertain_retry",
+      "initial": "staged",
+      "steps": [
+        { "event": "reserve_head_commit", "want": "commit_pending", "wantError": false },
+        { "event": "commit_failed_still_staged", "want": "staged", "wantError": false },
+        { "event": "reserve_head_commit", "want": "commit_pending", "wantError": false },
+        { "event": "commit_confirmed", "want": "committed", "wantError": false },
+        { "event": "commit_confirmed", "want": "committed", "wantError": true }
+      ]
+    },
+    {
+      "name": "failed_commit_restage_and_drift",
+      "initial": "queued",
+      "steps": [
+        { "event": "reserve_head_commit", "want": "commit_pending", "wantError": false },
+        { "event": "commit_failed_needs_stage", "want": "queued", "wantError": false },
+        { "event": "reserve_head_commit", "want": "commit_pending", "wantError": false },
+        { "event": "selection_mismatch", "want": "stale", "wantError": false },
+        { "event": "refresh_selection", "want": "queued", "wantError": false },
+        { "event": "remove_selection", "want": "removed", "wantError": false }
+      ]
+    }
+  ],
+  "runtime": {
+    "go": { "package": "flow", "statusType": "Status", "eventType": "Event", "constantPrefix": "CommitReservation" }
+  },
+  "replay": {
+    "transition": { "function": "TransitionCommitReservation", "stateType": "State", "statusField": "Status" }
+  }
+}

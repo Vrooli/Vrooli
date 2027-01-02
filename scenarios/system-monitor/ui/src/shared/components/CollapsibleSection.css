@@ -1,0 +1,28 @@
+.collapsible-section {
+  container-type: inline-size;
+  min-width: 0;
+  overflow: hidden;
+  border: var(--border-hairline) solid var(--color-border);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+}
+.collapsible-section + .collapsible-section { margin-block-start: var(--space-md); }
+
+.collapsible-section__header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(12rem, .7fr);
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-2xs);
+}
+
+.collapsible-section__heading { display: flex; min-width: 0; align-items: center; gap: var(--space-xs); }
+.collapsible-section__title { flex: 1; min-width: 0; margin: 0; }
+.collapsible-section__toggle { width: 100%; justify-content: flex-start; text-align: start; }
+.collapsible-section__count { flex: none; color: var(--color-muted-foreground); font-size: var(--font-size-sm); }
+.collapsible-section__content, .collapsible-section__body { min-width: 0; }
+.collapsible-section__body { padding: 0 var(--space-sm) var(--space-sm); }
+
+@container (max-width: 36rem) {
+  .collapsible-section__header { grid-template-columns: minmax(0, 1fr); }
+}

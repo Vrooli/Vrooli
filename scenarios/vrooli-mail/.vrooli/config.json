@@ -1,0 +1,10 @@
+{
+  "settings": {
+    "allow_owner_agents_read": true,
+    "allow_owner_agents_draft": true,
+    "agent_read_expires_at_unix": 1799089732,
+    "agent_draft_expires_at_unix": 1799089732,
+    "allow_owner_agents_read_codes": true,
+    "agent_read_codes_expires_at_unix": 1799089732
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "schema": "vrooli.video.adapter/v1",
+  "id": "manim",
+  "name": "Manim (Mathematical Animation Engine)",
+  "kind": "renderer",
+  "owner_type": "local",
+  "owner": "vrooli",
+  "description": "Python scene-graph renderer for precise mathematical animation: declarative transforms, LaTeX/Typst formulae, coordinate systems and motivated camera moves rendered to frames and encoded deterministically.",
+  "capabilities": [
+    "edit",
+    "broll",
+    "styles"
+  ],
+  "inputs": [
+    "scene python module",
+    "LaTeX/Typst assets",
+    "palette/style card",
+    "seed"
+  ],
+  "outputs": [
+    "frame sequence",
+    "silent picture master",
+    "scene preview"
+  ],
+  "aspect_ratios": [
+    "16:9",
+    "9:16",
+    "1:1",
+    "4:5"
+  ],
+  "deterministic_seed": true,
+  "source_project_export": true,
+  "render_receipts": true,
+  "cost": "local",
+  "status": "planned",
+  "notes": "Entrypoint: `manim render <scene.py> -q<h>`. Not installed in the current environment, so status stays planned until a scene template renders a real proof film with a receipt. Route work through the math-visual-essay format and manim-math style; pair with lean-proof for machine-checked claims and the math-video production kit."
+}

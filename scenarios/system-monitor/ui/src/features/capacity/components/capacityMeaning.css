@@ -1,0 +1,71 @@
+/*
+ * One hue per meaning across every Capacity section, in both themes:
+ *   firm     cyan      use that will not give way
+ *   yields   lavender  use that gives way, and deferred work (waiting, queued)
+ *   free     neutral   room
+ *   granted  green     answered yes / measured
+ *   attention amber    refused, under-declared, ran long
+ *   failed   coral     a job that failed
+ * Colour is never the only signal: the yielding/deferred fill is hatched, and
+ * every bar and cell carries its number in text.
+ */
+.cap-meaning {
+  --cap-hatch: repeating-linear-gradient(
+    135deg,
+    var(--color-info) 0 3px,
+    color-mix(in srgb, var(--color-info) 40%, transparent) 3px 6px
+  );
+}
+
+.cap-swatch {
+  display: inline-block;
+  flex: 0 0 auto;
+  inline-size: .7rem;
+  block-size: .7rem;
+  border-radius: 3px;
+  vertical-align: -.05rem;
+}
+.cap-swatch[data-meaning="firm"] { background: var(--color-primary); }
+.cap-swatch[data-meaning="yields"] { background: var(--cap-hatch); }
+.cap-swatch[data-meaning="free"] { background: var(--color-surface-muted); box-shadow: inset 0 0 0 1px var(--color-border-strong); }
+.cap-swatch[data-meaning="granted"] { background: var(--color-success); }
+.cap-swatch[data-meaning="attention"] { background: var(--color-warning); }
+.cap-swatch[data-meaning="none"] { background: transparent; box-shadow: inset 0 0 0 1px var(--color-border-strong); background-image: radial-gradient(var(--color-text-muted) 0.6px, transparent 0.8px); background-size: 3px 3px; }
+
+/* A horizontal stacked bar: firm, yields, free (the track). */
+.cap-bar {
+  display: flex;
+  overflow: hidden;
+  inline-size: 100%;
+  block-size: .75rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-muted);
+  box-shadow: inset 0 0 0 1px var(--color-border);
+}
+.cap-bar > span { display: block; block-size: 100%; min-inline-size: 0; }
+.cap-bar > [data-meaning="firm"] { background: var(--color-primary); }
+.cap-bar > [data-meaning="yields"] { background: var(--cap-hatch); }
+.cap-bar > [data-meaning="granted"] { background: var(--color-success); }
+.cap-bar > [data-meaning="attention"] { background: var(--color-warning); }
+
+.cap-visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.cap-number { font-variant-numeric: tabular-nums; }
+
+.capacity-disclosure > summary {
+  display: flex;
+  align-items: center;
+  min-block-size: 2.75rem;
+  cursor: pointer;
+  color: var(--color-primary);
+  font-size: .8rem;
+  font-weight: 600;
+}
+.capacity-disclosure[open] > summary { margin-block-end: .5rem; }

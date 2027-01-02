@@ -25,24 +25,46 @@ interface MockBrowserWindow {
     isDestroyed: Mock;
     isVisible: Mock;
     destroy: Mock;
+    hide: Mock;
+    blur: Mock;
+    setAlwaysOnTop: Mock;
+    setFocusable: Mock;
+    handlers: Map<string, Function[]>;
     webContents: {
+        mainFrame: object;
         send: Mock;
         on: Mock;
     };
 }
 
 function createMockBrowserWindow(): MockBrowserWindow {
-    return {
+    const handlers = new Map<string, Function[]>();
+    const window: MockBrowserWindow = {
         loadFile: vi.fn().mockResolvedValue(undefined),
-        on: vi.fn(),
+        handlers,
+        on: vi.fn((event: string, handler: Function) => {
+            const current = handlers.get(event) ?? [];
+            current.push(handler);
+            handlers.set(event, current);
+        }),
         isDestroyed: vi.fn().mockReturnValue(false),
         isVisible: vi.fn().mockReturnValue(true),
         destroy: vi.fn(),
+        hide: vi.fn(),
+        blur: vi.fn(),
+        setAlwaysOnTop: vi.fn(),
+        setFocusable: vi.fn(),
         webContents: {
+            mainFrame: {},
             send: vi.fn(),
             on: vi.fn(),
         },
     };
+    return window;
+}
+
+function emitWindowEvent(window: MockBrowserWindow, event: string): void {
+    for (const handler of window.handlers.get(event) ?? []) handler();
 }
 
 // Mock WindowFactory
@@ -63,7 +85,7 @@ function createMockPathResolver(): IPathResolver {
 }
 
 // Mock IpcMain
-function createMockIpcMain(): IIpcMain & { listeners: Map<string, Function[]> } {
+function createMockIpcMain(): IIpcMain & { listeners: Map<string, Function[]>; removeListener: Mock } {
     const listeners = new Map<string, Function[]>();
     return {
         listeners,
@@ -73,8 +95,10 @@ function createMockIpcMain(): IIpcMain & { listeners: Map<string, Function[]> } 
             }
             listeners.get(channel)!.push(listener);
         }),
-        removeAllListeners: vi.fn((channel: string) => {
-            listeners.delete(channel);
+        removeListener: vi.fn((channel: string, listener: Function) => {
+            const remaining = (listeners.get(channel) ?? []).filter(candidate => candidate !== listener);
+            if (remaining.length) listeners.set(channel, remaining);
+            else listeners.delete(channel);
         }),
     };
 }
@@ -181,6 +205,27 @@ describe("SplashWindowManager", () => {
             );
         });
 
+        it("observes first paint from the compiled splash preload exactly once", async () => {
+            const { deps, mocks } = createMockDeps();
+            const onPhase = vi.fn();
+            const manager = new SplashWindowManager(deps, { onPhase });
+            await manager.create();
+            expect(mocks.windowFactory.createWindow).toHaveBeenCalledWith(expect.objectContaining({
+                webPreferences: expect.objectContaining({ preload: "/app/dist/splash-preload.js" }),
+            }));
+            const source = mocks.windowFactory.window.webContents;
+            const receive = mocks.ipcMain.listeners.get(SPLASH_IPC_CHANNELS.FIRST_PAINT)![0]!;
+            const event = { sender: source, senderFrame: source.mainFrame };
+            const observedAt = "2026-12-17T12:34:56.123Z";
+            receive({ ...event, sender: {} }, observedAt);
+            receive({ ...event, senderFrame: {} }, observedAt);
+            receive(event, "bad timestamp");
+            expect(onPhase.mock.calls.some(([phase]) => phase === "first_paint")).toBe(false);
+            receive(event, observedAt);
+            receive(event, "2026-12-17T12:34:57.000Z");
+            expect(onPhase.mock.calls.filter(([phase]) => phase === "first_paint")).toEqual([["first_paint", observedAt]]);
+        });
+
         it("sets up IPC listeners", async () => {
             const { deps, mocks } = createMockDeps();
             const manager = new SplashWindowManager(deps);
@@ -192,7 +237,7 @@ describe("SplashWindowManager", () => {
                 expect.any(Function)
             );
             expect(mocks.ipcMain.on).toHaveBeenCalledWith(
-                SPLASH_IPC_CHANNELS.READY,
+                SPLASH_IPC_CHANNELS.FIRST_PAINT,
                 expect.any(Function)
             );
         });
@@ -320,18 +365,21 @@ describe("SplashWindowManager", () => {
             expect(result.alreadyClosed).toBe(true);
         });
 
-        it("removes IPC listeners after close", async () => {
+        it("removes only its own IPC listeners after close", async () => {
             const { deps, mocks } = createMockDeps();
+            const foreign = vi.fn();
+            mocks.ipcMain.on(SPLASH_IPC_CHANNELS.RETRY, foreign);
             const manager = new SplashWindowManager(deps);
             await manager.create();
 
             await manager.close();
 
-            expect(mocks.ipcMain.removeAllListeners).toHaveBeenCalledWith(
-                SPLASH_IPC_CHANNELS.ESCAPE_PRESSED
-            );
-            expect(mocks.ipcMain.removeAllListeners).toHaveBeenCalledWith(
-                SPLASH_IPC_CHANNELS.READY
+            expect(mocks.ipcMain.listeners.get(SPLASH_IPC_CHANNELS.ESCAPE_PRESSED)).toBeUndefined();
+            expect(mocks.ipcMain.listeners.get(SPLASH_IPC_CHANNELS.FIRST_PAINT)).toBeUndefined();
+            expect(mocks.ipcMain.listeners.get(SPLASH_IPC_CHANNELS.RETRY)).toEqual([foreign]);
+            expect(mocks.ipcMain.removeListener).toHaveBeenCalledWith(
+                SPLASH_IPC_CHANNELS.ESCAPE_PRESSED,
+                expect.any(Function)
             );
         });
     });
@@ -429,12 +477,66 @@ describe("regression: alwaysOnTop should be false by default", () => {
     });
 });
 
-describe("regression: error dialogs should appear after splash closes", () => {
-    /**
-     * This test documents the fix for error dialog z-order issues:
-     * close() uses destroy() instead of close() to ensure immediate,
-     * guaranteed closure before error dialogs are shown.
-     */
+describe("native recovery presentation release", () => {
+    it("releases presentation synchronously without destroying and suppresses late show/ready/focus", async () => {
+        const { deps, mocks } = createMockDeps();
+        const onPhase = vi.fn();
+        const manager: ISplashWindowManager = new SplashWindowManager(deps, { alwaysOnTop: true, onPhase });
+        await manager.create();
+        const window = mocks.windowFactory.window;
+        onPhase.mockClear();
+
+        const order: string[] = [];
+        window.setAlwaysOnTop.mockImplementation(() => order.push("always-on-top"));
+        window.setFocusable.mockImplementation(() => order.push("focusable"));
+        window.blur.mockImplementation(() => order.push("blur"));
+        window.hide.mockImplementation(() => order.push("hide"));
+
+        manager.releasePresentation();
+
+        expect(order).toEqual(["always-on-top", "focusable", "blur", "hide"]);
+        expect(window.setAlwaysOnTop).toHaveBeenCalledWith(false);
+        expect(window.setFocusable).toHaveBeenCalledWith(false);
+        expect(window.destroy).not.toHaveBeenCalled();
+
+        window.hide.mockClear();
+        window.blur.mockClear();
+        const releaseOrder: string[] = [];
+        window.hide.mockImplementation(() => releaseOrder.push("hide"));
+        window.blur.mockImplementation(() => releaseOrder.push("blur"));
+        emitWindowEvent(window, "show");
+        expect(releaseOrder).toEqual(["hide", "blur"]);
+        releaseOrder.length = 0;
+        emitWindowEvent(window, "focus");
+        expect(releaseOrder).toEqual(["hide", "blur"]);
+
+        emitWindowEvent(window, "ready-to-show");
+        expect(onPhase).not.toHaveBeenCalled();
+
+        const hideCalls = window.hide.mock.calls.length;
+        manager.releasePresentation();
+        expect(window.hide.mock.calls.length).toBe(hideCalls);
+    });
+
+    it("does not emit a late shown phase when released while loading", async () => {
+        let resolveLoad!: () => void;
+        const windowFactory = createMockWindowFactory();
+        windowFactory.window.loadFile.mockReturnValue(new Promise<void>(resolve => { resolveLoad = resolve; }));
+        const onPhase = vi.fn();
+        const { deps } = createMockDeps({ windowFactory });
+        const manager = new SplashWindowManager(deps, { onPhase });
+
+        const creation = manager.create();
+        await vi.waitFor(() => expect(windowFactory.window.loadFile).toHaveBeenCalled());
+        manager.releasePresentation();
+        resolveLoad();
+        expect(await creation).toBe(true);
+
+        expect(windowFactory.window.setFocusable).toHaveBeenCalledWith(false);
+        expect(windowFactory.window.hide).toHaveBeenCalled();
+        expect(onPhase.mock.calls.filter(([phase]) => phase === "shown" || phase === "ready_to_show")).toEqual([]);
+    });
+
     it("uses destroy() for immediate closure", async () => {
         const { deps, mocks } = createMockDeps();
         const manager = new SplashWindowManager(deps);
@@ -633,8 +735,10 @@ describe("IPC listener cleanup", () => {
 
         await manager.close();
 
-        expect(mocks.ipcMain.removeAllListeners).toHaveBeenCalledWith(
-            SPLASH_IPC_CHANNELS.COPY_LOGS
+        expect(mocks.ipcMain.listeners.get(SPLASH_IPC_CHANNELS.COPY_LOGS)).toBeUndefined();
+        expect(mocks.ipcMain.removeListener).toHaveBeenCalledWith(
+            SPLASH_IPC_CHANNELS.COPY_LOGS,
+            expect.any(Function)
         );
     });
 
@@ -645,9 +749,37 @@ describe("IPC listener cleanup", () => {
 
         await manager.close();
 
-        expect(mocks.ipcMain.removeAllListeners).toHaveBeenCalledWith(
-            SPLASH_IPC_CHANNELS.RETRY
+        expect(mocks.ipcMain.listeners.get(SPLASH_IPC_CHANNELS.RETRY)).toBeUndefined();
+        expect(mocks.ipcMain.removeListener).toHaveBeenCalledWith(
+            SPLASH_IPC_CHANNELS.RETRY,
+            expect.any(Function)
         );
+    });
+
+    it("does not duplicate listener removal when the window closes during creation", async () => {
+        const windowFactory = createMockWindowFactory();
+        const { deps, mocks } = createMockDeps({ windowFactory });
+        const closeHandlers: Array<() => void> = [];
+        windowFactory.window.on.mockImplementation((event: string, handler: () => void) => {
+            if (event === "closed") closeHandlers.push(handler);
+        });
+        const manager = new SplashWindowManager(deps);
+        await manager.create();
+        expect(closeHandlers).toHaveLength(1);
+        closeHandlers[0]!();
+        closeHandlers[0]!();
+        expect(mocks.ipcMain.listeners.size).toBe(0);
+        expect(mocks.ipcMain.removeListener).toHaveBeenCalledTimes(4);
+    });
+
+    it("destroys the window and releases listeners when loading fails", async () => {
+        const windowFactory = createMockWindowFactory();
+        windowFactory.window.loadFile.mockRejectedValue(new Error("load failed"));
+        const { deps, mocks } = createMockDeps({ windowFactory });
+        const manager = new SplashWindowManager(deps);
+        expect(await manager.create()).toBe(false);
+        expect(windowFactory.window.destroy).toHaveBeenCalledOnce();
+        expect(mocks.ipcMain.listeners.size).toBe(0);
     });
 });
 

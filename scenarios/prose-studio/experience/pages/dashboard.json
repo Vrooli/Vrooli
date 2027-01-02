@@ -1,0 +1,82 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "dashboard",
+    "title": "Writing tools",
+    "purpose": "Check installation health and reach the classic writing tools.",
+    "prd_refs": [
+      "OT-P0-029"
+    ],
+    "routes": [
+      "/overview"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "Open variation, documents, styles or declarations from the tool cards."
+    },
+    {
+      "statement": "A failed health check leaves the tool links available."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "description": "Open variation, documents, styles or declarations from the tool cards."
+    },
+    {
+      "id": "partial",
+      "description": "A failed health check leaves the tool links available."
+    }
+  ],
+  "elements": [
+    {
+      "id": "surface",
+      "role": "region",
+      "description": "Open the Writing tools workspace."
+    },
+    {
+      "id": "heading",
+      "role": "heading",
+      "description": "The heading identifies the tools overview."
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "surface": {
+        "testid": "page-dashboard"
+      },
+      "heading": {
+        "testid": "dashboard-heading"
+      }
+    }
+  },
+  "claims": [
+    {
+      "id": "show-surface",
+      "type": "element-present",
+      "tier": "machine",
+      "statement": "Open the Writing tools workspace.",
+      "elements": [
+        "surface"
+      ],
+      "states": [
+        "default"
+      ]
+    },
+    {
+      "id": "show-heading",
+      "type": "element-present",
+      "tier": "machine",
+      "statement": "The heading identifies the tools overview.",
+      "elements": [
+        "heading"
+      ],
+      "states": [
+        "default"
+      ]
+    }
+  ]
+}

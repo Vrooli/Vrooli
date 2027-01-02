@@ -1,0 +1,55 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-journey",
+  "schemaVersion": "1.0.0",
+  "journey": {
+    "id": "set-up-kitchen",
+    "title": "Set up the kitchen",
+    "purpose": "Choose equipment from the catalog, see meal-fit counts update, record physical device capabilities, and change a required preference with its conflicts previewed.",
+    "prd_refs": [
+      "OT-P0-020",
+      "OT-P0-006",
+      "OT-P0-009",
+      "OT-P0-002"
+    ]
+  },
+  "steps": [
+    {
+      "page": "kitchen",
+      "state": "equipment-tab",
+      "intent": "Select an appliance with a direct catalog control and see the saved equipment count and meal-fit summary.",
+      "via": "equipment-tile"
+    },
+    {
+      "page": "kitchen",
+      "state": "equipment-details",
+      "intent": "Record a physical device and choose only the functions it supports.",
+      "via": "device-editor"
+    },
+    {
+      "page": "kitchen",
+      "state": "equipment-removal",
+      "intent": "Remove an appliance in one click and confirm the saved meal-fit summary updates without a confirmation step.",
+      "via": "equipment-tile"
+    },
+    {
+      "page": "kitchen",
+      "state": "rule-change-preview",
+      "intent": "Change a required food rule and review its plan conflicts.",
+      "via": "rule-change-preview"
+    },
+    {
+      "page": "week",
+      "intent": "See affected occurrences flagged for repair rather than silently kept.",
+      "via": "week-board"
+    }
+  ],
+  "claims": [
+    {
+      "id": "selection-is-free-and-immediate",
+      "type": "custom",
+      "statement": "Selecting equipment updates immediately, persists, and never triggers image generation.",
+      "tier": "aspirational"
+    }
+  ]
+}

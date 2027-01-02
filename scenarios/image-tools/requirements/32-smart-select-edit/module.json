@@ -1,0 +1,31 @@
+{
+  "_metadata": {
+    "schema_version": "1.0.0",
+    "module": "smart-select-edit"
+  },
+  "requirements": [
+    {
+      "id": "IMG-P1-013",
+      "title": "Areas",
+      "status": "complete",
+      "prd_ref": "OT-P1-013",
+      "category": "feature",
+      "description": "Support manual masks and available local segmentation. Preserve pixels beyond a masked change.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/selection/segment_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/ai/maskcomposite_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ],
+      "criticality": "P1"
+    }
+  ]
+}

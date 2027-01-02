@@ -1,0 +1,8 @@
+{
+  "schemaVersion": "1.0.0",
+  "catalogId": "react-component-library:StatusBadge",
+  "axes": {
+    "tone": { "attribute": "data-tone", "export": "STATUS_BADGE_TONES", "typeExport": "StatusTone", "defaultBinding": "defaultTone", "values": ["neutral", "primary", "success", "warning", "danger", "info"], "default": "neutral" }
+  },
+  "requiredStates": ["default"]
+}

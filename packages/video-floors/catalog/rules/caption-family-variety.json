@@ -1,0 +1,16 @@
+{
+  "id": "caption-family-variety",
+  "title": "Long films use at least two caption families",
+  "domain": "text",
+  "detector": "captionFamilyVarietyCheck",
+  "severity": "warning",
+  "threshold": {
+    "minDurationSeconds": 30,
+    "minDistinctFamilies": 2
+  },
+  "description": "A film over 30 seconds uses at least two caption families in distinct roles rather than one look for every line.",
+  "fix": "Pick a second family from the kit or registry for a different section (hook, mechanism, quote, payoff).",
+  "evidenceGrade": "ship",
+  "source": "video-production-craft/ADOPTION.md#R3",
+  "calibration": "caption-family-variety.json"
+}

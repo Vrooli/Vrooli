@@ -1,0 +1,37 @@
+{
+  "schema": "vrooli.video.adapter/v1",
+  "id": "audio-tools",
+  "name": "Audio Tools",
+  "kind": "audio",
+  "owner_type": "scenario",
+  "owner": "vrooli",
+  "description": "Local voice audition/direction, TTS, music/SFX generation and mixing backend.",
+  "capabilities": [
+    "voice",
+    "tts",
+    "music",
+    "sfx",
+    "mix",
+    "loudness"
+  ],
+  "inputs": [
+    "script-lines",
+    "voice-direction",
+    "music-plan"
+  ],
+  "outputs": [
+    "wav",
+    "mp3",
+    "stems",
+    "receipt"
+  ],
+  "aspect_ratios": [
+    "any"
+  ],
+  "deterministic_seed": true,
+  "source_project_export": true,
+  "render_receipts": true,
+  "cost": "local",
+  "status": "available",
+  "notes": "scenarios/audio-tools owns audio production."
+}

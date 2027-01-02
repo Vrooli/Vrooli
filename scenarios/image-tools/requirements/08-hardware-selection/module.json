@@ -1,0 +1,25 @@
+{
+  "_metadata": {
+    "schema_version": "1.0.0",
+    "module": "hardware-selection"
+  },
+  "requirements": [
+    {
+      "id": "IMG-P0-008",
+      "title": "Hardware fit",
+      "status": "complete",
+      "prd_ref": "OT-P0-008",
+      "category": "core",
+      "description": "Select among makers that fit available hardware and policy. Explain queueing before work starts.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/models/selector_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ],
+      "criticality": "P0"
+    }
+  ]
+}

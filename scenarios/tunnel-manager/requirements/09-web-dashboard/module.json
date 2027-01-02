@@ -1,206 +1,117 @@
 {
-  "module": "web-dashboard",
-  "description": "React UI dashboard for tunnel status and route management",
-  "prd_refs": [
-    "OT-P1-005"
-  ],
+  "_metadata": {
+    "module": "ui",
+    "description": "Manage remote access by app and review the evidence behind each address.",
+    "prd_ref": "PRD.md",
+    "priority": "P1",
+    "schema_version": "1.0.0"
+  },
   "requirements": [
     {
-      "id": "UI-001",
-      "title": "Tunnel health overview panel",
-      "description": "Top-level panel showing: tunnel status (healthy/degraded/critical), HA connections gauge, error rate, RTT, uptime, management mode badge",
-      "prd_ref": "OT-P1-005",
+      "id": "DASH-001",
+      "title": "Navigate by app and task",
+      "status": "complete",
+      "prd_ref": "OT-P1-004",
+      "category": "ui",
       "criticality": "P1",
-      "children": [
-        "UI-001A",
-        "UI-001B"
+      "description": "Overview, Your apps, Devices, Activity, Connections, Diagnostics and Settings have direct routes. Adding an app does not add a navigation entry.",
+      "tags": [
+        "navigation",
+        "remote-access"
       ],
-      "status": "complete"
-    },
-    {
-      "id": "UI-001A",
-      "title": "Health status badge",
-      "description": "Display color-coded health status badge (green=healthy, yellow=degraded, red=critical) as primary visual indicator",
-      "prd_ref": "OT-P1-005",
-      "criticality": "P1",
-      "children": [
-        "UI-001A1"
-      ],
-      "status": "complete"
-    },
-    {
-      "id": "UI-001A1",
-      "title": "Health metric cards",
-      "description": "Show HA connections, error rate, RTT, and uptime as individual metric cards with values",
-      "prd_ref": "OT-P1-005",
-      "criticality": "P1",
       "validation": [
         {
           "type": "test",
           "phase": "ui",
-          "status": "complete",
-          "ref": "ui/src/components/TunnelStatus.test.tsx"
+          "status": "implemented",
+          "ref": "ui/src/remote/Experience.test.tsx"
         }
-      ],
-      "status": "complete"
+      ]
     },
     {
-      "id": "UI-001B",
-      "title": "Management mode display",
-      "description": "Show current management mode (local/remote) as a badge in the health overview",
-      "prd_ref": "OT-P1-005",
+      "id": "DASH-002",
+      "title": "Manage access duration and withdrawal",
+      "status": "complete",
+      "prd_ref": "OT-P1-004",
+      "category": "ui",
       "criticality": "P1",
+      "description": "Verify process ownership for a local web app and review sign-in before handoff. Choose a preset, deadline or explicit indefinite lease. Show a failed withdrawal even if another app closed successfully.",
+      "tags": [
+        "lease-management",
+        "handoff"
+      ],
       "validation": [
         {
           "type": "test",
           "phase": "ui",
-          "status": "complete",
-          "ref": "ui/src/components/TunnelStatus.test.tsx"
+          "status": "implemented",
+          "ref": "ui/src/remote/AccessFlow.test.tsx"
         }
-      ],
-      "status": "complete"
+      ]
     },
     {
-      "id": "UI-002",
-      "title": "Route status table",
-      "description": "Table/list of all published routes showing: subdomain, scenario name, port, internal probe status, external probe status, last checked timestamp. Color-coded by status (green/yellow/red).",
-      "prd_ref": "OT-P1-005",
+      "id": "DASH-003",
+      "title": "Find an app and act on its current state",
+      "status": "complete",
+      "prd_ref": "OT-P1-004",
+      "category": "ui",
       "criticality": "P1",
-      "children": [
-        "UI-002A",
-        "UI-002B"
+      "description": "Search and filter the inventory, distinguish active and saved addresses, and target actions to the selected app.",
+      "tags": [
+        "inventory",
+        "search"
       ],
-      "status": "complete"
-    },
-    {
-      "id": "UI-002A",
-      "title": "Route column display",
-      "description": "Show subdomain, scenario name, port, and probe status columns in the route table",
-      "prd_ref": "OT-P1-005",
-      "criticality": "P1",
-      "children": [
-        "UI-002A1"
-      ],
-      "status": "complete"
-    },
-    {
-      "id": "UI-002A1",
-      "title": "Status color coding in table",
-      "description": "Color-code probe status cells (green/yellow/red) based on internal and external probe results",
-      "prd_ref": "OT-P1-005",
-      "criticality": "P1",
       "validation": [
         {
           "type": "test",
           "phase": "ui",
-          "status": "complete",
-          "ref": "ui/src/components/RouteTable.test.tsx"
+          "status": "implemented",
+          "ref": "ui/src/remote/Catalog.test.tsx"
         }
-      ],
-      "status": "complete"
+      ]
     },
     {
-      "id": "UI-002B",
-      "title": "Last checked timestamp",
-      "description": "Show relative time since last probe check for each route row",
-      "prd_ref": "OT-P1-005",
+      "id": "DASH-004",
+      "title": "Review connection evidence and control managed addresses",
+      "status": "complete",
+      "prd_ref": "OT-P1-004",
+      "category": "ui",
       "criticality": "P1",
+      "description": "Show sign-in risks and provider readiness. Keep externally controlled addresses outside managed closure. Preserve local preferences across visits.",
+      "tags": [
+        "diagnostics",
+        "connections"
+      ],
       "validation": [
         {
           "type": "test",
           "phase": "ui",
-          "status": "complete",
-          "ref": "ui/src/components/RouteTable.test.tsx"
+          "status": "implemented",
+          "ref": "ui/src/remote/Operations.test.tsx"
         }
-      ],
-      "status": "complete"
+      ]
     },
     {
-      "id": "UI-003",
-      "title": "Recovery event timeline",
-      "description": "Chronological list of recent recovery events showing: timestamp, trigger, action, outcome. Filterable by date range.",
-      "prd_ref": "OT-P1-005",
+      "id": "DASH-005",
+      "title": "Review anonymous access for public assets",
+      "status": "complete",
+      "prd_ref": "OT-P1-008",
+      "category": "ui",
       "criticality": "P1",
+      "description": "Report the global public asset setting and per-host effective policy. Preview changes within the public path while preserving sign-in for the primary app.",
+      "tags": [
+        "public-assets",
+        "access-policy",
+        "security"
+      ],
       "validation": [
         {
           "type": "test",
           "phase": "ui",
-          "status": "complete",
-          "ref": "ui/src/components/RecoveryTimeline.test.tsx"
+          "status": "implemented",
+          "ref": "ui/src/features/access/AccessPanel.test.tsx"
         }
-      ],
-      "status": "complete"
-    },
-    {
-      "id": "UI-004",
-      "title": "Port compliance audit view",
-      "description": "Panel showing audit results: compliant/non-compliant/missing routes with details. Includes 'Run Audit' button for on-demand checks.",
-      "prd_ref": "OT-P1-005",
-      "criticality": "P1",
-      "validation": [
-        {
-          "type": "test",
-          "phase": "ui",
-          "status": "complete",
-          "ref": "ui/src/components/AuditView.test.tsx"
-        }
-      ],
-      "status": "complete"
-    },
-    {
-      "id": "UI-005",
-      "title": "Route management form",
-      "description": "Add/edit/remove routes from the manifest via the UI. Includes validation (no duplicate subdomains/ports) and 'Sync Config' button.",
-      "prd_ref": "OT-P1-005",
-      "criticality": "P1",
-      "children": [
-        "UI-005A",
-        "UI-005B"
-      ],
-      "status": "complete"
-    },
-    {
-      "id": "UI-005A",
-      "title": "Form input validation",
-      "description": "Validate form inputs: no duplicate subdomains/ports, valid port ranges, required fields",
-      "prd_ref": "OT-P1-005",
-      "criticality": "P1",
-      "children": [
-        "UI-005A1"
-      ],
-      "status": "complete"
-    },
-    {
-      "id": "UI-005A1",
-      "title": "Inline validation error display",
-      "description": "Show validation errors inline next to form fields with descriptive messages",
-      "prd_ref": "OT-P1-005",
-      "criticality": "P1",
-      "validation": [
-        {
-          "type": "test",
-          "phase": "ui",
-          "status": "complete",
-          "ref": "ui/src/components/RouteForm.test.tsx"
-        }
-      ],
-      "status": "complete"
-    },
-    {
-      "id": "UI-005B",
-      "title": "Config sync trigger",
-      "description": "Sync Config button triggers config push to cloudflared (local or remote mode)",
-      "prd_ref": "OT-P1-005",
-      "criticality": "P1",
-      "validation": [
-        {
-          "type": "test",
-          "phase": "ui",
-          "status": "complete",
-          "ref": "ui/src/components/RouteForm.test.tsx"
-        }
-      ],
-      "status": "complete"
+      ]
     }
   ]
 }

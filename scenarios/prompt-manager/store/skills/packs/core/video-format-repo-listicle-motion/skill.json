@@ -1,0 +1,34 @@
+{
+  "createdAt": "2026-12-16T00:00:00Z",
+  "description": "Build a faceless numbered tool/repo listicle motion short with a persistent title, distinct demo card per entry and a truthful save-worthy summary.",
+  "entry": "SKILL.md",
+  "icon": "list",
+  "id": "video-format-repo-listicle-motion",
+  "kind": "skill",
+  "license": "CC-BY-4.0",
+  "modes": [
+    "practice"
+  ],
+  "name": "video-format-repo-listicle-motion",
+  "origin": {
+    "kind": "authored"
+  },
+  "requires": {
+    "commands": [
+      "prompt-manager skill read",
+      "python3 tools/media-production/video_registry.py"
+    ],
+    "scenarios": [
+      "prompt-manager"
+    ]
+  },
+  "revision": 1,
+  "schemaVersion": 1,
+  "status": "active",
+  "tags": [
+    "video",
+    "format",
+    "direct-response"
+  ],
+  "updatedAt": "2026-12-16T00:00:00Z"
+}

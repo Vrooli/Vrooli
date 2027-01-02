@@ -4,6 +4,12 @@ import { useOverlayRouter } from '@/hooks/useOverlayRouter';
 import { useAppsStore } from '@/state/appsStore';
 import { useResourcesStore } from '@/state/resourcesStore';
 import { resolveTabSwitcherShortcut, type ShortcutState } from '@/utils/tabSwitcherShortcut';
+import { Cluster } from '@vrooli/react-component-library/Cluster/1';
+import { Inline } from '@vrooli/react-component-library/Inline/1';
+import { Separator } from '@vrooli/react-component-library/Separator/1';
+import { Stack } from '@vrooli/react-component-library/Stack/1';
+import { Surface } from '@vrooli/react-component-library/Surface/1';
+import { Text } from '@vrooli/react-component-library/Text/1';
 import './HomeView.css';
 
 const formatCount = (value: number): string => {
@@ -70,48 +76,55 @@ export default function HomeView() {
   };
 
   return (
-    <div className="home-view">
-      <section className="home-view__panel" aria-labelledby="home-view-title">
+    <Stack className="home-view" gap="lg" align="center" justify="center">
+      <Surface className="home-view__panel" elevation="raised" role="region" aria-labelledby="home-view-title">
+        <Stack gap="lg">
         <header className="home-view__header">
           <h1 id="home-view-title">App Monitor control room</h1>
-          <p>
+          <Text as="p" tone="muted">
             Launch scenarios or inspect shared resources from the tabs hub.
             The bottom navigation keeps the switcher and status panels within thumb reach.
-          </p>
+          </Text>
         </header>
 
-        <div className="home-view__actions" role="group" aria-label="Primary actions">
+        <Cluster className="home-view__actions" gap="sm" role="group" aria-label="Primary actions">
           <button type="button" onClick={() => handleOpenTabs('apps')}>
-            <span className="home-view__actions-icon" aria-hidden>
-              <Layers size={18} />
-            </span>
-            <div>
-              <strong>Browse scenarios</strong>
-              <span
-                className="home-view__metric"
-                aria-live="polite"
-                aria-busy={scenariosMeta.isLoading}
-              >
-                {scenariosMeta.label}
+            <Inline gap="xs">
+              <span className="home-view__actions-icon" aria-hidden>
+                <Layers size={18} />
               </span>
-            </div>
+              <div>
+                <strong>Browse scenarios</strong>
+                <span
+                  className="home-view__metric"
+                  aria-live="polite"
+                  aria-busy={scenariosMeta.isLoading}
+                >
+                  {scenariosMeta.label}
+                </span>
+              </div>
+            </Inline>
           </button>
           <button type="button" onClick={() => handleOpenTabs('resources')}>
-            <span className="home-view__actions-icon" aria-hidden>
-              <Server size={18} />
-            </span>
-            <div>
-              <strong>Inspect resources</strong>
-              <span
-                className="home-view__metric"
-                aria-live="polite"
-                aria-busy={resourcesMeta.isLoading}
-              >
-                {resourcesMeta.label}
+            <Inline gap="xs">
+              <span className="home-view__actions-icon" aria-hidden>
+                <Server size={18} />
               </span>
-            </div>
+              <div>
+                <strong>Inspect resources</strong>
+                <span
+                  className="home-view__metric"
+                  aria-live="polite"
+                  aria-busy={resourcesMeta.isLoading}
+                >
+                  {resourcesMeta.label}
+                </span>
+              </div>
+            </Inline>
           </button>
-        </div>
+        </Cluster>
+
+        <Separator className="home-view__separator" />
 
         <footer className="home-view__footer" aria-label="Usage tips">
           <p>
@@ -124,8 +137,9 @@ export default function HomeView() {
             ) : '.'}
           </p>
       </footer>
-      </section>
-    </div>
+        </Stack>
+      </Surface>
+    </Stack>
   );
 }
 

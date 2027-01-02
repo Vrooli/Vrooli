@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 6,
+  "kind": "temporal",
+  "flowId": "gct.baseline.collection-member.capture.api",
+  "domain": "baseline",
+  "description": "A collection capture member retains immutable before-state coverage while its Test Genie child runs externally; pending evidence settles once as ready or failed, with skipped and stale retained as terminal compatibility outcomes.",
+  "model": {"module":"BaselineCollectionMemberCapture","seed":"2026121001","maxSteps":5,"traceCount":5,"verify":{"invariants":["TypeOK","TerminalClosure","IllegalTransitionsPreserveState"]}},
+  "states": [
+    {"id":"pending","quint":"Pending","initial":true},
+    {"id":"ready","quint":"Ready","terminal":true},
+    {"id":"failed","quint":"Failed","terminal":true},
+    {"id":"skipped","quint":"Skipped","terminal":true},
+    {"id":"stale","quint":"Stale","terminal":true}
+  ],
+  "events": [
+    {"id":"capture_started","quint":"CaptureStarted"},
+    {"id":"capture_deferred","quint":"CaptureDeferred"},
+    {"id":"capture_ready","quint":"CaptureReady"},
+    {"id":"capture_failed","quint":"CaptureFailed"},
+    {"id":"mark_skipped","quint":"MarkSkipped"},
+    {"id":"mark_stale","quint":"MarkStale"}
+  ],
+  "transitionDefaults": {"invalid":{"to":"self","wantError":true},"terminal":{"to":"self","wantError":true}},
+  "transitions": [
+    {"from":"pending","event":"capture_started","to":"pending"},
+    {"from":"pending","event":"capture_deferred","to":"pending"},
+    {"from":"pending","event":"capture_ready","to":"ready"},
+    {"from":"pending","event":"capture_failed","to":"failed"},
+    {"from":"pending","event":"mark_skipped","to":"skipped"},
+    {"from":"pending","event":"mark_stale","to":"stale"},
+    {"from":"ready","event":"capture_ready","to":"ready"},
+    {"from":"failed","event":"capture_failed","to":"failed"},
+    {"from":"skipped","event":"mark_skipped","to":"skipped"},
+    {"from":"stale","event":"mark_stale","to":"stale"}
+  ],
+  "invariants": [
+    {"id":"type_ok","quint":"TypeOK","description":"Member capture states and modeled events remain in their finite domains."},
+    {"id":"terminal_closure","quint":"TerminalClosure","description":"A terminal member result cannot be overwritten by a later child observation."},
+    {"id":"illegal_transitions_preserve_state","quint":"IllegalTransitionsPreserveState","description":"A rejected member outcome preserves the durable member state."}
+  ],
+  "traces": [
+    {"name":"deferred_capture_then_ready","initial":"pending","steps":[{"event":"capture_deferred","want":"pending","wantError":false},{"event":"capture_started","want":"pending","wantError":false},{"event":"capture_ready","want":"ready","wantError":false},{"event":"capture_failed","want":"ready","wantError":true}]},
+    {"name":"admission_failure_settles_failed","initial":"pending","steps":[{"event":"capture_failed","want":"failed","wantError":false}]},
+    {"name":"legacy_skipped_coverage_is_terminal","initial":"pending","steps":[{"event":"mark_skipped","want":"skipped","wantError":false}]},
+    {"name":"legacy_stale_coverage_is_terminal","initial":"pending","steps":[{"event":"mark_stale","want":"stale","wantError":false}]}
+  ],
+  "runtime": {"go":{"package":"flow","statusType":"Status","eventType":"Event","constantPrefix":"CollectionMemberCapture"}},
+  "replay": {"transition":{"function":"TransitionCollectionMemberCapture","stateType":"State","statusField":"Status"}}
+}

@@ -1,0 +1,26 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "planner",
+    "title": "Planner",
+    "purpose": "Review a post and its destination before scheduling a manual handoff.",
+    "routes": [
+      "/#/planner"
+    ],
+    "prd_refs": [
+      "OT-P0-024"
+    ]
+  },
+  "states": [
+    {
+      "id": "default",
+      "description": "Review a post and its destination before scheduling a manual handoff."
+    },
+    {
+      "id": "uncertain",
+      "description": "Reconcile an uncertain handoff at its original destination before retrying."
+    }
+  ]
+}

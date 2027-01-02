@@ -8,6 +8,14 @@
 import type { TierLimit, TierLimitUpdate } from '../api';
 import { TIER_OPTIONS } from '../api';
 
+// Apply the same scope as the write endpoint. A global meter may share
+// its name and tier with an application-specific cap.
+export function limitsForScope(limits: Record<string, TierLimit[]>, app?: string) {
+  return Object.fromEntries(Object.entries(limits).map(([tier, rows]) => [
+    tier, rows.filter((row) => (row.app_bundle_key ?? undefined) === app),
+  ]));
+}
+
 /**
  * Generate a unique key for identifying a limit edit.
  *
@@ -44,23 +52,23 @@ export function getTierLabel(tierID: string): string {
  * @returns Tailwind CSS class for the tier's color
  *
  * @example
- * getTierColor('pro') // 'text-purple-400'
- * getTierColor('free') // 'text-slate-400'
+ * getTierColor('pro') // 'text-app-accent'
+ * getTierColor('free') // 'text-app-muted-foreground'
  */
 export function getTierColor(tierID: string): string {
   switch (tierID) {
     case 'free':
-      return 'text-slate-400';
+      return 'text-app-muted-foreground';
     case 'solo':
-      return 'text-blue-400';
+      return 'text-app-primary';
     case 'pro':
-      return 'text-purple-400';
+      return 'text-app-accent';
     case 'studio':
-      return 'text-amber-400';
+      return 'text-app-warning';
     case 'business':
-      return 'text-emerald-400';
+      return 'text-app-success';
     default:
-      return 'text-slate-400';
+      return 'text-app-muted-foreground';
   }
 }
 
@@ -104,8 +112,9 @@ export function parseEditedValue(
     return { isUnlimited: true };
   }
 
-  const dollars = parseFloat(normalizedValue);
-  if (isNaN(dollars) || dollars < 0) {
+  if (!/^(?:[0-9]+(?:\.[0-9]{0,8})?|\.[0-9]{1,8})$/.test(normalizedValue)) return null;
+  const dollars = Number(normalizedValue);
+  if (!Number.isFinite(dollars)) {
     return null;
   }
 

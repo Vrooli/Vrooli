@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Button } from '@vrooli/react-component-library/Button/2';
 import type { LucideIcon } from 'lucide-react';
 import {
   Bot,
@@ -13,6 +14,7 @@ import {
 
 import apiClient from '../utils/api';
 import type { Chatbot } from '../types';
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 const FILTERS: FilterOption[] = [
   { id: 'all', label: 'All chatbots', icon: Bot },
@@ -30,6 +32,7 @@ function ChatbotList() {
   const [loading, setLoading] = useState(true);
   const [chatbots, setChatbots] = useState<Chatbot[]>([]);
   const [filter, setFilter] = useState<FilterOption['id']>('all');
+  const [feedback, setFeedback] = useState('');
 
   useEffect(() => {
     let isMounted = true;
@@ -84,8 +87,8 @@ function ChatbotList() {
     const embedSnippet = `<script src="${window.location.origin}/widget.js" data-chatbot-id="${chatbotId}"></script>`;
     navigator.clipboard
       .writeText(embedSnippet)
-      .then(() => alert('Embed code copied. Paste it into your marketing site to deploy.'))
-      .catch(() => alert('Unable to copy automatically. Please copy the snippet manually.'));
+      .then(() => setFeedback('Embed code copied. Paste it into your marketing site to deploy.'))
+      .catch(() => setFeedback(`Unable to copy automatically. Copy this snippet manually: ${embedSnippet}`));
   };
 
   return (
@@ -100,6 +103,7 @@ function ChatbotList() {
           <span>Create chatbot</span>
         </Link>
       </header>
+      {feedback && <p role="status" aria-live="polite">{feedback}</p>}
 
       <div className="filter-toolbar">
         <div className="filter-label">
@@ -118,7 +122,7 @@ function ChatbotList() {
                 : chatbots.length;
 
             return (
-              <button
+              <RclButton type="submit"
                 key={option.id}
                 className={`filter-pill ${isActive ? 'is-active' : ''}`}
                 onClick={() => setFilter(option.id)}
@@ -126,7 +130,7 @@ function ChatbotList() {
                 <Icon size={14} />
                 <span>{option.label}</span>
                 <span className="pill-count">{count}</span>
-              </button>
+              </RclButton>
             );
           })}
         </div>
@@ -173,7 +177,7 @@ function ChatbotList() {
               <dl className="chatbot-meta">
                 <div>
                   <dt>Model</dt>
-                  <dd>{(chatbot.model_config?.model as string) || 'llama3.2'}</dd>
+                  <dd>{(chatbot.model_config?.model as string) || 'chat.default'}</dd>
                 </div>
                 <div>
                   <dt>Created</dt>
@@ -202,10 +206,10 @@ function ChatbotList() {
                     Edit
                   </Link>
                 </div>
-                <button className="ghost-button" onClick={() => copyEmbedCode(chatbot.id)}>
+                <Button className="ghost-button" variant="secondary" onClick={() => copyEmbedCode(chatbot.id)}>
                   <Clipboard size={16} />
                   <span>Copy embed</span>
-                </button>
+                </Button>
               </footer>
             </article>
           ))}

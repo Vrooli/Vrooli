@@ -1,0 +1,34 @@
+{
+  "principals": [
+    {
+      "name": "web-console-event-publisher",
+      "resource": "vrooli-events",
+      "audience": "scenario-authenticator:vrooli-events",
+      "scopes": ["vrooli-events:publish"]
+    },
+    {
+      "name": "web-console-browser-pane-delegator",
+      "resource": "agent-manager",
+      "audience": "scenario-authenticator:agent-manager",
+      "scopes": ["agent-manager:browser-pane.delegate"]
+    },
+    {
+      "name": "web-console-managed-review-timer-callback",
+      "resource": "agent-manager",
+      "audience": "scenario-authenticator:agent-manager",
+      "scopes": ["agent-manager:managed-review.callback"]
+    },
+    {
+      "name": "web-console-managed-review-admission",
+      "resource": "agent-manager",
+      "audience": "scenario-authenticator:agent-manager",
+      "scopes": ["agent-manager:managed-review.admission"]
+    },
+    {
+      "name": "web-console-lpbs-ai-inference",
+      "resource": "landing-page-business-suite",
+      "audience": "scenario-authenticator:landing-page-business-suite",
+      "scopes": ["lpbs:ai-inference.call"]
+    }
+  ]
+}

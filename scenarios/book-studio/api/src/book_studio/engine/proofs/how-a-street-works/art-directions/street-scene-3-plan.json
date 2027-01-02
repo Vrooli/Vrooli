@@ -1,0 +1,138 @@
+{
+  "variant": 1,
+  "role": "illustration",
+  "title": "How a Street Works",
+  "subject": "an isometric illustrated plan of a walkable neighbourhood street corner with buildings, trees, crossing, bus shelter and benches, clean editorial illustration",
+  "style_id": "isometric-explainer-illustration",
+  "style_name": "Isometric Explainer Illustration",
+  "summary": "Clean isometric system or cutaway illustration that makes a process or structure legible in one glance.",
+  "medium": "either",
+  "aesthetic_refs": [
+    "surfaces-materials-finishes#surfaces-materials-finishes-blueprint-grid",
+    "poster-looks-tested-recipes#tech-spec",
+    "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+  ],
+  "form": {
+    "palette": {
+      "option": "slate-mustard-cream",
+      "prompt": "slate grey, mustard and cream",
+      "source": "random"
+    },
+    "mood": {
+      "option": "small-scene",
+      "prompt": "a compact isometric vignette of the process happening in place",
+      "source": "random"
+    },
+    "surface": {
+      "option": "matte-vector",
+      "prompt": "clean matte vector surfaces with subtle grain",
+      "source": "random"
+    }
+  },
+  "form_axis_sources": {
+    "palette": "random",
+    "mood": "random",
+    "surface": "random"
+  },
+  "prompt": "Clean isometric explainer illustration for a page about an isometric illustrated plan of a walkable neighbourhood street corner with buildings, trees, crossing, bus shelter and benches, clean editorial illustration. One coherent three-dimensional cutaway or system diagram in tidy isometric projection, restrained editorial palette, soft consistent shadows, clearly separated components and generous plain background. slate grey, mustard and cream a compact isometric vignette of the process happening in place clean matte vector surfaces with subtle grain No labels, arrows, letters, numbers, captions, logos or text-like markings. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge illustration; do not draw a book mockup, page border, or extra panels.",
+  "negative": "fake diagram labels, arrows with words, cluttered flowchart, photorealistic, busy background, tiny unreadable detail, typography, letters, numbers, watermark, signature, border, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame",
+  "route": {
+    "id": "image-tools-ai",
+    "name": "Image Tools (local AI image generation)",
+    "why": "One command; hardware-aware selection picks the best installed fitting model; durable recipe generates, upscales and print_preps in one route; provenance and prompt/seed are retained.",
+    "owner": "scenarios/image-tools",
+    "model_policy": {
+      "operation": "text_to_image",
+      "selection": "installed_best_fit",
+      "rationale": "image-tools selector ranks GPU-fit quality-tier models above CPU fallbacks; query the live selector rather than hardcoding a checkpoint. Presets use model:auto so they inherit this choice.",
+      "reference_defaults": [
+        {
+          "when": "16GB NVIDIA GPU + installed quality tier",
+          "expected": "flux-2-klein-4b",
+          "why": "Apache-2.0, installed, recommended verdict, 4-step generation"
+        },
+        {
+          "when": "no GPU / CPU fallback",
+          "expected": "sd-1.5",
+          "why": "CPU-capable seeded default"
+        }
+      ],
+      "verify_command": "image-tools models select text_to_image --json"
+    },
+    "fallback_route": "programmatic-vector"
+  },
+  "post_routes": [
+    "deterministic-ops"
+  ],
+  "image_tools": {
+    "preset_id": "book_art_illustration",
+    "command": [
+      "image-tools",
+      "ai",
+      "book-art-illustration",
+      "--prompt",
+      "Clean isometric explainer illustration for a page about an isometric illustrated plan of a walkable neighbourhood street corner with buildings, trees, crossing, bus shelter and benches, clean editorial illustration. One coherent three-dimensional cutaway or system diagram in tidy isometric projection, restrained editorial palette, soft consistent shadows, clearly separated components and generous plain background. slate grey, mustard and cream a compact isometric vignette of the process happening in place clean matte vector surfaces with subtle grain No labels, arrows, letters, numbers, captions, logos or text-like markings. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge illustration; do not draw a book mockup, page border, or extra panels.",
+      "--negative",
+      "fake diagram labels, arrows with words, cluttered flowchart, photorealistic, busy background, tiny unreadable detail, typography, letters, numbers, watermark, signature, border, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame",
+      "--width",
+      "1184",
+      "--height",
+      "1536",
+      "--seed",
+      "2143926116",
+      "--width-in",
+      "8.5",
+      "--height-in",
+      "11",
+      "--wait",
+      "--out",
+      "out/isometric-explainer-illustration-v1.png"
+    ],
+    "shell_preview": "image-tools ai book-art-illustration --prompt \"Clean isometric explainer illustration for a page about an isometric illustrated plan of a walkable neighbourhood street corner with buildings, trees, crossing, bus shelter and benches, clean editorial illustration. One coherent three-dimensional cutaway or system diagram in tidy isometric projection, restrained editorial palette, soft consistent shadows, clearly separated components and generous plain background. slate grey, mustard and cream a compact isometric vignette of the process happening in place clean matte vector surfaces with subtle grain No labels, arrows, letters, numbers, captions, logos or text-like markings. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge illustration; do not draw a book mockup, page border, or extra panels.\" --negative \"fake diagram labels, arrows with words, cluttered flowchart, photorealistic, busy background, tiny unreadable detail, typography, letters, numbers, watermark, signature, border, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame\" --width 1184 --height 1536 --seed 2143926116 --width-in 8.5 --height-in 11 --wait --out out/isometric-explainer-illustration-v1.png",
+    "model_selection": "auto (resolved by image-tools models select text_to_image)"
+  },
+  "output": {
+    "width_px": 1184,
+    "height_px": 1536,
+    "dpi": 300,
+    "print_box_in": {
+      "width": 8.5,
+      "height": 11
+    },
+    "placement": "page",
+    "live_type": "typeset text in the book layout, never inside the illustration"
+  },
+  "provenance": {
+    "style_source": "packages/asset-generation/styles",
+    "prompt_sha256": "6c0c43428f11fa8d4b7fb120c747d009e6fd255a85fb33418778b8a51ca5fd0b",
+    "negative_sha256": "9a2327a16bf1cd69424bd5f3e1a108ff4f64b1b9719419a9a63619e962abb429",
+    "seed": 2143926116,
+    "aesthetic_refs": [
+      "surfaces-materials-finishes#surfaces-materials-finishes-blueprint-grid",
+      "poster-looks-tested-recipes#tech-spec",
+      "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+    ],
+    "retain": [
+      "prompt",
+      "negative",
+      "model",
+      "seed",
+      "width_px",
+      "height_px",
+      "output_sha256",
+      "rights"
+    ]
+  },
+  "checks": [
+    "quiet-zone-clear",
+    "no-lettering-in-art",
+    "single-focal-point"
+  ],
+  "evidence": [
+    "book-interiors 08/hero-anchored-to-edge-text-fills-remainder",
+    "design-intelligence L12 poster-looks-tested-recipes#tech-spec"
+  ],
+  "defaults_why": "",
+  "book_type": "illustrated-nonfiction",
+  "job_name": "sart3"
+}

@@ -1,0 +1,54 @@
+{
+  "$schema": "../../.vrooli/schemas/design-change-classes.schema.json",
+  "classes": [
+    { "id": "copy-microcopy", "tier": "free", "description": "copy and microcopy" },
+    { "id": "spacing-alignment-type-scale", "tier": "free", "description": "spacing, alignment, type scale" },
+    { "id": "rcl-component-swap", "tier": "free", "description": "component swap to an RCL asset" },
+    { "id": "states-error-handling", "tier": "free", "description": "states and error handling" },
+    { "id": "motion-timing", "tier": "free", "description": "motion timing" },
+    { "id": "surface-layout-information-order", "tier": "free", "description": "surface layout and information order within a surface" },
+    { "id": "navigation-model", "tier": "free", "description": "navigation model" },
+    { "id": "imagery-illustration", "tier": "free", "description": "imagery and illustration" },
+    { "id": "density", "tier": "free", "description": "density" },
+    { "id": "local-styling-code-removal", "tier": "free", "description": "removing local styling and code" },
+    { "id": "kit-theme", "tier": "propose", "description": "kit or theme change" },
+    { "id": "intent-feel-aesthetic", "tier": "propose", "description": "intent.feel or aesthetic change" },
+    { "id": "surface-membership", "tier": "propose", "description": "removing, merging or adding a surface" },
+    { "id": "primary-device", "tier": "propose", "description": "primary device" },
+    { "id": "brand-mark-primary-hue", "tier": "propose", "description": "brand mark and primary hue" },
+    { "id": "exact-reference-binding", "tier": "propose", "description": "locking or unlocking a binds: exact reference" },
+    { "id": "capability-data-safety-authority", "tier": "decide", "description": "capability, data, safety or authority change" },
+    { "id": "spending", "tier": "decide", "description": "spending" },
+    { "id": "outside-contact", "tier": "decide", "description": "outside contact" },
+    { "id": "secrets", "tier": "decide", "description": "secrets" },
+    { "id": "unrecoverable-deletion", "tier": "decide", "description": "unrecoverable deletion" }
+  ],
+  "skills": [
+    {
+      "path": "scenarios/prompt-manager/store/skills/packs/core/ux/SKILL.md",
+      "classes": [
+        "copy-microcopy",
+        "spacing-alignment-type-scale",
+        "rcl-component-swap",
+        "states-error-handling",
+        "motion-timing",
+        "surface-layout-information-order",
+        "navigation-model",
+        "imagery-illustration",
+        "density",
+        "local-styling-code-removal",
+        "kit-theme",
+        "intent-feel-aesthetic",
+        "surface-membership",
+        "primary-device",
+        "brand-mark-primary-hue",
+        "exact-reference-binding",
+        "capability-data-safety-authority",
+        "spending",
+        "outside-contact",
+        "secrets",
+        "unrecoverable-deletion"
+      ]
+    }
+  ]
+}

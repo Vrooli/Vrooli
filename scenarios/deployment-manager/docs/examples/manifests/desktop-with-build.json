@@ -13,8 +13,7 @@
     "auth_token_path": "runtime/auth-token"
   },
   "telemetry": {
-    "file": "telemetry/deployment-telemetry.jsonl",
-    "upload_url": "https://your-server.com/api/v1/telemetry/upload"
+    "file": "telemetry/deployment-telemetry.jsonl"
   },
   "ports": {
     "default_range": { "min": 47000, "max": 47999 },

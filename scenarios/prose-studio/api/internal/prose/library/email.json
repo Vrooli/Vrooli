@@ -1,0 +1,10 @@
+{
+  "pinned": true,
+  "id": "email",
+  "title": "Email",
+  "description": "Write clear, reader-aware email drafts for personal, professional, or operational correspondence.",
+  "instructions": "Establish the sender, recipient, relationship, purpose, and desired next step from supplied context. Put the reason for writing and the key request near the top. Use a subject that is specific and proportionate. Make one main point per paragraph, preserve the sender's actual voice, and include only facts and commitments supported by the brief. Keep routine email concise; expand only when the reader needs context to decide or act. Distinguish a draft from a message that has been sent. Do not invent a relationship, prior conversation, deadline, attachment, authority, or promise. If a missing fact changes the meaning or commitment, ask for it or mark a clear placeholder. Never turn writing permission into permission to send. Avoid fake urgency, excessive pleasantries, generic openings, and pressure tactics.",
+  "skills": ["writing-standards", "creative-pairs"],
+  "examples": ["Write a concise follow-up email after the supplied meeting notes; state the decision, owner, and requested reply date without adding commitments.", "Draft a warm introduction email using only the supplied biographies and connection context; leave the recipient's contact details untouched."],
+  "sources": ["scenarios/prompt-manager/store/skills/packs/core/writing-standards/SKILL.md", "scenarios/prompt-manager/store/skills/packs/core/creative-pairs/SKILL.md"]
+}

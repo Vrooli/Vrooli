@@ -8,10 +8,13 @@ Universal API connectivity for Vrooli scenarios. Handles API resolution, WebSock
 - 🔗 **Smart Resolution**: Automatically detects context (localhost, tunnel, proxy)
 - 🔌 **WebSocket Support**: First-class WS/WSS endpoint resolution
 - 🖥️ **Server Utilities**: Complete server with health, config, and proxy built-in
-- 🧪 **Fully Tested**: 156 unit tests covering all edge cases
+- 🔒 **Same-Origin by Default**: Fetch Metadata and CORS refuse cross-origin browser requests ([SECURITY.md](SECURITY.md))
+- 🧪 **Fully Tested**: 700+ unit and integration tests covering all edge cases
 - 📦 **Zero Config**: Just `resolveApiBase({ appendSuffix: true })` and you're done
 - 🔄 **Backwards Compatible**: Supports existing proxy patterns
 - ⚡ **Proxy Host Cache**: Built-in HTML caching for embedded scenarios (tunable via `cacheProxyHtml`)
+- 🎯 **Local Experience Telemetry**: Opt-in, loopback-only interaction capture that feeds UX audits without touching scenario code ([guide](docs/guides/experience-telemetry.md))
+- 🔄 **Live Changes**: Framework-neutral typed Connect cursor watcher with serialized refreshes, busy deferral, and bounded retries ([guide](docs/guides/live-changes.md))
 
 ## Installation
 
@@ -61,11 +64,12 @@ const app = createScenarioServer({
   distDir: './dist',
   serviceName: 'my-scenario',
   version: '1.0.0',
-  corsOrigins: '*'  // Allow tunnel/proxy origins
 })
 
 app.listen(process.env.UI_PORT)
 ```
+
+> 🔒 **Same-origin by default**. The server checks cross-origin browser requests with Fetch Metadata and CORS. An API that trusts local callers must also check the original host. A website can point its own name at a local address and still be same-origin. See [Who is asking](SECURITY.md#who-is-asking). Declare exact cross-origin callers with `allowedOrigins` and public resources with `publicPaths`. The server refuses the former `corsOrigins` option.
 
 > 🔄 **Fast proxying by default:** `createScenarioServer` now reuses HTTP connections between the UI and API, so proxied requests feel as fast as direct calls. Pass `proxyKeepAlive: false` (or provide a custom `proxyAgent`) to opt out when working with servers that don't support keep-alive.
 
@@ -91,15 +95,15 @@ This automatically sets up:
 - Static file serving from `./dist` (hashed assets served with immutable caching, SPA shell stays no-store)
 - SPA fallback routing
 
-## Propagating Changes to Scenarios
+## Propagating Changes To Scenarios
 
-After editing `@vrooli/api-base`, run the refresh helper so scenarios rebuild with the updated bundle:
+Package refresh is governed natively:
 
 ```bash
-./scripts/scenarios/tools/refresh-shared-package.sh api-base <scenario|all> [--no-restart]
+vrooli package refresh api-base all
 ```
 
-The script rebuilds this package, finds every targeted scenario that actually depends on `@vrooli/api-base`, runs `vrooli scenario setup`, and automatically restarts only the scenarios that were already running (unless you pass `--no-restart`). Stopped scenarios stay stopped after setup.
+That rebuilds `@vrooli/api-base`, discovers governed dependents, runs `vrooli scenario setup` for affected scenarios, and restarts only consumers that were already running.
 
 ## API Server Requirements
 
@@ -254,7 +258,6 @@ const app = createScenarioServer({
   apiPort: process.env.API_PORT,
   distDir: './dist',
   serviceName: 'my-scenario',
-  corsOrigins: '*'  // Allow tunnel/proxy origins
 })
 
 app.listen(process.env.UI_PORT)
@@ -423,7 +426,9 @@ const app = createScenarioServer({
   distDir: './dist',
   serviceName: 'my-scenario',
   version: '1.0.0',
-  corsOrigins: '*',
+  allowedOrigins: [],      // Exact cross-origin callers (default: same-origin only)
+  publicPaths: [],         // Paths any origin may read without credentials
+  framedBy: [],            // Scenarios that show this one in a frame (Portal needs no entry)
   verbose: false,
   proxyTimeoutMs: 60000, // Optional: extend API proxy timeout for long-running requests
 
@@ -486,8 +491,8 @@ Creates a proxy middleware for API requests.
 import { createProxyMiddleware } from '@vrooli/api-base/server'
 
 app.use('/api', createProxyMiddleware({
-  targetPort: process.env.API_PORT,
-  targetHost: 'localhost',
+  apiPort: process.env.API_PORT,
+  apiHost: '127.0.0.1',
   timeout: 30000,
   verbose: false
 }))
@@ -499,7 +504,7 @@ Complete proxy stack for host scenarios like **app-monitor** that need to embed
 other scenarios via `/apps/:id/proxy/*`.
 
 ```typescript
-import { createScenarioProxyHost } from '@vrooli/api-base/server'
+import { createScenarioProxyHost, createScenarioServer } from '@vrooli/api-base/server'
 import axios from 'axios'
 
 const proxyHost = createScenarioProxyHost({
@@ -511,7 +516,14 @@ const proxyHost = createScenarioProxyHost({
   },
 })
 
-app.use(proxyHost.router)
+// Let the child receive the original request before the host parses UI JSON.
+const app = createScenarioServer({
+  uiPort: process.env.UI_PORT!,
+  apiPort: process.env.API_PORT!,
+  setupBeforeProxy: app => app.use(proxyHost.router),
+})
+const server = app.listen(Number(process.env.UI_PORT))
+server.on('close', () => proxyHost.destroy())
 
 server.on('upgrade', async (req, socket, head) => {
   if (await proxyHost.handleUpgrade(req, socket, head)) {
@@ -535,7 +547,7 @@ Common options:
 - `appsPathPrefix` (default: `/apps`)
 - `proxyPathSegment` (default: `proxy`)
 - `portsPathSegment` (default: `ports`)
-- `cacheTtlMs` (default: 30000)
+- `cacheTtlMs` (default: 300000)
 - `loopbackHosts` (defaults to standard localhost values)
 - `patchFetch` (default: `false`)
 - `childBaseTagAttribute` (default: `data-proxy-host`)
@@ -631,6 +643,16 @@ const API_BASE = resolveApiBase({
 ```
 
 The library automatically uses `window.location.origin` on localhost, which routes requests through your UI server's proxy.
+
+### 403 "Cross-origin request refused"
+
+**Cause:** A browser page on a different origin called this scenario's UI server.
+Different `localhost` ports and sibling tunnel subdomains are different origins.
+
+**Fix:** Open the scenario at its own address, or route the call through a
+server-side relay. If the caller really is a cross-origin client, such as a
+browser extension, declare its exact origin with `allowedOrigins`. The response's
+`detail` names the refused origin. See [SECURITY.md](SECURITY.md).
 
 ### API Requests Return 404
 
@@ -934,7 +956,8 @@ pnpm test:coverage     # With coverage report
 
 ## Contributing
 
-See [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md) for development roadmap and architecture details.
+The [documentation index](./docs/README.md) links to the API reference,
+concepts and integration guides.
 
 ## License
 

@@ -1,0 +1,59 @@
+{
+  "$schema": "../proposal.config.schema.json",
+  "work": "system-monitor-machine-coverage",
+  "kind": "ux-preview",
+  "posture": "adaptive",
+  "target": {
+    "type": "scenario",
+    "name": "system-monitor",
+    "route": "/coverage",
+    "url": "http://localhost:21232",
+    "framework": "react-vite",
+    "stack": ["react", "typescript", "vite", "tailwind"]
+  },
+  "grounding": {
+    "required": true,
+    "max_age_days": 14,
+    "shell_markers": ["Overview", "Plan", "Workloads", "This machine"],
+    "capture": {
+      "owner": "react-component-library page capture",
+      "bundle": "ux-capture-set.v1",
+      "lenses": ["L0-pixels", "L2-outline", "L3-style-census"],
+      "routes": ["/"],
+      "viewports": [[1440, 960], [390, 844], [320, 700]],
+      "themes": ["dark"]
+    },
+    "artifacts": [
+      "grounding/system-monitor-desktop.png",
+      "grounding/system-monitor-phone.png",
+      "grounding/system-monitor.census.json"
+    ],
+    "fidelity": ["captured"]
+  },
+  "style": {
+    "source": "both",
+    "kit": "auto",
+    "direction": "precise instrument ledger — a measured machine surface, not a dark dashboard",
+    "aesthetic": "surfaces-materials-finishes",
+    "tokens": "scenarios/system-monitor/ui/src/styles/tokens.css",
+    "constraints": {
+      "reservedAccent": "--color-primary (#5ce9d3 sea-glass teal) — action and focus only",
+      "typeFamily": "Archivo",
+      "radius": "0.75rem cards",
+      "notes": "Navy work surface #090f18; surfaces #101b29 / raised #152334; status colors are semantic and never carry meaning by color alone."
+    }
+  },
+  "compose": {
+    "rcl": "off",
+    "treatments": ["full-page"],
+    "fidelity": "rendered"
+  },
+  "validators": {
+    "mechanical": {"enabled": true, "checks": ["bytes", "tokens", "slop", "aesthetic-fit", "breakpoints", "style-fidelity"]},
+    "rcl": {"enabled": false},
+    "deviceControl": {"enabled": false, "lenses": ["native-render", "status-bar", "touch"]},
+    "lighthouse": {"enabled": true},
+    "critic": {"enabled": true, "id": "critic:web-reviewer-v1"}
+  },
+  "selfAssess": {"sensorsReserve": 25, "ratingsOptional": true, "aiMarked": true}
+}

@@ -1,0 +1,34 @@
+{
+  "kind": "skill",
+  "schemaVersion": 1,
+  "id": "rcl-adopt-assist",
+  "name": "RCL Adopt Assist",
+  "description": "Adopt a React Component Library asset into a scenario with integration and baseline-aware verification.",
+  "modes": [
+    "contract"
+  ],
+  "tags": [
+    "react-component-library",
+    "catalog",
+    "adopt"
+  ],
+  "icon": "package",
+  "status": "active",
+  "entry": "SKILL.md",
+  "requires": {},
+  "origin": {
+    "kind": "authored",
+    "sourceUrl": "",
+    "commit": "",
+    "license": "",
+    "checksum": "",
+    "importedBy": "",
+    "importedAt": "",
+    "review": {
+      "verdict": ""
+    }
+  },
+  "revision": 1,
+  "createdAt": "",
+  "updatedAt": "2026-12-14T15:23:59Z"
+}

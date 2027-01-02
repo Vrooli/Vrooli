@@ -1,0 +1,48 @@
+{
+  "_metadata": {
+    "schema_version": "1.0.0",
+    "module": "byo-import"
+  },
+  "requirements": [
+    {
+      "id": "IMG-BYO-001",
+      "title": "Self-serve bring-your-own model import",
+      "status": "complete",
+      "prd_ref": "OT-P0-006",
+      "category": "feature.import",
+      "description": "A guided import flow (inspect → confirm → install) over CLI + RPC + UI accepts a Hugging Face repo id (gold path), direct URL, or local path; auto-detects single-file vs diffusers-repo layout (routed to Assets[] vs Repo); fetches metadata and infers the architecture (returning confidence + evidence) for the user to confirm; reads license / NSFW; installs via the shared internal/fetch spine with a pinned checksum; and registers add-only at local tier with a user-imported provenance label. Public/BYOK serving of an unverified-license import is refused unless commercial rights are attested (D4). The imported model immediately offers its native + proven-derived ops.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/models/import_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/models/architecture_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ],
+      "criticality": "P0"
+    },
+    {
+      "id": "IMG-CN-E2E-IMPORT",
+      "title": "Attended GPU E2E — import an HF base by repo id",
+      "status": "in_progress",
+      "prd_ref": "OT-P1-001",
+      "category": "feature.import.e2e",
+      "description": "Import a real SD1.5/SDXL checkpoint by HF repo id → confirm the inferred architecture → install → ai generate at 512px → non-empty output; verify the import offers its derived img2img + inpaint.",
+      "validation": [
+        {
+          "type": "manual",
+          "ref": "Makefile:gpu-e2e-import",
+          "phase": "integration",
+          "status": "planned",
+          "notes": "Repeat the attended test on the target hardware. The previous run on this host imported Lykon/dreamshaper-8 by HF repo id → architecture inferred sd15 → installed (diffusers) → `ai generate` @512 real output → derived image_to_image offered. `make gpu-e2e-import` (idempotent regression guard, set IMAGE_TOOLS_E2E_IMPORT_REPO/_ID)."
+        }
+      ]
+    }
+  ]
+}

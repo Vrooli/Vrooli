@@ -1,0 +1,121 @@
+{
+  "id": "minecraft-story",
+  "name": "Minecraft Machinima / World Story",
+  "category": "game-world",
+  "description": "An original Minecraft story, experiment or fact short captured in a real world with staged actors, readable state and native or rendered camera coverage.",
+  "promise": "The viewer sees a real in-game change and understands the rule or joke without external explanation.",
+  "runtime_seconds": {
+    "min": 20,
+    "max": 120,
+    "default": 60
+  },
+  "aspect_ratios": [
+    "9:16",
+    "16:9"
+  ],
+  "channels": [
+    "youtube-shorts",
+    "tiktok",
+    "youtube"
+  ],
+  "hook": {
+    "archetype": "observable-impossible-or-experiment",
+    "first_seconds": 2,
+    "guidance": "Start on a concrete in-game object/result with a short line or readable label naming the stake."
+  },
+  "structure": [
+    {
+      "role": "hook",
+      "seconds": [
+        0,
+        4
+      ],
+      "guidance": "Show the object/state and the question in one sentence."
+    },
+    {
+      "role": "setup",
+      "seconds": [
+        4,
+        18
+      ],
+      "guidance": "Establish actor, hazard/item and geography in one coherent shot."
+    },
+    {
+      "role": "action",
+      "seconds": [
+        18,
+        45
+      ],
+      "guidance": "The decisive action happens visibly; use native card/state, no teleport-as-walk."
+    },
+    {
+      "role": "result",
+      "seconds": [
+        45,
+        58
+      ],
+      "guidance": "Show the changed state; mark counter or object clearly."
+    },
+    {
+      "role": "button",
+      "seconds": [
+        58,
+        60
+      ],
+      "guidance": "Close on reaction or one line; no feature list."
+    }
+  ],
+  "visual_grammar": "Real Minecraft world or high-fidelity rendered equivalent; control day/light and camera; keep actor, hazard and item in the same establishing shot; use close-ups where the action is small; readable signs/props; avoid empty natural terrain as accidental stage.",
+  "typography": "Short bold captions with one accent word; world signs/labels readable at phone width; minimal mechanical text; high contrast on bright sky.",
+  "motion": "Actual locomotion or designed motion, not teleport spam; camera motivated; match cut on state changes; motion checked at dense intervals, not four stills.",
+  "sound": "Directed or synthetic narrator; game-like ambience/music cues on state change; no copyrighted game audio beyond permitted use; mix clearly.",
+  "design_aesthetics": [
+    "space-age",
+    "surfaces-materials-finishes-felt"
+  ],
+  "quality_rules": [
+    "First frame is never black or a bare logo; show a face, the result, or one legible claim by 1.0 s.",
+    "One idea per beat; every claim is traceable to supplied evidence or marked as a hypothesis.",
+    "Text set for phone width: headline <= 6 words, body labels >= 2.6% of the short side, safe inside platform masks.",
+    "Use at least three distinct entry/motion devices over a 30 s film; never animate every layer with the same fade.",
+    "Vary caption/overlay family by section (hook lockup, calm explanation, proof callout); keep words translatable as sidecar data.",
+    "Never bake demo, sample, draft, mock, status or production labels into an audience frame; keep provenance in the manifest.",
+    "Audio is present on every film over 15 s; mix to the destination target (-14 LUFS online default, -1.5 dBTP ceiling) with voice separate from music/SFX stems.",
+    "Dense-motion check: inspect full-speed action and cue-to-frame timing, not a 1 fps sheet alone.",
+    "World state/starting inventory/rule verified before capture; source keys and replay reproducible."
+  ],
+  "technologies": [
+    "minecraft-production",
+    "minecraft-replay",
+    "blender",
+    "audio-tools",
+    "ffmpeg"
+  ],
+  "skills": [
+    "video-production"
+  ],
+  "generate_skill": true,
+  "skill_icon": "blocks",
+  "skill_description": "Produce a real-world Minecraft story or fact short with staged actors, observable state change, dense-motion review and directed voice/sound.",
+  "workflow": [
+    "Write the observable game event and verify the mechanic in the actual version.",
+    "Stage the set/actors/props and define starting state; script shots and cues before capture.",
+    "Capture selected shots with replay/recording; keep exact source, seed and world receipts.",
+    "Review dense motion and audio sync, caption phone width, and export channel cuts."
+  ],
+  "failure_modes": [
+    "Teleport commands presented as walking",
+    "Weak staging/empty terrain",
+    "Silent clip without story",
+    "Still-frame review masking motion failure"
+  ],
+  "disclosure": "Disclose synthetic narration/renders; use permitted gameplay asset rules; never present staged behavior as live unedited play unless it is.",
+  "sources": [
+    "library/video-production-craft/lists/14-minecraft-production.md",
+    "library/video-story-and-formats/lists/02-viral-formats-by-lane.md",
+    "https://dsrx.vercel.app/r/viral-app-formats"
+  ],
+  "evidence_grade": "E1",
+  "status": "active",
+  "schema_version": "vrooli.video.format/v1"
+}

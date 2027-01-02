@@ -1,0 +1,130 @@
+syntax = "proto3";
+
+package vrooli.tech_tree_designer.v1.atlas;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/tech-tree-designer/v1/atlas;atlas_v1";
+
+// @stability beta
+// Revisioned local workspace. Writes describe plans and evidence only.
+// They never execute described operations or change source systems.
+service AtlasService {
+  rpc ListWorlds(ListWorldsRequest) returns (ListWorldsResponse);
+  rpc CreateWorld(CreateWorldRequest) returns (CreateWorldResponse);
+  rpc LoadWorld(LoadWorldRequest) returns (LoadWorldResponse);
+  rpc CommitWorld(CommitWorldRequest) returns (CommitWorldResponse);
+  rpc ListHistory(ListHistoryRequest) returns (ListHistoryResponse);
+}
+
+message World {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  uint32 revision = 4;
+  string source_world_id = 5;
+  uint32 source_revision = 6;
+  string updated_at = 7;
+  uint32 document_count = 8;
+}
+
+message Commit {
+  uint32 revision = 1;
+  string message = 2;
+  string request_id = 3;
+  string created_at = 4;
+  uint32 changed = 5;
+  uint32 document_count = 6;
+}
+
+message ListWorldsRequest {
+  string cursor = 1;
+  uint32 limit = 2;
+}
+
+message ListWorldsResponse {
+  repeated World worlds = 1;
+  string next_cursor = 2;
+}
+
+// Omit both source fields to start empty. Forks require an exact source cut.
+message CreateWorldRequest {
+  string name = 1;
+  string description = 2;
+  string request_id = 3;
+  string source_world_id = 4;
+  uint32 source_revision = 5;
+  // Snapshot the local ontology without changing its source tables.
+  bool import_ontology = 6;
+}
+
+message CreateWorldResponse {
+  World world = 1;
+  bool replayed = 2;
+}
+
+message Document {
+  string kind = 1;
+  string id = 2;
+  // Exact UTF-8 JSON object including an id matching this key.
+  string json = 3;
+  // Revision introducing these bytes in the requested world.
+  uint32 revision = 4;
+}
+
+message LoadWorldRequest {
+  string world_id = 1;
+  // Zero selects the current head or the snapshot pinned by cursor.
+  uint32 revision = 2;
+  string cursor = 3;
+  uint32 limit = 4;
+  string kind = 5;
+  // Omit for all documents. An explicit empty parent selects root tiles.
+  optional string parent = 6;
+  string query = 7;
+  string id = 8;
+  // Restrict to connections targeting one tile.
+  string target = 9;
+}
+
+message LoadWorldResponse {
+  World world = 1;
+  repeated Document documents = 2;
+  string next_cursor = 3;
+  uint32 total = 4;
+}
+
+message Change {
+  string kind = 1;
+  string id = 2;
+  string json = 3;
+  bool remove = 4;
+}
+
+// The revision precondition covers all reads used to form the proposal.
+// Duplicate request IDs replay only an identical operation, even after later edits.
+message CommitWorldRequest {
+  string world_id = 1;
+  uint32 expected_revision = 2;
+  string request_id = 3;
+  string message = 4;
+  repeated Change changes = 5;
+}
+
+message CommitWorldResponse {
+  World world = 1;
+  Commit commit = 2;
+  bool replayed = 3;
+}
+
+message ListHistoryRequest {
+  string world_id = 1;
+  string cursor = 2;
+  uint32 limit = 3;
+  // Optional document filter includes deletions and superseded revisions.
+  string kind = 4;
+  string id = 5;
+}
+
+message ListHistoryResponse {
+  repeated Commit commits = 1;
+  string next_cursor = 2;
+}

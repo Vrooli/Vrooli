@@ -1,0 +1,111 @@
+{
+  "id": "3d-couple-story",
+  "name": "3D Couple Story (Code-Animated)",
+  "category": "story",
+  "description": "A short code-animated 3D vignette about a couple or recurring characters with an emotional beat, built without paid video APIs or AI image models.",
+  "promise": "A tiny relationship moment lands through clear blocking, lighting and a single emotional turn.",
+  "runtime_seconds": {
+    "min": 10,
+    "max": 35,
+    "default": 18
+  },
+  "aspect_ratios": [
+    "9:16",
+    "16:9"
+  ],
+  "channels": [
+    "tiktok",
+    "reels",
+    "youtube-shorts",
+    "x"
+  ],
+  "hook": {
+    "archetype": "relatable-micro-moment",
+    "first_seconds": 2,
+    "guidance": "Start inside the ordinary couple moment with a tell that something is about to change; no title."
+  },
+  "structure": [
+    {
+      "role": "moment",
+      "seconds": [
+        0,
+        4
+      ],
+      "guidance": "Two characters in a recognizable shared action; simple set."
+    },
+    {
+      "role": "tell",
+      "seconds": [
+        4,
+        9
+      ],
+      "guidance": "One character notices/chooses something; prop or gesture carries it."
+    },
+    {
+      "role": "turn",
+      "seconds": [
+        9,
+        14
+      ],
+      "guidance": "Reaction or small reversal; holds on faces/props."
+    },
+    {
+      "role": "afterglow",
+      "seconds": [
+        14,
+        18
+      ],
+      "guidance": "One quiet image that resolves the feeling; optional 2-word line."
+    }
+  ],
+  "visual_grammar": "Simple stylized 3D characters with distinct silhouettes and palette-coded outfits; one warm practical light and one cool fill; minimal room with 2-3 props; camera angles clear on faces/hands; emotion carried by staging and prop.",
+  "typography": "Very little text: one short line or caption at the turn; use expressive type sparingly; keep safe zones.",
+  "motion": "Pose-to-pose with anticipation, overshoot and settle; hold reaction; subtle breathing/head turn; camera motivated by emotion; 2-4 shots or one continuous beat.",
+  "sound": "Soft acoustic/ambient loop, one tactile sound on the prop change; optional synthetic voice line; silence before the turn works.",
+  "design_aesthetics": [
+    "surfaces-materials-finishes-felt",
+    "botanical"
+  ],
+  "quality_rules": [
+    "First frame is never black or a bare logo; show a face, the result, or one legible claim by 1.0 s.",
+    "One idea per beat; every claim is traceable to supplied evidence or marked as a hypothesis.",
+    "Text set for phone width: headline <= 6 words, body labels >= 2.6% of the short side, safe inside platform masks.",
+    "Use at least three distinct entry/motion devices over a 30 s film; never animate every layer with the same fade.",
+    "Vary caption/overlay family by section (hook lockup, calm explanation, proof callout); keep words translatable as sidecar data.",
+    "Never bake demo, sample, draft, mock, status or production labels into an audience frame; keep provenance in the manifest.",
+    "Audio is present on every film over 15 s; mix to the destination target (-14 LUFS online default, -1.5 dBTP ceiling) with voice separate from music/SFX stems.",
+    "Code-built scenes have reproducible source and deterministic seed.",
+    "Emotional beat is readable with sound off through gesture/prop, not caption alone."
+  ],
+  "technologies": [
+    "remotion",
+    "three.js",
+    "blender",
+    "hyperframes",
+    "ffmpeg"
+  ],
+  "skills": [
+    "video-production"
+  ],
+  "generate_skill": true,
+  "skill_icon": "heart",
+  "skill_description": "Make a short code-animated 3D couple or relationship story with minimal props, clear blocking, one emotional turn and original audio.",
+  "workflow": [
+    "Write a one-sentence emotional turn and the visible prop/gesture that carries it.",
+    "Build two distinct character silhouettes and a minimal 2-3 prop set; block key poses first.",
+    "Animate anticipation/settle, light warm/cool, add sound on the turn; render vertical and landscape."
+  ],
+  "failure_modes": [
+    "No recognizable emotional change",
+    "Characters hard to distinguish",
+    "Too many props/explaining text",
+    "Static talking heads"
+  ],
+  "disclosure": "Disclose code-generated/synthetic characters; no real-person likeness; own or clear the audio.",
+  "sources": [
+    "https://dsrx.vercel.app/r/couple-story-skill"
+  ],
+  "evidence_grade": "E2",
+  "status": "active",
+  "schema_version": "vrooli.video.format/v1"
+}

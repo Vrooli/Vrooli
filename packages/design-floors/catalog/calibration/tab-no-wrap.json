@@ -1,0 +1,1 @@
+{"rule":"tab-no-wrap","broken":{"input":{"measurement":{"violations":1,"lineCount":2}},"expected":"fail"},"clean":{"input":{"measurement":{"violations":0,"lineCount":1}},"expected":"pass"}}

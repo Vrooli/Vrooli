@@ -1,0 +1,31 @@
+{
+  "_metadata": {
+    "schema_version": "1.0.0",
+    "module": "deterministic-ops"
+  },
+  "requirements": [
+    {
+      "id": "IMG-P0-001",
+      "title": "Local edits",
+      "status": "complete",
+      "prd_ref": "OT-P0-001",
+      "category": "core",
+      "description": "Resize, crop, rotate, adjust, compose and convert images without model downloads. Repeated calls with identical inputs must agree.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/ops/ops_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "cli/domains/ops/ops_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ],
+      "criticality": "P0"
+    }
+  ]
+}

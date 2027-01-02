@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Trash2, Loader2 } from "lucide-react";
-import { Button } from "./ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { useCaptureStorageStats, useClearAllCaptureStorage, useDeleteVisualCapture } from "../lib/hooks";
 
 interface SettingsTabStorageProps {
@@ -39,7 +39,7 @@ export function SettingsTabStorage({ isMobile, repoId }: SettingsTabStorageProps
 
   if (statsQuery.error) {
     return (
-      <p className={`text-red-400 ${textSm}`}>{statsQuery.error.message}</p>
+      <p className={`text-app-danger ${textSm}`}>{statsQuery.error.message}</p>
     );
   }
 
@@ -67,7 +67,7 @@ export function SettingsTabStorage({ isMobile, repoId }: SettingsTabStorageProps
           {stats.perScenario.map((scenario) => (
             <div
               key={scenario.scenarioSlug}
-              className={`flex items-center justify-between ${py} px-3 rounded-lg bg-slate-900/50 border border-slate-800/50`}
+              className={`flex items-center justify-between ${py} px-3 rounded-lg bg-app-surface/50 border border-slate-800/50`}
             >
               <div className="flex-1 min-w-0">
                 <p className={`text-slate-300 truncate ${textSm}`}>{scenario.scenarioSlug}</p>
@@ -77,7 +77,7 @@ export function SettingsTabStorage({ isMobile, repoId }: SettingsTabStorageProps
               </div>
               <button
                 type="button"
-                className="h-7 w-7 inline-flex items-center justify-center rounded text-slate-500 hover:text-red-400 hover:bg-slate-800/60 transition-colors"
+                className="h-7 w-7 inline-flex items-center justify-center rounded text-slate-500 hover:text-app-danger hover:bg-app-surface-muted/60 transition-colors"
                 onClick={() => {
                   if (deletingSlug === scenario.scenarioSlug) {
                     // Confirmed — delete all captures for this scenario
@@ -89,7 +89,7 @@ export function SettingsTabStorage({ isMobile, repoId }: SettingsTabStorageProps
                 }}
                 title={deletingSlug === scenario.scenarioSlug ? "Click again to confirm" : "Delete scenario captures"}
               >
-                <Trash2 className={`h-3.5 w-3.5 ${deletingSlug === scenario.scenarioSlug ? "text-red-400" : ""}`} />
+                <Trash2 className={`h-3.5 w-3.5 ${deletingSlug === scenario.scenarioSlug ? "text-app-danger" : ""}`} />
               </button>
             </div>
           ))}
@@ -101,9 +101,9 @@ export function SettingsTabStorage({ isMobile, repoId }: SettingsTabStorageProps
         <div className="pt-2 border-t border-slate-800">
           {confirmClear ? (
             <div className="flex items-center gap-2">
-              <span className={`text-red-400 ${textXs}`}>Clear all capture data?</span>
+              <span className={`text-app-danger ${textXs}`}>Clear all capture data?</span>
               <Button
-                variant="destructive"
+                variant="danger"
                 size="sm"
                 className="h-7 px-3 text-xs"
                 onClick={() => {
@@ -115,9 +115,9 @@ export function SettingsTabStorage({ isMobile, repoId }: SettingsTabStorageProps
                 {clearAll.isPending ? "Clearing..." : "Confirm"}
               </Button>
               <Button
-                variant="outline"
+                variant="secondary"
                 size="sm"
-                className="h-7 px-3 text-xs"
+                className="h-7 px-3 text-xs !bg-transparent"
                 onClick={() => setConfirmClear(false)}
               >
                 Cancel
@@ -125,9 +125,9 @@ export function SettingsTabStorage({ isMobile, repoId }: SettingsTabStorageProps
             </div>
           ) : (
             <Button
-              variant="outline"
+              variant="secondary"
               size="sm"
-              className="h-7 px-3 text-xs text-red-400 border-red-900/50 hover:bg-red-950/30"
+              className="h-7 px-3 text-xs text-app-danger border-red-900/50 hover:bg-red-950/30 !bg-transparent"
               onClick={() => setConfirmClear(true)}
             >
               <Trash2 className="h-3 w-3 mr-1.5" />

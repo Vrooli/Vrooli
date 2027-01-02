@@ -1,0 +1,26 @@
+{
+  "description": "Record configurable owner routes and comparable, evidence-backed browser and device outcomes",
+  "module_id": "MOD-P1-022",
+  "prd_ref": "OT-P1-011",
+  "priority": "P1",
+  "requirements": [
+    {
+      "id": "REQ-P1-011",
+      "title": "Surface route and outcome evidence",
+      "status": "planned",
+      "prd_ref": "OT-P1-011",
+      "category": "surface_outcomes",
+      "description": "When a run selects an owner-declared browser or device route, Agent Manager should retain the selected route, actual owner execution, verified outcome, failure class, latency, action and inference counts, and measured usage. If a measurement is unavailable, then Agent Manager should report it as unknown. Agent Manager should compare routes only across frozen task cohorts with independent terminal assertions. Non-local inference authority must be explicit and revocable for the active run and Program Runtime binding, and constrain Gateway role, source, privacy/consent scope, expiry, and spend; AI Gateway remains the authority for inference routing, locality, consent, and billing.",
+      "validation": [
+        {
+          "type": "manual",
+          "ref": "docs/architecture/agentic-browser-device-control.md",
+          "phase": "business",
+          "status": "planned",
+          "notes": "Review the measurement and cohort contract. This design review does not establish runtime attribution or route-comparison results. Add runtime validations when the governed integration is implemented."
+        }
+      ]
+    }
+  ],
+  "title": "Configurable Surface Routes and Comparable Outcomes"
+}

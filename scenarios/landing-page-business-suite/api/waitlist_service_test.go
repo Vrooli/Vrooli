@@ -3,26 +3,27 @@ package main
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"testing"
 	"time"
+
+	"landing-page-business-suite-api/internal/content"
 )
 
 func TestNewWaitlistService(t *testing.T) {
 	db := setupTestDB(t)
-	defer db.Close()
 
 	service := NewWaitlistService(db)
 	if service == nil {
 		t.Fatal("NewWaitlistService returned nil")
 	}
-	if service.db != db {
-		t.Error("Expected service to hold reference to provided db")
+	if _, err := service.Count(context.Background()); err != nil {
+		t.Fatalf("new service is not usable: %v", err)
 	}
 }
 
 func TestWaitlistService_Create_Success(t *testing.T) {
 	db := setupTestDB(t)
-	defer db.Close()
 	cleanupWaitlistTable(t, db)
 
 	service := NewWaitlistService(db)
@@ -51,7 +52,6 @@ func TestWaitlistService_Create_Success(t *testing.T) {
 
 func TestWaitlistService_Create_DefaultSource(t *testing.T) {
 	db := setupTestDB(t)
-	defer db.Close()
 	cleanupWaitlistTable(t, db)
 
 	service := NewWaitlistService(db)
@@ -68,7 +68,6 @@ func TestWaitlistService_Create_DefaultSource(t *testing.T) {
 
 func TestWaitlistService_Create_UpsertOnDuplicate(t *testing.T) {
 	db := setupTestDB(t)
-	defer db.Close()
 	cleanupWaitlistTable(t, db)
 
 	service := NewWaitlistService(db)
@@ -106,7 +105,6 @@ func TestWaitlistService_Create_UpsertOnDuplicate(t *testing.T) {
 
 func TestWaitlistService_List_Empty(t *testing.T) {
 	db := setupTestDB(t)
-	defer db.Close()
 	cleanupWaitlistTable(t, db)
 
 	service := NewWaitlistService(db)
@@ -124,7 +122,6 @@ func TestWaitlistService_List_Empty(t *testing.T) {
 
 func TestWaitlistService_List_OrderByCreatedDesc(t *testing.T) {
 	db := setupTestDB(t)
-	defer db.Close()
 	cleanupWaitlistTable(t, db)
 
 	service := NewWaitlistService(db)
@@ -168,7 +165,6 @@ func TestWaitlistService_List_OrderByCreatedDesc(t *testing.T) {
 
 func TestWaitlistService_Delete_Success(t *testing.T) {
 	db := setupTestDB(t)
-	defer db.Close()
 	cleanupWaitlistTable(t, db)
 
 	service := NewWaitlistService(db)
@@ -196,7 +192,6 @@ func TestWaitlistService_Delete_Success(t *testing.T) {
 
 func TestWaitlistService_Delete_NotFound(t *testing.T) {
 	db := setupTestDB(t)
-	defer db.Close()
 	cleanupWaitlistTable(t, db)
 
 	service := NewWaitlistService(db)
@@ -206,14 +201,13 @@ func TestWaitlistService_Delete_NotFound(t *testing.T) {
 	if err == nil {
 		t.Fatal("Expected error for non-existent ID")
 	}
-	if err != sql.ErrNoRows {
+	if !errors.Is(err, sql.ErrNoRows) {
 		t.Errorf("Expected sql.ErrNoRows, got %v", err)
 	}
 }
 
 func TestWaitlistService_Count_Empty(t *testing.T) {
 	db := setupTestDB(t)
-	defer db.Close()
 	cleanupWaitlistTable(t, db)
 
 	service := NewWaitlistService(db)
@@ -230,7 +224,6 @@ func TestWaitlistService_Count_Empty(t *testing.T) {
 
 func TestWaitlistService_Count_WithEntries(t *testing.T) {
 	db := setupTestDB(t)
-	defer db.Close()
 	cleanupWaitlistTable(t, db)
 
 	service := NewWaitlistService(db)
@@ -259,5 +252,50 @@ func cleanupWaitlistTable(t *testing.T, db *sql.DB) {
 	t.Helper()
 	if _, err := db.Exec("DELETE FROM waitlist_emails"); err != nil {
 		t.Fatalf("Failed to cleanup waitlist_emails table: %v", err)
+	}
+}
+
+func TestWaitlistDownloadRequests(t *testing.T) {
+	db := setupTestDB(t)
+	cleanupWaitlistTable(t, db)
+	svc := NewWaitlistService(db)
+	ctx := context.Background()
+	for _, source := range []string{"download-worlds", "download-vega", "download-worlds", "homepage"} {
+		entry, err := svc.Create(ctx, "both@example.com", source)
+		if err != nil || entry.Source != source || len(entry.DownloadRequests) != 0 {
+			t.Fatalf("unexpected public response %+v %v", entry, err)
+		}
+	}
+	entries, err := svc.List(ctx)
+	if err != nil || len(entries) != 1 {
+		t.Fatalf("expected one contact: %+v %v", entries, err)
+	}
+	got := entries[0].DownloadRequests
+	if len(got) != 2 || got[0] != "download-vega" || got[1] != "download-worlds" {
+		t.Fatalf("requests: %v", got)
+	}
+	if err := svc.Delete(ctx, entries[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	if err := db.QueryRow("SELECT COUNT(*) FROM waitlist_download_requests WHERE contact_id=$1", entries[0].ID).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("requests after deletion: %d %v", n, err)
+	}
+}
+
+func TestWaitlistLegacyRequestTimeUnknown(t *testing.T) {
+	db := setupTestDB(t)
+	var id int64
+	if err := db.QueryRow("INSERT INTO waitlist_emails(email,source) VALUES ('legacy@example.com','download-worlds-linux') RETURNING id").Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 2; i++ {
+		if _, err := db.Exec(content.Schema()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var n, dated int
+	if err := db.QueryRow("SELECT COUNT(*), COUNT(requested_at) FROM waitlist_download_requests WHERE contact_id=$1 AND source='download-worlds-linux'", id).Scan(&n, &dated); err != nil || n != 1 || dated != 0 {
+		t.Fatalf("legacy requests=%d dated=%d err=%v", n, dated, err)
 	}
 }

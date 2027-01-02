@@ -10,7 +10,6 @@ import (
 )
 
 // TestNewLogger tests logger initialization
-// [REQ:SEC-OPS-001] Structured logging support
 func TestNewLogger(t *testing.T) {
 	tests := []struct {
 		name       string
@@ -48,7 +47,6 @@ func TestNewLogger(t *testing.T) {
 }
 
 // TestLoggerInfo tests Info logging
-// [REQ:SEC-OPS-001] Structured logging support
 func TestLoggerInfo(t *testing.T) {
 	// Capture log output
 	var buf bytes.Buffer
@@ -68,7 +66,6 @@ func TestLoggerInfo(t *testing.T) {
 }
 
 // TestLoggerError tests Error logging
-// [REQ:SEC-OPS-001] Structured logging support
 func TestLoggerError(t *testing.T) {
 	// Capture log output
 	var buf bytes.Buffer
@@ -88,7 +85,6 @@ func TestLoggerError(t *testing.T) {
 }
 
 // TestLoggerWarning tests Warning logging
-// [REQ:SEC-OPS-001] Structured logging support
 func TestLoggerWarning(t *testing.T) {
 	// Capture log output
 	var buf bytes.Buffer
@@ -108,7 +104,6 @@ func TestLoggerWarning(t *testing.T) {
 }
 
 // TestLoggerDebug tests Debug logging
-// [REQ:SEC-OPS-001] Structured logging support
 func TestLoggerDebug(t *testing.T) {
 	// Save and restore DEBUG env var
 	oldDebug := os.Getenv("DEBUG")
@@ -170,7 +165,6 @@ func TestLoggerDebug(t *testing.T) {
 }
 
 // TestLoggerInfoWithFormatArgs tests Info logging with format arguments
-// [REQ:SEC-OPS-001] Structured logging support
 func TestLoggerInfoWithFormatArgs(t *testing.T) {
 	var buf bytes.Buffer
 	testLogger := &Logger{
@@ -191,8 +185,23 @@ func TestLoggerInfoWithFormatArgs(t *testing.T) {
 	}
 }
 
+// [REQ:SEC-OPS-001]
+func TestLoggerRedactsCredentialMaterialAndBearerTokens(t *testing.T) {
+	var buf bytes.Buffer
+	testLogger := &Logger{Logger: log.New(&buf, "[TEST] ", 0)}
+	testLogger.Info("password=%s authorization=Bearer %s endpoint=https://example.test/login?token=%s", "do-not-log", "bearer-value", "query-value")
+	output := buf.String()
+	for _, leaked := range []string{"do-not-log", "bearer-value", "query-value"} {
+		if strings.Contains(output, leaked) {
+			t.Fatalf("logger leaked %q in %q", leaked, output)
+		}
+	}
+	if !strings.Contains(output, "[REDACTED]") {
+		t.Fatalf("redaction marker missing from %q", output)
+	}
+}
+
 // TestLoggerErrorWithFormatArgs tests Error logging with format arguments
-// [REQ:SEC-OPS-001] Structured logging support
 func TestLoggerErrorWithFormatArgs(t *testing.T) {
 	var buf bytes.Buffer
 	testLogger := &Logger{
@@ -214,7 +223,6 @@ func TestLoggerErrorWithFormatArgs(t *testing.T) {
 }
 
 // TestLoggerWarningWithFormatArgs tests Warning logging with format arguments
-// [REQ:SEC-OPS-001] Structured logging support
 func TestLoggerWarningWithFormatArgs(t *testing.T) {
 	var buf bytes.Buffer
 	testLogger := &Logger{
@@ -236,7 +244,6 @@ func TestLoggerWarningWithFormatArgs(t *testing.T) {
 }
 
 // TestLoggerDebugWithFormatArgs tests Debug logging with format arguments
-// [REQ:SEC-OPS-001] Structured logging support
 func TestLoggerDebugWithFormatArgs(t *testing.T) {
 	oldDebug := os.Getenv("DEBUG")
 	os.Setenv("DEBUG", "true")
@@ -268,7 +275,6 @@ func TestLoggerDebugWithFormatArgs(t *testing.T) {
 }
 
 // TestLoggerEmptyMessage tests logging with empty messages
-// [REQ:SEC-OPS-001] Structured logging support
 func TestLoggerEmptyMessage(t *testing.T) {
 	var buf bytes.Buffer
 	testLogger := &Logger{
@@ -283,7 +289,6 @@ func TestLoggerEmptyMessage(t *testing.T) {
 }
 
 // TestLoggerSpecialCharacters tests logging with special characters
-// [REQ:SEC-OPS-001] Structured logging support
 func TestLoggerSpecialCharacters(t *testing.T) {
 	var buf bytes.Buffer
 	testLogger := &Logger{
@@ -304,7 +309,6 @@ func TestLoggerSpecialCharacters(t *testing.T) {
 }
 
 // TestLoggerConcurrentWrites tests that logger handles concurrent writes safely
-// [REQ:SEC-OPS-001] Structured logging support
 func TestLoggerConcurrentWrites(t *testing.T) {
 	var buf bytes.Buffer
 	testLogger := &Logger{
@@ -355,7 +359,6 @@ func TestLoggerConcurrentWrites(t *testing.T) {
 }
 
 // TestLoggerMultilineMessage tests logging with multiline messages
-// [REQ:SEC-OPS-001] Structured logging support
 func TestLoggerMultilineMessage(t *testing.T) {
 	var buf bytes.Buffer
 	testLogger := &Logger{

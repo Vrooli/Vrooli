@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	searchcontract "github.com/vrooli/ai-go/search"
+
 	"knowledge-observatory/internal/ports"
 )
 
@@ -101,5 +103,40 @@ func TestQdrantSearchRejectsMissingCollection(t *testing.T) {
 	_, err := client.Search(context.Background(), "", []float64{0.1}, 5, 0.2, nil)
 	if err == nil || !strings.Contains(err.Error(), "collection") {
 		t.Fatalf("expected collection error, got %v", err)
+	}
+}
+
+func TestCountPointsExcludesKnowledgeObservatoryMetaSentinel(t *testing.T) {
+	var request countRequest
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/collections/docs/points/count" {
+			t.Fatalf("request = %s %s, want POST count endpoint", r.Method, r.URL.Path)
+		}
+		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+			t.Fatalf("decode request: %v", err)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"result":{"count":42},"status":"ok"}`))
+	}))
+	defer server.Close()
+
+	client := &Qdrant{BaseURL: server.URL, Client: server.Client()}
+	got, err := client.CountPoints(context.Background(), "docs")
+	if err != nil {
+		t.Fatalf("CountPoints: %v", err)
+	}
+	if got != 42 {
+		t.Fatalf("CountPoints = %d, want 42", got)
+	}
+	if !request.Exact {
+		t.Fatal("CountPoints must request an exact count")
+	}
+	mustNot, ok := request.Filter["must_not"].([]any)
+	if !ok || len(mustNot) != 1 {
+		t.Fatalf("CountPoints filter must exclude one metadata sentinel, got %#v", request.Filter)
+	}
+	exclusion, ok := mustNot[0].(map[string]any)
+	if !ok || exclusion["key"] != searchcontract.MetaSentinelPayloadKey {
+		t.Fatalf("CountPoints exclusion key = %#v, want %s", mustNot[0], searchcontract.MetaSentinelPayloadKey)
 	}
 }

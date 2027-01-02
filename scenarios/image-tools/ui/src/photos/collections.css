@@ -1,0 +1,33 @@
+.tz-collections{padding-inline-end:26px}
+.tz-collections section{padding-block:8px 22px}
+.tz-collections h2{font-size:1.1875rem;font-weight:680;letter-spacing:-.02em;padding-block:6px 12px}
+.tz-people{display:flex;gap:18px;overflow-x:auto;padding-block:3px;scrollbar-width:thin}
+.tz-people a:not(.line){display:grid;justify-items:center;gap:9px}
+.tz-people span,.tz-album span{display:grid;place-items:center;aspect-ratio:1;overflow:hidden;background:var(--field)}
+.tz-people img{position:absolute;max-width:none}
+.tz-people span{position:relative;width:96px;border-radius:50%}
+.tz-people img,.tz-album img{width:100%;height:100%;object-fit:cover}
+.tz-people b,.tz-album b{font-size:1.0625rem;font-weight:650;overflow-wrap:anywhere}
+.tz-albums{display:grid;grid-template-columns:repeat(auto-fill,minmax(206px,1fr));gap:24px}
+.tz-album{display:grid;gap:2px;align-content:start;text-align:start}
+.tz-album span{border-radius:3px;margin-bottom:10px}
+.tz-album[aria-pressed=true] span,.tz-album:hover span,.tz-people a:hover span{outline:3px solid var(--ruby);outline-offset:2px}
+.tz-album small,.tz-bins small{font-size:.875rem;color:var(--soft)}
+.tz-bins{display:grid;grid-template-columns:1fr 1fr;gap:0 26px;max-width:860px}
+.tz-bins a{display:flex;align-items:center;gap:16px;border-top:1px solid var(--line);padding-block:14px}
+.tz-bins a:hover{background:var(--field)}
+.tz-bins a div{flex:1;display:grid;gap:2px}
+.tz-bins b{font-weight:620}
+fieldset.tz-menu{border:0;min-width:0;margin:0;padding:0}
+.tz-form .tz-entry{display:flex;align-items:center}
+.tz-entry input{flex:1}
+@media(max-width:759px){
+ .tz-people span{width:72px}
+ .tz-people{margin-inline-end:-16px}
+ .tz-collections{padding-inline-end:16px}
+ .tz-albums{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 18px}
+ .tz-bins{grid-template-columns:1fr}
+}
+
+.tz-portrait{position:relative;display:grid;place-items:center;flex:none;overflow:hidden;width:40px;aspect-ratio:1;background:var(--field);border-radius:50%}
+.tz-portrait img{position:absolute;width:100%;height:100%;max-width:none;object-fit:cover}

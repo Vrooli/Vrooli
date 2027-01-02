@@ -1,0 +1,7 @@
+{
+  "id": "color-without-semantic-purpose",
+  "kind": "judgment",
+  "source": "map/02-rcl-validation-workbench.md#4.5",
+  "rationale": "Color may be decorative or may communicate hierarchy, status, or selection; that meaning depends on the page and user task.",
+  "skill": "ux"
+}

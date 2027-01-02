@@ -1,0 +1,8 @@
+# This exact fingerprint identifies the public key in signing/public-key.asc.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Pinned public GPG signing fingerprint"
+regexTarget = "line"
+regexes = ['^\s*"gpg_key_id":\s*"4A81236E416FA4792815AB648D783B0798A75581"[,]?\s*$']

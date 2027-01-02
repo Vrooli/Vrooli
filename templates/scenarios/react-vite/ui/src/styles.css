@@ -1,0 +1,19 @@
+@import "./design-tokens.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * `design-tokens.css` is generated: the shared `_base` vocabulary plus the
+ * selected design kit's overlay, written by `template-manager lifecycle
+ * generate`. It owns colours, type, spacing, dark mode, focus rings,
+ * safe-area utilities and reduced motion. The document defaults below have
+ * zero specificity so an adapter's body rules can override them.
+ */
+:where(body) {
+  background: var(--color-background);
+  color: var(--color-foreground);
+  font-family: var(--font-sans);
+  margin: 0;
+}

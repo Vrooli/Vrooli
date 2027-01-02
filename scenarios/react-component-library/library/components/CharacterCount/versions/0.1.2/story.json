@@ -1,0 +1,124 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "count": "214 / 500 characters",
+        "overLimit": false
+      },
+      "description": "The live count reads as plain supporting text.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "214 / 500 characters"
+        },
+        {
+          "kind": "role",
+          "role": "status"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Within the limit",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "count": "642 / 500 characters",
+        "message": "Shorten this entry or move details into a file.",
+        "overLimit": true
+      },
+      "description": "An exceeded count turns urgent and carries guidance.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "642 / 500 characters"
+        },
+        {
+          "kind": "text",
+          "value": "Shorten this entry or move details into a file."
+        },
+        {
+          "attribute": "data-exceeded",
+          "kind": "attribute",
+          "selector": "[data-rcl-character-count]",
+          "value": "true"
+        }
+      ],
+      "id": "over-limit",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Over the limit",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "count": ""
+      },
+      "description": "A blank count leaves an empty live region.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-character-count]",
+          "value": "1"
+        }
+      ],
+      "id": "empty",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "No count",
+      "reason": "A blank count is an empty live region with no text, so there is nothing to paint.",
+      "rendersNothing": true,
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "count": "642 / 500 characters across every attached revision record-0123456789abcdef",
+        "message": "Shorten this entry or move the details into the attached file at record-0123456789abcdef",
+        "overLimit": true
+      },
+      "description": "A long count and message wrap inside the live region.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "status"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-character-count]"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long count and message",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "CharacterCount"
+}

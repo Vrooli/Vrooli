@@ -1,0 +1,45 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-journey",
+  "schemaVersion": "1.0.0",
+  "journey": {
+    "id": "review-a-delivery",
+    "title": "Review the delivered version",
+    "purpose": "Separate a personal final read from feedback on an authorized delivery.",
+    "prd_refs": [
+      "OT-P0-041"
+    ]
+  },
+  "steps": [
+    {
+      "page": "review-link",
+      "state": "delivery",
+      "intent": "Resolve the deliverable ID and its requested version.",
+      "via": "Reminder link"
+    },
+    {
+      "page": "editor",
+      "state": "delivery",
+      "intent": "Read the bound copy and inspect open issues.",
+      "via": "Review panel"
+    },
+    {
+      "page": "editor",
+      "state": "revise",
+      "intent": "Compare the suggested wording against its base before accepting an edit.",
+      "via": "comparison"
+    },
+    {
+      "page": "editor",
+      "state": "proof",
+      "intent": "Read the resulting piece and check outstanding notes.",
+      "via": "proof"
+    },
+    {
+      "page": "editor",
+      "state": "export",
+      "intent": "Inspect the clean copy before sharing it yourself.",
+      "via": "output"
+    }
+  ]
+}

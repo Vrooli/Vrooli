@@ -1,0 +1,26 @@
+{
+  "id": "linux",
+  "name": "Linux",
+  "building": "saw",
+  "reviewer": "You",
+  "accepts": [
+    "linux"
+  ],
+  "papers": [],
+  "limits": {},
+  "required": [
+    "name",
+    "short",
+    "help",
+    "privacy"
+  ],
+  "questions": {},
+  "small_start": "Check destination support",
+  "stop": "Check destination controls",
+  "back": "Check recovery before opening",
+  "review_time": "Check destination requirements",
+  "fee": "Check payment provider",
+  "fee_source": "",
+  "checked_on": "2026-12-25",
+  "human_jobs": []
+}

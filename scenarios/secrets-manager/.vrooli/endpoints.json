@@ -9,28 +9,16 @@
       "description": "API health check with database connectivity status",
       "schema_ref": "health-api",
       "critical": true,
-      "response_required_fields": [
-        "status",
-        "service",
-        "timestamp",
-        "readiness",
-        "dependencies"
-      ],
+      "response_required_fields": ["status", "service", "timestamp", "readiness", "dependencies"],
       "expected_status": 200,
       "timeout_ms": 5000
     },
     {
-      "path": "/vault/secrets/status",
+      "path": "/credentials/secrets/status",
       "method": "GET",
-      "description": "Vault secrets coverage summary across all resources",
+      "description": "Credential authority coverage summary across all resources",
       "critical": true,
-      "response_required_fields": [
-        "total_resources",
-        "configured_resources",
-        "missing_secrets",
-        "resource_statuses",
-        "last_updated"
-      ],
+      "response_required_fields": ["total_resources", "configured_resources", "missing_secrets", "resource_statuses", "last_updated"],
       "expected_status": 200,
       "timeout_ms": 10000,
       "query_params": [
@@ -43,118 +31,831 @@
       ]
     },
     {
-      "path": "/security/vulnerabilities",
-      "method": "GET",
-      "description": "Security vulnerability scan results with filtering (quick mode for testing)",
-      "critical": true,
-      "response_required_fields": [
-        "vulnerabilities",
-        "total_count",
-        "scan_metadata"
-      ],
-      "expected_status": 200,
-      "timeout_ms": 5000,
-      "query_params": [
-        {
-          "name": "component",
-          "type": "string",
-          "required": false,
-          "description": "Filter by component name"
-        },
-        {
-          "name": "severity",
-          "type": "string",
-          "required": false,
-          "description": "Filter by severity (critical, high, medium, low)"
-        },
-        {
-          "name": "component_type",
-          "type": "string",
-          "required": false,
-          "description": "Filter by component type (scenario, resource)"
-        },
-        {
-          "name": "quick",
-          "type": "boolean",
-          "required": false,
-          "description": "Use quick mode (cached/minimal results for testing)"
-        }
-      ]
-    },
-    {
-      "path": "/security/compliance",
-      "method": "GET",
-      "description": "Unified compliance metrics combining vault coverage and vulnerability stats",
-      "critical": true,
-      "response_required_fields": [
-        "risk_score",
-        "vault_coverage_percent",
-        "total_vulnerabilities",
-        "critical_vulnerabilities",
-        "compliance_status"
-      ],
-      "expected_status": 200,
-      "timeout_ms": 10000
-    },
-    {
-      "path": "/secrets/validate",
+      "path": "/credentials/secrets/validate",
       "method": "POST",
       "description": "Validate secrets for a specific resource",
       "critical": false,
-      "request_body_required_fields": [
-        "resource"
-      ],
-      "response_required_fields": [
-        "resource",
-        "valid_secrets",
-        "invalid_secrets",
-        "validation_timestamp"
-      ],
+      "request_body_required_fields": ["resource"],
+      "response_required_fields": ["resource", "valid_secrets", "invalid_secrets", "validation_timestamp"],
       "expected_status": 200,
       "timeout_ms": 15000
     },
     {
-      "path": "/secrets/provision",
+      "path": "/credentials/secrets/provision",
       "method": "POST",
-      "description": "Provision secrets to Vault (P1 feature)",
+      "description": "Provision secrets through the native credential authority (P1 feature)",
       "critical": false,
-      "request_body_required_fields": [
-        "resource",
-        "secrets"
-      ],
-      "response_required_fields": [
-        "provisioned_count",
-        "failed_count",
-        "status"
-      ],
+      "request_body_required_fields": ["resource", "secrets"],
+      "response_required_fields": ["provisioned_count", "failed_count", "status"],
       "expected_status": 200,
       "timeout_ms": 20000
     },
     {
-      "path": "/deployment/secrets",
+      "path": "/vaults/personal/items",
+      "method": "GET",
+      "description": "Metadata-only encrypted vault inventory",
+      "critical": true,
+      "response_required_fields": ["items", "page", "limit"],
+      "expected_status": 200,
+      "timeout_ms": 5000
+    },
+    {
+      "path": "/vaults/personal/items",
       "method": "POST",
-      "description": "Generate deployment manifest for specific tier (P0 feature - not yet implemented)",
+      "description": "Create an encrypted vault item with idempotency support; the new login starts at Only you",
+      "critical": true,
+      "request_body_required_fields": ["type", "name", "fields"],
+      "response_required_fields": ["id", "type", "name", "revision"],
+      "expected_status": 201,
+      "timeout_ms": 5000
+    },
+    {
+      "path": "/vaults/personal/items/{id}/who",
+      "method": "PUT",
+      "description": "Turn the dial on a login: only_me, some_agents or every_agent; every_agent is refused for a login that acts for you",
       "critical": false,
-      "experimental": true,
-      "request_body_required_fields": [
-        "scenario",
-        "tier"
-      ],
+      "request_body_required_fields": ["who"],
+      "response_required_fields": ["id", "who"],
+      "expected_status": 200,
+      "timeout_ms": 5000
+    },
+    {
+      "path": "/vaults/personal/items/{id}/reveal",
+      "method": "POST",
+      "description": "Field-scoped reveal after one-time action-bound assurance",
+      "critical": true,
+      "response_required_fields": ["item_id", "fields", "secret_bearing"],
+      "expected_status": 200,
+      "timeout_ms": 5000
+    },
+    {
+      "path": "/vaults/personal/items/{id}/history",
+      "method": "GET",
+      "description": "List bounded metadata-only item revision history",
+      "critical": false,
+      "response_required_fields": ["history"],
+      "expected_status": 200,
+      "timeout_ms": 5000
+    },
+    {
+      "path": "/vaults/personal/export",
+      "method": "POST",
+      "description": "Create a bounded one-time native or assurance-bound plaintext export handle",
+      "critical": true,
+      "request_body_required_fields": ["format"],
+      "response_required_fields": ["download_handle", "download_token", "expires_at", "format"],
+      "expected_status": 201,
+      "timeout_ms": 10000
+    },
+    {
+      "path": "/exports/{id}/redeem",
+      "method": "POST",
+      "description": "Redeem an export handle exactly once with a header-bound capability",
+      "critical": true,
+      "response_required_fields": ["version", "format", "vault_id", "items"],
+      "expected_status": 200,
+      "timeout_ms": 10000
+    },
+    {
+      "path": "/vaults/personal/imports/preview",
+      "method": "POST",
+      "description": "Preview bounded native import conflicts and unsupported records",
+      "critical": false,
+      "request_body_required_fields": ["bundle"],
+      "response_required_fields": ["item_count", "duplicate_candidates", "unsupported_items"],
+      "expected_status": 200,
+      "timeout_ms": 10000
+    },
+    {
+      "path": "/vaults/personal/imports",
+      "method": "POST",
+      "description": "Commit reviewed native import with an explicit duplicate policy",
+      "critical": true,
+      "request_body_required_fields": ["bundle", "duplicate_policy"],
+      "response_required_fields": ["created", "skipped", "renamed"],
+      "expected_status": 200,
+      "timeout_ms": 10000
+    },
+    {
+      "path": "/broker/sessions",
+      "method": "POST",
+      "description": "Issue an origin-bound bounded broker capability without returning a credential",
+      "critical": true,
+      "request_body_required_fields": ["grant_id", "item_id", "target_origin"],
+      "response_required_fields": ["session_id", "session_token", "expires_at", "secret_exposure"],
+      "expected_status": 201,
+      "timeout_ms": 5000
+    },
+    {
+      "path": "/broker/sessions/{id}/operations",
+      "method": "POST",
+      "description": "Execute one bounded broker operation and return redacted projection only",
+      "critical": true,
+      "request_body_required_fields": ["method", "path"],
+      "response_required_fields": ["status", "headers", "projection"],
+      "expected_status": 200,
+      "timeout_ms": 15000
+    },
+    {
+      "path": "/grants",
+      "method": "POST",
+      "description": "Create a bounded, one-use, or always (ends after 30 quiet days) grant",
+      "critical": true,
+      "request_body_required_fields": ["vault_id", "principal_type", "principal_id", "operations"],
+      "response_required_fields": ["id", "selector_mode", "operations", "expires_at"],
+      "expected_status": 201,
+      "timeout_ms": 5000
+    },
+    {
+      "path": "/grants",
+      "method": "GET",
+      "description": "List workspace grants without credential values",
+      "critical": false,
+      "response_required_fields": ["grants"],
+      "expected_status": 200,
+      "timeout_ms": 5000
+    },
+    {
+      "path": "/access-requests",
+      "method": "POST",
+      "description": "Ask for places or a single item and operation. An existing grant is optional.",
+      "critical": true,
+      "response_required_fields": ["id", "request_digest", "status", "expires_at"],
+      "expected_status": 201,
+      "timeout_ms": 5000
+    },
+    {
+      "path": "/access-requests",
+      "method": "GET",
+      "description": "List durable workspace access requests and terminal decisions",
+      "critical": false,
+      "response_required_fields": ["requests"],
+      "expected_status": 200,
+      "timeout_ms": 5000
+    },
+    {
+      "path": "/audit",
+      "method": "GET",
+      "description": "Metadata-only activity events",
+      "critical": false,
+      "response_required_fields": ["events"],
+      "expected_status": 200,
+      "timeout_ms": 5000
+    },
+    {
+      "path": "/recovery/status",
+      "method": "GET",
+      "description": "Metadata-only backup, restore, and recovery-epoch evidence",
+      "critical": true,
+      "response_required_fields": ["recovery_epoch", "backup_status", "restore_status", "recovery_ready"],
+      "expected_status": 200,
+      "timeout_ms": 10000
+    },
+    {
+      "path": "/recovery/activate",
+      "method": "POST",
+      "description": "Advance the recovery epoch and invalidate restored capabilities after isolated usability review",
+      "critical": true,
+      "request_body_required_fields": ["expected_epoch", "assurance_token"],
+      "response_required_fields": ["recovery_epoch", "status", "grants", "sessions"],
+      "expected_status": 200,
+      "timeout_ms": 10000
+    },
+    {
+      "path": "/sources",
+      "method": "POST",
+      "description": "Register an explicit native or external credential source without probing it",
+      "critical": true,
+      "request_body_required_fields": ["kind", "label"],
+      "response_required_fields": ["id", "kind", "status", "capabilities"],
+      "expected_status": 201,
+      "timeout_ms": 5000
+    },
+    {
+      "path": "/sources",
+      "method": "GET",
+      "description": "List credential source metadata and capability declarations",
+      "critical": false,
+      "response_required_fields": ["sources"],
+      "expected_status": 200,
+      "timeout_ms": 5000
+    },
+    {
+      "path": "/sources/{id}/health",
+      "method": "GET",
+      "description": "Report source configuration and verification status from an owner adapter receipt",
+      "critical": false,
+      "response_required_fields": ["id", "status", "capabilities"],
+      "expected_status": 200,
+      "timeout_ms": 5000
+    },
+    {
+      "path": "/vaults/personal/items/{id}/source-binding",
+      "method": "POST",
+      "description": "Bind one vault item to an explicitly selected external source record",
+      "critical": true,
+      "request_body_required_fields": ["source_id", "external_ref"],
+      "response_required_fields": ["item_id", "source_id", "binding"],
+      "expected_status": 200,
+      "timeout_ms": 5000
+    },
+    {
+      "path": "/native-host/enroll",
+      "method": "POST",
+      "description": "Enroll one exact browser extension origin through the installed native host",
+      "critical": true,
+      "request_body_required_fields": ["extension_id", "origin"],
+      "response_required_fields": ["extension_id", "origin", "workspace_id", "status"],
+      "expected_status": 200,
+      "timeout_ms": 5000
+    },
+    {
+      "path": "/native-host/unlock",
+      "method": "POST",
+      "description": "Authorize one grant-bound native-host session without returning a credential",
+      "critical": true,
+      "request_body_required_fields": ["extension_id", "workspace_id", "grant_id", "origin", "item_id", "item_revision", "field"],
+      "response_required_fields": ["status", "item_id", "revision", "field", "expires_at"],
+      "expected_status": 200,
+      "timeout_ms": 5000
+    },
+    {
+      "path": "/native-host/fill",
+      "method": "POST",
+      "description": "Resolve one grant-bound field after exact origin and revision checks",
+      "critical": true,
+      "request_body_required_fields": ["extension_id", "workspace_id", "grant_id", "origin", "item_id", "item_revision", "field"],
+      "response_required_fields": ["credential", "field", "item_id", "revision"],
+      "expected_status": 200,
+      "timeout_ms": 5000
+    },
+    {
+      "path": "/native-host/window",
+      "method": "POST",
+      "description": "Read the paired extension window for the current workspace",
+      "critical": true,
+      "request_body_required_fields": ["extension_id", "origin"],
+      "response_required_fields": ["window"],
+      "expected_status": 200,
+      "timeout_ms": 5000
+    },
+    {
+      "path": "/native-host/drive",
+      "method": "POST",
+      "description": "Pause or resume a protected browser grant",
+      "critical": true,
+      "request_body_required_fields": ["grant_id", "action"],
+      "response_required_fields": ["action"],
+      "expected_status": 200,
+      "timeout_ms": 5000
+    },
+    {
+      "path": "/native-host/metadata",
+      "method": "POST",
+      "description": "List fill candidates for this page without sending field values",
+      "critical": true,
+      "request_body_required_fields": ["extension_id", "origin"],
+      "response_required_fields": ["items", "origin"],
+      "expected_status": 200,
+      "timeout_ms": 5000
+    },
+    {
+      "path": "/native-host/owner-use",
+      "method": "POST",
+      "description": "Issue an owner fill grant for the current document",
+      "critical": true,
+      "request_body_required_fields": ["extension_id", "origin", "item_id", "item_revision", "field"],
+      "response_required_fields": ["grant_id"],
+      "expected_status": 201,
+      "timeout_ms": 5000
+    },
+    {
+      "path": "/native-host/save",
+      "method": "POST",
+      "description": "Save a login from the paired browser",
+      "critical": true,
+      "request_body_required_fields": ["extension_id", "origin"],
+      "response_required_fields": ["item_id", "revision"],
+      "expected_status": 201,
+      "timeout_ms": 5000
+    },
+    {
+      "path": "/native-host/update",
+      "method": "POST",
+      "description": "Update a saved login at the expected revision",
+      "critical": true,
+      "request_body_required_fields": ["extension_id", "origin", "item_id", "item_revision"],
+      "response_required_fields": ["item_id", "revision"],
+      "expected_status": 200,
+      "timeout_ms": 5000
+    },
+    {
+      "path": "/native-host/after-save",
+      "method": "POST",
+      "description": "Undo the recent save or set its audience in the original document",
+      "critical": true,
+      "request_body_required_fields": ["extension_id", "origin", "item_id", "item_revision", "action"],
+      "response_required_fields": ["action"],
+      "expected_status": 200,
+      "timeout_ms": 5000
+    },
+    {
+      "path": "/native-host/revoke",
+      "method": "POST",
+      "description": "Revoke an enrolled extension origin without changing vault custody",
+      "critical": true,
+      "request_body_required_fields": ["extension_id", "origin"],
+      "response_required_fields": ["extension_id", "status"],
+      "expected_status": 200,
+      "timeout_ms": 5000
+    },
+    {
+      "path": "/settings/authorization",
+      "method": "GET",
+      "description": "Show the effective authorization mode that decides who may do what",
+      "critical": false,
+      "response_required_fields": ["mode", "source", "open_mode_available", "modes"],
+      "expected_status": 200,
+      "timeout_ms": 5000
+    },
+    {
+      "path": "/settings/authorization",
+      "method": "PUT",
+      "description": "Set the authorization mode: strict (least privilege) or open (no identity verification)",
+      "critical": false,
+      "request_body_required_fields": ["mode"],
+      "response_required_fields": ["mode", "source"],
+      "expected_status": 200,
+      "timeout_ms": 5000
+    },
+    {
+      "path": "/access/summary",
+      "method": "GET",
+      "description": "Counts of waiting asks, open grants, and live sessions, with no names, safe while locked",
+      "critical": false,
+      "response_required_fields": ["pending_asks", "active_grants", "open_sessions", "inside_agents"],
+      "expected_status": 200,
+      "timeout_ms": 5000
+    },
+    {
+      "path": "/access/exit-all",
+      "method": "POST",
+      "description": "Everyone out: end every grant and live session; works while the vault is locked",
+      "critical": false,
+      "response_required_fields": ["revoked_grants", "closed_sessions"],
+      "expected_status": 200,
+      "timeout_ms": 10000
+    },
+    {
+      "path": "/agents",
+      "method": "GET",
+      "description": "List the agents (planets) the owner has met, with the name each keeps",
+      "critical": false,
+      "response_required_fields": ["agents"],
+      "expected_status": 200,
+      "timeout_ms": 5000
+    },
+    {
+      "path": "/agents/{id}/name",
+      "method": "PUT",
+      "description": "Confirm the one name an agent keeps",
+      "critical": false,
+      "request_body_required_fields": ["name"],
+      "response_required_fields": ["id", "name", "status"],
+      "expected_status": 200,
+      "timeout_ms": 5000
+    },
+    {
+      "path": "/agents/{id}/stop",
+      "method": "POST",
+      "description": "Stop an agent: mark it stopped and revoke every grant it holds",
+      "critical": false,
+      "response_required_fields": ["id", "status"],
+      "expected_status": 200,
+      "timeout_ms": 5000
+    },
+    {
+      "path": "/vaults/{vault}/checkup",
+      "method": "GET",
+      "description": "What to put right: logins that share a password, and old passwords (ids only, never a secret)",
+      "critical": false,
+      "response_required_fields": ["scanned", "reused_passwords", "old_passwords"],
+      "expected_status": 200,
+      "timeout_ms": 10000
+    },
+    {
+      "path": "/project-credentials",
+      "method": "GET",
+      "description": "Check project declarations against host authority without returning values",
+      "critical": false,
+      "response_required_fields": ["credentials"],
+      "expected_status": 200,
+      "timeout_ms": 15000
+    },
+    {
+      "path": "/vaults/{vault}/status",
+      "method": "GET",
+      "description": "Report lock state and proof configuration",
+      "critical": false,
+      "response_required_fields": ["vault_id", "status", "passphrase_configured", "key_available"],
+      "expected_status": 200,
+      "timeout_ms": 5000
+    },
+    {
+      "path": "/vaults/{vault}/lock",
+      "method": "POST",
+      "description": "Lock the vault and terminate credential use",
+      "critical": false,
+      "response_required_fields": ["vault_id", "status"],
+      "expected_status": 200,
+      "timeout_ms": 5000
+    },
+    {
+      "path": "/vaults/{vault}/unlock",
+      "method": "POST",
+      "description": "Unlock with a passphrase in strict mode",
+      "critical": false,
+      "response_required_fields": ["vault_id", "status"],
+      "expected_status": 200,
+      "timeout_ms": 5000
+    },
+    {
+      "path": "/assurance",
+      "method": "POST",
+      "description": "Request action-bound proof in strict mode",
+      "critical": false,
+      "response_required_fields": ["assurance_token", "operation", "expires_at"],
+      "expected_status": 201,
+      "timeout_ms": 5000,
+      "request_body_required_fields": ["operation"]
+    },
+    {
+      "path": "/access-requests/{id}",
+      "method": "GET",
+      "description": "Read a job request in the caller scope",
+      "critical": false,
+      "response_required_fields": ["id", "status", "request_digest"],
+      "expected_status": 200,
+      "timeout_ms": 5000
+    },
+    {
+      "path": "/access-requests/{id}/wait",
+      "method": "POST",
+      "description": "Wait for a terminal job state or timeout",
+      "critical": false,
+      "response_required_fields": ["request", "timed_out"],
+      "expected_status": 200,
+      "timeout_ms": 610000
+    },
+    {
+      "path": "/access-requests/{id}/approve",
+      "method": "POST",
+      "description": "Approve the exact job request",
+      "critical": false,
+      "response_required_fields": ["id", "status", "request_digest"],
+      "expected_status": 200,
+      "timeout_ms": 5000,
+      "request_body_required_fields": ["request_digest"]
+    },
+    {
+      "path": "/access-requests/{id}/deny",
+      "method": "POST",
+      "description": "Deny the exact job request",
+      "critical": false,
+      "response_required_fields": ["id", "status", "request_digest"],
+      "expected_status": 200,
+      "timeout_ms": 5000,
+      "request_body_required_fields": ["request_digest"]
+    },
+    {
+      "path": "/vaults/{vault}/items/{id}/limit",
+      "method": "GET",
+      "description": "Read the maximum daily cost and reservations in millionths of a dollar",
+      "critical": false,
+      "response_required_fields": ["limit_micros", "cost_micros", "day", "reserved_micros"],
+      "expected_status": 200,
+      "timeout_ms": 5000
+    },
+    {
+      "path": "/vaults/{vault}/items/{id}/limit",
+      "method": "PUT",
+      "description": "Set the maximum cost per broker request and the daily cap without resetting spend",
+      "critical": false,
+      "response_required_fields": ["limit_micros", "cost_micros", "day", "reserved_micros"],
+      "expected_status": 200,
+      "timeout_ms": 5000,
+      "request_body_required_fields": ["limit_micros", "cost_micros"]
+    },
+    {
+      "path": "/access-requests/{id}/finish",
+      "method": "POST",
+      "description": "Record a worker report and end its job access",
+      "critical": false,
+      "response_required_fields": ["id", "status", "request_digest"],
+      "expected_status": 200,
+      "timeout_ms": 5000
+    },
+    {
+      "path": "/agent-rules",
+      "method": "GET",
+      "description": "Read the current sharing exceptions for each worker",
+      "critical": false,
       "response_required_fields": [
-        "scenario",
-        "tier",
-        "secrets"
+        "rules"
       ],
       "expected_status": 200,
-      "timeout_ms": 10000,
-      "implementation_status": "planned"
+      "timeout_ms": 30000
+    },
+    {
+      "path": "/agents/{id}/rules/{item}",
+      "method": "PUT",
+      "description": "Change how this agent asks for access to one item",
+      "critical": false,
+      "response_required_fields": [
+        "mode",
+        "agent_id",
+        "item_id"
+      ],
+      "expected_status": 200,
+      "timeout_ms": 30000
+    },
+    {
+      "path": "/agents/{id}/resume",
+      "method": "POST",
+      "description": "Resume a stopped agent without restoring revoked grants",
+      "critical": false,
+      "response_required_fields": [
+        "id",
+        "status"
+      ],
+      "expected_status": 200,
+      "timeout_ms": 30000
+    },
+    {
+      "path": "/agents/stop-crew",
+      "method": "POST",
+      "description": "Stop the selected workers and their active handles",
+      "critical": false,
+      "response_required_fields": [
+        "stopped"
+      ],
+      "expected_status": 200,
+      "timeout_ms": 30000
+    },
+    {
+      "path": "/access-requests/{id}/narrow",
+      "method": "POST",
+      "description": "Propose fewer places for a fresh decision before the same deadline",
+      "critical": false,
+      "response_required_fields": [
+        "id",
+        "status"
+      ],
+      "expected_status": 200,
+      "timeout_ms": 30000
+    },
+    {
+      "path": "/audit/export",
+      "method": "GET",
+      "description": "Export workspace activity without secret fields",
+      "critical": false,
+      "response_required_fields": [
+        "events",
+        "payload_policy"
+      ],
+      "expected_status": 200,
+      "timeout_ms": 30000
+    },
+    {
+      "path": "/vaults/{vault}/items/{id}/totp",
+      "method": "POST",
+      "description": "Generate one short-lived code after a scoped proof",
+      "critical": false,
+      "response_required_fields": [
+        "code",
+        "expires_at"
+      ],
+      "expected_status": 200,
+      "timeout_ms": 30000
+    },
+    {
+      "path": "/vaults/{vault}/items/{id}/history/{version}/restore",
+      "method": "POST",
+      "description": "Restore saved fields as a new revision",
+      "critical": false,
+      "response_required_fields": [
+        "id",
+        "revision"
+      ],
+      "expected_status": 200,
+      "timeout_ms": 30000
+    },
+    {
+      "path": "/password/generate",
+      "method": "POST",
+      "description": "Generate a new password using the requested constraints",
+      "critical": false,
+      "response_required_fields": [
+        "password"
+      ],
+      "expected_status": 200,
+      "timeout_ms": 30000
+    },
+    {
+      "path": "/passkeys",
+      "method": "GET",
+      "description": "List this private origin’s registered passkeys",
+      "critical": false,
+      "response_required_fields": ["passkeys"],
+      "expected_status": 200,
+      "timeout_ms": 30000
+    },
+    {
+      "path": "/passkeys/enroll/start",
+      "method": "POST",
+      "description": "Confirm owner proof and issue a platform registration challenge",
+      "critical": false,
+      "request_body_required_fields": ["label", "passphrase"],
+      "response_required_fields": ["ceremony_id", "publicKey"],
+      "expected_status": 200,
+      "timeout_ms": 30000
+    },
+    {
+      "path": "/passkeys/enroll/finish",
+      "method": "POST",
+      "description": "Verify the browser registration for this owner and device",
+      "critical": false,
+      "request_body_required_fields": ["ceremony_id", "credential"],
+      "response_required_fields": ["status"],
+      "expected_status": 200,
+      "timeout_ms": 30000
+    },
+    {
+      "path": "/passkeys/unlock/start",
+      "method": "POST",
+      "description": "Begin a private owner passkey sign-in",
+      "critical": false,
+      "response_required_fields": ["ceremony_id", "publicKey"],
+      "expected_status": 200,
+      "timeout_ms": 30000
+    },
+    {
+      "path": "/passkeys/unlock/finish",
+      "method": "POST",
+      "description": "Verify the assertion and start a private owner session",
+      "critical": false,
+      "request_body_required_fields": ["ceremony_id", "credential"],
+      "response_required_fields": ["owner_token", "expires_at", "status"],
+      "expected_status": 200,
+      "timeout_ms": 30000
+    },
+    {
+      "path": "/passkeys/approval/start",
+      "method": "POST",
+      "description": "Begin private approval for the selected action and current job digest",
+      "critical": false,
+      "request_body_required_fields": ["operation", "request_digest"],
+      "response_required_fields": ["ceremony_id", "publicKey"],
+      "expected_status": 200,
+      "timeout_ms": 30000
+    },
+    {
+      "path": "/passkeys/approval/finish",
+      "method": "POST",
+      "description": "Issue one proof for the same job and action after platform verification",
+      "critical": false,
+      "request_body_required_fields": ["ceremony_id", "credential", "operation", "request_digest"],
+      "response_required_fields": ["assurance_token", "operation", "expires_at"],
+      "expected_status": 201,
+      "timeout_ms": 30000
+    },
+    {
+      "path": "/passkeys/remove",
+      "method": "POST",
+      "description": "Remove the registration and revoke its active sessions",
+      "critical": false,
+      "request_body_required_fields": ["id", "passphrase"],
+      "response_required_fields": ["status", "signed_out"],
+      "expected_status": 200,
+      "timeout_ms": 30000
+    },
+    {
+      "path": "/devices",
+      "method": "GET",
+      "description": "List paired devices on the dedicated service",
+      "critical": false,
+      "response_required_fields": [
+        "devices"
+      ],
+      "expected_status": 200,
+      "timeout_ms": 30000
+    },
+    {
+      "path": "/vaults/{vault}/items/{id}/provider",
+      "method": "GET",
+      "description": "Inspect a provider key issue or replacement",
+      "critical": false,
+      "response_required_fields": [
+        "available",
+        "revision",
+        "status"
+      ],
+      "expected_status": 200,
+      "timeout_ms": 30000
+    },
+    {
+      "path": "/vaults/{vault}/items/{id}/provider",
+      "method": "POST",
+      "description": "Manage a provider key issue or replacement",
+      "critical": false,
+      "response_required_fields": [
+        "available",
+        "revision",
+        "status"
+      ],
+      "expected_status": 200,
+      "timeout_ms": 30000
+    },
+    {
+      "path": "/vaults/{vault}/items/{id}/rotation",
+      "method": "GET",
+      "description": "Inspect a verified password change",
+      "critical": false,
+      "response_required_fields": [
+        "available",
+        "revision",
+        "status"
+      ],
+      "expected_status": 200,
+      "timeout_ms": 30000
+    },
+    {
+      "path": "/vaults/{vault}/items/{id}/rotation",
+      "method": "POST",
+      "description": "Manage a verified password change",
+      "critical": false,
+      "response_required_fields": [
+        "available",
+        "revision",
+        "status"
+      ],
+      "expected_status": 200,
+      "timeout_ms": 30000
+    },
+    {
+      "path": "/access-requests/{id}/consume",
+      "method": "POST",
+      "description": "Record a single matching transaction report without executing a payment",
+      "critical": false,
+      "response_required_fields": [
+        "id",
+        "status",
+        "result"
+      ],
+      "expected_status": 200,
+      "timeout_ms": 30000
+    },
+    {
+      "path": "/access-requests/{id}/give-back",
+      "method": "POST",
+      "description": "Return the paused task to the requesting agent",
+      "critical": false,
+      "response_required_fields": [
+        "id",
+        "status"
+      ],
+      "expected_status": 200,
+      "timeout_ms": 30000
+    },
+    {
+      "path": "/vaults/{vault}/imports/env",
+      "method": "POST",
+      "description": "Preview or save local assignments as private keys",
+      "critical": false,
+      "response_required_fields": [
+        "items",
+        "committed"
+      ],
+      "expected_status": 200,
+      "timeout_ms": 30000
+    },
+    {
+      "path": "/credential-use/account-chore",
+      "method": "POST",
+      "description": "Use a one-time approval for an account maintenance action",
+      "critical": false,
+      "response_required_fields": [
+        "status",
+        "revision"
+      ],
+      "expected_status": 200,
+      "timeout_ms": 30000
     }
   ],
   "base_url": "http://localhost:${API_PORT}",
   "test_config": {
     "run_before_tests": [
-      "vrooli resource start postgres",
-      "vrooli resource start vault"
+      "vrooli resource start postgres"
     ],
     "cleanup_after_tests": false,
     "parallel_execution": false

@@ -8,12 +8,12 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-accent text-white hover:bg-accent/90 focus-visible:ring-accent",
-        secondary: "bg-white/10 text-white hover:bg-white/20 focus-visible:ring-white/20",
-        outline: "border border-white/20 text-white hover:border-white/60 focus-visible:ring-white/40",
-        ghost: "text-slate-200 hover:text-white focus-visible:ring-white/30",
-        muted: "bg-white/5 text-white hover:bg-white/10 focus-visible:ring-white/20",
-        destructive: "bg-red-500 text-white hover:bg-red-400 focus-visible:ring-red-400"
+        default: "bg-accent text-app-foreground hover:bg-accent/90 focus-visible:ring-accent",
+        secondary: "bg-app-foreground/10 text-app-foreground hover:bg-app-foreground/20 focus-visible:ring-app-foreground/20",
+        outline: "border border-app-foreground/20 text-app-foreground hover:border-app-foreground/60 focus-visible:ring-app-foreground/40",
+        ghost: "text-app-muted-foreground hover:text-app-foreground focus-visible:ring-app-foreground/30",
+        muted: "bg-app-foreground/5 text-app-foreground hover:bg-app-foreground/10 focus-visible:ring-app-foreground/20",
+        destructive: "bg-app-danger text-app-foreground hover:bg-app-danger focus-visible:ring-app-danger"
       },
       size: {
         default: "h-12 px-6",

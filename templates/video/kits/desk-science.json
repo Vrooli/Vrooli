@@ -1,0 +1,64 @@
+{
+  "schema": "vrooli.video.production-kit/v1",
+  "id": "desk-science",
+  "name": "Desk Science Kit",
+  "kind": "educational",
+  "description": "The environment for a patient, presenter-led explainer where real objects or a live calculation on a desk carry the idea.",
+  "promise": "Produce a desk demonstration film that a viewer trusts because a real person manipulated real things to show it.",
+  "audience": "Viewers who enjoy a curious expert exploring an idea in real time.",
+  "objective": "A 8-20 minute desk explainer with a real object or worked calculation and natural audio.",
+  "runtime": {
+    "min": 480,
+    "max": 1200,
+    "default": 720
+  },
+  "adapters": [
+    "ffmpeg",
+    "device-studio",
+    "audio-tools",
+    "video-studio"
+  ],
+  "formats": [
+    "desk-science-explainer"
+  ],
+  "styles": [
+    "desk-object-demo"
+  ],
+  "capabilities": [
+    "research",
+    "prose",
+    "capture",
+    "voice",
+    "edit",
+    "styles",
+    "review",
+    "delivery",
+    "sourcing"
+  ],
+  "tools": [
+    "ffmpeg -i take.mp4 -c copy cut.mp4",
+    "video-studio register-location <version> --uri file://<master>",
+    "python3 tools/media-production/scene_audio.py"
+  ],
+  "prerequisites": [
+    "A camera or a capture-capable device, real objects or a board, and a quiet room; a microphone good enough to keep room tone."
+  ],
+  "research": [
+    "templates/video/channels/numberphile.json",
+    "templates/video/channels/computerphile.json"
+  ],
+  "evidence": [
+    "A real capture (not an animation stand-in) with natural audio",
+    "An operator rating >= 9.5 publishable for the first master"
+  ],
+  "failure_modes": [
+    "Replacing real objects with flat animation",
+    "Over-processing the voice until the room disappears",
+    "Chalk/board maths too small to read"
+  ],
+  "status": "active",
+  "sources": [
+    "templates/video/formats/desk-science-explainer.json",
+    "templates/video/styles/catalog.json"
+  ]
+}

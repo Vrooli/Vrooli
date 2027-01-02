@@ -4,8 +4,17 @@ package pipeline
 import (
 	"context"
 	"fmt"
+	"maps"
+	"runtime"
+	"slices"
+	"strings"
 	"time"
 
+	"github.com/vrooli/api-core/targetmodel"
+	deliveryramp "github.com/vrooli/vrooli/packages/delivery-ramp-go"
+	validationmatrix "github.com/vrooli/vrooli/packages/delivery-ramp-go/validationmatrix"
+	domainv1 "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-desktop/v1/domain"
+	"scenario-to-desktop-api/artifactcustody"
 	"scenario-to-desktop-api/shared/errors"
 	"scenario-to-desktop-api/smoketest"
 )
@@ -16,6 +25,10 @@ type SmokeTestStage struct {
 	service      smoketest.Service
 	store        smoketest.Store
 	timeProvider TimeProvider
+	matrix       *validationmatrix.Service
+	discoverer   interface {
+		Discover(context.Context) ([]deliveryramp.Target, error)
+	}
 }
 
 // SmokeTestStageOption configures a SmokeTestStage.
@@ -40,6 +53,21 @@ func WithSmokeTestTimeProvider(tp TimeProvider) SmokeTestStageOption {
 	return func(s *SmokeTestStage) {
 		s.timeProvider = tp
 	}
+}
+
+// WithValidationMatrix makes the validation stage matrix-driven while
+// retaining the legacy smoke-test path when no matrix service is configured.
+func WithValidationMatrix(service *validationmatrix.Service) SmokeTestStageOption {
+	return func(s *SmokeTestStage) { s.matrix = service }
+}
+
+// WithValidationTargetDiscovery supplies the normalized local/Bridge target
+// inventory used to build one cell for every produced platform.
+func WithValidationTargetDiscovery(discoverer interface {
+	Discover(context.Context) ([]deliveryramp.Target, error)
+},
+) SmokeTestStageOption {
+	return func(s *SmokeTestStage) { s.discoverer = discoverer }
 }
 
 // NewSmokeTestStage creates a new smoke test stage.
@@ -104,6 +132,9 @@ func (s *SmokeTestStage) Execute(ctx context.Context, input *StageInput) *StageR
 			InDomain("smoketest"))
 		return result
 	}
+	if s.matrix != nil {
+		return s.executeValidationMatrix(ctx, input, result)
+	}
 
 	// Find an artifact to test (prefer current platform)
 	currentPlatform := s.service.CurrentPlatform()
@@ -142,10 +173,15 @@ func (s *SmokeTestStage) Execute(ctx context.Context, input *StageInput) *StageR
 	// Initialize smoke test status in store BEFORE launching async goroutine.
 	// The smoke test service checks if the status exists and exits immediately if not,
 	// so we must create it here first.
-	s.initSmokeTestStore(smokeTestID, scenarioName, currentPlatform, artifactPath)
+	s.initSmokeTestStore(smokeTestID, scenarioName, currentPlatform, artifactPath, input.Config.GetDeploymentMode(), input.Config.ProxyURL, input.PipelineID)
 
 	// Start the async smoke test
-	go s.service.PerformSmokeTest(ctx, smokeTestID, scenarioName, artifactPath, currentPlatform)
+	go smoketest.RunSmokeTestRequest(ctx, s.service, smoketest.SmokeTestRequest{
+		SmokeTestID: smokeTestID, ScenarioName: scenarioName, ArtifactPath: artifactPath,
+		Platform: currentPlatform, DeploymentMode: input.Config.GetDeploymentMode(),
+		ProxyURL: input.Config.ProxyURL, PipelineID: input.PipelineID,
+		JourneyID: input.Config.JourneyID,
+	})
 
 	// Wait for smoke test to complete
 	smokeStatus, waitErr := s.waitForSmokeTest(ctx, smokeTestID)
@@ -173,6 +209,169 @@ func (s *SmokeTestStage) Execute(ctx context.Context, input *StageInput) *StageR
 	}
 
 	return result
+}
+
+func (s *SmokeTestStage) executeValidationMatrix(ctx context.Context, input *StageInput, result *StageResult) *StageResult {
+	selection, err := s.buildValidationSelection(ctx, input)
+	if err != nil {
+		failStage(result, s.timeProvider, errors.New(errors.CodeDependencyError, "build validation matrix selection: "+err.Error()).InDomain("validationmatrix"))
+		return result
+	}
+	// Fleet capability discovery may select any suitable machine. A build
+	// promises every selected artifact, so it needs one independent verdict
+	// for each, even if another target already passed the journey.
+	var runs []*validationmatrix.MatrixRun
+	var failures []string
+	for _, target := range selection.Targets {
+		id := target.Descriptor.GetTargetId()
+		exact := selection
+		exact.Targets = []validationmatrix.TargetSelection{target}
+		exact.ArtifactPath, exact.ArtifactDigest = selection.ArtifactPaths[id], selection.ArtifactDigests[id]
+		exact.ArtifactPaths, exact.ArtifactDigests = nil, nil
+		if checkCancellation(ctx, result, s.timeProvider) {
+			return result
+		}
+		run, err := s.matrix.CreateForPipeline(input.PipelineID, exact)
+		if err != nil {
+			failStage(result, s.timeProvider, errors.New(errors.CodeDependencyError, "create validation matrix: "+err.Error()).InDomain("validationmatrix"))
+			return result
+		}
+		if _, err = s.matrix.Start(run.RunID); err != nil {
+			failStage(result, s.timeProvider, errors.New(errors.CodeServiceStartError, "start validation matrix: "+err.Error()).InDomain("validationmatrix"))
+			return result
+		}
+		completed, err := s.matrix.Wait(ctx, run.RunID)
+		if err != nil {
+			_ = s.matrix.Abort(run.RunID)
+			failStage(result, s.timeProvider, errors.New(errors.CodeTimeout, "wait for validation matrix: "+err.Error()).InDomain("validationmatrix"))
+			return result
+		}
+		runs = append(runs, completed)
+		result.Details = runs
+		if len(selection.Targets) == 1 {
+			input.ValidationMatrixResult = completed
+			result.Details = completed
+		}
+		result.Logs = append(result.Logs, fmt.Sprintf("Validation matrix %s for %s completed with state %s", completed.RunID, id, completed.State))
+		if completed.State != validationmatrix.RunCompleted || !completed.Gate.GetPassed() || completed.ReleaseReport.Error != "" {
+			failures = append(failures, fmt.Sprintf("%s (%s)", id, completed.RunID))
+		}
+	}
+	if len(failures) > 0 {
+		failStage(result, s.timeProvider, errors.New(errors.CodeValidation, "validation matrix release gate did not pass for "+strings.Join(failures, ", ")).InDomain("validationmatrix"))
+		return result
+	}
+	completeStage(result, s.timeProvider, result.Details)
+	return result
+}
+
+func (s *SmokeTestStage) buildValidationSelection(ctx context.Context, input *StageInput) (validationmatrix.MatrixSelection, error) {
+	if input == nil || input.Config == nil || input.BuildResult == nil {
+		return validationmatrix.MatrixSelection{}, fmt.Errorf("build result is required")
+	}
+	selection := validationmatrix.MatrixSelection{ScenarioName: input.Config.ScenarioName, DeploymentMode: input.Config.GetDeploymentMode(), Journeys: []validationmatrix.JourneySelection{{JourneyID: input.Config.JourneyID, DisplayName: "Desktop validation", ExecutionMode: "platform", Required: true}}, EnvironmentProfiles: []domainv1.ValidationEnvironmentProfile{domainv1.ValidationEnvironmentProfile_VALIDATION_ENVIRONMENT_PROFILE_NORMAL}, MaxConcurrency: 1, Command: "scenario-to-desktop validate-artifact", ArtifactPaths: map[string]string{}, ArtifactDigests: map[string]string{}}
+	if strings.TrimSpace(selection.Journeys[0].JourneyID) == "" {
+		selection.Journeys[0].JourneyID = "desktop-smoke"
+	}
+	if s.discoverer == nil {
+		return validationmatrix.MatrixSelection{}, fmt.Errorf("validation target discovery is unavailable")
+	}
+	targets, discoveryErr := s.discoverer.Discover(ctx)
+	localOS := runtime.GOOS
+	for _, platform := range input.Config.Platforms {
+		if input.BuildResult.PlatformResults[platform] == nil {
+			return validationmatrix.MatrixSelection{}, fmt.Errorf("missing required platform result for %s", platform)
+		}
+	}
+	for _, platform := range slices.Sorted(maps.Keys(input.BuildResult.PlatformResults)) {
+		artifact := input.BuildResult.PlatformResults[platform]
+		if artifact == nil || artifact.Status != BuildStatusReady || strings.TrimSpace(artifact.Artifact) == "" {
+			return validationmatrix.MatrixSelection{}, fmt.Errorf("missing ready artifact for %s", platform)
+		}
+		digest, readErr := artifactcustody.FileDigest(artifact.Artifact)
+		if readErr != nil {
+			return validationmatrix.MatrixSelection{}, fmt.Errorf("read %s artifact: %w", platform, readErr)
+		}
+		requestedOS, requestedArch, err := buildTarget(platform)
+		if err != nil {
+			return validationmatrix.MatrixSelection{}, err
+		}
+		kind := validationmatrix.TargetBridge
+		descriptor := &domainv1.ValidationTargetDescriptor{TargetId: "bridge-unavailable-" + platform, DisplayName: platform + " target", Available: false, Os: requestedOS, Architecture: requestedArch}
+		if requestedOS == localOS && (requestedArch == "" || requestedArch == runtime.GOARCH) {
+			kind = validationmatrix.TargetLocal
+			descriptor = &domainv1.ValidationTargetDescriptor{TargetId: "local-" + platform, DisplayName: "Local host", Available: true, Os: runtime.GOOS, Architecture: runtime.GOARCH}
+		} else {
+			for _, target := range targets {
+				if target.OS == requestedOS && target.Available && target.Architecture != "" && (requestedArch == "" || target.Architecture == requestedArch) {
+					descriptor = &domainv1.ValidationTargetDescriptor{TargetId: target.ID, DisplayName: target.Label, Available: true, Reason: stringPtr(target.Reason), Os: target.OS, Architecture: target.Architecture}
+					break
+				}
+			}
+			if !descriptor.Available {
+				reason := firstNonEmptyTargetReason(targets, platform)
+				if discoveryErr != nil {
+					reason = "bridge node discovery failed: " + discoveryErr.Error() + "; start or restore vrooli-bridge, then probe again"
+				}
+				descriptor.Reason = stringPtr("no capable target for " + platform + "; " + reason)
+			}
+		}
+		if _, duplicate := selection.ArtifactDigests[descriptor.GetTargetId()]; duplicate {
+			return validationmatrix.MatrixSelection{}, fmt.Errorf("ambiguous artifact binding for target %s", descriptor.GetTargetId())
+		}
+		selection.Targets = append(selection.Targets, validationmatrix.TargetSelection{Kind: kind, Descriptor: descriptor})
+		selection.ArtifactPaths[descriptor.GetTargetId()] = artifact.Artifact
+		selection.ArtifactDigests[descriptor.GetTargetId()] = digest
+		if selection.ArtifactPath == "" {
+			selection.ArtifactPath, selection.ArtifactDigest = artifact.Artifact, digest
+		}
+	}
+	if len(selection.Targets) == 0 {
+		return validationmatrix.MatrixSelection{}, fmt.Errorf("no ready build artifacts")
+	}
+	return selection, nil
+}
+
+func buildTarget(platform string) (string, string, error) {
+	raw := strings.ToLower(strings.TrimSpace(platform))
+	if raw == "win32" || strings.HasPrefix(raw, "win32-") {
+		raw = "win" + strings.TrimPrefix(raw, "win32")
+	}
+	osName, arch, err := targetmodel.ProjectDesktopPlatform(raw)
+	if osName == targetmodel.DesktopOSMac {
+		osName = "darwin"
+	}
+	return osName, arch, err
+}
+
+func normalizeBuildPlatform(platform string) string {
+	osName, _, _ := buildTarget(platform)
+	return osName
+}
+
+func firstNonEmptyTargetReason(targets []deliveryramp.Target, platform string) string {
+	for _, target := range targets {
+		if normalizeBuildPlatform(target.OS) == normalizeBuildPlatform(platform) {
+			if reason := actionableTargetReason(target); reason != "" {
+				return reason
+			}
+		}
+	}
+	return "install the target platform toolchain and graphical session, then probe again"
+}
+
+func actionableTargetReason(target deliveryramp.Target) string {
+	parts := make([]string, 0, 3)
+	if reason := strings.TrimSpace(target.Reason); reason != "" {
+		parts = append(parts, reason)
+	}
+	if missing := strings.TrimSpace(target.MissingCapability); missing != "" {
+		parts = append(parts, "missing capability: "+missing)
+	}
+	if nextAction := strings.TrimSpace(target.NextAction); nextAction != "" {
+		parts = append(parts, "next action: "+nextAction)
+	}
+	return strings.Join(parts, "; ")
 }
 
 // waitForSmokeTest polls for smoke test completion using the generic Poller.
@@ -206,19 +405,31 @@ func (s *SmokeTestStage) waitForSmokeTest(ctx context.Context, smokeTestID strin
 }
 
 // initSmokeTestStore creates the initial smoke test status in the store.
-func (s *SmokeTestStage) initSmokeTestStore(smokeTestID, scenarioName, platform, artifactPath string) {
+func (s *SmokeTestStage) initSmokeTestStore(smokeTestID, scenarioName, platform, artifactPath, deploymentMode, proxyURL, pipelineID string) {
 	if s.store == nil {
 		return
 	}
 	now := time.Unix(s.timeProvider.Now(), 0)
 	initialStatus := &smoketest.Status{
-		SmokeTestID:  smokeTestID,
-		ScenarioName: scenarioName,
-		Platform:     platform,
-		Status:       "running",
-		ArtifactPath: artifactPath,
-		StartedAt:    now,
-		Logs:         []string{},
+		SmokeTestID:    smokeTestID,
+		ScenarioName:   scenarioName,
+		Platform:       platform,
+		Status:         "running",
+		ArtifactPath:   artifactPath,
+		StartedAt:      now,
+		DeploymentMode: deploymentMode,
+		ProxyURL:       proxyURL,
+		PipelineID:     pipelineID,
+		ScreenContentSource: func() string {
+			if deploymentMode == DeploymentModeBundled {
+				return "bundled_private"
+			}
+			if deploymentMode == DeploymentModeProxy {
+				return "isolated_instance"
+			}
+			return "unknown"
+		}(),
+		Logs: []string{},
 		RecordingConfig: &smoketest.ScreenRecordingConfig{
 			Enabled:       true,
 			DisplayWidth:  1920,

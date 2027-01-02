@@ -1,0 +1,54 @@
+{
+  "kind": "skill",
+  "schemaVersion": 1,
+  "id": "experiential-ui-design",
+  "name": "experiential-ui-design",
+  "description": "Design scenario UIs around real tasks. Use a clickable prototype to test uncertain interactions, refine layouts from rendered references, and verify the flow on desktop and mobile.",
+  "modes": [
+    "steer",
+    "ux"
+  ],
+  "tags": [
+    "ui",
+    "ux",
+    "visual",
+    "mobile",
+    "responsive",
+    "design",
+    "mockup",
+    "layout",
+    "prototype",
+    "prototyping"
+  ],
+  "icon": "sparkles",
+  "status": "active",
+  "entry": "SKILL.md",
+  "targetDimensions": [
+    "visual",
+    "ui",
+    "accessibility"
+  ],
+  "requires": {
+    "scenarios": [
+      "prompt-manager"
+    ],
+    "commands": [
+      "prompt-manager skill read"
+    ]
+  },
+  "origin": {
+    "kind": "authored",
+    "sourceUrl": "",
+    "commit": "",
+    "license": "",
+    "checksum": "",
+    "importedBy": "",
+    "importedAt": "",
+    "review": {
+      "verdict": ""
+    }
+  },
+  "revision": 18,
+  "createdAt": "2026-09-21T00:00:00Z",
+  "updatedAt": "2026-12-27T01:31:42Z"
+}

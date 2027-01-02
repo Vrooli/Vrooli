@@ -1,0 +1,33 @@
+{
+  "compilerOptions": {
+    "allowJs": true,
+    "isolatedModules": true,
+    "jsx": "react-jsx",
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "noEmit": true,
+    "noUncheckedIndexedAccess": true,
+    "skipLibCheck": true,
+    // SAFETY-CRITICAL RULES - DO NOT REMOVE OR WEAKEN
+    // These rules prevent runtime crashes like "X is not a function".
+    // DO: Use optional chaining (?.), null checks, nullish coalescing (??), and type guards.
+    // DON'T: Use type assertions (as X), non-null assertions (!), @ts-ignore, or weaken these rules.
+    // These rules exist because UI crashes are the #1 production issue.
+    "strict": true,
+    "target": "ES2022",
+    "types": [
+      "vite/client",
+      "vitest/globals",
+      "@testing-library/jest-dom"
+    ]
+  },
+  "include": [
+    "src",
+    "vite.config.ts"
+  ]
+}

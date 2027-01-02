@@ -1,0 +1,6 @@
+{
+  "Story": {"font":"Inter","size":6.8,"color":"#ffea98","accent":"#ffffff","outline":8,"motion":"Still"},
+  "Punch": {"font":"Inter","size":7,"color":"#ffffff","accent":"#ccfa70","outline":13,"motion":"Words"},
+  "Cinema": {"font":"Georgia","size":5.4,"color":"#fff9eb","accent":"#ffb467","outline":0,"motion":"Fade"},
+  "Signal": {"font":"monospace","size":3.8,"color":"#ffffff","accent":"#88dfff","outline":0,"motion":"Still"}
+}

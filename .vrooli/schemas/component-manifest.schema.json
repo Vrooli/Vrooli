@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "component-manifest/v1",
+  "title": "React Component Library Component Manifest",
+  "description": "The authored identity and release manifest for one library asset. Token requirements, selector identity, and i18n keys are derived from version source and are not authored manifest fields.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["libraryId", "catalogId", "assetKind", "displayName", "kind", "latest", "deprecatedVersions"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "catalogId": { "type": ["string", "null"] },
+    "libraryId": { "type": "string" },
+    "displayName": { "type": "string" },
+    "kind": { "type": "string", "enum": ["control", "input", "surface", "overlay", "shell"] },
+    "description": { "type": "string" },
+    "slot": { "type": "string" },
+    "category": { "type": "string" },
+    "assetKind": { "type": "string", "enum": ["foundation", "runtime-hook", "runtime-service", "adapter", "primitive", "component", "pattern", "page-template", "navigation", "fixture", "generator"] },
+    "supplemental": { "type": "boolean", "description": "This implementation intentionally has no catalog declaration and is excluded from desired-state coverage." },
+    "entry": { "type": "string" },
+    "versionEntries": {
+      "type": "object",
+      "description": "Optional version-local entry names. Unmapped versions retain the legacy entry value.",
+      "propertyNames": { "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:-[A-Za-z0-9.-]+)?$" },
+      "additionalProperties": { "type": "string", "pattern": "^[^/\\\\]+\\.tsx?$" }
+    },
+    "fileSlots": { "type": "object", "additionalProperties": { "type": "string" } },
+    "tags": { "type": "array", "items": { "type": "string" } },
+    "designStyles": { "description": "Authored aesthetic-fit declarations used for search and adoption guidance. Token compatibility is derived separately from version requirements and registered kit vocabularies.", "type": "array", "items": { "type": "object", "required": ["styleId", "affinity"], "properties": { "styleId": { "type": "string" }, "affinity": { "enum": ["native", "compatible", "discouraged"] }, "reason": { "type": "string" } }, "additionalProperties": false } },
+    "latest": { "type": "string" },
+    "draft": { "type": "string" },
+    "deprecatedVersions": { "type": "array", "items": { "type": "string" } },
+    "retiredMajorAliases": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^(0|[1-9][0-9]*)$" }, "description": "Explicitly withdrawn major aliases. Exact historical release imports remain available; the current latest major cannot be retired." },
+    "evictedVersions": { "type": "array", "items": { "type": "string" } },
+    "replacedBy": { "type": "array", "items": { "type": "string" } },
+    "overlaySurfaceOptOutReason": { "type": "string", "minLength": 1 }
+  }
+}

@@ -1,17 +1,17 @@
 import { useState } from 'react'
 import type { ChangeEvent } from 'react'
-import { Button } from '../components/ui/button.tsx'
+import { Button } from '@vrooli/react-component-library/Button/2'
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from '../components/ui/card.tsx'
-import { Input } from '../components/ui/input.tsx'
+} from '@vrooli/react-component-library/Card/1'
+import { Input } from "@vrooli/react-component-library/Input/1"
 import { Label } from '../components/ui/label.tsx'
-import { Select } from '../components/ui/select.tsx'
-import { Switch } from '../components/ui/switch.tsx'
+import { Select } from '@vrooli/react-component-library/Select/1'
+import { Switch } from '@vrooli/react-component-library/Switch/1'
 import { Settings2, RotateCcw } from 'lucide-react'
 
 const SETTINGS_KEY = 'settings'
@@ -27,6 +27,7 @@ interface StudioSettings {
 }
 
 function Settings() {
+  const [feedback, setFeedback] = useState('')
   const [settings, setSettings] = useState<StudioSettings>(() => {
     const stored = localStorage.getItem(SETTINGS_KEY)
     if (stored) {
@@ -54,7 +55,7 @@ function Settings() {
 
   const handleSave = () => {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings))
-    window.alert('Settings saved successfully')
+    setFeedback('Settings saved successfully')
   }
 
   const handleReset = () => {
@@ -67,6 +68,7 @@ function Settings() {
     }
     setSettings(defaults)
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(defaults))
+    setFeedback('')
   }
 
   return (
@@ -85,15 +87,16 @@ function Settings() {
           </p>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" className="gap-2" onClick={handleReset}>
+          <Button variant="outline" className="gap-2" onClick={handleReset} size="md" shape="square">
             <RotateCcw className="h-4 w-4" />
             Reset
           </Button>
-          <Button className="gap-2" onClick={handleSave}>
+          <Button className="gap-2" onClick={handleSave} variant="primary" size="md" shape="square">
             Save changes
           </Button>
         </div>
       </div>
+      {feedback && <p role="status" aria-live="polite">{feedback}</p>}
 
       <div className="grid gap-6 xl:grid-cols-2">
         <Card>
@@ -110,11 +113,8 @@ function Settings() {
                 onChange={(event: ChangeEvent<HTMLSelectElement>) =>
                   handleChange('theme', event.target.value as ThemeMode)
                 }
-              >
-                <option value="light">Light</option>
-                <option value="dark">Dark</option>
-                <option value="auto">Auto</option>
-              </Select>
+                options={[{ value: "light", label: "Light" }, { value: "dark", label: "Dark" }, { value: "auto", label: "Auto" }]}
+              />
             </div>
             <div className="space-y-2">
               <Label htmlFor="defaultFormat">Default export format</Label>
@@ -124,11 +124,8 @@ function Settings() {
                 onChange={(event: ChangeEvent<HTMLSelectElement>) =>
                   handleChange('defaultFormat', event.target.value as StudioSettings['defaultFormat'])
                 }
-              >
-                <option value="svg">SVG</option>
-                <option value="png">PNG</option>
-                <option value="html">HTML</option>
-              </Select>
+                options={[{ value: "svg", label: "SVG" }, { value: "png", label: "PNG" }, { value: "html", label: "HTML" }]}
+              />
             </div>
           </CardContent>
         </Card>
@@ -149,6 +146,7 @@ function Settings() {
               <Switch
                 checked={settings.autoSave}
                 onCheckedChange={(checked: boolean) => handleChange('autoSave', checked)}
+                aria-label="Auto-save graphs"
               />
             </div>
             <div className="flex items-center justify-between gap-4 rounded-lg border border-border/60 bg-muted/40 px-4 py-3">
@@ -161,6 +159,7 @@ function Settings() {
               <Switch
                 checked={settings.autoValidate}
                 onCheckedChange={(checked: boolean) => handleChange('autoValidate', checked)}
+                aria-label="Auto-validate changes"
               />
             </div>
           </CardContent>

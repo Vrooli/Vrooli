@@ -1,0 +1,62 @@
+syntax = "proto3";
+
+package vrooli.vrooli_onboarding.v1.house;
+
+import "buf/validate/validate.proto";
+import "vrooli-onboarding/v1/library/library.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/house;housev1";
+
+// HouseService keeps how the house looks. It holds nothing an app depends on:
+// losing this file costs the chosen look and nothing else.
+service HouseService {
+  rpc GetHouse(GetHouseRequest) returns (GetHouseResponse);
+  rpc SetWorld(SetWorldRequest) returns (SetWorldResponse);
+}
+
+enum Light {
+  LIGHT_UNSPECIFIED = 0;
+  LIGHT_NIGHT = 1;
+  LIGHT_DUSK = 2;
+  LIGHT_DAY = 3;
+}
+
+message World {
+  string house = 1 [(buf.validate.field).string = {min_len: 1, max_len: 40}];
+  string place = 2 [(buf.validate.field).string = {min_len: 1, max_len: 40}];
+  Light light = 3;
+}
+
+message GetHouseRequest { string target = 1; }
+
+message GetHouseResponse {
+  string target = 1;
+  World world = 2;
+  // Set while a world is only being tried. It goes home by itself.
+  World trying = 3;
+  // The name people see for this product. One place, because the trademark
+  // check is still owed.
+  string product_name = 4;
+  int32 columns = 5;
+  int32 floors = 6;
+  // The computer this answer came from.
+  vrooli.vrooli_onboarding.v1.library.Computer computer = 7;
+  // The world that stayed for a night and went home since. Empty once the
+  // person chose a world again.
+  World went_home = 8;
+}
+
+message SetWorldRequest {
+  string target = 1;
+  World world = 2 [(buf.validate.field).required = true];
+  // True: stay for tonight only.
+  bool only_try = 3;
+}
+
+message SetWorldResponse {
+  string target = 1;
+  World world = 2;
+  World trying = 3;
+  // The computer this answer came from.
+  vrooli.vrooli_onboarding.v1.library.Computer computer = 4;
+}

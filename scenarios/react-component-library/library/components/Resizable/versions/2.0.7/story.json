@@ -1,0 +1,357 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "adjacent": "Takes the remaining space at every size.",
+        "adjacentMin": 140,
+        "axis": "inline",
+        "children": "Drag the seam, or focus it and use the arrow keys.",
+        "defaultSize": 240,
+        "disabled": false,
+        "edge": "end",
+        "max": 380,
+        "min": 160,
+        "panelName": "Inspector"
+      },
+      "description": "A bounded inline-axis region with a real seam between it and the space that remains.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Resize Inspector",
+          "role": "separator"
+        },
+        {
+          "attribute": "aria-valuenow",
+          "kind": "attribute",
+          "selector": "[data-testid='manipulation.resizable-handle']",
+          "value": "240"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='manipulation.resizable']"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Bounded region",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "adjacent": "The block axis is the same implementation.",
+        "adjacentMin": 60,
+        "axis": "block",
+        "children": "Resized along the block axis.",
+        "defaultSize": 120,
+        "disabled": false,
+        "edge": "end",
+        "max": 200,
+        "min": 80,
+        "panelName": "Output"
+      },
+      "axis": "axis",
+      "composition": {
+        "specimen": {
+          "export": "Sized",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "axis": [
+          "block"
+        ]
+      },
+      "description": "The same component driving a horizontal seam.",
+      "expect": [
+        {
+          "attribute": "data-axis",
+          "kind": "attribute",
+          "selector": "[data-testid='manipulation.resizable-handle']",
+          "value": "block"
+        },
+        {
+          "attribute": "aria-orientation",
+          "kind": "attribute",
+          "selector": "[data-testid='manipulation.resizable-handle']",
+          "value": "horizontal"
+        },
+        {
+          "attribute": "aria-valuenow",
+          "kind": "attribute",
+          "selector": "[data-testid='manipulation.resizable-handle']",
+          "value": "120"
+        }
+      ],
+      "id": "axis-block",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Block axis",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "adjacent": "Takes the remaining space at every size.",
+        "adjacentMin": 140,
+        "axis": "inline",
+        "children": "Drag the seam, or focus it and use the arrow keys.",
+        "defaultSize": 240,
+        "disabled": false,
+        "edge": "start",
+        "max": 380,
+        "min": 160,
+        "panelName": "Inspector"
+      },
+      "axis": "edge",
+      "covers": {
+        "edge": [
+          "start"
+        ]
+      },
+      "description": "With the seam on the start edge the region grows toward the end.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Resize Inspector",
+          "role": "separator"
+        },
+        {
+          "attribute": "aria-valuenow",
+          "kind": "attribute",
+          "selector": "[data-testid='manipulation.resizable-handle']",
+          "value": "240"
+        }
+      ],
+      "id": "edge-start",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Seam on the start edge",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "adjacent": "",
+        "adjacentMin": 140,
+        "axis": "inline",
+        "children": "",
+        "defaultSize": 240,
+        "disabled": false,
+        "edge": "end",
+        "max": 380,
+        "min": 160,
+        "panelName": "Inspector"
+      },
+      "description": "With no content in either pane the seam is still present and operable.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Resize Inspector",
+          "role": "separator"
+        }
+      ],
+      "id": "empty",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "No content",
+      "reason": "With nothing in either pane the container has no intrinsic size; the seam is positioned against the panel edge and has no box of its own.",
+      "rendersNothing": true,
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "adjacent": "Takes the remaining space at every size.",
+        "adjacentMin": 140,
+        "axis": "inline",
+        "children": "Drag the seam, or focus it and use the arrow keys.",
+        "defaultSize": 240,
+        "disabled": false,
+        "edge": "end",
+        "max": 380,
+        "min": 160,
+        "panelName": "Inspector"
+      },
+      "description": "Arrow keys resize the region with no pointer involved.",
+      "expect": [
+        {
+          "attribute": "aria-valuenow",
+          "kind": "attribute",
+          "selector": "[data-testid='manipulation.resizable-handle']",
+          "value": "256"
+        }
+      ],
+      "id": "keyboard",
+      "interactions": [
+        {
+          "kind": "key",
+          "target": {
+            "name": "Resize Inspector",
+            "role": "separator"
+          },
+          "text": "ArrowRight"
+        },
+        {
+          "kind": "key",
+          "target": {
+            "name": "Resize Inspector",
+            "role": "separator"
+          },
+          "text": "ArrowRight"
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Keyboard resize",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "adjacent": "Takes the remaining space at every size.",
+        "adjacentMin": 140,
+        "axis": "inline",
+        "children": "Drag the seam, or focus it and use the arrow keys.",
+        "collapseBelow": 180,
+        "defaultSize": 240,
+        "disabled": false,
+        "edge": "end",
+        "max": 380,
+        "min": 120,
+        "panelName": "Inspector"
+      },
+      "description": "Driven under its threshold the region reports itself collapsed and the seam stays present.",
+      "expect": [
+        {
+          "attribute": "data-collapsed",
+          "kind": "attribute",
+          "selector": "[data-testid='manipulation.resizable-handle']",
+          "value": "true"
+        },
+        {
+          "attribute": "aria-valuetext",
+          "kind": "attribute",
+          "selector": "[data-testid='manipulation.resizable-handle']",
+          "value": "Inspector collapsed"
+        },
+        {
+          "kind": "visible",
+          "selector": "[data-testid='manipulation.resizable-handle']"
+        }
+      ],
+      "id": "collapsed",
+      "interactions": [
+        {
+          "kind": "key",
+          "target": {
+            "name": "Resize Inspector",
+            "role": "separator"
+          },
+          "text": "Home"
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Below the collapse threshold",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "adjacent": "Takes the remaining space at every size.",
+        "adjacentMin": 140,
+        "axis": "inline",
+        "children": "Drag the seam, or focus it and use the arrow keys.",
+        "defaultSize": 160,
+        "disabled": true,
+        "edge": "end",
+        "max": 380,
+        "min": 120,
+        "panelName": "Inspector"
+      },
+      "description": "A disabled seam stays present but does not move.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Resize Inspector",
+          "role": "separator"
+        },
+        {
+          "attribute": "aria-valuenow",
+          "kind": "attribute",
+          "selector": "[data-testid='manipulation.resizable-handle']",
+          "value": "160"
+        }
+      ],
+      "id": "disabled",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Disabled resize",
+      "role": "boundary",
+      "states": [
+        "disabled"
+      ]
+    },
+    {
+      "args": {
+        "adjacent": "A deliberately long remaining-space description that must also wrap cleanly across several lines.",
+        "adjacentMin": 140,
+        "axis": "inline",
+        "children": "A deliberately long description that must wrap cleanly across several lines inside the resizable region without widening it.",
+        "defaultSize": 240,
+        "disabled": false,
+        "edge": "end",
+        "max": 380,
+        "min": 160,
+        "panelName": "Inspector"
+      },
+      "description": "A long name and long content wrap inside the panes instead of widening the region.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "must wrap cleanly"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='manipulation.resizable']"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long panel name and content",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "Resizable"
+}

@@ -1,0 +1,17 @@
+[
+  {
+    "id": "design_token_diff_confined",
+    "requiredArtifacts": ["before_screenshot", "after_screenshot", "token_surface_bounds", "pixel_diff_bounds"],
+    "remediation": "Capture both rendered states after changing one design token and keep changed pixels inside token-bound surfaces."
+  },
+  {
+    "id": "overlay_focus_restored",
+    "requiredArtifacts": ["overlay_close_focus_probe"],
+    "remediation": "After closing each rendered overlay, return keyboard focus to the element that opened it."
+  },
+  {
+    "id": "viewport_360_no_horizontal_overflow",
+    "requiredArtifacts": ["360px_viewport", "document_width"],
+    "remediation": "Constrain the rendered page to 360 CSS pixels without horizontal document overflow."
+  }
+]

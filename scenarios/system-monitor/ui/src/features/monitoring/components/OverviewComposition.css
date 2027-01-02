@@ -1,0 +1,23 @@
+.overview-composition {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-sm);
+}
+
+.overview-composition > * { min-width: 0; margin: 0; }
+.overview-composition__context { display: flex; min-width: 0; flex-direction: column; gap: var(--space-sm); }
+
+/* The named shell container makes this independent of nested chart containers. */
+@container app-layout (min-width: 64rem) {
+  .overview-composition {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-md);
+    row-gap: var(--space-md);
+  }
+  .overview-composition__signals { grid-column: 1 / -1; }
+  .overview-composition__chronology { grid-column: 1; }
+  .overview-composition__context { grid-column: 2; }
+  .overview-composition:not(:has(> .overview-composition__chronology)) > .overview-composition__context { grid-column: 1 / -1; }
+}

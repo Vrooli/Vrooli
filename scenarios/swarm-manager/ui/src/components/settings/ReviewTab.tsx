@@ -2,29 +2,45 @@
  * Review settings tab - Review thresholds and quality gates.
  */
 
-import { Card } from "../ui/card";
-import { Input } from "../ui/input";
+import { Card } from "../ui/card-adapter";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { selectors } from "../../consts/selectors";
 import { DEFAULT_SETTINGS } from "../../services/settings-service";
-import type { Settings } from "../../types";
+import type { Settings, SettingsPolicyProjection } from "../../types";
+import { PolicyControlsBadge, PolicyControlsNote } from "./PolicyControlsNote";
 import { ToggleButtons } from "./ToggleButtons";
 
 export interface ReviewTabProps {
   form: Settings;
   patch: (updates: Partial<Settings>) => void;
+  policyProjection?: SettingsPolicyProjection | null;
 }
 
-export function ReviewTab({ form, patch }: ReviewTabProps) {
+const REVIEW_AGENT_POLICY_FIELDS = ["review_agent_enabled"];
+const REVIEW_THRESHOLD_POLICY_FIELDS = [
+  "review_code_quality_min_score",
+  "review_test_min_pass_rate",
+  "review_max_blocking_violations",
+  "review_max_warnings",
+  "review_require_screenshots",
+  "review_require_tests",
+];
+
+export function ReviewTab({ form, patch, policyProjection }: ReviewTabProps) {
   return (
     <div className="space-y-6">
       {/* Review Agent */}
       <Card>
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="text-lg font-medium text-slate-200">Review Agent</h3>
-            <p className="mt-1 text-sm text-slate-400">
+            <div className="flex items-center gap-2">
+              <h3 className="text-lg font-medium text-slate-200">Review Agent</h3>
+              <PolicyControlsBadge />
+            </div>
+            <p className="mt-1 text-sm text-app-muted-foreground">
               Automatically gather evidence after execution completes. You can always trigger reviews manually.
             </p>
+            <PolicyControlsNote fields={REVIEW_AGENT_POLICY_FIELDS} projection={policyProjection} />
           </div>
           <button className="text-xs text-slate-500 hover:text-slate-300" onClick={() => patch({
             reviewAgentEnabled: DEFAULT_SETTINGS.reviewAgentEnabled,
@@ -45,8 +61,12 @@ export function ReviewTab({ form, patch }: ReviewTabProps) {
       <Card data-testid={selectors.settings.reviewSettings}>
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="text-lg font-medium text-slate-200">Review Thresholds</h3>
-            <p className="mt-1 text-sm text-slate-400">Configure what Git Control Tower considers passing, warning, or failing.</p>
+            <div className="flex items-center gap-2">
+              <h3 className="text-lg font-medium text-slate-200">Review Thresholds</h3>
+              <PolicyControlsBadge />
+            </div>
+            <p className="mt-1 text-sm text-app-muted-foreground">Configure what Git Control Tower considers passing, warning, or failing.</p>
+            <PolicyControlsNote fields={REVIEW_THRESHOLD_POLICY_FIELDS} projection={policyProjection} />
           </div>
           <button className="text-xs text-slate-500 hover:text-slate-300" onClick={() => patch({
             reviewCodeQualityMinScore: DEFAULT_SETTINGS.reviewCodeQualityMinScore,
@@ -61,7 +81,7 @@ export function ReviewTab({ form, patch }: ReviewTabProps) {
           {/* Code Quality */}
           <div>
             <label className="block text-sm font-medium text-slate-300">Minimum Code Quality Score</label>
-            <p className="mt-1 text-xs text-slate-400">Minimum tidiness score required for green status (0-100).</p>
+            <p className="mt-1 text-xs text-app-muted-foreground">Minimum tidiness score required for green status (0-100).</p>
             <Input
               type="number"
               min={0}
@@ -75,7 +95,7 @@ export function ReviewTab({ form, patch }: ReviewTabProps) {
           {/* Tests */}
           <div className="border-t border-white/5 pt-4">
             <label className="block text-sm font-medium text-slate-300">Require Tests</label>
-            <p className="mt-1 text-xs text-slate-400">Whether tests must exist and pass for green status.</p>
+            <p className="mt-1 text-xs text-app-muted-foreground">Whether tests must exist and pass for green status.</p>
             <ToggleButtons
               value={form.reviewRequireTests}
               options={[
@@ -88,7 +108,7 @@ export function ReviewTab({ form, patch }: ReviewTabProps) {
           {form.reviewRequireTests && (
             <div>
               <label className="block text-sm font-medium text-slate-300">Minimum Test Pass Rate (%)</label>
-              <p className="mt-1 text-xs text-slate-400">Minimum percentage of tests that must pass for green status (0-100).</p>
+              <p className="mt-1 text-xs text-app-muted-foreground">Minimum percentage of tests that must pass for green status (0-100).</p>
               <Input
                 type="number"
                 min={0}
@@ -103,7 +123,7 @@ export function ReviewTab({ form, patch }: ReviewTabProps) {
           {/* Standards */}
           <div className="border-t border-white/5 pt-4">
             <label className="block text-sm font-medium text-slate-300">Max Blocking Violations</label>
-            <p className="mt-1 text-xs text-slate-400">Maximum critical/error violations allowed for green status.</p>
+            <p className="mt-1 text-xs text-app-muted-foreground">Maximum critical/error violations allowed for green status.</p>
             <Input
               type="number"
               min={0}
@@ -114,7 +134,7 @@ export function ReviewTab({ form, patch }: ReviewTabProps) {
           </div>
           <div>
             <label className="block text-sm font-medium text-slate-300">Max Warnings</label>
-            <p className="mt-1 text-xs text-slate-400">Maximum warnings before yellow status. Use -1 for unlimited.</p>
+            <p className="mt-1 text-xs text-app-muted-foreground">Maximum warnings before yellow status. Use -1 for unlimited.</p>
             <Input
               type="number"
               min={-1}
@@ -127,7 +147,7 @@ export function ReviewTab({ form, patch }: ReviewTabProps) {
           {/* Visual */}
           <div className="border-t border-white/5 pt-4">
             <label className="block text-sm font-medium text-slate-300">Require Screenshots</label>
-            <p className="mt-1 text-xs text-slate-400">Whether screenshots are required for green status.</p>
+            <p className="mt-1 text-xs text-app-muted-foreground">Whether screenshots are required for green status.</p>
             <ToggleButtons
               value={form.reviewRequireScreenshots}
               options={[

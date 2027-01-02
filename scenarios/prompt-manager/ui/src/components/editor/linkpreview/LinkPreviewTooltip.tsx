@@ -2,10 +2,12 @@
  * LinkPreviewTooltip - Tooltip component showing OG metadata for links.
  */
 
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useState, useRef, type CSSProperties } from 'react'
 import { ExternalLink, Globe, Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { fetchLinkPreview } from '@/lib/api'
+
+const previewPositionStyle = (position: { x: number; y: number }): CSSProperties => ({ '--preview-left': `${position.x}px`, '--preview-top': `${position.y}px` } as CSSProperties)
 
 interface OGMetadata {
   url: string
@@ -106,14 +108,11 @@ export function LinkPreviewTooltip({ url, position, onClose }: LinkPreviewToolti
     <div
       ref={tooltipRef}
       className={cn(
-        'fixed z-50 w-80 max-w-[90vw]',
+        'fixed left-[var(--preview-left)] top-[var(--preview-top)] z-50 w-80 max-w-[90vw]',
         'bg-popover border border-border rounded-lg shadow-xl',
         'animate-in fade-in-0 zoom-in-95 duration-150'
       )}
-      style={{
-        left: adjustedPosition.x,
-        top: adjustedPosition.y,
-      }}
+      style={previewPositionStyle(adjustedPosition)}
       onMouseLeave={onClose}
     >
       {isLoading ? (

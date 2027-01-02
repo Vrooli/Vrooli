@@ -6,10 +6,10 @@
   padding: 0.45rem 0.6rem;
   margin: 0;
   border: 0;
-  border-bottom: 1px solid var(--app-border);
+  border-bottom: 1px solid var(--color-border);
   background: rgba(12, 18, 36, 0.92);
   border-radius: 0;
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
   font-size: 0.6rem;
 }
 
@@ -18,7 +18,7 @@
   align-items: center;
   gap: 0.3rem;
   background: rgba(11, 16, 34, 0.76);
-  border: 1px solid var(--app-border);
+  border: 1px solid var(--color-border);
   border-radius: 6px;
   padding: 0 0 0 0.45rem;
   height: 1.5rem;
@@ -36,8 +36,8 @@
   display: inline-block;
   height: 1.5rem;
   background: rgba(11, 16, 34, 0.92);
-  border: 1px solid var(--app-border);
-  color: var(--app-text-primary);
+  border: 1px solid var(--color-border);
+  color: var(--color-foreground);
   font: inherit;
   padding: 0 1.35rem 0 0.4rem;
   border-radius: 4px;
@@ -79,7 +79,7 @@
   text-align: right;
   background: rgba(122, 160, 255, 0.14);
   border: 1px solid rgba(122, 160, 255, 0.36);
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
   font: inherit;
   line-height: 1;
   appearance: textfield;
@@ -117,7 +117,7 @@
   width: 1.5rem;
   height: 1.5rem;
   border-radius: 6px;
-  border: 1px solid var(--app-border);
+  border: 1px solid var(--color-border);
   background: rgba(11, 16, 34, 0.76);
   color: inherit;
   cursor: pointer;
@@ -146,7 +146,7 @@
   width: auto;
   height: auto;
   border-radius: 0;
-  border: 1px solid var(--app-border);
+  border: 1px solid var(--color-border);
   background: rgba(6, 10, 22, 0.94);
   box-shadow: 0 10px 26px rgba(3, 7, 18, 0.5);
   overflow: visible;
@@ -288,5 +288,6 @@
   position: absolute;
   width: 0;
   height: 0;
+  overflow: hidden;
   pointer-events: none;
 }

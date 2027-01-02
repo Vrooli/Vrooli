@@ -1,0 +1,1838 @@
+{
+  "schema": "vrooli.outreach.money-model/v1",
+  "date": "2026-12-15",
+  "generated_at": "2026-12-15T18:08:29Z",
+  "owner_scenario": "content-desk",
+  "article": {
+    "title": "We're in the middle of the AI gold rush. Here's how to get rich from it.",
+    "author": "DotComParker",
+    "url": "https://x.com/DotComParker/status/2132534797230829933",
+    "date": "2026-12-14",
+    "summary": "Sell picks and shovels to small businesses: AI receptionists, automations, content, micro-tools, workflow kits, training and AI-ops jobs. The article's own ramp estimates put most plays at 14-30 days and the AI content agency at 7-21 days; a first sale is not guaranteed.",
+    "key_claims_used": [
+      "Lead with a sample: build one inspectable proof asset, show it working, then ask for money.",
+      "Pick one niche and one owner type instead of spraying industries.",
+      "Edit every piece so it sounds like the business; raw AI drafts hurt referrals.",
+      "Follow up twice, then stop; outreach volume is the bottleneck, not AI.",
+      "Take a deposit or full first month before delivery; do not promise results.",
+      "Use the first delivery to ask what else is eating the owner's time."
+    ],
+    "reality_check": "The article itself says most plays take 14-30 days to first dollar. This model keeps 7-day cash at $0 until exact approval, a released offer and observed closes exist."
+  },
+  "model_note": "All conversion, capacity and price inputs are assumptions unless evidence_grade is observed. Ranges are deterministic low/base/high scenarios and one-way sensitivities, not forecasts or promises. Current approved sends are 0 and no paid offer is released.",
+  "currency": "USD",
+  "horizon_days": 30,
+  "external_effects": "disabled",
+  "send_credential": "none",
+  "opportunities": [
+    {
+      "id": "content-sample-month",
+      "title": "Local content sample month (AI content agency play)",
+      "article_play": "AI content agency — article ramp 7–21 days",
+      "portfolio_line": "O14",
+      "status": "prepared_campaign_awaiting_offer_release",
+      "offer": "One month of edited ready-to-post content: 12 social posts, 4 customer emails, 5 seasonal ideas; free sample first, then a proposed $1,000 first-month pilot.",
+      "audience": "Independent local fitness, yoga, pilates and movement studios in South Jersey with a public website and class schedule.",
+      "channel": "approval-gated B2B email; sample linked through exact-approved first touch",
+      "price_usd": 1000,
+      "price_state": "proposed $1,000 first-month pilot; held pending O14 offer release and operator approval",
+      "repeatable": true,
+      "evidence_grade": "assumed",
+      "evidence_basis": "Article's stated 7–21 day content-agency ramp; no first-party close data yet. Public studio campaign and sample proof are prepared; offer release and exact approval are absent.",
+      "evidence_refs": [
+        "docs/marketing/playbooks/lead-generation-and-monetization.md",
+        "docs/marketing/playbooks/outreach-operating-system.md",
+        "docs/marketing/evidence/outreach/2026-12-15-money-sprint/README.md"
+      ],
+      "linked_campaign": "o14-content-sample-month",
+      "campaign_state": {
+        "campaign_id": "o14-content-sample-month",
+        "present": true,
+        "status": "prepared_awaiting_offer_release",
+        "line": "O14",
+        "leads": 8,
+        "qualified": 8,
+        "held": 0,
+        "failed": 0,
+        "approved": 0,
+        "submitted": 0,
+        "sends": 0
+      },
+      "linked_proof": [
+        "scenarios/content-desk/outreach/proof/content-sample-month/index.html",
+        "scenarios/content-desk/outreach/proof/content-sample-month/README.md"
+      ],
+      "research_topic": "tool-sites",
+      "current_blockers": [
+        "O14 offer release",
+        "operator setup (sender identity, postal address, footer, bound mail account)",
+        "Vrooli Mail draft/review authority",
+        "exact-revision approval",
+        "separate send grant"
+      ],
+      "cheapest_measurement": "After offer release and operator setup, get 10 exact-approved sample-first first touches (or operator-executed equivalents) and record replies, meetings and any deposit; stop if fewer than 2 answers in the first 30 approved sends.",
+      "kill_rule": "Fewer than 2 answers in first 30 approved sends, or no paid pilot after 10 qualified conversations.",
+      "next_gate": "Operator reviews O14 content-sample offer release and campaign packets; no send without exact approval.",
+      "first_dollar_window_days": {
+        "low": 7.0,
+        "high": 21.0,
+        "day7_status": "possible_only_after_exact_approval_and_observed_close"
+      },
+      "model": {
+        "model_kind": "outbound_funnel",
+        "scenarios": {
+          "low": {
+            "sends": 10.0,
+            "replies": 0.5,
+            "meetings": 0.12,
+            "raw_wins": 0.019,
+            "wins": 0.019,
+            "revenue_usd": 18.75,
+            "direct_cost_usd": 0.47,
+            "net_usd": 18.28,
+            "repeatable_monthly_net_usd": 18.28
+          },
+          "base": {
+            "sends": 30.0,
+            "replies": 3.6,
+            "meetings": 1.8,
+            "raw_wins": 0.54,
+            "wins": 0.54,
+            "revenue_usd": 540.0,
+            "direct_cost_usd": 13.5,
+            "net_usd": 526.5,
+            "repeatable_monthly_net_usd": 526.5
+          },
+          "high": {
+            "sends": 60.0,
+            "replies": 12.0,
+            "meetings": 8.4,
+            "raw_wins": 4.2,
+            "wins": 4.2,
+            "revenue_usd": 4200.0,
+            "direct_cost_usd": 105.0,
+            "net_usd": 4095.0,
+            "repeatable_monthly_net_usd": 4095.0
+          }
+        },
+        "monthly_repeatable_net_usd": {
+          "low": 18.28,
+          "base": 526.5,
+          "high": 4095.0
+        },
+        "break_even_units": 0,
+        "contribution_per_sale_usd": 975.0,
+        "inputs": {
+          "sends_per_month": [
+            10.0,
+            30.0,
+            60.0
+          ],
+          "reply_rate": [
+            0.05,
+            0.12,
+            0.2
+          ],
+          "meeting_rate_of_replies": [
+            0.25,
+            0.5,
+            0.7
+          ],
+          "close_rate_of_meetings": [
+            0.15,
+            0.3,
+            0.5
+          ],
+          "delivery_capacity_per_month": [
+            1.0,
+            3.0,
+            5.0
+          ]
+        },
+        "input_grades": {
+          "sends_per_month": "assumed",
+          "reply_rate": "assumed",
+          "meeting_rate_of_replies": "assumed",
+          "close_rate_of_meetings": "assumed",
+          "delivery_capacity_per_month": "assumed"
+        }
+      },
+      "sensitivity": [
+        {
+          "input": "sends_per_month",
+          "low_value": 10.0,
+          "high_value": 60.0,
+          "low_net_usd": 175.5,
+          "high_net_usd": 1053.0,
+          "spread_usd": 877.5,
+          "base_net_usd": 526.5
+        },
+        {
+          "input": "reply_rate",
+          "low_value": 0.05,
+          "high_value": 0.2,
+          "low_net_usd": 219.37,
+          "high_net_usd": 877.5,
+          "spread_usd": 658.13,
+          "base_net_usd": 526.5
+        },
+        {
+          "input": "close_rate_of_meetings",
+          "low_value": 0.15,
+          "high_value": 0.5,
+          "low_net_usd": 263.25,
+          "high_net_usd": 877.5,
+          "spread_usd": 614.25,
+          "base_net_usd": 526.5
+        },
+        {
+          "input": "meeting_rate_of_replies",
+          "low_value": 0.25,
+          "high_value": 0.7,
+          "low_net_usd": 263.25,
+          "high_net_usd": 737.1,
+          "spread_usd": 473.85,
+          "base_net_usd": 526.5
+        },
+        {
+          "input": "delivery_capacity_per_month",
+          "low_value": 1.0,
+          "high_value": 5.0,
+          "low_net_usd": 526.5,
+          "high_net_usd": 526.5,
+          "spread_usd": 0.0,
+          "base_net_usd": 526.5
+        }
+      ],
+      "assumptions": [
+        "Reply, meeting and close rates are article-informed placeholders; none is observed.",
+        "A studio will accept a $1,000 first-month pilot after seeing the free edited sample; untested.",
+        "Up to 3 concurrent content months can be delivered with agent drafting and operator approval.",
+        "No paid ads or purchased lists are used; only public business routes after exact approval."
+      ]
+    },
+    {
+      "id": "ai-receptionist-pilot",
+      "title": "AI receptionist pilot for one phone-heavy local trade",
+      "article_play": "AI receptionist pilot — article example $497 pilot, 4 of 35 paid",
+      "portfolio_line": "O14",
+      "status": "new_opportunity_candidate",
+      "offer": "One bounded after-hours receptionist pilot: capture missed-call inquiries and book one appointment type; sample demo first, $497 pilot only after written scope and operator approval.",
+      "audience": "One phone-heavy local trade in South Jersey (e.g. towing, HVAC, plumbing, dental) with public business phone routes.",
+      "channel": "operator-executed after-hours calls or exact-approved email; no automated calling or recording without consent",
+      "price_usd": 497,
+      "price_state": "proposed $497 pilot hypothesis; no offer release, demo or campaign",
+      "repeatable": false,
+      "evidence_grade": "assumed",
+      "evidence_basis": "Article reports 4 of 35 paying a $497 pilot; that is one author's example, not first-party observed data. No demo, offer, campaign or telephony route exists yet.",
+      "evidence_refs": [
+        "docs/marketing/playbooks/lead-generation-and-monetization.md",
+        "scenarios/content-desk/outreach/proof/ai-receptionist-pilot/README.md"
+      ],
+      "linked_campaign": null,
+      "campaign_state": null,
+      "linked_proof": [
+        "scenarios/content-desk/outreach/proof/ai-receptionist-pilot/pilot-outline.md",
+        "scenarios/content-desk/outreach/proof/ai-receptionist-pilot/README.md"
+      ],
+      "research_topic": "outreach-and-email",
+      "current_blockers": [
+        "choose one trade and verify public routes",
+        "build a truthful demo/scope without claiming live results",
+        "consent, recording and telephony review",
+        "operator offer release and setup"
+      ],
+      "cheapest_measurement": "Before any build: inspect public after-hours call/voicemail routes for 10 businesses in one trade (no calls) and ask 3 warm/consented owners whether missed-call booking is a real problem; stop if the problem or consent route is absent.",
+      "kill_rule": "No clear owner problem in 3 consented conversations, or live telephony/consent terms cannot be met; keep it as a research note.",
+      "next_gate": "Operator chooses whether to fund a no-call demo/outline and a separate consent review.",
+      "first_dollar_window_days": {
+        "low": 14.0,
+        "high": 30.0,
+        "day7_status": "outside_stated_window"
+      },
+      "model": {
+        "model_kind": "outbound_funnel",
+        "scenarios": {
+          "low": {
+            "sends": 10.0,
+            "replies": 0.3,
+            "meetings": 0.09,
+            "raw_wins": 0.009,
+            "wins": 0.009,
+            "revenue_usd": 4.47,
+            "direct_cost_usd": 0.27,
+            "net_usd": 4.2,
+            "repeatable_monthly_net_usd": 0.0
+          },
+          "base": {
+            "sends": 30.0,
+            "replies": 2.4,
+            "meetings": 1.2,
+            "raw_wins": 0.3,
+            "wins": 0.3,
+            "revenue_usd": 149.1,
+            "direct_cost_usd": 9.0,
+            "net_usd": 140.1,
+            "repeatable_monthly_net_usd": 0.0
+          },
+          "high": {
+            "sends": 60.0,
+            "replies": 9.0,
+            "meetings": 6.3,
+            "raw_wins": 2.52,
+            "wins": 2.52,
+            "revenue_usd": 1252.44,
+            "direct_cost_usd": 75.6,
+            "net_usd": 1176.84,
+            "repeatable_monthly_net_usd": 0.0
+          }
+        },
+        "monthly_repeatable_net_usd": {
+          "low": 0.0,
+          "base": 0.0,
+          "high": 0.0
+        },
+        "break_even_units": 0,
+        "contribution_per_sale_usd": 467.0,
+        "inputs": {
+          "sends_per_month": [
+            10.0,
+            30.0,
+            60.0
+          ],
+          "reply_rate": [
+            0.03,
+            0.08,
+            0.15
+          ],
+          "meeting_rate_of_replies": [
+            0.3,
+            0.5,
+            0.7
+          ],
+          "close_rate_of_meetings": [
+            0.1,
+            0.25,
+            0.4
+          ],
+          "delivery_capacity_per_month": [
+            1.0,
+            2.0,
+            4.0
+          ]
+        },
+        "input_grades": {
+          "sends_per_month": "assumed",
+          "reply_rate": "assumed",
+          "meeting_rate_of_replies": "assumed",
+          "close_rate_of_meetings": "assumed",
+          "delivery_capacity_per_month": "assumed"
+        }
+      },
+      "sensitivity": [
+        {
+          "input": "sends_per_month",
+          "low_value": 10.0,
+          "high_value": 60.0,
+          "low_net_usd": 46.7,
+          "high_net_usd": 280.2,
+          "spread_usd": 233.5,
+          "base_net_usd": 140.1
+        },
+        {
+          "input": "reply_rate",
+          "low_value": 0.03,
+          "high_value": 0.15,
+          "low_net_usd": 52.54,
+          "high_net_usd": 262.69,
+          "spread_usd": 210.15,
+          "base_net_usd": 140.1
+        },
+        {
+          "input": "close_rate_of_meetings",
+          "low_value": 0.1,
+          "high_value": 0.4,
+          "low_net_usd": 56.04,
+          "high_net_usd": 224.16,
+          "spread_usd": 168.12,
+          "base_net_usd": 140.1
+        },
+        {
+          "input": "meeting_rate_of_replies",
+          "low_value": 0.3,
+          "high_value": 0.7,
+          "low_net_usd": 84.06,
+          "high_net_usd": 196.14,
+          "spread_usd": 112.08,
+          "base_net_usd": 140.1
+        },
+        {
+          "input": "delivery_capacity_per_month",
+          "low_value": 1.0,
+          "high_value": 4.0,
+          "low_net_usd": 140.1,
+          "high_net_usd": 140.1,
+          "spread_usd": 0.0,
+          "base_net_usd": 140.1
+        }
+      ],
+      "assumptions": [
+        "One niche trade can be selected and a truthful demo built before outreach.",
+        "Owners will pay a $497 pilot after a recorded demo; untested by this portfolio.",
+        "Pilot delivery and phone/consent obligations need a separate legal and operator review before any live call handling.",
+        "No automated dialing, recording or call placement is authorized by this model."
+      ]
+    },
+    {
+      "id": "niche-directory-site",
+      "title": "Niche directory site with labelled sponsorship (monetizable marketing capability)",
+      "article_play": "Monetizable marketing asset; also promotes own products with ownership disclosure",
+      "portfolio_line": "O14",
+      "status": "new_opportunity_candidate",
+      "offer": "A public-safe niche directory (e.g. local agencies or developer launch channels) with verified listings, freshness dates, editorial order separate from labelled sponsorship, and optional free companion tool.",
+      "audience": "Small agencies/consultancies and developer-tool channels already discovered in outreach campaigns; later readers who search for the niche.",
+      "channel": "owned site through landing-page-business-suite/funnel-builder after operator approval; no directory published yet",
+      "price_usd": 99,
+      "price_state": "proposed $99 labelled sponsorship slot test; no checkout, publisher identity or traffic proof",
+      "repeatable": true,
+      "evidence_grade": "assumed",
+      "evidence_basis": "Two public-safe directory proof assets exist from verified campaign leads; traffic, search ranking, sponsor willingness and conversion are unobserved.",
+      "evidence_refs": [
+        "docs/marketing/playbooks/lead-generation-and-monetization.md",
+        "scenarios/content-desk/outreach/proof/developer-launch-directory/README.md",
+        "scenarios/content-desk/outreach/proof/local-agency-directory/README.md"
+      ],
+      "linked_campaign": null,
+      "campaign_state": null,
+      "linked_proof": [
+        "scenarios/content-desk/outreach/proof/developer-launch-directory/index.html",
+        "scenarios/content-desk/outreach/proof/local-agency-directory/index.html",
+        "scenarios/content-desk/outreach/proof/outreach-readiness-tool/index.html"
+      ],
+      "research_topic": "marketing-and-presence",
+      "current_blockers": [
+        "operator approves domain/hosting/publisher identity",
+        "terms and removal route for listings",
+        "public-safe deployment and search measurement",
+        "no traffic or sponsor evidence"
+      ],
+      "cheapest_measurement": "Choose one directory, verify listing terms for all entries, and run a private LPBS preview + 4-week search readback before asking any sponsor; do not claim traffic before it is measured.",
+      "kill_rule": "No measured organic visits or qualified requests after a bounded 60-day live test (if approved); stop or narrow the niche.",
+      "next_gate": "Operator decides whether one directory can be published and measured; no publish from this model.",
+      "first_dollar_window_days": {
+        "low": 30.0,
+        "high": 90.0,
+        "day7_status": "outside_stated_window"
+      },
+      "model": {
+        "model_kind": "unit_sales",
+        "scenarios": {
+          "low": {
+            "wins": 0.0,
+            "revenue_usd": 0.0,
+            "direct_cost_usd": 0.0,
+            "net_usd": 0.0,
+            "repeatable_monthly_net_usd": 0.0
+          },
+          "base": {
+            "wins": 1.0,
+            "revenue_usd": 99.0,
+            "direct_cost_usd": 5.0,
+            "net_usd": 94.0,
+            "repeatable_monthly_net_usd": 94.0
+          },
+          "high": {
+            "wins": 3.0,
+            "revenue_usd": 297.0,
+            "direct_cost_usd": 15.0,
+            "net_usd": 282.0,
+            "repeatable_monthly_net_usd": 282.0
+          }
+        },
+        "monthly_repeatable_net_usd": {
+          "low": 0.0,
+          "base": 94.0,
+          "high": 282.0
+        },
+        "break_even_units": 0,
+        "contribution_per_sale_usd": 94.0,
+        "inputs": {
+          "monthly_units": [
+            0.0,
+            1.0,
+            3.0
+          ],
+          "delivery_capacity_per_month": [
+            0.0,
+            1.0,
+            5.0
+          ]
+        },
+        "input_grades": {
+          "monthly_units": "assumed",
+          "delivery_capacity_per_month": "assumed"
+        }
+      },
+      "sensitivity": [
+        {
+          "input": "monthly_units",
+          "low_value": 0.0,
+          "high_value": 3.0,
+          "low_net_usd": 0.0,
+          "high_net_usd": 282.0,
+          "spread_usd": 282.0,
+          "base_net_usd": 94.0
+        }
+      ],
+      "assumptions": [
+        "A narrow niche with enough verified entries can earn search traffic; no analytics or Search Console data exists.",
+        "One labelled sponsor slot could sell at $99 after traffic is measured; untested.",
+        "Listings require terms review and removal process; no bulk copying.",
+        "Own-product promotion must carry ownership disclosure and never silently alter organic order."
+      ]
+    },
+    {
+      "id": "review-mining-report",
+      "title": "Review-mining gap report for product/offer design",
+      "article_play": "Research-backed productized report; informs micro-tool and content offers",
+      "portfolio_line": "O14",
+      "status": "new_opportunity_candidate",
+      "offer": "A bounded report that codes public reviews/discussion into themes, gaps and design hypotheses for one product category; sample-first for a specific buyer decision.",
+      "audience": "Small SaaS/tool founders or agencies deciding one product/positioning gap; public review/discussion corpus only.",
+      "channel": "approval-gated B2B email with sample report; no scraping behind logins",
+      "price_usd": 79,
+      "price_state": "proposed $79 report hypothesis; no released offer or buyer",
+      "repeatable": true,
+      "evidence_grade": "assumed",
+      "evidence_basis": "One real review-mining report exists for Aquila (18 paraphrased observations, 15 sources, 8 themes) and shows the format; buyer demand and price are unobserved.",
+      "evidence_refs": [
+        "docs/marketing/playbooks/lead-generation-and-monetization.md",
+        "scenarios/content-desk/outreach/review-mining/README.md"
+      ],
+      "linked_campaign": null,
+      "campaign_state": null,
+      "linked_proof": [
+        "scenarios/content-desk/outreach/review-mining/aquila-remote-coding-workspaces/report.md"
+      ],
+      "research_topic": "web-console-monetization",
+      "current_blockers": [
+        "offer release and price approval",
+        "buyer route and rights review",
+        "sample-first message and approval packet",
+        "no observed buyer demand"
+      ],
+      "cheapest_measurement": "Show the existing public-safe Aquila report to 3 consented founders/agencies and record whether they would pay $79 for a category of their own; stop if 0 of 3 express a funded need.",
+      "kill_rule": "No funded buyer after 3 consented conversations or 30 approved sends with fewer than 2 answers.",
+      "next_gate": "Operator decides whether to prepare this as an O14 reserve offer; no contact yet.",
+      "first_dollar_window_days": {
+        "low": 10.0,
+        "high": 30.0,
+        "day7_status": "outside_stated_window"
+      },
+      "model": {
+        "model_kind": "outbound_funnel",
+        "scenarios": {
+          "low": {
+            "sends": 10.0,
+            "replies": 0.5,
+            "meetings": 0.12,
+            "raw_wins": 0.019,
+            "wins": 0.019,
+            "revenue_usd": 1.48,
+            "direct_cost_usd": 0.15,
+            "net_usd": 1.33,
+            "repeatable_monthly_net_usd": 1.33
+          },
+          "base": {
+            "sends": 30.0,
+            "replies": 3.0,
+            "meetings": 1.35,
+            "raw_wins": 0.405,
+            "wins": 0.405,
+            "revenue_usd": 32.0,
+            "direct_cost_usd": 3.24,
+            "net_usd": 28.76,
+            "repeatable_monthly_net_usd": 28.76
+          },
+          "high": {
+            "sends": 50.0,
+            "replies": 9.0,
+            "meetings": 5.85,
+            "raw_wins": 2.633,
+            "wins": 2.633,
+            "revenue_usd": 207.97,
+            "direct_cost_usd": 21.06,
+            "net_usd": 186.91,
+            "repeatable_monthly_net_usd": 186.91
+          }
+        },
+        "monthly_repeatable_net_usd": {
+          "low": 1.33,
+          "base": 28.76,
+          "high": 186.91
+        },
+        "break_even_units": 0,
+        "contribution_per_sale_usd": 71.0,
+        "inputs": {
+          "sends_per_month": [
+            10.0,
+            30.0,
+            50.0
+          ],
+          "reply_rate": [
+            0.05,
+            0.1,
+            0.18
+          ],
+          "meeting_rate_of_replies": [
+            0.25,
+            0.45,
+            0.65
+          ],
+          "close_rate_of_meetings": [
+            0.15,
+            0.3,
+            0.45
+          ],
+          "delivery_capacity_per_month": [
+            1.0,
+            3.0,
+            5.0
+          ]
+        },
+        "input_grades": {
+          "sends_per_month": "assumed",
+          "reply_rate": "assumed",
+          "meeting_rate_of_replies": "assumed",
+          "close_rate_of_meetings": "assumed",
+          "delivery_capacity_per_month": "assumed"
+        }
+      },
+      "sensitivity": [
+        {
+          "input": "sends_per_month",
+          "low_value": 10.0,
+          "high_value": 50.0,
+          "low_net_usd": 9.59,
+          "high_net_usd": 47.92,
+          "spread_usd": 38.33,
+          "base_net_usd": 28.76
+        },
+        {
+          "input": "reply_rate",
+          "low_value": 0.05,
+          "high_value": 0.18,
+          "low_net_usd": 14.38,
+          "high_net_usd": 51.76,
+          "spread_usd": 37.38,
+          "base_net_usd": 28.76
+        },
+        {
+          "input": "close_rate_of_meetings",
+          "low_value": 0.15,
+          "high_value": 0.45,
+          "low_net_usd": 14.38,
+          "high_net_usd": 43.13,
+          "spread_usd": 28.75,
+          "base_net_usd": 28.76
+        },
+        {
+          "input": "meeting_rate_of_replies",
+          "low_value": 0.25,
+          "high_value": 0.65,
+          "low_net_usd": 15.97,
+          "high_net_usd": 41.54,
+          "spread_usd": 25.57,
+          "base_net_usd": 28.76
+        },
+        {
+          "input": "delivery_capacity_per_month",
+          "low_value": 1.0,
+          "high_value": 5.0,
+          "low_net_usd": 28.76,
+          "high_net_usd": 28.76,
+          "spread_usd": 0.0,
+          "base_net_usd": 28.76
+        }
+      ],
+      "assumptions": [
+        "A founder/agency will pay $79 for a coded qualitative gap report after seeing a sample; untested.",
+        "Public review-mining can be completed within a bounded agent envelope without login-walled data.",
+        "The report is decision support, not demand sizing or market proof.",
+        "Outreach sends require exact approval; no send has occurred."
+      ]
+    },
+    {
+      "id": "free-tool-lead-magnet",
+      "title": "Free-tool lead magnet with consented email capture",
+      "article_play": "Free useful tool → email capture / audience asset; monetize later with paid service",
+      "portfolio_line": "O14",
+      "status": "new_opportunity_candidate",
+      "offer": "A browser-only utility that gives immediate value (e.g. Outreach Readiness Check) with explicit consent, double opt-in and an optional paid review/scan on a separate approved page.",
+      "audience": "Small agencies, founders and local businesses who want a quick check before sending or publishing.",
+      "channel": "owned site after operator approval; no live capture, analytics or script deployed",
+      "price_usd": 49,
+      "price_state": "backend $49 manual review hypothesis; free tool is prepared only, no capture or checkout",
+      "repeatable": true,
+      "evidence_grade": "assumed",
+      "evidence_basis": "A working browser-only proof asset exists (no external script, storage or analytics). No deployment, traffic, consent list or conversion data exists.",
+      "evidence_refs": [
+        "docs/marketing/playbooks/lead-generation-and-monetization.md",
+        "scenarios/content-desk/outreach/proof/outreach-readiness-tool/README.md"
+      ],
+      "linked_campaign": null,
+      "campaign_state": null,
+      "linked_proof": [
+        "scenarios/content-desk/outreach/proof/outreach-readiness-tool/index.html"
+      ],
+      "research_topic": "marketing-and-presence",
+      "current_blockers": [
+        "publishing approval and route",
+        "privacy notice, consent, double opt-in and private storage",
+        "search/measurement setup",
+        "paid backend offer release"
+      ],
+      "cheapest_measurement": "Publish privately only after operator approval; measure visits, tool completions and confirmed opt-ins for 14 days, with missing data reported as unknown.",
+      "kill_rule": "No measured completions or confirmed opt-ins after a bounded 30-day test once live; stop or change the tool.",
+      "next_gate": "Operator decides whether the free tool plus consent capture should be staged through LPBS/funnel-builder.",
+      "first_dollar_window_days": {
+        "low": 14.0,
+        "high": 60.0,
+        "day7_status": "outside_stated_window"
+      },
+      "model": {
+        "model_kind": "unit_sales",
+        "scenarios": {
+          "low": {
+            "wins": 0.0,
+            "revenue_usd": 0.0,
+            "direct_cost_usd": 0.0,
+            "net_usd": 0.0,
+            "repeatable_monthly_net_usd": 0.0
+          },
+          "base": {
+            "wins": 1.0,
+            "revenue_usd": 49.0,
+            "direct_cost_usd": 5.0,
+            "net_usd": 44.0,
+            "repeatable_monthly_net_usd": 44.0
+          },
+          "high": {
+            "wins": 3.0,
+            "revenue_usd": 147.0,
+            "direct_cost_usd": 15.0,
+            "net_usd": 132.0,
+            "repeatable_monthly_net_usd": 132.0
+          }
+        },
+        "monthly_repeatable_net_usd": {
+          "low": 0.0,
+          "base": 44.0,
+          "high": 132.0
+        },
+        "break_even_units": 0,
+        "contribution_per_sale_usd": 44.0,
+        "inputs": {
+          "monthly_units": [
+            0.0,
+            1.0,
+            3.0
+          ],
+          "delivery_capacity_per_month": [
+            0.0,
+            1.0,
+            5.0
+          ]
+        },
+        "input_grades": {
+          "monthly_units": "assumed",
+          "delivery_capacity_per_month": "assumed"
+        }
+      },
+      "sensitivity": [
+        {
+          "input": "monthly_units",
+          "low_value": 0.0,
+          "high_value": 3.0,
+          "low_net_usd": 0.0,
+          "high_net_usd": 132.0,
+          "spread_usd": 132.0,
+          "base_net_usd": 44.0
+        }
+      ],
+      "assumptions": [
+        "Usefulness of the tool will earn consent-based signups; untested.",
+        "A small share of users will buy a $49 manual review; no conversion observed.",
+        "Double opt-in, unsubscribe, privacy retention and deletion must be in place before capture.",
+        "No purchased lists, pre-checked consent or fake engagement."
+      ]
+    },
+    {
+      "id": "workflow-kit",
+      "title": "Workflow kit / template pack (productized knowledge product)",
+      "article_play": "Workflow kits / templates — article notes audience needed, slower",
+      "portfolio_line": "O14",
+      "status": "new_opportunity_candidate",
+      "offer": "A narrow paid kit of prompts, checklists and templates for one repeatable task (e.g. local sample-month launch kit), sold as a one-time download after an approved offer and checkout.",
+      "audience": "Small agencies or local operators already reached by content/outreach; needs an audience or distribution route.",
+      "channel": "owned page/checkout after approval; no checkout or audience yet",
+      "price_usd": 99,
+      "price_state": "proposed $99 one-time kit; no audience, checkout or product",
+      "repeatable": true,
+      "evidence_grade": "assumed",
+      "evidence_basis": "No kit exists and no audience/list exists; article explicitly notes kit sales need an audience and are slower.",
+      "evidence_refs": [
+        "docs/marketing/playbooks/lead-generation-and-monetization.md"
+      ],
+      "linked_campaign": null,
+      "campaign_state": null,
+      "linked_proof": [
+        "scenarios/content-desk/outreach/proof/content-sample-month/index.html"
+      ],
+      "research_topic": "tool-sites",
+      "current_blockers": [
+        "no audience or email list",
+        "no product/checkout",
+        "offer and rights approval",
+        "no demand evidence"
+      ],
+      "cheapest_measurement": "Publish a factual waitlist/preview only after approval and measure whether 10 qualified people ask for the kit before building it.",
+      "kill_rule": "Fewer than 10 qualified waitlist requests in 30 days; keep as template asset only.",
+      "next_gate": "Operator decides whether a kit is worth building after the content-sample offer is tested.",
+      "first_dollar_window_days": {
+        "low": 14.0,
+        "high": 60.0,
+        "day7_status": "outside_stated_window"
+      },
+      "model": {
+        "model_kind": "unit_sales",
+        "scenarios": {
+          "low": {
+            "wins": 0.0,
+            "revenue_usd": 0.0,
+            "direct_cost_usd": 0.0,
+            "net_usd": 0.0,
+            "repeatable_monthly_net_usd": 0.0
+          },
+          "base": {
+            "wins": 2.0,
+            "revenue_usd": 198.0,
+            "direct_cost_usd": 6.0,
+            "net_usd": 192.0,
+            "repeatable_monthly_net_usd": 192.0
+          },
+          "high": {
+            "wins": 10.0,
+            "revenue_usd": 990.0,
+            "direct_cost_usd": 30.0,
+            "net_usd": 960.0,
+            "repeatable_monthly_net_usd": 960.0
+          }
+        },
+        "monthly_repeatable_net_usd": {
+          "low": 0.0,
+          "base": 192.0,
+          "high": 960.0
+        },
+        "break_even_units": 0,
+        "contribution_per_sale_usd": 96.0,
+        "inputs": {
+          "monthly_units": [
+            0.0,
+            2.0,
+            10.0
+          ],
+          "delivery_capacity_per_month": [
+            0.0,
+            5.0,
+            25.0
+          ]
+        },
+        "input_grades": {
+          "monthly_units": "assumed",
+          "delivery_capacity_per_month": "assumed"
+        }
+      },
+      "sensitivity": [
+        {
+          "input": "monthly_units",
+          "low_value": 0.0,
+          "high_value": 10.0,
+          "low_net_usd": 0.0,
+          "high_net_usd": 960.0,
+          "spread_usd": 960.0,
+          "base_net_usd": 192.0
+        }
+      ],
+      "assumptions": [
+        "A $99 kit can sell to an existing audience; no audience is built yet.",
+        "Delivery is a downloadable file after payment; checkout is not live.",
+        "Kit contents must be genuinely useful and not just repackaged generic AI output.",
+        "No sales or traffic claimed."
+      ]
+    },
+    {
+      "id": "micro-tool",
+      "title": "Narrow micro-tool subscription (micro-SaaS play)",
+      "article_play": "Micro-SaaS / micro-tool — article ramp 30–60 days",
+      "portfolio_line": "O14",
+      "status": "new_opportunity_candidate",
+      "offer": "One narrow paid browser tool for one recurring pain (e.g. outreach readiness check plus saved audits) at a small monthly price; reuse existing LPBS and scenario capabilities.",
+      "audience": "Small agencies/founders who repeatedly check outreach or launch readiness.",
+      "channel": "owned site/checkout after approval; no product subscription exists",
+      "price_usd": 19,
+      "price_state": "proposed $19/month; no checkout, accounts, retention proof or product",
+      "repeatable": true,
+      "evidence_grade": "assumed",
+      "evidence_basis": "Article states 30–60 day ramp for micro-SaaS. No accounts, billing, retention or demand evidence exists; free-tool proof is static prelude only.",
+      "evidence_refs": [
+        "docs/marketing/playbooks/lead-generation-and-monetization.md",
+        "scenarios/content-desk/outreach/proof/outreach-readiness-tool/README.md"
+      ],
+      "linked_campaign": null,
+      "campaign_state": null,
+      "linked_proof": [
+        "scenarios/content-desk/outreach/proof/outreach-readiness-tool/index.html"
+      ],
+      "research_topic": "web-console-monetization",
+      "current_blockers": [
+        "no account/billing/product",
+        "no retention or willingness-to-pay evidence",
+        "payment and privacy gates",
+        "30–60 day ramp"
+      ],
+      "cheapest_measurement": "Test a free tool with a clearly stated paid upgrade intent first; do not build accounts until a paid pilot or 10 qualified commitments exist.",
+      "kill_rule": "No paid pilot or 10 qualified commitments after the free-tool test; keep as a free asset.",
+      "next_gate": "Operator decides whether to test paid intent after the free tool is measured.",
+      "first_dollar_window_days": {
+        "low": 30.0,
+        "high": 60.0,
+        "day7_status": "outside_stated_window"
+      },
+      "model": {
+        "model_kind": "unit_sales",
+        "scenarios": {
+          "low": {
+            "wins": 0.0,
+            "revenue_usd": 0.0,
+            "direct_cost_usd": 0.0,
+            "net_usd": 0.0,
+            "repeatable_monthly_net_usd": 0.0
+          },
+          "base": {
+            "wins": 5.0,
+            "revenue_usd": 95.0,
+            "direct_cost_usd": 10.0,
+            "net_usd": 85.0,
+            "repeatable_monthly_net_usd": 85.0
+          },
+          "high": {
+            "wins": 25.0,
+            "revenue_usd": 475.0,
+            "direct_cost_usd": 50.0,
+            "net_usd": 425.0,
+            "repeatable_monthly_net_usd": 425.0
+          }
+        },
+        "monthly_repeatable_net_usd": {
+          "low": 0.0,
+          "base": 85.0,
+          "high": 425.0
+        },
+        "break_even_units": 0,
+        "contribution_per_sale_usd": 17.0,
+        "inputs": {
+          "monthly_units": [
+            0.0,
+            5.0,
+            25.0
+          ],
+          "delivery_capacity_per_month": [
+            0.0,
+            25.0,
+            100.0
+          ]
+        },
+        "input_grades": {
+          "monthly_units": "assumed",
+          "delivery_capacity_per_month": "assumed"
+        }
+      },
+      "sensitivity": [
+        {
+          "input": "monthly_units",
+          "low_value": 0.0,
+          "high_value": 25.0,
+          "low_net_usd": 0.0,
+          "high_net_usd": 425.0,
+          "spread_usd": 425.0,
+          "base_net_usd": 85.0
+        }
+      ],
+      "assumptions": [
+        "Small monthly price can attract 5–25 paying users; completely unobserved.",
+        "Retention and support cost are unknown; direct cost placeholder only.",
+        "Auth, billing, privacy and cancellation require separate build/approval.",
+        "No subscription or live user is claimed."
+      ]
+    },
+    {
+      "id": "scryr-pilot",
+      "title": "SCRYR contractor campaign pilot (existing O6 line)",
+      "article_play": "Portfolio service offer — existing line; local proof and postcard/tracked page handoff",
+      "portfolio_line": "O6",
+      "status": "existing_campaign_held_on_qualification",
+      "offer": "One service, one small area, a postcard, a tracked page and an inquiry handoff; $299 written estimator handoff or $499 planning case. No lead/job promise.",
+      "audience": "South Jersey residential fence contractors in Camden, Burlington and Gloucester counties; repo carries lead IDs only.",
+      "channel": "exact-approved B2B email or invited route only; registration/exclusions gates remain unknown",
+      "price_usd": 499,
+      "price_state": "planning case $499 / $299 handoff; operator approval required and no qualified prospect yet",
+      "repeatable": true,
+      "evidence_grade": "assumed",
+      "evidence_basis": "Existing research economics gives a $499 planning case and ~$444 contribution, but 0/14 leads are qualified because registration and exclusion gates are unknown; no sends exist.",
+      "evidence_refs": [
+        "docs/marketing/playbooks/lead-generation-and-monetization.md",
+        "scenarios/content-desk/outreach/proof/scryr-campaign-preview/README.md"
+      ],
+      "linked_campaign": "scryr-fence-south-jersey",
+      "campaign_state": {
+        "campaign_id": "scryr-fence-south-jersey",
+        "present": true,
+        "status": "prepared_not_approved",
+        "line": "O6",
+        "leads": 14,
+        "qualified": 0,
+        "held": 14,
+        "failed": 0,
+        "approved": 0,
+        "submitted": 0,
+        "sends": 0
+      },
+      "linked_proof": [
+        "scenarios/content-desk/outreach/proof/scryr-campaign-preview/index.html"
+      ],
+      "research_topic": "scryr-campaigns",
+      "current_blockers": [
+        "registration gate unknown (official route closed)",
+        "exclusions gate unknown",
+        "no qualified prospect (0/14)",
+        "operator approval and send grant"
+      ],
+      "cheapest_measurement": "Resolve one fresh invited/consented contractor route or official registration/exclusion evidence before any send; otherwise record no-fit and keep gates closed.",
+      "kill_rule": "No eligible buyer after the 2026-12-15/16 review; do not spend on cold email while gates fail closed.",
+      "next_gate": "Record fresh invited-route or no-fit evidence; keep campaign held.",
+      "first_dollar_window_days": {
+        "low": 21.0,
+        "high": 60.0,
+        "day7_status": "outside_stated_window"
+      },
+      "model": {
+        "model_kind": "outbound_funnel",
+        "scenarios": {
+          "low": {
+            "sends": 10.0,
+            "replies": 0.2,
+            "meetings": 0.06,
+            "raw_wins": 0.009,
+            "wins": 0.009,
+            "revenue_usd": 4.49,
+            "direct_cost_usd": 0.49,
+            "net_usd": 4.0,
+            "repeatable_monthly_net_usd": 4.0
+          },
+          "base": {
+            "sends": 30.0,
+            "replies": 1.5,
+            "meetings": 0.75,
+            "raw_wins": 0.225,
+            "wins": 0.225,
+            "revenue_usd": 112.27,
+            "direct_cost_usd": 12.37,
+            "net_usd": 99.9,
+            "repeatable_monthly_net_usd": 99.9
+          },
+          "high": {
+            "sends": 60.0,
+            "replies": 6.0,
+            "meetings": 4.2,
+            "raw_wins": 1.89,
+            "wins": 1.89,
+            "revenue_usd": 943.11,
+            "direct_cost_usd": 103.95,
+            "net_usd": 839.16,
+            "repeatable_monthly_net_usd": 839.16
+          }
+        },
+        "monthly_repeatable_net_usd": {
+          "low": 4.0,
+          "base": 99.9,
+          "high": 839.16
+        },
+        "break_even_units": 0,
+        "contribution_per_sale_usd": 444.0,
+        "inputs": {
+          "sends_per_month": [
+            10.0,
+            30.0,
+            60.0
+          ],
+          "reply_rate": [
+            0.02,
+            0.05,
+            0.1
+          ],
+          "meeting_rate_of_replies": [
+            0.3,
+            0.5,
+            0.7
+          ],
+          "close_rate_of_meetings": [
+            0.15,
+            0.3,
+            0.45
+          ],
+          "delivery_capacity_per_month": [
+            1.0,
+            2.0,
+            4.0
+          ]
+        },
+        "input_grades": {
+          "sends_per_month": "assumed",
+          "reply_rate": "assumed",
+          "meeting_rate_of_replies": "assumed",
+          "close_rate_of_meetings": "assumed",
+          "delivery_capacity_per_month": "assumed"
+        }
+      },
+      "sensitivity": [
+        {
+          "input": "sends_per_month",
+          "low_value": 10.0,
+          "high_value": 60.0,
+          "low_net_usd": 33.3,
+          "high_net_usd": 199.8,
+          "spread_usd": 166.5,
+          "base_net_usd": 99.9
+        },
+        {
+          "input": "reply_rate",
+          "low_value": 0.02,
+          "high_value": 0.1,
+          "low_net_usd": 39.96,
+          "high_net_usd": 199.8,
+          "spread_usd": 159.84,
+          "base_net_usd": 99.9
+        },
+        {
+          "input": "close_rate_of_meetings",
+          "low_value": 0.15,
+          "high_value": 0.45,
+          "low_net_usd": 49.95,
+          "high_net_usd": 149.85,
+          "spread_usd": 99.9,
+          "base_net_usd": 99.9
+        },
+        {
+          "input": "meeting_rate_of_replies",
+          "low_value": 0.3,
+          "high_value": 0.7,
+          "low_net_usd": 59.94,
+          "high_net_usd": 139.86,
+          "spread_usd": 79.92,
+          "base_net_usd": 99.9
+        },
+        {
+          "input": "delivery_capacity_per_month",
+          "low_value": 1.0,
+          "high_value": 4.0,
+          "low_net_usd": 99.9,
+          "high_net_usd": 99.9,
+          "spread_usd": 0.0,
+          "base_net_usd": 99.9
+        }
+      ],
+      "assumptions": [
+        "Cold/invited email reply and close rates are assumptions from outreach economics, not measured.",
+        "Registration and exclusions may stay blocked; no qualification is invented.",
+        "A pilot needs 12–16 owner hours historically; engine reuse is unproven.",
+        "No results, lead volume or revenue is promised."
+      ]
+    },
+    {
+      "id": "o14-market-scan",
+      "title": "O14 public-source Market Scan (existing held reserve)",
+      "article_play": "Portfolio service offer — sample-first $49 comparison report",
+      "portfolio_line": "O14",
+      "status": "existing_campaign_awaiting_offer_release",
+      "offer": "A bounded one-page public-source comparison for one vendor or market decision; free sample first, paid $49 scan only after offer release and agreed scope.",
+      "audience": "Small marketing, web and business consultancies in Philadelphia and South Jersey making client vendor decisions.",
+      "channel": "approval-gated B2B email with sample scan; no live checkout",
+      "price_usd": 49,
+      "price_state": "held/reserve $49; no live checkout or release",
+      "repeatable": true,
+      "evidence_grade": "assumed",
+      "evidence_basis": "27/27 public agency leads are qualified for route/fit and a sample scan asset exists; demand, conversion and payment route are unobserved and the offer is held.",
+      "evidence_refs": [
+        "docs/marketing/playbooks/outreach-operating-system.md",
+        "scenarios/content-desk/outreach/proof/o14-market-scan-sample/README.md"
+      ],
+      "linked_campaign": "o14-market-scan-buyers",
+      "campaign_state": {
+        "campaign_id": "o14-market-scan-buyers",
+        "present": true,
+        "status": "prepared_awaiting_offer_release",
+        "line": "O14",
+        "leads": 27,
+        "qualified": 27,
+        "held": 0,
+        "failed": 0,
+        "approved": 0,
+        "submitted": 0,
+        "sends": 0
+      },
+      "linked_proof": [
+        "scenarios/content-desk/outreach/proof/o14-market-scan-sample/index.html",
+        "scenarios/content-desk/outreach/proof/local-agency-directory/index.html"
+      ],
+      "research_topic": "tool-sites",
+      "current_blockers": [
+        "O14 offer release",
+        "approved merchant quote/capture/refund and staffing",
+        "operator setup and Vrooli Mail authority",
+        "exact approval and send grant"
+      ],
+      "cheapest_measurement": "After offer release and operator setup, run 10 exact-approved sample-first first touches and record replies/meetings; stop if fewer than 2 answers in first 30 approved sends.",
+      "kill_rule": "No funded buyer after 10 qualified conversations or 60 approved sends; keep as sample proof only.",
+      "next_gate": "Operator reviews O14 M1 hold/reopen gate (2026-12-20) and offer release.",
+      "first_dollar_window_days": {
+        "low": 7.0,
+        "high": 21.0,
+        "day7_status": "possible_only_after_exact_approval_and_observed_close"
+      },
+      "model": {
+        "model_kind": "outbound_funnel",
+        "scenarios": {
+          "low": {
+            "sends": 10.0,
+            "replies": 0.5,
+            "meetings": 0.12,
+            "raw_wins": 0.019,
+            "wins": 0.019,
+            "revenue_usd": 0.92,
+            "direct_cost_usd": 0.09,
+            "net_usd": 0.82,
+            "repeatable_monthly_net_usd": 0.82
+          },
+          "base": {
+            "sends": 30.0,
+            "replies": 3.6,
+            "meetings": 1.8,
+            "raw_wins": 0.54,
+            "wins": 0.54,
+            "revenue_usd": 26.46,
+            "direct_cost_usd": 2.7,
+            "net_usd": 23.76,
+            "repeatable_monthly_net_usd": 23.76
+          },
+          "high": {
+            "sends": 60.0,
+            "replies": 12.0,
+            "meetings": 8.4,
+            "raw_wins": 4.2,
+            "wins": 4.2,
+            "revenue_usd": 205.8,
+            "direct_cost_usd": 21.0,
+            "net_usd": 184.8,
+            "repeatable_monthly_net_usd": 184.8
+          }
+        },
+        "monthly_repeatable_net_usd": {
+          "low": 0.82,
+          "base": 23.76,
+          "high": 184.8
+        },
+        "break_even_units": 0,
+        "contribution_per_sale_usd": 44.0,
+        "inputs": {
+          "sends_per_month": [
+            10.0,
+            30.0,
+            60.0
+          ],
+          "reply_rate": [
+            0.05,
+            0.12,
+            0.2
+          ],
+          "meeting_rate_of_replies": [
+            0.25,
+            0.5,
+            0.7
+          ],
+          "close_rate_of_meetings": [
+            0.15,
+            0.3,
+            0.5
+          ],
+          "delivery_capacity_per_month": [
+            1.0,
+            3.0,
+            5.0
+          ]
+        },
+        "input_grades": {
+          "sends_per_month": "assumed",
+          "reply_rate": "assumed",
+          "meeting_rate_of_replies": "assumed",
+          "close_rate_of_meetings": "assumed",
+          "delivery_capacity_per_month": "assumed"
+        }
+      },
+      "sensitivity": [
+        {
+          "input": "sends_per_month",
+          "low_value": 10.0,
+          "high_value": 60.0,
+          "low_net_usd": 7.92,
+          "high_net_usd": 47.52,
+          "spread_usd": 39.6,
+          "base_net_usd": 23.76
+        },
+        {
+          "input": "reply_rate",
+          "low_value": 0.05,
+          "high_value": 0.2,
+          "low_net_usd": 9.9,
+          "high_net_usd": 39.6,
+          "spread_usd": 29.7,
+          "base_net_usd": 23.76
+        },
+        {
+          "input": "close_rate_of_meetings",
+          "low_value": 0.15,
+          "high_value": 0.5,
+          "low_net_usd": 11.88,
+          "high_net_usd": 39.6,
+          "spread_usd": 27.72,
+          "base_net_usd": 23.76
+        },
+        {
+          "input": "meeting_rate_of_replies",
+          "low_value": 0.25,
+          "high_value": 0.7,
+          "low_net_usd": 11.88,
+          "high_net_usd": 33.26,
+          "spread_usd": 21.38,
+          "base_net_usd": 23.76
+        },
+        {
+          "input": "delivery_capacity_per_month",
+          "low_value": 1.0,
+          "high_value": 5.0,
+          "low_net_usd": 23.76,
+          "high_net_usd": 23.76,
+          "spread_usd": 0.0,
+          "base_net_usd": 23.76
+        }
+      ],
+      "assumptions": [
+        "Small agencies will pay $49 for a bounded comparison after a free sample; untested.",
+        "Response and close rates are assumptions; no sends have occurred.",
+        "A live merchant quote/capture/refund route is still required.",
+        "No buyer, checkout or revenue is claimed."
+      ]
+    },
+    {
+      "id": "o15-aquila-launch",
+      "title": "Aquila / Vrooli launch coverage (existing O15 line)",
+      "article_play": "Portfolio launch promotion — no paid offer; proof and distribution",
+      "portfolio_line": "O15",
+      "status": "existing_campaign_prepared_not_approved",
+      "offer": "Truthful first look at Aquila (browser workspace for coding agents) through developer newsletters, directories and communities; no paid placement and no users/revenue claims.",
+      "audience": "Developer newsletter editors, launch directories and technical communities with public submission/contact routes.",
+      "channel": "approval-gated partner email and operator-executed public posts; community rules checked by operator",
+      "price_usd": 0,
+      "price_state": "no paid offer; launch promotion",
+      "repeatable": false,
+      "evidence_grade": "assumed",
+      "evidence_basis": "19/20 Aquila channels are qualified for route/fit and proof/sequences exist; Aquila release readiness, exact product claims and distribution are pending. Direct revenue is $0 because this is promotion.",
+      "evidence_refs": [
+        "scenarios/content-desk/outreach/proof/aquila-launch/fact-sheet.md",
+        "docs/marketing/playbooks/outreach-operating-system.md"
+      ],
+      "linked_campaign": "aquila-launch-partners",
+      "campaign_state": {
+        "campaign_id": "aquila-launch-partners",
+        "present": true,
+        "status": "prepared_not_approved",
+        "line": "O15",
+        "leads": 20,
+        "qualified": 19,
+        "held": 0,
+        "failed": 1,
+        "approved": 0,
+        "submitted": 0,
+        "sends": 0
+      },
+      "linked_proof": [
+        "scenarios/content-desk/outreach/proof/aquila-launch/fact-sheet.md",
+        "scenarios/content-desk/outreach/proof/developer-launch-directory/index.html",
+        "scenarios/content-desk/outreach/proof/proposed-posts/aquila-launch-post.md"
+      ],
+      "research_topic": "marketing-and-presence",
+      "current_blockers": [
+        "verify shipped claims on pinned build",
+        "operator setup and Vrooli Mail authority",
+        "exact approval and send grant",
+        "release readiness"
+      ],
+      "cheapest_measurement": "Verify the exact Aquila claims and demo link against the pinned build, then prepare exact approval packets; no launch claim until verified.",
+      "kill_rule": "No verified claim/demo or release approval; keep promotion held without inventing metrics.",
+      "next_gate": "Verify claims and release gate; operator decides exact release/post.",
+      "first_dollar_window_days": {
+        "low": 0.0,
+        "high": 0.0,
+        "day7_status": "possible_only_after_exact_approval_and_observed_close"
+      },
+      "model": {
+        "model_kind": "none",
+        "scenarios": {
+          "low": {
+            "revenue_usd": 0.0,
+            "direct_cost_usd": 0.0,
+            "net_usd": 0.0,
+            "repeatable_monthly_net_usd": 0.0
+          },
+          "base": {
+            "revenue_usd": 0.0,
+            "direct_cost_usd": 0.0,
+            "net_usd": 0.0,
+            "repeatable_monthly_net_usd": 0.0
+          },
+          "high": {
+            "revenue_usd": 0.0,
+            "direct_cost_usd": 0.0,
+            "net_usd": 0.0,
+            "repeatable_monthly_net_usd": 0.0
+          }
+        },
+        "monthly_repeatable_net_usd": {
+          "low": 0.0,
+          "base": 0.0,
+          "high": 0.0
+        },
+        "break_even_units": null,
+        "contribution_per_sale_usd": 0.0,
+        "inputs": {},
+        "input_grades": {}
+      },
+      "sensitivity": [],
+      "assumptions": [
+        "Launch coverage may create discovery for a future O5 paid release; attribution is unproven.",
+        "Reconnect-safe session continuity is a repo target and must be verified on the pinned build before any claim.",
+        "No paid placement or publisher identity is live.",
+        "Public posts are operator-executed only."
+      ]
+    },
+    {
+      "id": "o2-records-review",
+      "title": "O2 medical records-system review (existing held line)",
+      "article_play": "Portfolio service offer — held; fixed-fee written judgment",
+      "portfolio_line": "O2",
+      "status": "existing_campaign_held",
+      "offer": "A bounded written records-system review or modernization judgment for a small practice; $500 price hypothesis, no patient data and no outcome guarantee.",
+      "audience": "Independent dental and family-medicine practices in South Jersey; public practice routes only.",
+      "channel": "approval-gated B2B email; O2 reactivation required; no patient data",
+      "price_usd": 500,
+      "price_state": "$500 price hypothesis from O2 strategy; held pending line reactivation and scope approval",
+      "repeatable": false,
+      "evidence_grade": "assumed",
+      "evidence_basis": "6/6 public practice leads are qualified for route/fit and an outline exists, but O2 is held and $500 is an untested price hypothesis; no patient data or buyer demand exists.",
+      "evidence_refs": [
+        "docs/marketing/playbooks/lead-generation-and-monetization.md",
+        "scenarios/content-desk/outreach/proof/o2-records-review/outline.md"
+      ],
+      "linked_campaign": "o2-medical-records-review",
+      "campaign_state": {
+        "campaign_id": "o2-medical-records-review",
+        "present": true,
+        "status": "prepared_held",
+        "line": "O2",
+        "leads": 6,
+        "qualified": 6,
+        "held": 0,
+        "failed": 0,
+        "approved": 0,
+        "submitted": 0,
+        "sends": 0
+      },
+      "linked_proof": [
+        "scenarios/content-desk/outreach/proof/o2-records-review/outline.md"
+      ],
+      "research_topic": "medical-practice-it-modernization",
+      "current_blockers": [
+        "O2 line reactivation",
+        "scope, privacy and price approval",
+        "operator setup and Vrooli Mail authority",
+        "exact approval and send grant"
+      ],
+      "cheapest_measurement": "Do not contact while held; if O2 is reactivated, test the synthetic outline with one invited adviser/buyer before any practice outreach.",
+      "kill_rule": "No reactivation or funded buyer; keep held and do not spend outreach capacity.",
+      "next_gate": "Operator decides whether O2 reopens; no contact until then.",
+      "first_dollar_window_days": {
+        "low": 14.0,
+        "high": 45.0,
+        "day7_status": "outside_stated_window"
+      },
+      "model": {
+        "model_kind": "outbound_funnel",
+        "scenarios": {
+          "low": {
+            "sends": 5.0,
+            "replies": 0.15,
+            "meetings": 0.04,
+            "raw_wins": 0.007,
+            "wins": 0.007,
+            "revenue_usd": 3.38,
+            "direct_cost_usd": 0.17,
+            "net_usd": 3.21,
+            "repeatable_monthly_net_usd": 0.0
+          },
+          "base": {
+            "sends": 10.0,
+            "replies": 0.8,
+            "meetings": 0.4,
+            "raw_wins": 0.12,
+            "wins": 0.12,
+            "revenue_usd": 60.0,
+            "direct_cost_usd": 3.0,
+            "net_usd": 57.0,
+            "repeatable_monthly_net_usd": 0.0
+          },
+          "high": {
+            "sends": 20.0,
+            "replies": 3.0,
+            "meetings": 2.1,
+            "raw_wins": 0.945,
+            "wins": 0.945,
+            "revenue_usd": 472.5,
+            "direct_cost_usd": 23.62,
+            "net_usd": 448.87,
+            "repeatable_monthly_net_usd": 0.0
+          }
+        },
+        "monthly_repeatable_net_usd": {
+          "low": 0.0,
+          "base": 0.0,
+          "high": 0.0
+        },
+        "break_even_units": 0,
+        "contribution_per_sale_usd": 475.0,
+        "inputs": {
+          "sends_per_month": [
+            5.0,
+            10.0,
+            20.0
+          ],
+          "reply_rate": [
+            0.03,
+            0.08,
+            0.15
+          ],
+          "meeting_rate_of_replies": [
+            0.3,
+            0.5,
+            0.7
+          ],
+          "close_rate_of_meetings": [
+            0.15,
+            0.3,
+            0.45
+          ],
+          "delivery_capacity_per_month": [
+            1.0,
+            1.0,
+            2.0
+          ]
+        },
+        "input_grades": {
+          "sends_per_month": "assumed",
+          "reply_rate": "assumed",
+          "meeting_rate_of_replies": "assumed",
+          "close_rate_of_meetings": "assumed",
+          "delivery_capacity_per_month": "assumed"
+        }
+      },
+      "sensitivity": [
+        {
+          "input": "sends_per_month",
+          "low_value": 5.0,
+          "high_value": 20.0,
+          "low_net_usd": 28.5,
+          "high_net_usd": 114.0,
+          "spread_usd": 85.5,
+          "base_net_usd": 57.0
+        },
+        {
+          "input": "reply_rate",
+          "low_value": 0.03,
+          "high_value": 0.15,
+          "low_net_usd": 21.38,
+          "high_net_usd": 106.87,
+          "spread_usd": 85.49,
+          "base_net_usd": 57.0
+        },
+        {
+          "input": "close_rate_of_meetings",
+          "low_value": 0.15,
+          "high_value": 0.45,
+          "low_net_usd": 28.5,
+          "high_net_usd": 85.5,
+          "spread_usd": 57.0,
+          "base_net_usd": 57.0
+        },
+        {
+          "input": "meeting_rate_of_replies",
+          "low_value": 0.3,
+          "high_value": 0.7,
+          "low_net_usd": 34.2,
+          "high_net_usd": 79.8,
+          "spread_usd": 45.6,
+          "base_net_usd": 57.0
+        },
+        {
+          "input": "delivery_capacity_per_month",
+          "low_value": 1.0,
+          "high_value": 2.0,
+          "low_net_usd": 57.0,
+          "high_net_usd": 57.0,
+          "spread_usd": 0.0,
+          "base_net_usd": 57.0
+        }
+      ],
+      "assumptions": [
+        "A $500 written judgment is useful enough to buy; untested and line held.",
+        "No patient data is needed for the outline; any real review needs separate privacy/HIPAA review.",
+        "Response and close rates are assumptions; no sends occurred.",
+        "O2 reactivation is an operator decision."
+      ]
+    }
+  ],
+  "summary": {
+    "opportunities": 11,
+    "observed_evidence_opportunities": 0,
+    "assumed_evidence_opportunities": 11,
+    "modeled_30d_revenue_usd": {
+      "low": 33.49,
+      "base": 1360.83,
+      "high": 9190.82
+    },
+    "modeled_30d_net_usd": {
+      "low": 31.84,
+      "base": 1291.02,
+      "high": 8730.58
+    },
+    "modeled_monthly_repeatable_net_usd": {
+      "low": 24.43,
+      "base": 1093.92,
+      "high": 7104.87
+    },
+    "modeled_cash_by_day7_usd": 0.0,
+    "day7_note": "No exact-approved send grant, released paid offer or observed close currently supports a 7-day cash forecast; the modeled 7-day figure stays $0 and first-dollar windows are conditional.",
+    "portfolio_note": "Opportunity ranges are separate alternatives, not additive: the aggregate envelope sums alternatives and ignores shared capacity/operator time. It is an uncertainty view, not a plan forecast.",
+    "current_reality": {
+      "campaigns": 5,
+      "leads": 75,
+      "qualified": 60,
+      "prepared_packets": 17,
+      "approved": 0,
+      "delivered": 0,
+      "sends": 0
+    },
+    "unobserved_inputs": [
+      {
+        "opportunity": "content-sample-month",
+        "grade": "assumed",
+        "inputs": [
+          "sends_per_month",
+          "reply_rate",
+          "meeting_rate_of_replies",
+          "close_rate_of_meetings",
+          "delivery_capacity_per_month"
+        ]
+      },
+      {
+        "opportunity": "ai-receptionist-pilot",
+        "grade": "assumed",
+        "inputs": [
+          "sends_per_month",
+          "reply_rate",
+          "meeting_rate_of_replies",
+          "close_rate_of_meetings",
+          "delivery_capacity_per_month"
+        ]
+      },
+      {
+        "opportunity": "niche-directory-site",
+        "grade": "assumed",
+        "inputs": [
+          "monthly_units",
+          "delivery_capacity_per_month"
+        ]
+      },
+      {
+        "opportunity": "review-mining-report",
+        "grade": "assumed",
+        "inputs": [
+          "sends_per_month",
+          "reply_rate",
+          "meeting_rate_of_replies",
+          "close_rate_of_meetings",
+          "delivery_capacity_per_month"
+        ]
+      },
+      {
+        "opportunity": "free-tool-lead-magnet",
+        "grade": "assumed",
+        "inputs": [
+          "monthly_units",
+          "delivery_capacity_per_month"
+        ]
+      },
+      {
+        "opportunity": "workflow-kit",
+        "grade": "assumed",
+        "inputs": [
+          "monthly_units",
+          "delivery_capacity_per_month"
+        ]
+      },
+      {
+        "opportunity": "micro-tool",
+        "grade": "assumed",
+        "inputs": [
+          "monthly_units",
+          "delivery_capacity_per_month"
+        ]
+      },
+      {
+        "opportunity": "scryr-pilot",
+        "grade": "assumed",
+        "inputs": [
+          "sends_per_month",
+          "reply_rate",
+          "meeting_rate_of_replies",
+          "close_rate_of_meetings",
+          "delivery_capacity_per_month"
+        ]
+      },
+      {
+        "opportunity": "o14-market-scan",
+        "grade": "assumed",
+        "inputs": [
+          "sends_per_month",
+          "reply_rate",
+          "meeting_rate_of_replies",
+          "close_rate_of_meetings",
+          "delivery_capacity_per_month"
+        ]
+      },
+      {
+        "opportunity": "o15-aquila-launch",
+        "grade": "assumed",
+        "inputs": []
+      },
+      {
+        "opportunity": "o2-records-review",
+        "grade": "assumed",
+        "inputs": [
+          "sends_per_month",
+          "reply_rate",
+          "meeting_rate_of_replies",
+          "close_rate_of_meetings",
+          "delivery_capacity_per_month"
+        ]
+      }
+    ],
+    "top_uncertainty_drivers": [
+      {
+        "opportunity": "workflow-kit",
+        "input": "monthly_units",
+        "spread_usd": 960.0,
+        "low_net_usd": 0.0,
+        "high_net_usd": 960.0,
+        "evidence_grade": "assumed"
+      },
+      {
+        "opportunity": "content-sample-month",
+        "input": "sends_per_month",
+        "spread_usd": 877.5,
+        "low_net_usd": 175.5,
+        "high_net_usd": 1053.0,
+        "evidence_grade": "assumed"
+      },
+      {
+        "opportunity": "content-sample-month",
+        "input": "reply_rate",
+        "spread_usd": 658.13,
+        "low_net_usd": 219.37,
+        "high_net_usd": 877.5,
+        "evidence_grade": "assumed"
+      },
+      {
+        "opportunity": "micro-tool",
+        "input": "monthly_units",
+        "spread_usd": 425.0,
+        "low_net_usd": 0.0,
+        "high_net_usd": 425.0,
+        "evidence_grade": "assumed"
+      },
+      {
+        "opportunity": "niche-directory-site",
+        "input": "monthly_units",
+        "spread_usd": 282.0,
+        "low_net_usd": 0.0,
+        "high_net_usd": 282.0,
+        "evidence_grade": "assumed"
+      },
+      {
+        "opportunity": "ai-receptionist-pilot",
+        "input": "sends_per_month",
+        "spread_usd": 233.5,
+        "low_net_usd": 46.7,
+        "high_net_usd": 280.2,
+        "evidence_grade": "assumed"
+      },
+      {
+        "opportunity": "ai-receptionist-pilot",
+        "input": "reply_rate",
+        "spread_usd": 210.15,
+        "low_net_usd": 52.54,
+        "high_net_usd": 262.69,
+        "evidence_grade": "assumed"
+      },
+      {
+        "opportunity": "scryr-pilot",
+        "input": "sends_per_month",
+        "spread_usd": 166.5,
+        "low_net_usd": 33.3,
+        "high_net_usd": 199.8,
+        "evidence_grade": "assumed"
+      }
+    ],
+    "cheapest_measurements": [
+      "After offer release and operator setup, get 10 exact-approved sample-first first touches (or operator-executed equivalents) and record replies, meetings and any deposit; stop if fewer than 2 answers in the first 30 approved sends.",
+      "Before any build: inspect public after-hours call/voicemail routes for 10 businesses in one trade (no calls) and ask 3 warm/consented owners whether missed-call booking is a real problem; stop if the problem or consent route is absent.",
+      "Choose one directory, verify listing terms for all entries, and run a private LPBS preview + 4-week search readback before asking any sponsor; do not claim traffic before it is measured.",
+      "Show the existing public-safe Aquila report to 3 consented founders/agencies and record whether they would pay $79 for a category of their own; stop if 0 of 3 express a funded need.",
+      "Publish privately only after operator approval; measure visits, tool completions and confirmed opt-ins for 14 days, with missing data reported as unknown.",
+      "Publish a factual waitlist/preview only after approval and measure whether 10 qualified people ask for the kit before building it.",
+      "Test a free tool with a clearly stated paid upgrade intent first; do not build accounts until a paid pilot or 10 qualified commitments exist.",
+      "Resolve one fresh invited/consented contractor route or official registration/exclusion evidence before any send; otherwise record no-fit and keep gates closed.",
+      "After offer release and operator setup, run 10 exact-approved sample-first first touches and record replies/meetings; stop if fewer than 2 answers in first 30 approved sends.",
+      "Verify the exact Aquila claims and demo link against the pinned build, then prepare exact approval packets; no launch claim until verified.",
+      "Do not contact while held; if O2 is reactivated, test the synthetic outline with one invited adviser/buyer before any practice outreach."
+    ]
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-journey",
+  "schemaVersion": "1.0.0",
+  "journey": {
+    "id": "bring-a-key",
+    "title": "Bring a key",
+    "purpose": "An app works better with a key. The person pastes it once.",
+    "prd_refs": [
+      "OT-P0-013"
+    ]
+  },
+  "steps": [
+    {
+      "page": "keys",
+      "intent": "See which key is missing.",
+      "via": "Keys"
+    },
+    {
+      "page": "paste-a-key",
+      "state": "known",
+      "intent": "Paste it, and see whose it is.",
+      "via": "paste a key"
+    },
+    {
+      "page": "key",
+      "intent": "See that it works.",
+      "via": "save"
+    }
+  ],
+  "claims": [
+    {
+      "id": "typed-once",
+      "type": "custom",
+      "statement": "The key is given once and is never on a screen again unless the person asks.",
+      "tier": "manual"
+    }
+  ]
+}

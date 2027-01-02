@@ -1,0 +1,12 @@
+{
+  "id": "phone-review",
+  "title": "Phone speaker and phone-width review",
+  "domain": "judgment",
+  "prompt": "Play the exact delivery on a phone speaker at 100% width. Check captions, safe zones, voice clarity and whether anything important is hidden.",
+  "evidenceGrade": "judgment",
+  "source": "video-production-craft/lists/03-safe-zones-and-legibility.md#platform-ui-occlusion-fact",
+  "relatedRules": [
+    "text-safe-zone",
+    "audio-loudness"
+  ]
+}

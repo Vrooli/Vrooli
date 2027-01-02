@@ -1,0 +1,304 @@
+{
+ "projects": [
+  {
+   "id": "vrooli-business-suite",
+   "name": "Vrooli Business Suite",
+   "description": "Suite landing, app pages and shared components for Aquila, Vega and Worlds."
+  },
+  {
+   "id": "web-studio",
+   "name": "Web Studio",
+   "description": "The Web Studio proposal mockup and its component studies."
+  },
+  {
+   "id": "infra-ux-proposals",
+   "name": "Infrastructure UX",
+   "description": "Infrastructure and system-monitor redesign options."
+  },
+  {
+   "id": "personal-planner",
+   "name": "Personal Planner",
+   "description": "Personal planner redesigns."
+  },
+  {
+   "id": "nutrition-planner",
+   "name": "Nutrition Planner",
+   "description": "Nutrition planner redesigns."
+  },
+  {
+   "id": "account-experience",
+   "name": "Account Experience",
+   "description": "Web Console accounts, sign-in, email and subscription redesigns."
+  },
+  {
+   "id": "device-control",
+   "name": "Device Control",
+   "description": "Device Control start-screen and motion studies."
+  }
+ ],
+ "works": [
+  {
+   "title": "Web Studio — redesign",
+   "target": "web-studio",
+   "projectId": "web-studio",
+   "artifact": "html",
+   "scope": "full",
+   "label": "v5",
+   "notes": "Interactive Web Studio workspace proposal mockup (canonical design reference).",
+   "path": "{{home}}/.vrooli/work/web-studio/mockups/v5",
+   "entry": "index.html",
+   "extraVersions": [
+    {
+     "label": "v2",
+     "notes": "Interactive Web Studio workspace proposal mockup (canonical design reference).",
+     "path": "{{home}}/.vrooli/work/web-studio/mockups/v2",
+     "entry": "index.html"
+    }
+   ]
+  },
+  {
+   "title": "Vrooli Business Suite — redesign",
+   "target": "landing-page-business-suite",
+   "projectId": "vrooli-business-suite",
+   "artifact": "html",
+   "scope": "pageset",
+   "label": "v4-gallery",
+   "notes": "Presentation gallery for the suite, app chapters, static and animated proposals.",
+   "path": "{{repo}}/artifacts/landing-page-business-suite-audit-20261214/proposed",
+   "entry": "index.html",
+   "concept": {
+    "brief": [
+     [
+      "Visitor",
+      "Teams evaluating the Vrooli Business Suite",
+      "brief"
+     ],
+     [
+      "Offer",
+      "Three local-first apps: Aquila, Vega and Worlds",
+      "local"
+     ],
+     [
+      "Outcome",
+      "Understand the suite and choose an app or bundle",
+      "local"
+     ],
+     [
+      "Proof",
+      "Three app chapters, shared local vault and pricing",
+      "local"
+     ],
+     [
+      "Boundary",
+      "Final prices and weekly availability require operator approval",
+      "unverified"
+     ],
+     [
+      "Next step",
+      "Download free or pick the suite",
+      "brief"
+     ]
+    ],
+    "direction": {
+     "name": "Editorial night suite",
+     "thesis": "A suite frame that contains three distinct app worlds.",
+     "palette": "Night navy, cyan signal, lime action",
+     "type": "Instrument Serif + Bricolage",
+     "motion": "Rive constellation and signal canvases",
+     "reference": "Constellation design system",
+     "swatches": [
+      "#0a1628",
+      "#22d3ee",
+      "#c9f25c",
+      "#f4f0e6"
+     ]
+    },
+    "sections": [
+     [
+      "Hero",
+      "Category, offer and one primary action",
+      "Rive"
+     ],
+     [
+      "App chapters",
+      "Aquila, Vega and Worlds in their own styles",
+      "3 chapters"
+     ],
+     [
+      "Pricing",
+      "Monthly default with weekly and yearly options",
+      "Billing"
+     ],
+     [
+      "Downloads",
+      "Free app downloads and platform availability",
+      "Local-first"
+     ]
+    ],
+    "decisions": [
+     [
+      "Final app prices and weekly availability",
+      "Pricing · open"
+     ],
+     [
+      "Rive export ownership and runtime budget",
+      "Motion · open"
+     ]
+    ]
+   },
+   "extraVersions": [
+    {
+     "label": "v4",
+     "notes": "Animated suite landing page.",
+     "path": "{{repo}}/artifacts/landing-page-business-suite-audit-20261214/proposed",
+     "entry": "suite-rive-v4.html"
+    },
+    {
+     "label": "v4-static",
+     "notes": "Same v4 layout without the Rive runtime layer, kept as the payload and motion baseline.",
+     "path": "{{repo}}/artifacts/landing-page-business-suite-audit-20261214/proposed",
+     "entry": "suite-v4.html"
+    },
+    {
+     "label": "v4-hero",
+     "notes": "Hero-direction image study — v4 crop (main hero candidate).",
+     "path": "{{home}}/.vrooli/work/web-studio/mockups/v2/img/lpbs-v4-hero.webp",
+     "entry": ""
+    },
+    {
+     "label": "v4-hero-v3",
+     "notes": "Hero-direction image study — v3 crop, kept for comparison.",
+     "path": "{{home}}/.vrooli/work/web-studio/mockups/v2/img/lpbs-v3-hero.webp",
+     "entry": ""
+    },
+    {
+     "label": "v4-pricing",
+     "notes": "Shared pricing-card component used across the suite.",
+     "path": "{{home}}/.vrooli/work/web-studio/mockups/v2/previews/component/pricing-card",
+     "entry": "index.html"
+    },
+    {
+     "label": "v4-vega",
+     "notes": "Vega app chapter page, from the Vega (system-monitor) redesign.",
+     "path": "{{home}}/.vrooli/work/vega-rive/mockups/v7",
+     "entry": "vega.html"
+    },
+    {
+     "label": "v4-worlds",
+     "notes": "Worlds app chapter page, from the prompt-manager redesign.",
+     "path": "{{home}}/.vrooli/work/prompt-manager-rive/mockups/v7",
+     "entry": "worlds.html"
+    }
+   ]
+  },
+  {
+   "title": "Infrastructure & System Monitor — UX redesign",
+   "target": "infrastructure-ux",
+   "projectId": "infra-ux-proposals",
+   "artifact": "html",
+   "scope": "pageset",
+   "label": "v2-ct-index-r2",
+   "notes": "Infrastructure Manager and System Monitor options with updated embedded previews.",
+   "path": "{{home}}/.vrooli/work/web-studio/mockups/infra-observability",
+   "entry": "index.html",
+   "extraVersions": [
+    {
+     "label": "v1-ct-index",
+     "notes": "Coverage and triage redesign options for infrastructure observability.",
+     "path": "{{home}}/.vrooli/work/web-studio/mockups/coverage-and-triage",
+     "entry": "index.html"
+    }
+   ]
+  },
+  {
+   "title": "Personal Planner — redesign",
+   "target": "personal-planner",
+   "projectId": "personal-planner",
+   "artifact": "html",
+   "scope": "full",
+   "label": "v4",
+   "notes": "Round 4: real editor for Your hours.",
+   "path": "{{repo}}/.vrooli/work/personal-planner-redesign/v4",
+   "entry": "index.html"
+  },
+  {
+   "title": "Nooch (Nutrition Planner) — redesign",
+   "target": "nutrition-planner",
+   "projectId": "nutrition-planner",
+   "artifact": "html",
+   "scope": "full",
+   "label": "v2",
+   "notes": "Round 2: first-run, empty and error states.",
+   "path": "{{repo}}/.vrooli/work/nutrition-planner-redesign/v2",
+   "entry": "index.html"
+  },
+  {
+   "title": "Account Experience — redesign",
+   "target": "web-console-account",
+   "projectId": "account-experience",
+   "artifact": "html",
+   "scope": "pageset",
+   "label": "v1",
+   "notes": "Account, sign-in, error and plans previews; two directions with available and returning states.",
+   "path": "{{home}}/.vrooli/work/account-experience/mockups",
+   "entry": "index.html",
+   "extraVersions": [
+    {
+     "label": "baseline-home",
+     "notes": "Today: workspace home, captured from the running app.",
+     "path": "{{home}}/.vrooli/work/account-experience/baseline/workspace-home-390.png",
+     "entry": ""
+    },
+    {
+     "label": "baseline-model",
+     "notes": "Today: workspace model view, captured from the running app.",
+     "path": "{{home}}/.vrooli/work/account-experience/baseline/workspace-model-390.png",
+     "entry": ""
+    }
+   ]
+  },
+  {
+   "title": "Device Control — motion redesign",
+   "target": "device-control",
+   "projectId": "device-control",
+   "artifact": "html",
+   "scope": "pageset",
+   "label": "playable-hero",
+   "notes": "Direction B: playable hero motion study.",
+   "path": "{{home}}/.vrooli/work/device-control-motion/mockups",
+   "entry": "start-b-playable-hero.html",
+   "extraVersions": [
+    {
+     "label": "living-hero",
+     "notes": "Direction A: living hero motion study.",
+     "path": "{{home}}/.vrooli/work/device-control-motion/mockups",
+     "entry": "start-a-living-hero.html"
+    },
+    {
+     "label": "baseline-start",
+     "notes": "Today: the running Device Control app, captured before the hero redesign.",
+     "path": "{{home}}/.vrooli/work/device-control-motion/cap-home/page",
+     "entry": "desktop-light.html"
+    },
+    {
+     "label": "baseline-example",
+     "notes": "Example page before the redesign.",
+     "path": "{{home}}/.vrooli/work/device-control-motion/cap-example/page",
+     "entry": "desktop-light.html"
+    },
+    {
+     "label": "example-you-first",
+     "notes": "Try an action and see it replay.",
+     "path": "{{home}}/.vrooli/work/device-control-motion/mockups",
+     "entry": "example-a-you-first.html"
+    },
+    {
+     "label": "example-watch-first",
+     "notes": "Watch the tour before trying the example.",
+     "path": "{{home}}/.vrooli/work/device-control-motion/mockups",
+     "entry": "example-b-watch-first.html"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,21 @@
+.device-graph-panel[data-initial-loading] {
+  min-block-size: 8rem;
+}
+
+.device-graph-panel__device {
+  padding-block: var(--space-2xs);
+  border-block-start: var(--border-hairline) solid var(--color-border);
+  overflow-wrap: anywhere;
+}
+
+.device-graph-panel__readings dd {
+  margin: 0;
+}
+
+.device-graph-panel__rungs {
+  list-style: none;
+}
+
+.device-graph-panel__rungs li small {
+  flex-basis: 100%;
+}

@@ -1,0 +1,40 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-journey",
+  "schemaVersion": "1.0.0",
+  "journey": {
+    "id": "diagnose-route",
+    "title": "Diagnose an address",
+    "purpose": "Find out why an app is unavailable."
+  },
+  "steps": [
+    {
+      "page": "apps",
+      "state": "ready",
+      "intent": "Identify the affected app and address."
+    },
+    {
+      "page": "connections",
+      "state": "ready",
+      "intent": "Check provider readiness."
+    },
+    {
+      "page": "diagnostics",
+      "state": "ready",
+      "intent": "Compare local and external checks."
+    },
+    {
+      "page": "activity",
+      "state": "ready",
+      "intent": "Review recent actions and their outcomes."
+    }
+  ],
+  "claims": [
+    {
+      "id": "diagnose-route",
+      "type": "custom",
+      "tier": "manual",
+      "statement": "Missing evidence stays distinct from a confirmed outage."
+    }
+  ]
+}

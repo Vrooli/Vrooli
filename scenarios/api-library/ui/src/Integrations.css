@@ -1,0 +1,124 @@
+.integration-preview,
+.integration-filter {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .75rem;
+  margin-block: 1rem;
+}
+.integration-filter select {
+  max-width: 100%;
+  font: inherit;
+  padding: .5rem;
+  color: var(--color-foreground);
+  background: var(--color-background);
+  border: 1px solid var(--color-border);
+  border-radius: .5rem;
+}
+.integration-directory {
+  margin-block: 1.25rem;
+  overflow-wrap: anywhere;
+}
+.integration-directory details {
+  border-top: 1px solid var(--color-border);
+}
+.integration-directory summary {
+  cursor: pointer;
+  padding-block: 1rem;
+  font-weight: 600;
+}
+.integration-directory p {
+  line-height: 1.55;
+  max-width: 75ch;
+}
+.integration-directory ul {
+  list-style: none;
+  padding: 0;
+}
+.integration-directory li {
+  display: grid;
+  grid-template-columns: minmax(8rem, 1fr) 3fr minmax(7rem, 1fr);
+  gap: 1rem;
+  padding-block: 1rem;
+  line-height: 1.5;
+  border-top: 1px solid var(--color-border);
+}
+.integration-directory li code {
+  display: block;
+  margin-top: .35rem;
+  font-size: .875rem;
+}
+.integration-directory a {
+  color: var(--color-primary);
+  text-underline-offset: .2em;
+}
+@media (max-width: 720px) {
+  .integration-directory li {
+    grid-template-columns: 1fr;
+    gap: .4rem;
+  }
+}
+.search-section h2 + .search-input-wrapper {
+  margin-top: 1rem;
+}
+.search-input-wrapper .search-input {
+  min-width: 0;
+  color: inherit;
+}
+.integration-directory[aria-label="Public MCP Registry"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem 1rem;
+}
+.integration-directory[aria-label="Public MCP Registry"] p {
+  flex: 1 1 24rem;
+  font-size: .875rem;
+  color: var(--color-muted-foreground);
+}
+.integration-directory[aria-label="Public MCP Registry"] :is(ul, h3) {
+  flex-basis: 100%;
+  min-width: 0;
+}
+.integration-directory .matched-tool {
+  margin-block: .75rem;
+  border-inline-start: 2px solid var(--color-primary);
+  padding-inline-start: .75rem;
+}
+.integration-directory .matched-tool strong {
+  font-family: monospace;
+}
+
+.directory-sources {
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.source-reports {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+  gap: 1rem;
+  margin-block: 1rem;
+}
+.source-reports article {
+  padding: 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: .5rem;
+  line-height: 1.5;
+}
+.source-reports summary { cursor: pointer; }
+.source-reports samp { display: block; }
+
+.community-filters {
+  min-width: 0;
+  border: 1px solid var(--color-border);
+  border-radius: .5rem;
+  padding: 1rem;
+}
+.community-filters label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+  min-width: 0;
+}
+.community-filters small { flex-basis: 100%; }

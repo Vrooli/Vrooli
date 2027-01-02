@@ -1,0 +1,2730 @@
+{
+  "$schema": "../../../../.vrooli/schemas/cli-manifest.schema.json",
+  "name": "vrooli-onboarding",
+  "description": "The declarative onboarding CLI surface for inspecting, configuring, and applying one node's desired state.",
+  "groups": [
+    {
+      "name": "support",
+      "description": "Whether you support Vrooli, and how to",
+      "commands": [
+        {
+          "name": "show",
+          "description": "Whether you support Vrooli, and the amounts",
+          "flags": [
+            {
+              "name": "target",
+              "description": "Which computer. This one when left out"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "SupportService",
+            "method": "GetSupport"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "check",
+          "description": "Ask vrooli.com again, for example after paying",
+          "flags": [
+            {
+              "name": "target",
+              "description": "Which computer. This one when left out"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "SupportService",
+            "method": "RefreshSupport"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal",
+              "admin"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "invitation",
+          "description": "Answer the request for support",
+          "flags": [
+            {
+              "name": "target",
+              "description": "Which computer. This one when left out"
+            },
+            {
+              "name": "seen",
+              "description": "It was shown",
+              "bool": true,
+              "local_only": true
+            },
+            {
+              "name": "never-again",
+              "description": "Do not ask again",
+              "bool": true,
+              "local_only": true
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "SupportService",
+            "method": "SetInvitation"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal",
+              "admin"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        }
+      ]
+    },
+    {
+      "name": "account",
+      "description": "Sign this computer in to vrooli.com",
+      "commands": [
+        {
+          "name": "show",
+          "description": "Who this computer is signed in as",
+          "flags": [
+            {
+              "name": "target",
+              "description": "Which computer. This one when left out"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "AccountService",
+            "method": "GetAccount"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "sign-in",
+          "description": "Get the page to sign in on",
+          "flags": [
+            {
+              "name": "here",
+              "description": "Sign in with a browser on this computer, without a code",
+              "bool": true,
+              "local_only": true
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "AccountService",
+            "method": "StartSignIn"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal",
+              "admin"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        },
+        {
+          "name": "sign-in-state",
+          "description": "Whether a sign-in is done",
+          "positionals": [
+            {
+              "name": "attempt",
+              "description": "Printed by account sign-in",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "wait",
+              "description": "Wait until it is finished",
+              "bool": true,
+              "local_only": true
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "AccountService",
+            "method": "GetSignIn"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "sign-out",
+          "description": "Sign this computer out, here and on vrooli.com",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "AccountService",
+            "method": "SignOut"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal",
+              "admin"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        }
+      ]
+    },
+    {
+      "name": "library",
+      "description": "See every app on this computer, and change what runs",
+      "commands": [
+        {
+          "name": "overview",
+          "description": "What needs you, what is on, memory, and the resolved installation state root",
+          "flags": [
+            {
+              "name": "target",
+              "description": "Which computer. This one when left out"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "LibraryService",
+            "method": "GetOverview"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "operational"
+          }
+        },
+        {
+          "name": "list",
+          "description": "Every app, and what can be added",
+          "flags": [
+            {
+              "name": "refresh",
+              "description": "Check for a new signed app list if this computer has a source",
+              "bool": true
+            },
+            {
+              "name": "target",
+              "description": "Which computer. This one when left out"
+            },
+            {
+              "name": "shelf",
+              "description": "Only this shelf. May be given more than once",
+              "repeatable": true,
+              "values": [
+                "yours",
+                "helper",
+                "put_away",
+                "core",
+                "available",
+                "unfinished"
+              ],
+              "local_only": true
+            },
+            {
+              "name": "kind",
+              "description": "Only this kind of app"
+            },
+            {
+              "name": "query",
+              "description": "Words to look for"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "LibraryService",
+            "method": "ListApps"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "show",
+          "description": "One app: what it uses, who needs it, and how it runs",
+          "positionals": [
+            {
+              "name": "app",
+              "description": "The app's id, as in library list",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "target",
+              "description": "Which computer. This one when left out"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "LibraryService",
+            "method": "GetApp"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "parts",
+          "description": "The programs several apps share",
+          "flags": [
+            {
+              "name": "target",
+              "description": "Which computer. This one when left out"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "LibraryService",
+            "method": "ListParts"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "open",
+          "description": "Wake an app and print its address",
+          "positionals": [
+            {
+              "name": "app",
+              "description": "The app's id, as in library list",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "target",
+              "description": "Which computer. This one when left out"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "LibraryService",
+            "method": "OpenApp"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal",
+              "admin"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        },
+        {
+          "name": "plan",
+          "description": "Show what a change would do. Nothing is done",
+          "flags": [
+            {
+              "name": "target",
+              "description": "Which computer. This one when left out"
+            },
+            {
+              "name": "add",
+              "description": "Set up this app",
+              "repeatable": true,
+              "local_only": true
+            },
+            {
+              "name": "bring-back",
+              "description": "Bring a removed app back as it was: <app>=always_on, when_needed, put_away or none",
+              "repeatable": true,
+              "local_only": true
+            },
+            {
+              "name": "clear",
+              "description": "Stop keeping this app set up. Its files stay",
+              "repeatable": true,
+              "local_only": true
+            },
+            {
+              "name": "mode",
+              "description": "How an app runs: <app>=always_on, when_needed or put_away",
+              "repeatable": true,
+              "local_only": true
+            },
+            {
+              "name": "restart",
+              "description": "Start this app again",
+              "repeatable": true,
+              "local_only": true
+            },
+            {
+              "name": "update",
+              "description": "Update this app",
+              "repeatable": true,
+              "local_only": true
+            },
+            {
+              "name": "update-changed",
+              "description": "Update this app that you changed, and keep your copy beside the new one",
+              "repeatable": true,
+              "local_only": true
+            },
+            {
+              "name": "go-back",
+              "description": "Return this app to the version before",
+              "repeatable": true,
+              "local_only": true
+            },
+            {
+              "name": "go-back-to",
+              "description": "Return this app to a copy you changed: <app>=<copy>",
+              "repeatable": true,
+              "local_only": true
+            },
+            {
+              "name": "go-back-with-data",
+              "description": "Return this app and use an earlier copy of what you made: <app>=<copy>",
+              "repeatable": true,
+              "local_only": true
+            },
+            {
+              "name": "remove",
+              "description": "Remove this app and keep what you made with it",
+              "repeatable": true,
+              "local_only": true
+            },
+            {
+              "name": "remove-with-data",
+              "description": "Remove this app and everything you made with it",
+              "repeatable": true,
+              "local_only": true
+            },
+            {
+              "name": "remove-using-data",
+              "description": "Remove the newer app and use an earlier copy of what you made: <app>=<copy>",
+              "repeatable": true,
+              "local_only": true
+            },
+            {
+              "name": "delete-kept",
+              "description": "Delete one copy of this app that you changed and kept: <app>=<copy>",
+              "repeatable": true,
+              "local_only": true
+            },
+            {
+              "name": "delete-kept-data",
+              "description": "Delete one kept copy of what you made: <app>=<copy>",
+              "repeatable": true,
+              "local_only": true
+            },
+            {
+              "name": "without-copy",
+              "description": "Go on for this app although there is no room to copy what you made first",
+              "repeatable": true,
+              "local_only": true
+            },
+            {
+              "name": "try-again",
+              "description": "Try the version of this app again that was used here and then failed",
+              "repeatable": true,
+              "local_only": true
+            },
+            {
+              "name": "part",
+              "description": "Turn a shared part on or off: <part>=on or off",
+              "repeatable": true,
+              "local_only": true
+            },
+            {
+              "name": "room",
+              "description": "Give an app another room: <app>=<kind>",
+              "repeatable": true,
+              "local_only": true
+            },
+            {
+              "name": "keep-mine",
+              "description": "Keep your own copy and stop asking about this version: <app>=<version>",
+              "repeatable": true,
+              "local_only": true
+            },
+            {
+              "name": "remove-part",
+              "description": "Remove a shared part and keep what is stored in it",
+              "repeatable": true,
+              "local_only": true
+            },
+            {
+              "name": "remove-part-with-data",
+              "description": "Remove a shared part and what is stored in it",
+              "repeatable": true,
+              "local_only": true
+            },
+            {
+              "name": "rule",
+              "description": "Change a house rule: <rule>=<value>",
+              "repeatable": true,
+              "local_only": true
+            },
+            {
+              "name": "tidy",
+              "description": "Give every room a new place, without gaps",
+              "bool": true,
+              "local_only": true
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "LibraryService",
+            "method": "PlanChange"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "apply",
+          "description": "Say yes to one plan",
+          "flags": [
+            {
+              "name": "target",
+              "description": "Which computer. This one when left out"
+            },
+            {
+              "name": "plan-id",
+              "description": "Printed by library plan",
+              "required": true
+            },
+            {
+              "name": "plan-digest",
+              "description": "Printed by library plan",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "LibraryService",
+            "method": "ApplyChange"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal",
+              "admin"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        },
+        {
+          "name": "change",
+          "description": "How far a change is, and how to go back",
+          "positionals": [
+            {
+              "name": "change",
+              "description": "Printed by library apply",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "target",
+              "description": "Which computer. This one when left out"
+            },
+            {
+              "name": "wait",
+              "description": "Wait until it is finished",
+              "bool": true,
+              "local_only": true
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "LibraryService",
+            "method": "GetChange"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "changes",
+          "description": "What was changed here, newest first",
+          "flags": [
+            {
+              "name": "target",
+              "description": "Which computer. This one when left out"
+            },
+            {
+              "name": "before",
+              "description": "Only changes earlier than this change id",
+              "local_only": true
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "LibraryService",
+            "method": "ListChanges"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "world",
+          "description": "The house and the place around it",
+          "flags": [
+            {
+              "name": "target",
+              "description": "Which computer. This one when left out"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "HouseService",
+            "method": "GetHouse"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "set-world",
+          "description": "Choose another house, place or light",
+          "flags": [
+            {
+              "name": "target",
+              "description": "Which computer. This one when left out"
+            },
+            {
+              "name": "house",
+              "description": "Which house",
+              "local_only": true
+            },
+            {
+              "name": "place",
+              "description": "Which place",
+              "local_only": true
+            },
+            {
+              "name": "light",
+              "description": "Which light",
+              "values": [
+                "night",
+                "dusk",
+                "day"
+              ],
+              "local_only": true
+            },
+            {
+              "name": "try",
+              "description": "For tonight only",
+              "bool": true,
+              "local_only": true
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "HouseService",
+            "method": "SetWorld"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal",
+              "admin"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        }
+      ]
+    },
+    {
+      "name": "keys",
+      "description": "See the keys your apps ask for, and try one",
+      "commands": [
+        {
+          "name": "list",
+          "description": "The keys you bring, who wants them, and whether they are here",
+          "flags": [
+            {
+              "name": "target",
+              "description": "Which computer. This one when left out"
+            },
+            {
+              "name": "key",
+              "description": "Only this key, also when no app in use asks for it"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "KeysService",
+            "method": "ListKeys"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "check",
+          "description": "Try a stored key once at its provider. It costs nothing",
+          "positionals": [
+            {
+              "name": "key",
+              "description": "The key, as in keys list",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "target",
+              "description": "Which computer. This one when left out"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "KeysService",
+            "method": "CheckKey"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal",
+              "admin"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        }
+      ]
+    },
+    {
+      "name": "setup",
+      "description": "The one paragraph that describes this computer",
+      "commands": [
+        {
+          "name": "start",
+          "description": "The first day in a terminal: say what you want, see what changes, and say yes",
+          "flags": [
+            {
+              "name": "target",
+              "description": "Which computer. This one when left out"
+            },
+            {
+              "name": "want",
+              "description": "A wish from setup wants, instead of being asked",
+              "repeatable": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "setup.start"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "action"
+          }
+        },
+        {
+          "name": "show",
+          "description": "The house rules, and what was found here",
+          "flags": [
+            {
+              "name": "target",
+              "description": "Which computer. This one when left out"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "SetupService",
+            "method": "GetSetup"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "wants",
+          "description": "What can you want on the first day?",
+          "flags": [
+            {
+              "name": "refresh",
+              "description": "Check for a new signed app list if this computer has a source",
+              "bool": true
+            },
+            {
+              "name": "target",
+              "description": "Which computer. This one when left out"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "SetupService",
+            "method": "ListWants"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "plan",
+          "description": "Show what a whole setup would change. Nothing is done",
+          "flags": [
+            {
+              "name": "target",
+              "description": "Which computer. This one when left out"
+            },
+            {
+              "name": "file",
+              "description": "A setup, as setup export --json writes it",
+              "local_only": true
+            },
+            {
+              "name": "want",
+              "description": "A wish from setup wants",
+              "repeatable": true,
+              "local_only": true
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "SetupService",
+            "method": "PlanSetup"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "export",
+          "description": "This computer's setup, for a file or another computer",
+          "flags": [
+            {
+              "name": "target",
+              "description": "Which computer. This one when left out"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "SetupService",
+            "method": "ExportSetup"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "recovery",
+          "description": "Can this computer be put back?",
+          "flags": [
+            {
+              "name": "target",
+              "description": "Which computer. This one when left out"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "SetupService",
+            "method": "GetRecovery"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "practice",
+          "description": "Practise putting a copy back, in a safe place",
+          "flags": [
+            {
+              "name": "target",
+              "description": "Which computer. This one when left out"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "SetupService",
+            "method": "StartPracticeRestore"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal",
+              "admin"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        },
+        {
+          "name": "leaving",
+          "description": "What taking Vrooli off would do. Nothing is done",
+          "flags": [
+            {
+              "name": "target",
+              "description": "Which computer. This one when left out"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "SetupService",
+            "method": "GetLeaving"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "update-apps",
+          "description": "Update the apps you added, one at a time. The clock runs this",
+          "flags": [
+            {
+              "name": "target",
+              "description": "Which computer. This one when left out"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "LibraryService",
+            "method": "ApplyChange"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal",
+              "admin"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        }
+      ]
+    },
+    {
+      "name": "job",
+      "description": "Ready-made first jobs, on a copy of your project",
+      "commands": [
+        {
+          "name": "form",
+          "description": "An app's first job, and what you can choose",
+          "positionals": [
+            {
+              "name": "app",
+              "description": "The app's id, as in library list",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "target",
+              "description": "Which computer. This one when left out"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "FirstJobService",
+            "method": "GetJobForm"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "start",
+          "description": "Start a job. Your project is not touched until you keep it",
+          "flags": [
+            {
+              "name": "target",
+              "description": "Which computer. This one when left out"
+            },
+            {
+              "name": "job",
+              "description": "The job's id, as in job form",
+              "required": true
+            },
+            {
+              "name": "choice",
+              "description": "An answer: <name>=<answer>, as in job form",
+              "repeatable": true,
+              "local_only": true
+            },
+            {
+              "name": "wait",
+              "description": "Stay until it ends",
+              "bool": true,
+              "local_only": true
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "FirstJobService",
+            "method": "StartJob"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal",
+              "admin"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        },
+        {
+          "name": "show",
+          "description": "How far a job is, what it did, and the tests before and after",
+          "positionals": [
+            {
+              "name": "run",
+              "description": "The run's id, as printed by job start",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "target",
+              "description": "Which computer. This one when left out"
+            },
+            {
+              "name": "wait",
+              "description": "Stay until it ends",
+              "bool": true,
+              "local_only": true
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "FirstJobService",
+            "method": "GetJobRun"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "decide",
+          "description": "Keep a job's changes, discard them, or undo what was kept",
+          "positionals": [
+            {
+              "name": "run",
+              "description": "The run's id",
+              "required": true
+            },
+            {
+              "name": "decision",
+              "description": "keep, discard or undo",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "target",
+              "description": "Which computer. This one when left out"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "FirstJobService",
+            "method": "DecideJob"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal",
+              "admin"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        },
+        {
+          "name": "stop",
+          "description": "Stop a job and throw its copy away",
+          "positionals": [
+            {
+              "name": "run",
+              "description": "The run's id",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "target",
+              "description": "Which computer. This one when left out"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "FirstJobService",
+            "method": "StopJob"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal",
+              "admin"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        },
+        {
+          "name": "repeats",
+          "description": "Jobs that repeat by themselves",
+          "flags": [
+            {
+              "name": "target",
+              "description": "Which computer. This one when left out"
+            },
+            {
+              "name": "app",
+              "description": "Only of this app"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "FirstJobService",
+            "method": "ListRepeats"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "repeat",
+          "description": "Do a job again by itself, at a time",
+          "flags": [
+            {
+              "name": "target",
+              "description": "Which computer. This one when left out"
+            },
+            {
+              "name": "job",
+              "description": "The job's id",
+              "required": true
+            },
+            {
+              "name": "at",
+              "description": "The time, for example 02:00",
+              "required": true
+            },
+            {
+              "name": "day",
+              "description": "mon, tue, wed, thu, fri, sat or sun. Every day when left out",
+              "repeatable": true,
+              "local_only": true
+            },
+            {
+              "name": "choice",
+              "description": "An answer: <name>=<answer>, as in job form",
+              "repeatable": true,
+              "local_only": true
+            },
+            {
+              "name": "id",
+              "description": "Change this one instead of adding one"
+            },
+            {
+              "name": "off",
+              "description": "Keep it, but do not run it",
+              "bool": true,
+              "local_only": true
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "FirstJobService",
+            "method": "SaveRepeat"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal",
+              "admin"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        },
+        {
+          "name": "remove-repeat",
+          "description": "Stop repeating a job",
+          "positionals": [
+            {
+              "name": "repeat",
+              "description": "The repeat's id, as in job repeats",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "target",
+              "description": "Which computer. This one when left out"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "FirstJobService",
+            "method": "RemoveRepeat"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal",
+              "admin"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        }
+      ]
+    },
+    {
+      "name": "computers",
+      "description": "Your other computers: add one, leave changes for it, move an app",
+      "commands": [
+        {
+          "name": "list",
+          "description": "This computer and the others",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ComputersService",
+            "method": "ListComputers"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "invite",
+          "description": "Review a minimal, look-only setup for another computer and its fixed release",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ComputersService",
+            "method": "CreateInvite"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal",
+              "admin"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        },
+        {
+          "name": "knocks",
+          "description": "Compare pending requests, key fingerprints and all three words",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ComputersService",
+            "method": "ListKnocks"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "answer",
+          "description": "Choose the access for a verified request or decline it",
+          "positionals": [
+            {
+              "name": "id",
+              "description": "Printed by computers knocks",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "level",
+              "description": "What it may be asked to do",
+              "values": [
+                "look_only",
+                "run_jobs",
+                "anything"
+              ],
+              "local_only": true
+            },
+            {
+              "name": "no",
+              "description": "Keep it out",
+              "bool": true,
+              "local_only": true
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ComputersService",
+            "method": "AnswerKnock"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal",
+              "admin"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        },
+        {
+          "name": "waiting",
+          "description": "Changes that wait for a computer to wake",
+          "flags": [
+            {
+              "name": "target",
+              "description": "Only for this computer"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ComputersService",
+            "method": "ListWaiting"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "queue",
+          "description": "Leave a change for a computer that sleeps. It waits 7 days",
+          "flags": [
+            {
+              "name": "target",
+              "description": "Which computer",
+              "required": true
+            },
+            {
+              "name": "add",
+              "description": "Set up this app",
+              "repeatable": true,
+              "local_only": true
+            },
+            {
+              "name": "bring-back",
+              "description": "Bring a removed app back as it was: <app>=always_on, when_needed, put_away or none",
+              "repeatable": true,
+              "local_only": true
+            },
+            {
+              "name": "clear",
+              "description": "Stop keeping this app set up. Its files stay",
+              "repeatable": true,
+              "local_only": true
+            },
+            {
+              "name": "mode",
+              "description": "How an app runs: <app>=always_on, when_needed or put_away",
+              "repeatable": true,
+              "local_only": true
+            },
+            {
+              "name": "restart",
+              "description": "Start this app again",
+              "repeatable": true,
+              "local_only": true
+            },
+            {
+              "name": "update",
+              "description": "Update this app",
+              "repeatable": true,
+              "local_only": true
+            },
+            {
+              "name": "update-changed",
+              "description": "Update this app that you changed, and keep your copy beside the new one",
+              "repeatable": true,
+              "local_only": true
+            },
+            {
+              "name": "go-back",
+              "description": "Return this app to the version before",
+              "repeatable": true,
+              "local_only": true
+            },
+            {
+              "name": "go-back-to",
+              "description": "Return this app to a copy you changed: <app>=<copy>",
+              "repeatable": true,
+              "local_only": true
+            },
+            {
+              "name": "go-back-with-data",
+              "description": "Return this app and use an earlier copy of what you made: <app>=<copy>",
+              "repeatable": true,
+              "local_only": true
+            },
+            {
+              "name": "remove",
+              "description": "Remove this app and keep what you made with it",
+              "repeatable": true,
+              "local_only": true
+            },
+            {
+              "name": "remove-with-data",
+              "description": "Remove this app and everything you made with it",
+              "repeatable": true,
+              "local_only": true
+            },
+            {
+              "name": "remove-using-data",
+              "description": "Remove the newer app and use an earlier copy of what you made: <app>=<copy>",
+              "repeatable": true,
+              "local_only": true
+            },
+            {
+              "name": "delete-kept",
+              "description": "Delete one copy of this app that you changed and kept: <app>=<copy>",
+              "repeatable": true,
+              "local_only": true
+            },
+            {
+              "name": "delete-kept-data",
+              "description": "Delete one kept copy of what you made: <app>=<copy>",
+              "repeatable": true,
+              "local_only": true
+            },
+            {
+              "name": "without-copy",
+              "description": "Go on for this app although there is no room to copy what you made first",
+              "repeatable": true,
+              "local_only": true
+            },
+            {
+              "name": "try-again",
+              "description": "Try the version of this app again that was used here and then failed",
+              "repeatable": true,
+              "local_only": true
+            },
+            {
+              "name": "part",
+              "description": "Turn a shared part on or off: <part>=on or off",
+              "repeatable": true,
+              "local_only": true
+            },
+            {
+              "name": "room",
+              "description": "Give an app another room: <app>=<kind>",
+              "repeatable": true,
+              "local_only": true
+            },
+            {
+              "name": "keep-mine",
+              "description": "Keep your own copy and stop asking about this version: <app>=<version>",
+              "repeatable": true,
+              "local_only": true
+            },
+            {
+              "name": "remove-part",
+              "description": "Remove a shared part and keep what is stored in it",
+              "repeatable": true,
+              "local_only": true
+            },
+            {
+              "name": "remove-part-with-data",
+              "description": "Remove a shared part and what is stored in it",
+              "repeatable": true,
+              "local_only": true
+            },
+            {
+              "name": "rule",
+              "description": "Change a house rule: <rule>=<value>",
+              "repeatable": true,
+              "local_only": true
+            },
+            {
+              "name": "tidy",
+              "description": "Give every room a new place, without gaps",
+              "bool": true,
+              "local_only": true
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ComputersService",
+            "method": "QueueChange"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal",
+              "admin"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        },
+        {
+          "name": "cancel",
+          "description": "Take a waiting change away",
+          "positionals": [
+            {
+              "name": "id",
+              "description": "Printed by computers waiting",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ComputersService",
+            "method": "CancelWaiting"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal",
+              "admin"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        },
+        {
+          "name": "plan-move",
+          "description": "Show what moving an app would do. Nothing is done",
+          "positionals": [
+            {
+              "name": "app",
+              "description": "The app",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "from",
+              "description": "Which computer it leaves. This one when left out",
+              "local_only": true
+            },
+            {
+              "name": "to",
+              "description": "Which computer it goes to",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ComputersService",
+            "method": "PlanMove"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "move",
+          "description": "Say yes to one planned move",
+          "flags": [
+            {
+              "name": "plan-id",
+              "description": "Printed by computers plan-move",
+              "required": true
+            },
+            {
+              "name": "plan-digest",
+              "description": "Printed by computers plan-move",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ComputersService",
+            "method": "StartMove"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal",
+              "admin"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        },
+        {
+          "name": "moving",
+          "description": "How far a move is",
+          "positionals": [
+            {
+              "name": "move",
+              "description": "Printed by computers move",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "wait",
+              "description": "Stay until it ends",
+              "bool": true,
+              "local_only": true
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ComputersService",
+            "method": "GetMove"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "give-back",
+          "description": "Give a rented computer back. Ask again to see whether the bill has ended",
+          "positionals": [
+            {
+              "name": "computer",
+              "description": "Its id, as in computers list",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "name",
+              "description": "Its name, typed out. That is the yes. Only needed the first time"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ComputersService",
+            "method": "GiveBack"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal",
+              "admin"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        },
+        {
+          "name": "nearby",
+          "description": "Computers near you that this one could join",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ComputersService",
+            "method": "ListNearby"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "join",
+          "description": "Ask another computer to take this one in",
+          "positionals": [
+            {
+              "name": "nearby",
+              "description": "Printed by computers nearby",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "use",
+              "description": "What this computer is for",
+              "values": [
+                "open_from_here",
+                "lend_power",
+                "some_apps",
+                "own_house"
+              ],
+              "required": true,
+              "local_only": true
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ComputersService",
+            "method": "AskToJoin"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal",
+              "admin"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        },
+        {
+          "name": "asked",
+          "description": "The answer to what you asked another computer",
+          "positionals": [
+            {
+              "name": "ask",
+              "description": "Printed by computers join or ask-for-more",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ComputersService",
+            "method": "GetAsk"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "set-level",
+          "description": "Limit what may be done on a computer from here, or lift that limit",
+          "positionals": [
+            {
+              "name": "computer",
+              "description": "Its id, as in computers list",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "level",
+              "description": "What may be done there. Without a limit it is anything",
+              "values": [
+                "look_only",
+                "run_jobs",
+                "anything"
+              ],
+              "required": true,
+              "local_only": true
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ComputersService",
+            "method": "SetLevel"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal",
+              "admin"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        },
+        {
+          "name": "ask-for-more",
+          "description": "Ask a computer to allow more from here",
+          "positionals": [
+            {
+              "name": "computer",
+              "description": "Its id, as in computers list",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "level",
+              "description": "What you want to be allowed",
+              "values": [
+                "look_only",
+                "run_jobs",
+                "anything"
+              ],
+              "required": true,
+              "local_only": true
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ComputersService",
+            "method": "AskForMore"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal",
+              "admin"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        },
+        {
+          "name": "restart",
+          "description": "Restart a computer",
+          "positionals": [
+            {
+              "name": "computer",
+              "description": "Its id, as in computers list",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "name",
+              "description": "Its name, typed out. That is the yes",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ComputersService",
+            "method": "RestartComputer"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal",
+              "admin"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        },
+        {
+          "name": "forget",
+          "description": "End the connection with a computer. Nothing on it is deleted",
+          "positionals": [
+            {
+              "name": "computer",
+              "description": "Its id, as in computers list",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "name",
+              "description": "Its name, typed out. That is the yes",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ComputersService",
+            "method": "ForgetComputer"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal",
+              "admin"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        }
+      ]
+    },
+    {
+      "name": "glossary",
+      "flat": true,
+      "description": "Explain onboarding terms",
+      "commands": [
+        {
+          "name": "glossary",
+          "description": "Search the onboarding glossary",
+          "flags": [
+            {
+              "name": "query",
+              "description": "Optional search term"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "GlossaryService",
+            "method": "SearchGlossary"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "filesystem:read"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "configuration-search",
+          "description": "Search safe onboarding configuration metadata",
+          "flags": [
+            {
+              "name": "query",
+              "description": "Search intent"
+            },
+            {
+              "name": "target",
+              "description": "Explicit onboarding target"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "GlossaryService",
+            "method": "SearchConfiguration"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "filesystem:read",
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        }
+      ]
+    },
+    {
+      "name": "readiness",
+      "flat": true,
+      "description": "Check whether this node is ready",
+      "commands": [
+        {
+          "name": "readiness",
+          "description": "Validate required onboarding items",
+          "flags": [
+            {
+              "name": "target",
+              "description": "Explicit onboarding target"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReadinessService",
+            "method": "GetReadiness"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "filesystem:read",
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "operational"
+          }
+        }
+      ]
+    },
+    {
+      "name": "handoff",
+      "description": "What another computer decided for this one",
+      "commands": [
+        {
+          "name": "get",
+          "description": "Resolve a previously issued onboarding handoff",
+          "flags": [
+            {
+              "name": "reference",
+              "description": "Onboarding handoff reference"
+            },
+            {
+              "name": "deployment-id",
+              "description": "Expected deployment identity"
+            },
+            {
+              "name": "target",
+              "description": "Expected onboarding target"
+            },
+            {
+              "name": "enrollment-generation",
+              "description": "Expected enrollment generation"
+            },
+            {
+              "name": "desired-revision",
+              "description": "Expected desired-state revision"
+            },
+            {
+              "name": "selection-digest",
+              "description": "Expected selection digest"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "SelectionService",
+            "method": "GetHandoff"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "apply",
+          "description": "Set up the apps and shared parts of a selection document on this computer",
+          "flags": [
+            {
+              "name": "selection",
+              "description": "The file with the selection",
+              "required": true
+            },
+            {
+              "name": "target",
+              "description": "Which computer. This one when left out"
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "handoff.apply"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal",
+              "filesystem:read"
+            ]
+          },
+          "architecture": {
+            "primitive": "action"
+          }
+        }
+      ]
+    },
+    {
+      "name": "host",
+      "description": "Inspect host requirements and safeguards",
+      "commands": [
+        {
+          "name": "list",
+          "description": "List host requirements",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "HostService",
+            "method": "ListHostRequirements"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "filesystem:read"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "set-config",
+          "description": "Set one safeguard configuration value",
+          "flags": [
+            {
+              "name": "name",
+              "description": "Safeguard name"
+            },
+            {
+              "name": "key",
+              "description": "Configuration key"
+            },
+            {
+              "name": "value-json",
+              "description": "JSON-encoded configuration value"
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "host.set-config"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "filesystem:write",
+              "admin"
+            ]
+          },
+          "architecture": {
+            "exception": {
+              "class": "external_delegation",
+              "reason": "Reads the owner permission revision and writes one safeguard config value through the shared typed permission registry with a durable idempotency receipt."
+            }
+          }
+        },
+        {
+          "name": "set-recipient",
+          "description": "Set the notification recipient",
+          "flags": [
+            {
+              "name": "subject",
+              "description": "Recipient subject"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "HostService",
+            "method": "SetNotificationRecipient"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "filesystem:write",
+              "admin"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        }
+      ]
+    },
+    {
+      "name": "credentials",
+      "description": "Give and diagnose the keys of this computer",
+      "commands": [
+        {
+          "name": "provision",
+          "description": "Provision a credential from standard input",
+          "flags": [
+            {
+              "name": "logical-id",
+              "description": "Credential logical id"
+            },
+            {
+              "name": "field",
+              "description": "Credential field"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "CredentialsService",
+            "method": "ProvisionCredential"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal",
+              "admin"
+            ]
+          },
+          "architecture": {
+            "exception": {
+              "class": "external_delegation",
+              "reason": "The command reads the write-only credential value from standard input before delegating to the typed API."
+            }
+          }
+        },
+        {
+          "name": "doctor",
+          "description": "Diagnose the credential authority",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "CredentialsService",
+            "method": "DiagnoseCredentials"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "operational"
+          }
+        }
+      ]
+    },
+    {
+      "name": "operator",
+      "description": "Inspect and commit operator state",
+      "commands": [
+        {
+          "name": "show",
+          "description": "Show persisted operator state",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "OperatorStateService",
+            "method": "GetOperatorState"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "filesystem:read"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "patch",
+          "description": "Apply an operator-state merge patch",
+          "flags": [
+            {
+              "name": "body-file",
+              "description": "Path to a JSON operator-state merge patch"
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "operator.patch"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "filesystem:write",
+              "admin"
+            ]
+          },
+          "architecture": {
+            "exception": {
+              "class": "external_delegation",
+              "reason": "The command reads a JSON merge patch from a file, derives its FieldMask, and sends a typed PatchOperatorState request."
+            }
+          }
+        },
+        {
+          "name": "update-control",
+          "description": "Change the host update policy through the typed operator-state permission",
+          "flags": [
+            {
+              "name": "mode",
+              "description": "observe or guard; own is reserved"
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "operator.update-control"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "admin"
+            ]
+          },
+          "architecture": {
+            "exception": {
+              "class": "external_delegation",
+              "reason": "Reads the typed update-control permission revision and writes observe or guard through the common registry, returning its durable receipt."
+            }
+          }
+        },
+        {
+          "name": "inputs",
+          "description": "List pending operator inputs",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "OperatorInputsService",
+            "method": "ListOperatorInputs"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "resolve-inputs",
+          "description": "Resolve pending operator inputs",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "OperatorInputsService",
+            "method": "ResolveOperatorInputs"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal",
+              "admin"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        }
+      ]
+    },
+    {
+      "name": "permissions",
+      "description": "Inspect and update owner-defined onboarding permissions",
+      "commands": [
+        {
+          "name": "list",
+          "description": "List permissions from registered owners",
+          "flags": [
+            {
+              "name": "owner",
+              "required": false,
+              "description": "Optionally limit discovery to one permission owner"
+            },
+            {
+              "name": "machine-id",
+              "required": false,
+              "description": "Optional target machine binding for target-owned permissions"
+            },
+            {
+              "name": "node-id",
+              "required": false,
+              "description": "Optional target node binding for target-owned permissions"
+            },
+            {
+              "name": "enrollment-generation",
+              "required": false,
+              "description": "Optional target enrollment generation; requires machine and node IDs"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "PermissionRegistryService",
+            "method": "ListPermissions"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "read",
+          "description": "Read one owner-defined permission",
+          "flags": [
+            {
+              "name": "permission-id",
+              "required": true,
+              "description": "Registered permission identifier"
+            },
+            {
+              "name": "owner",
+              "required": true,
+              "description": "Owning domain identifier"
+            },
+            {
+              "name": "machine-id",
+              "required": false,
+              "description": "Optional target machine binding for target-owned permissions"
+            },
+            {
+              "name": "node-id",
+              "required": false,
+              "description": "Optional target node binding for target-owned permissions"
+            },
+            {
+              "name": "enrollment-generation",
+              "required": false,
+              "description": "Optional target enrollment generation; requires machine and node IDs"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "PermissionRegistryService",
+            "method": "ReadPermission"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "write",
+          "description": "Write one owner-defined permission with a durable idempotency receipt",
+          "flags": [
+            {
+              "name": "body-file",
+              "required": true,
+              "description": "JSON object with permission_id, owner, expected_revision, idempotency_key, optional target, and value"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "PermissionRegistryService",
+            "method": "WritePermission"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal",
+              "admin"
+            ]
+          },
+          "architecture": {
+            "exception": {
+              "class": "external_delegation",
+              "reason": "Reads a caller-provided typed permission value and sends it through the shared owner-authorized Connect registry with required revision and idempotency preconditions."
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "measures": {
+    "omitted": [
+      {
+        "domain": "onboarding",
+        "reason": "Onboarding is an operator workflow, not a reporting domain."
+      }
+    ]
+  },
+  "omitted": [
+    {
+      "service": "ComputersService",
+      "method": "PlanBring",
+      "reason": "A person follows a house as it comes and says yes to the whole plan on the screen. One app at a time moves with computers move."
+    },
+    {
+      "service": "ComputersService",
+      "method": "StartBring",
+      "reason": "A person follows a house as it comes and says yes to the whole plan on the screen. One app at a time moves with computers move."
+    },
+    {
+      "service": "ComputersService",
+      "method": "GetBring",
+      "reason": "A person follows a house as it comes and says yes to the whole plan on the screen. One app at a time moves with computers move."
+    },
+    {
+      "service": "ComputersService",
+      "method": "StopBring",
+      "reason": "A person follows a house as it comes and says yes to the whole plan on the screen. One app at a time moves with computers move."
+    },
+    {
+      "service": "ComputersService",
+      "method": "ContinueBring",
+      "reason": "A person follows a house as it comes and says yes to the whole plan on the screen. One app at a time moves with computers move."
+    },
+    {
+      "service": "SetupService",
+      "method": "MakeRecoverySheet",
+      "effect": "write",
+      "reason": "The words and the file are shown once in a window and printed. In a terminal the same is vrooli credentials recovery export."
+    },
+    {
+      "service": "OperatorStateService",
+      "method": "PatchOperatorState",
+      "reason": "Exposed through the local file-backed operator.patch exception, which still calls the typed RPC."
+    },
+    {
+      "service": "SelectionService",
+      "method": "CreateHandoff",
+      "reason": "Bridge owns the narrow handoff integration rather than a human CLI command."
+    },
+    {
+      "service": "HostService",
+      "method": "PatchHostSafeguardConfig",
+      "reason": "Host safeguard mutations use the typed permission registry; this compatibility adapter is retained for existing API clients."
+    },
+    {
+      "service": "AuthService",
+      "method": "Login",
+      "reason": "Authentication is a browser-session bootstrap owned by the web surface; the onboarding CLI uses its configured local or authenticated API transport rather than accepting interactive account credentials."
+    },
+    {
+      "service": "CredentialsService",
+      "method": "RevealCredential",
+      "reason": "A key is shown once, on its own page, to a person who asked. A terminal keeps what it shows."
+    },
+    {
+      "service": "LibraryService",
+      "method": "AwaitChange",
+      "reason": "Screens use it to stay fresh. In a terminal, library change --wait follows a change to its end."
+    },
+    {
+      "service": "MovingService",
+      "method": "HandOver",
+      "effect": "write",
+      "reason": "One computer asks another for it while an app moves. In a terminal, computers move does the whole move."
+    },
+    {
+      "service": "MovingService",
+      "method": "TakeIn",
+      "effect": "write",
+      "reason": "One computer asks another for it while an app moves. In a terminal, computers move does the whole move."
+    },
+    {
+      "service": "MovingService",
+      "method": "PackKeys",
+      "effect": "write",
+      "reason": "One computer asks another for its keys, locked, while a house is brought. In a terminal the same is vrooli credentials recovery export."
+    },
+    {
+      "service": "MovingService",
+      "method": "KeptSizes",
+      "effect": "read",
+      "reason": "One computer asks another how much its apps keep, while a house is planned."
+    }
+  ]
+}

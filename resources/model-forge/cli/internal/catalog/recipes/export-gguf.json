@@ -1,0 +1,77 @@
+{
+  "id": "export-gguf",
+  "display_name": "Export GGUF",
+  "kind": "export",
+  "engine": "merge-export",
+  "description": "Export a full or merged model to GGUF for llama.cpp or Ollama serving.",
+  "when_to_use": [
+    "the derivative is ready to serve locally",
+    "you need a quantized, single-file artifact"
+  ],
+  "not_for": [
+    "evaluating the derivative before export",
+    "training or behavior steering"
+  ],
+  "inputs": {
+    "base_formats": [
+      "safetensors"
+    ],
+    "requires_dataset": false,
+    "requires_adapter": false,
+    "requires_teacher": false,
+    "requires_gpu": false
+  },
+  "parameters": {
+    "quantization": "Q4_K_M"
+  },
+  "outputs": {
+    "kind": "gguf",
+    "format": "gguf",
+    "serving": [
+      "ollama",
+      "llama-cpp-server"
+    ]
+  },
+  "requirements": {
+    "tools": [
+      "merge-tool"
+    ],
+    "min_ram_gb": 16,
+    "min_disk_gb": 16,
+    "platforms": [
+      "linux/amd64"
+    ],
+    "notes": [
+      "Export and quantization are separate transformations; keep both receipts."
+    ]
+  },
+  "evaluation": {
+    "required": true,
+    "suite_kinds": [
+      "heldout"
+    ],
+    "primary_metric": "pass_rate",
+    "min_delta": 0.0,
+    "tolerance": 0.05,
+    "require_fidelity": true,
+    "guardrail_cases": {
+      "pass_rate": 3,
+      "refusal_rate": 1
+    }
+  },
+  "rights": {
+    "redistribution": "allowed-with-obligations",
+    "obligations": [
+      "retain the source model license, notices, and lineage"
+    ],
+    "notes": [
+      "GGUF conversion does not change the source terms."
+    ]
+  },
+  "provenance": {
+    "source_kind": "operator",
+    "source": "model-forge initial catalog",
+    "confidence": "high",
+    "observed_at": "2026-12-04"
+  }
+}

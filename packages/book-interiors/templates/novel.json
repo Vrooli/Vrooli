@@ -1,0 +1,508 @@
+{
+ "schema": "book-interiors/template/v1",
+ "type": "novel",
+ "title": "Adult novel (text only, with optional plates)",
+ "audience": "adult and young-adult fiction",
+ "built": "2026-12-11",
+ "list": "11-book-type-templates",
+ "book_studio_reading_level": "adult-trade",
+ "source_key": "NN/slug = list NN in lists/, item slug (or table slug) inside it",
+ "params": {
+  "trim, margins and pagination": {
+   "trim_in": {
+    "value": "5.5 x 8.5",
+    "range": [
+     "5 x 8",
+     "5.25 x 8",
+     "5.5 x 8.5",
+     "6 x 9"
+    ],
+    "source": [
+     "09/trim-sizes-regular"
+    ]
+   },
+   "bleed_in": {
+    "value": "none (text only)",
+    "source": [
+     "10/bleed-decision-by-book-type"
+    ],
+    "note": "add 0.125 in only for bleeding plates"
+   },
+   "text_block_pct_of_page": {
+    "value": {
+     "width": [
+      77,
+      84
+     ],
+     "height": [
+      80,
+      85
+     ]
+    },
+    "source": [
+     "09/text-block-share"
+    ],
+    "note": "margins 8-12 %"
+   },
+   "margin_split": {
+    "value": "mirrored, inside larger by page-count band",
+    "source": [
+     "09/margin-split",
+     "09/mirror-margins-by-page-count",
+     "10/inside-margin-by-page-count"
+    ]
+   },
+   "lines_per_page": {
+    "value": [
+     29,
+     38
+    ],
+    "source": [
+     "09/lines-per-page"
+    ]
+   },
+   "words_per_page": {
+    "value": "derived from size, leading and block",
+    "source": [
+     "09/words-per-page",
+     "10/words-per-page-test"
+    ],
+    "derived": true
+   },
+   "chapter_length_words": {
+    "value": 3159,
+    "source": [
+     "09/chapter-length-norm"
+    ],
+    "note": "median, Standard Ebooks"
+   },
+   "page_count_signature": {
+    "value": "multiple of 4 (pod) or 8 (offset)",
+    "source": [
+     "09/page-count-signatures",
+     "10/signature-by-trim"
+    ]
+   },
+   "min_pages_kdp": {
+    "value": 24,
+    "source": [
+     "10/page-count-min-and-even"
+    ]
+   }
+  },
+  "type chassis": {
+   "body_face": {
+    "value": "old-style serif",
+    "source": [
+     "09/body-face-class",
+     "09/body-decides-first"
+    ]
+   },
+   "body_size_pt": {
+    "value": 10.5,
+    "range": [
+     10.5,
+     11
+    ],
+    "source": [
+     "09/body-size-print"
+    ],
+    "note": "KDP print band 10-12 (10/print-body-10-to-12)"
+   },
+   "leading_pt": {
+    "value": 13.5,
+    "range": [
+     13.5,
+     14
+    ],
+    "source": [
+     "09/leading-ratio"
+    ],
+    "note": "125-130 % default; check band 120-145 %"
+   },
+   "measure_chars": {
+    "value": 55,
+    "range": [
+     48,
+     60
+    ],
+    "source": [
+     "09/measure-chars"
+    ],
+    "note": "target 50-62; warn outside 45-75"
+   },
+   "align": {
+    "value": "justified, hyphenated",
+    "source": [
+     "09/justify-and-hyphenate",
+     "09/hyphenation-control"
+    ]
+   },
+   "indent": {
+    "value": "1 em; no paragraph space; indent xor space",
+    "source": [
+     "09/indent-size",
+     "09/indent-xor-space"
+    ]
+   },
+   "first_paragraph": {
+    "value": "flush left; small-caps run-in of the first words",
+    "source": [
+     "09/first-paragraph-flush",
+     "09/small-caps-run-in"
+    ]
+   },
+   "drop_cap": {
+    "value": "off by default (0 of 60 Standard Ebooks books)",
+    "source": [
+     "09/drop-cap-usage"
+    ],
+    "note": "drop cap CSS for KDP in 09/drop-cap-css-kdp if chosen"
+   },
+   "dialogue": {
+    "value": "ragged, never forced to justify short lines",
+    "source": [
+     "09/dialogue-is-ragged"
+    ]
+   },
+   "bottoms": {
+    "value": "ragged bottoms allowed",
+    "source": [
+     "09/bottoms-ragged"
+    ]
+   },
+   "widows_orphans": {
+    "value": "minimum two lines",
+    "source": [
+     "09/widows-orphans"
+    ]
+   },
+   "kerning_ligatures_figures": {
+    "value": "kerning on; ligatures; old-style or lining figures per face",
+    "source": [
+     "09/kerning-ligatures-figures"
+    ]
+   },
+   "quotes_and_dashes": {
+    "value": "curly quotes; American punctuation; em dash form; ellipsis glyph",
+    "source": [
+     "09/curly-quotes-apostrophes",
+     "09/american-quote-punctuation",
+     "09/dash-forms",
+     "09/ellipsis-glyph"
+    ]
+   },
+   "emphasis": {
+    "value": "italic; strong as small caps",
+    "source": [
+     "09/emphasis-italic",
+     "09/strong-is-small-caps"
+    ]
+   }
+  },
+  "furniture": {
+   "chapter_opener": {
+    "value": {
+     "opens_on": "recto",
+     "head_sink_pct_of_page_height": [
+      12,
+      25
+     ],
+     "running_head": "none",
+     "folio": "foot, centred"
+    },
+    "source": [
+     "09/chapter-opener-page",
+     "09/chapters-start-recto",
+     "09/no-head-on-openers"
+    ]
+   },
+   "chapter_head_form": {
+    "value": "numeral form and small-caps head per table",
+    "source": [
+     "09/head-numeral-forms",
+     "09/head-style-small-caps",
+     "09/head-space-values",
+     "09/head-type-size"
+    ]
+   },
+   "running_head": {
+    "value": "title on verso, chapter on recto; folio at the outer corner",
+    "source": [
+     "09/running-head-recipes",
+     "09/folio-styles",
+     "09/head-position"
+    ]
+   },
+   "scene_break": {
+    "value": {
+     "print": "blank line or spaced dots",
+     "ebook": "25 % hairline",
+     "signals": "three escalating"
+    },
+    "source": [
+     "09/break-escalation",
+     "09/break-blank-line",
+     "09/break-spaced-dots",
+     "09/se-scene-break-css"
+    ]
+   },
+   "front_matter": {
+    "value": "half-title, series list on verso, title page, copyright, dedication, epigraph",
+    "source": [
+     "09/front-matter-order",
+     "09/half-title",
+     "09/title-page",
+     "09/copyright-page",
+     "09/dedication",
+     "09/epigraph-page"
+    ]
+   },
+   "back_matter": {
+    "value": "about the author, series list, other books",
+    "source": [
+     "09/back-matter-set"
+    ]
+   },
+   "cover": {
+    "value": "cover is type; title block per size table",
+    "source": [
+     "09/cover-is-type",
+     "09/title-block-type-sizes"
+    ]
+   },
+   "divisions": {
+    "value": "part and book divisions; prologue and epilogue",
+    "source": [
+     "09/part-and-book-divisions",
+     "09/prologue-epilogue-preface"
+    ]
+   },
+   "epistolary_and_inserts": {
+    "value": "letters, play interludes, verse, block quotes via the insert tables",
+    "source": [
+     "09/letters-in-text",
+     "09/block-quote-values",
+     "09/verse-css",
+     "09/genre-epistolary-devices"
+    ]
+   },
+   "genre": {
+    "value": "sources are silent on romance, sci-fi, thriller; use the neutral book skin",
+    "source": [
+     "09/genre-sources-silent",
+     "09/genre-skin-recommendation"
+    ]
+   },
+   "plates": {
+    "value": "optional; a recto with blank verso (78 x 82 %) every 6-14 pages",
+    "source": [
+     "09/plate-placement"
+    ]
+   }
+  }
+ },
+ "page_types": [
+  {
+   "id": "text",
+   "role": "text page",
+   "share": "most pages",
+   "text": "Justified block, 29-38 lines.",
+   "source": [
+    "09/lines-per-page"
+   ]
+  },
+  {
+   "id": "opener",
+   "role": "chapter opener",
+   "share": "one per chapter",
+   "text": "Recto, head sunk 12-25 %.",
+   "source": [
+    "09/chapter-opener-page"
+   ]
+  },
+  {
+   "id": "scene-break",
+   "role": "scene break within a page",
+   "share": "by scene",
+   "text": "Blank line or spaced dots.",
+   "source": [
+    "09/break-escalation"
+   ]
+  },
+  {
+   "id": "half-title",
+   "role": "front-matter set",
+   "share": "1",
+   "text": "Half-title, title, copyright, dedication.",
+   "source": [
+    "09/front-matter-order"
+   ]
+  },
+  {
+   "id": "plate",
+   "role": "plate on a recto, blank verso",
+   "share": "optional",
+   "text": "Illustrated novels only.",
+   "source": [
+    "09/plate-placement"
+   ]
+  }
+ ],
+ "sequence_rules": [
+  {
+   "id": "recto-opener",
+   "rule": "Chapters start on a recto; the verso before may be blank.",
+   "source": [
+    "09/chapters-start-recto"
+   ]
+  },
+  {
+   "id": "no-head-on-opener",
+   "rule": "No running head on an opener page.",
+   "source": [
+    "09/no-head-on-openers"
+   ]
+  },
+  {
+   "id": "escalate",
+   "rule": "Scene break, then section head, then chapter, in escalating signals.",
+   "source": [
+    "09/break-escalation"
+   ]
+  }
+ ],
+ "weak_form_replaced": [
+  {
+   "weak": "Bold chapter line, paragraph space, no indent, no front matter order",
+   "instead": "sunk head, em indent, front matter order",
+   "source": [
+    "09/chapter-opener-page",
+    "09/indent-xor-space",
+    "09/front-matter-order"
+   ]
+  }
+ ],
+ "randomise": {
+  "note": "A generator may vary only the parameters below, within the stated range or choices, and must keep every invariant. Same seed, same book.",
+  "parameters": [
+   {
+    "name": "trim",
+    "path": "trim, margins and pagination.trim_in",
+    "kind": "choice",
+    "choices": [
+     "5 x 8",
+     "5.25 x 8",
+     "5.5 x 8.5",
+     "6 x 9"
+    ],
+    "source": [
+     "09/trim-sizes-regular"
+    ]
+   },
+   {
+    "name": "body size",
+    "path": "type chassis.body_size_pt",
+    "kind": "range",
+    "range": [
+     10.5,
+     11
+    ],
+    "source": [
+     "09/body-size-print"
+    ]
+   },
+   {
+    "name": "leading",
+    "path": "type chassis.leading_pt",
+    "kind": "range",
+    "range": [
+     13.5,
+     14
+    ],
+    "source": [
+     "09/leading-ratio"
+    ]
+   },
+   {
+    "name": "head sink",
+    "path": "furniture.chapter_opener.head_sink_pct_of_page_height",
+    "kind": "range",
+    "range": [
+     12,
+     25
+    ],
+    "source": [
+     "09/chapter-opener-page"
+    ]
+   },
+   {
+    "name": "scene break form",
+    "path": "furniture.scene_break",
+    "kind": "choice",
+    "choices": [
+     "blank line",
+     "spaced dots"
+    ],
+    "source": [
+     "09/break-escalation"
+    ]
+   },
+   {
+    "name": "head numeral form",
+    "path": "furniture.chapter_head_form",
+    "kind": "choice",
+    "choices": [
+     "numeral",
+     "word",
+     "numeral + title"
+    ],
+    "source": [
+     "09/head-numeral-forms"
+    ]
+   },
+   {
+    "name": "face",
+    "path": "type chassis.body_face",
+    "kind": "choice",
+    "choices": [
+     "old-style serif (Literata class)",
+     "transitional serif"
+    ],
+    "source": [
+     "09/body-face-class"
+    ]
+   }
+  ],
+  "invariants": [
+   {
+    "id": "recto-open",
+    "rule": "chapters open on a recto",
+    "source": [
+     "09/chapters-start-recto"
+    ]
+   },
+   {
+    "id": "measure",
+    "rule": "measure stays inside 45-75 characters",
+    "source": [
+     "09/measure-chars"
+    ]
+   },
+   {
+    "id": "fonts-embedded",
+    "rule": "fonts embedded",
+    "source": [
+     "10/embed-fonts-no-subset-trap"
+    ]
+   }
+  ]
+ },
+ "counts": {
+  "params": 34,
+  "page_types": 5,
+  "sequence_rules": 3,
+  "randomised": 7,
+  "invariants": 3
+ }
+}

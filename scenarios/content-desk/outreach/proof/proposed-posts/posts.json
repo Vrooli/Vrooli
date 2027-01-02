@@ -1,0 +1,67 @@
+{
+  "schema": "vrooli.outreach.proposed-posts/v1",
+  "updated": "2026-12-15",
+  "note": "Prepared article/post drafts for operator review. None is published, none is approved and none may be posted without Content Desk claim verification, exact-version operator approval and a Channel Manager release receipt.",
+  "posts": [
+    {
+      "id": "post-aquila-launch",
+      "title": "Aquila: a browser workspace for coding-agent work",
+      "line": "O15",
+      "channel": "launch page / technical community post / newsletter companion",
+      "status": "drafted_for_review",
+      "claims_status": "requires pinned-build verification before publish; no users/revenue claims",
+      "next_gate": "Verify exact shipped behavior + demo on pinned build, then Content Desk claims + exact-version approval.",
+      "path": "scenarios/content-desk/outreach/proof/proposed-posts/aquila-launch-post.md"
+    },
+    {
+      "id": "post-aquila-reconnect-devlog",
+      "title": "What \"reconnect-safe\" should mean in a browser terminal",
+      "line": "O15 / O5",
+      "channel": "Aquila dev log / engineering community",
+      "status": "drafted_for_review",
+      "claims_status": "conceptual framing; do not imply shipped behavior or test results before pinned-build run",
+      "next_gate": "Run pinned-build reconnect test; attach dated receipt; Content Desk claim verification + exact approval.",
+      "path": "scenarios/content-desk/outreach/proof/proposed-posts/aquila-reconnect-devlog.md"
+    },
+    {
+      "id": "post-o14-public-source-comparison",
+      "title": "Calendly vs Cal.com for a 3-person agency: what the public pricing pages showed",
+      "line": "O14",
+      "channel": "O14 sample article / agency audience / newsletter",
+      "status": "drafted_for_review",
+      "claims_status": "pricing facts dated 2026-12-15 from official pages; re-verify before publish",
+      "next_gate": "Operator re-checks pricing pages and approves exact version; O14 $49 offer remains held.",
+      "path": "scenarios/content-desk/outreach/proof/proposed-posts/o14-public-source-comparison.md"
+    },
+    {
+      "id": "post-scryr-one-street-pilot",
+      "title": "What a one-street fence campaign actually needs",
+      "line": "O6",
+      "channel": "SCRYR explainer / contractor-facing preview",
+      "status": "drafted_for_review",
+      "claims_status": "fictional preview only; no results, lead counts, identity or contact",
+      "next_gate": "Operator exact-version approval; keep SCRYR qualification gates closed until resolved.",
+      "path": "scenarios/content-desk/outreach/proof/proposed-posts/scryr-one-street-pilot.md"
+    },
+    {
+      "id": "post-o2-records-questions",
+      "title": "Five questions before replacing a small practice's records system",
+      "line": "O2",
+      "channel": "O2 explainer / practice-operations audience",
+      "status": "drafted_for_review",
+      "claims_status": "operational questions only; no clinical, billing, HIPAA or legal advice; no patient data",
+      "next_gate": "O2 line reactivation, scope/privacy review and exact-version approval.",
+      "path": "scenarios/content-desk/outreach/proof/proposed-posts/o2-records-review-questions.md"
+    },
+    {
+      "id": "post-content-sample-method",
+      "title": "How to make a sample content month that does not sound like AI",
+      "line": "O14",
+      "channel": "O14 article / local-business audience / partner newsletter",
+      "status": "drafted_for_review",
+      "claims_status": "method article pointing to a fictional sample; no performance claims; offer price is a hypothesis",
+      "next_gate": "O14 content-sample campaign offer release + operator exact-version approval.",
+      "path": "scenarios/content-desk/outreach/proof/proposed-posts/content-sample-month-method.md"
+    }
+  ]
+}

@@ -1,0 +1,187 @@
+{
+  "schema": "vrooli.outreach.discovery-receipt/v1",
+  "campaign": "o14-market-scan-buyers",
+  "date": "2026-12-15",
+  "tool": "web-search research answer L0 + direct public-page retrieval",
+  "queries": [
+    {
+      "query": "Philadelphia web design agency small business",
+      "date": "2026-12-15",
+      "result_summary": "5 rows parsed; 1 accepted candidates"
+    },
+    {
+      "query": "South Jersey marketing agency small business",
+      "date": "2026-12-15",
+      "result_summary": "5 rows parsed; 0 accepted candidates"
+    },
+    {
+      "query": "Cherry Hill NJ web design agency",
+      "date": "2026-12-15",
+      "result_summary": "5 rows parsed; 0 accepted candidates"
+    },
+    {
+      "query": "Mount Laurel NJ marketing consultant",
+      "date": "2026-12-15",
+      "result_summary": "5 rows parsed; 0 accepted candidates"
+    },
+    {
+      "query": "Camden County NJ branding agency",
+      "date": "2026-12-15",
+      "result_summary": "5 rows parsed; 0 accepted candidates"
+    },
+    {
+      "query": "Voorhees NJ marketing agency",
+      "date": "2026-12-15",
+      "result_summary": "5 rows parsed; 0 accepted candidates"
+    }
+  ],
+  "accepted": [
+    {
+      "url": "https://www.the215guys.com/",
+      "source_url": "https://www.the215guys.com/",
+      "domain": "the215guys.com",
+      "title": "Your Philadelphia Web Design Company",
+      "score": 100,
+      "components": {
+        "channel_fit": 30,
+        "geography": 20,
+        "public_route": 20,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "public_email_present": true,
+      "has_form": true,
+      "status": 200
+    }
+  ],
+  "rejected": [
+    {
+      "url": "https://johnwalsh.design/",
+      "reason": "duplicate_domain"
+    },
+    {
+      "url": "https://dynamicwaveconsulting.com/full-stack-website-crm-development-company-philadelphia/",
+      "reason": "duplicate_domain"
+    },
+    {
+      "url": "https://spaciousphilly.com/services/business-web-design/",
+      "reason": "page_unreachable_or_untitled",
+      "status": 0,
+      "error": "HTTP Error 403: Forbidden"
+    },
+    {
+      "url": "https://mediaproper.com/philadelphia-web-design/",
+      "reason": "duplicate_domain"
+    },
+    {
+      "url": "https://mountwell.marketing/",
+      "reason": "duplicate_domain"
+    },
+    {
+      "url": "https://www.onehaven.com/",
+      "reason": "page_unreachable_or_untitled",
+      "status": 0,
+      "error": "HTTP Error 403: Forbidden"
+    },
+    {
+      "url": "https://sparkable.com/services/small-business/",
+      "reason": "duplicate_domain"
+    },
+    {
+      "url": "https://novastudiosnj.com/about/",
+      "reason": "duplicate_domain"
+    },
+    {
+      "url": "https://digitalagencynetwork.com/agencies/new-jersey/",
+      "reason": "duplicate_domain"
+    },
+    {
+      "url": "https://cherryhillwebdesign.com/",
+      "reason": "duplicate_domain"
+    },
+    {
+      "url": "https://digitalcreek.us/",
+      "reason": "duplicate_domain"
+    },
+    {
+      "url": "https://strativera.com/locations/cherry-hill-nj/web-design/",
+      "reason": "duplicate_domain"
+    },
+    {
+      "url": "https://creativewebgroup.net/",
+      "reason": "page_unreachable_or_untitled",
+      "status": 0,
+      "error": "HTTP Error 403: Forbidden"
+    },
+    {
+      "url": "https://spencer-taylor.com/cherry-hill-web-design/",
+      "reason": "duplicate_domain"
+    },
+    {
+      "url": "https://www.gallagherbd.com/marketing-consulting-in-mt-laurel-nj/",
+      "reason": "duplicate_domain"
+    },
+    {
+      "url": "https://greymatterdirect.com/",
+      "reason": "duplicate_domain"
+    },
+    {
+      "url": "https://ausinc.com/",
+      "reason": "duplicate_domain"
+    },
+    {
+      "url": "https://eliteconsultingpartners.com/elitemarketingconcepts/",
+      "reason": "page_unreachable_or_untitled",
+      "status": 200,
+      "error": ""
+    },
+    {
+      "url": "https://www.yelp.com/search?find_desc=Advertising&find_loc=Mount+Laurel%2C+NJ",
+      "reason": "excluded_host"
+    },
+    {
+      "url": "https://iidsigns.com/areas-we-serve/local-sign-graphics-shop-serving-camden-county",
+      "reason": "duplicate_domain"
+    },
+    {
+      "url": "https://www.facebook.com/BrandEnchanting/",
+      "reason": "excluded_host"
+    },
+    {
+      "url": "https://camdends.com/",
+      "reason": "duplicate_domain"
+    },
+    {
+      "url": "https://thriveagency.com/camden-social-media-agency/",
+      "reason": "duplicate_domain"
+    },
+    {
+      "url": "https://www.southjerseydigitalmarketing.com/areas-we-serve/camden-county",
+      "reason": "duplicate_domain"
+    },
+    {
+      "url": "https://www.createbyinfluence.com/service-areas/voorhees-nj",
+      "reason": "duplicate_domain"
+    },
+    {
+      "url": "https://lumidigitalcreative.com/voorhees-nj/",
+      "reason": "duplicate_domain"
+    },
+    {
+      "url": "https://clutch.co/profile/quantum-advertising",
+      "reason": "excluded_host"
+    },
+    {
+      "url": "https://engagemedia.com/contact/",
+      "reason": "duplicate_domain"
+    },
+    {
+      "url": "https://quantumadvertising.ai/",
+      "reason": "duplicate_domain"
+    }
+  ],
+  "applied": false,
+  "added_lead_ids": [],
+  "external_effects": "none",
+  "note": "Discovery only. No contact, send, provider draft or post. Candidates remain prepared and unqualified until manual/public gates and operator approval."
+}

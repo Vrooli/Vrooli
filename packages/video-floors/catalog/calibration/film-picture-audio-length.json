@@ -1,0 +1,21 @@
+{
+  "rule": "film-picture-audio-length",
+  "broken": {
+    "expected": "fail",
+    "input": {
+      "film": {
+        "picture_duration_seconds": 2.0,
+        "audio_duration_seconds": 2.4
+      }
+    }
+  },
+  "clean": {
+    "expected": "pass",
+    "input": {
+      "film": {
+        "picture_duration_seconds": 2.0,
+        "audio_duration_seconds": 2.02
+      }
+    }
+  }
+}

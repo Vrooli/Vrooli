@@ -1,0 +1,98 @@
+[
+  {
+    "name": "National Park Service · Unigrid",
+    "url": "https://www.nps.gov/subjects/hfc/a-brief-history-of-the-unigrid.htm",
+    "observed": "2026-12-20",
+    "applies": "Families of information-rich publications and guides",
+    "candidate": "Keep the masthead and measurements recognizable. Give the illustration and main hierarchy room to change.",
+    "check": "Can people switch routes and find the save action across different treatments?",
+    "limit": "A stable visual system does not establish usability."
+  },
+  {
+    "name": "swisstopo · Map reading, p. 11",
+    "url": "https://www.swisstopo.admin.ch/dam/en/sd-web/LQOiovlrcX-c/Broschuere_Kartenlesen_Internet_2025_E.pdf#page=11",
+    "observed": "2026-12-20",
+    "applies": "Illustrative terrain",
+    "candidate": "Pair tonal depth with contours to distinguish overlapping ridges.",
+    "check": "Review the silhouette, contours and foreground contrast at phone width.",
+    "limit": "Illustrative terrain is unsuitable for navigation."
+  },
+  {
+    "name": "Design Tokens Community Group · Resolver",
+    "url": "https://www.designtokens.org/tr/2025.10/resolver/",
+    "observed": "2026-12-20",
+    "applies": "Context-dependent decisions",
+    "candidate": "Resolve named values separately from the display order. Keep user constraints explicit.",
+    "check": "Reorder the fields. Replay the seed and verify every pinned value.",
+    "limit": "Web Studio uses its own format. The community report provides a design precedent."
+  },
+  {
+    "name": "JSON Forms · Controls",
+    "url": "https://jsonforms.io/docs/uischema/controls/",
+    "observed": "2026-12-20",
+    "applies": "Configurable creative briefs",
+    "candidate": "Bind controls to data definitions. Assemble the agent brief from those same definitions.",
+    "check": "Add a field without editing the form or prompt builder. Verify its selected value in the saved agent trace.",
+    "limit": "A new drawing algorithm still requires an implementation."
+  },
+  {
+    "name": "IBM Carbon · Motion",
+    "url": "https://carbondesignsystem.com/elements/motion/overview/",
+    "observed": "2026-12-20",
+    "applies": "Repeated actions and special moments",
+    "candidate": "Use fast local feedback for a repeated action. Reserve a more expressive sequence for the first encounter or a change of context.",
+    "check": "Repeat the task quickly and interrupt a transition.",
+    "limit": "A brand treatment does not establish a universal timing curve."
+  },
+  {
+    "name": "W3C · Animation from interactions",
+    "url": "https://www.w3.org/WAI/WCAG22/Understanding/animation-from-interactions.html",
+    "observed": "2026-12-20",
+    "applies": "Nonessential movement",
+    "candidate": "Keep the complete meaning when movement is disabled. Respond to preference changes immediately.",
+    "check": "Enable reduced motion during playback and repeat the task without animation.",
+    "limit": "Reduced motion still needs visible state feedback."
+  },
+  {
+    "name": "web.dev · Animation performance",
+    "url": "https://web.dev/articles/animations-guide",
+    "observed": "2026-12-20",
+    "applies": "Transitions on busy screens",
+    "candidate": "Prefer transforms and opacity. Bound paint-heavy effects to small areas and profile real work.",
+    "check": "Look for unnecessary repaints and dropped frames on the target device.",
+    "limit": "Compositing alone does not guarantee a smooth experience."
+  },
+  {
+    "name": "W3C · Dragging movements",
+    "url": "https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements.html",
+    "observed": "2026-12-20",
+    "applies": "Timeline and map exploration",
+    "candidate": "Support tap-to-seek and discrete steps alongside scrubbing.",
+    "check": "Use a single tap and keyboard arrows to reach the same position.",
+    "limit": "Keyboard support by itself does not provide a single-pointer alternative."
+  },
+  {
+    "name": "W3C · Slider pattern",
+    "url": "https://www.w3.org/WAI/ARIA/apg/patterns/slider/",
+    "observed": "2026-12-20",
+    "applies": "Numeric progress and timelines",
+    "candidate": "Use native range input semantics and describe the real unit in accessible value text.",
+    "check": "Verify arrow keys, Home and End.",
+    "limit": "Test touch with assistive technology separately."
+  },
+  {
+    "name": "W3C · Pause, stop, hide",
+    "url": "https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide.html",
+    "observed": "2026-12-20",
+    "applies": "Long sequences",
+    "candidate": "Let people start, pause and replay. Do not loop unrelated motion.",
+    "check": "Pause midway and inspect the same frame.",
+    "limit": "A pause button alone is not an accessibility audit."
+  },
+{"name":"Bret Victor · Explorable Explanations","url":"https://worrydream.com/ExplorableExplanations/","observed":"2026-12-20","applies":"Interactive explanations","candidate":"Let the reader challenge a claim by changing the assumption in place and watching the same example update.","check":"Change one choice and identify its consequence without leaving the example.","limit":"A model demonstrates its own assumptions. Preserve the route to independent evidence."},
+{"name":"Distill · Communicating with Interactive Articles","url":"https://distill.pub/2020/communicating-with-interactive-articles/","observed":"2026-12-20","applies":"Guided exploration","candidate":"Give unfamiliar readers a meaningful initial state and a guided change before offering free exploration.","check":"Can a reader explain the result while leaving all optional controls untouched?","limit":"Desktop reading studies do not determine the best phone layout."},
+{"name":"Figma · Our Approach to Designing UI3","url":"https://www.figma.com/blog/our-approach-to-designing-ui3/","observed":"2026-12-20","applies":"Creative workspaces","candidate":"Group properties by selection, keep frequent actions near the work and preserve readable action labels.","check":"Can a person reach a common edit on touch and keyboard without guessing an icon?","limit":"Hiding controls can slow frequent users. Test repeated edits."},
+{"name":"NN/g · Progressive Disclosure","url":"https://www.nngroup.com/articles/progressive-disclosure/","observed":"2026-12-20","applies":"Tools with advanced controls","candidate":"Give rare choices a clearly named second level. Keep the most frequent actions immediately accessible.","check":"Identify the primary task, then find an advanced setting without coaching.","limit":"Fewer exposed controls alone does not prove clarity."},
+{"name":"Bartosz Ciechanowski · Mechanical Watch","url":"https://ciechanow.ski/mechanical-watch/","observed":"2026-12-20","applies":"Explanations of complex systems","candidate":"Start with the working object. Isolate one mechanism and give the reader control of its input.","check":"Can someone predict the effect of the next adjustment?","limit":"A detailed explanation needs exits so experienced users can skip ahead."},
+{"name":"Ableton · Learning Synths","url":"https://www.ableton.com/en/blog/learn-synthesis-in-your-browser/","observed":"2026-12-20","applies":"Learning a creative tool","candidate":"Let people try the instrument immediately and separate guided learning from advanced creation.","check":"Reach a meaningful change with one deliberate interaction.","limit":"A playground only models the controls it exposes."}
+]

@@ -1,0 +1,27 @@
+{
+  "_metadata": {
+    "description": "Requirement stubs scaffolded from the P1 operational targets.",
+    "module": "P1-targets",
+    "priority": "P1",
+    "schema_version": "1.0.0"
+  },
+  "requirements": [
+    {
+      "criticality": "P1",
+      "description": "Apply a chapter change through the shared engine. Commit the successor only after export verification and reject stale edit bases without advancing the edition.",
+      "id": "BOOK-P1-001",
+      "prd_ref": "OT-P1-001",
+      "status": "planned",
+      "title": "Revise an editable chapter from review",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/review_integration_test.go",
+          "phase": "integration",
+          "status": "planned",
+          "notes": "Optional private-fixture Chrome replay uses the shared renderer to build and review fresh proofs, promotes only after confirmation, and rejects stale competing promotion."
+        }
+      ]
+    }
+  ]
+}

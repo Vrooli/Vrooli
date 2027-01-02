@@ -1,0 +1,56 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-journey",
+  "schemaVersion": "1.0.0",
+  "journey": {
+    "id": "rent-use-and-end",
+    "title": "Rent a computer, use it and see that it is gone",
+    "purpose": "From a need to a receipt, with the price known before and the end proven after.",
+    "prd_refs": [
+      "OT-P0-009",
+      "OT-P0-010",
+      "OT-P0-006",
+      "OT-P1-007"
+    ]
+  },
+  "steps": [
+    {
+      "page": "get-more",
+      "state": "default",
+      "intent": "Pick what to run and for how long, and see where it can."
+    },
+    {
+      "page": "get-more",
+      "state": "chosen",
+      "intent": "Open an offer, read its price, its end and the most it can cost, then rent it.",
+      "via": "offers"
+    },
+    {
+      "page": "computer",
+      "state": "default",
+      "intent": "Watch it start. Give it a little more time after seeing what that adds.",
+      "via": "pay"
+    },
+    {
+      "page": "computer",
+      "state": "default",
+      "intent": "End it: see what is running, what is copied home and what stops being paid.",
+      "via": "end"
+    },
+    {
+      "page": "your-computers",
+      "state": "ended",
+      "intent": "Find the receipt among the ended ones.",
+      "via": "computers"
+    }
+  ],
+  "claims": [
+    {
+      "id": "walked",
+      "type": "custom",
+      "tier": "manual",
+      "statement": "node ui/scripts/stories.mjs walks this against the invented world at computer and phone size.",
+      "rationale": "It is the main thing a person does here."
+    }
+  ]
+}

@@ -7,14 +7,18 @@
  * - Fetches run details on mount/change
  */
 
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { useRunDuration } from '@/hooks/useRunDuration'
 import * as Tabs from '@radix-ui/react-tabs'
-import { Menu, X, Info, List, Search, Loader2, MoreHorizontal, Clock3, Activity } from 'lucide-react'
+import { useLocation } from 'react-router-dom'
+import { ArrowLeft, Menu, X, Info, List, Search, Loader2, MoreHorizontal, Clock3, Activity } from 'lucide-react'
 import { TabList, TabTrigger } from '../shared/TabTrigger'
 import { cn } from '@/lib/utils'
-import { getRunDetails, type RunDetails } from '@/services/heartbeatService'
+import { getRunDetails } from '@/services/heartbeatService'
 import { selectors } from '@/constants/selectors'
-import { useIsCompactHeader } from '@/hooks/useMediaQuery'
+import { useMediaQuery } from '@vrooli/react-component-library/useMediaQuery/1';
+import { useGlobalKeydown } from '@/hooks/useGlobalKeydown'
 import { DropdownItem, ToolbarDropdown } from './ToolbarDropdown'
 import { RunInfoTab } from './runTabs/RunInfoTab'
 import { RunEventsTab } from './runTabs/RunEventsTab'
@@ -28,27 +32,11 @@ interface RunEditorPanelProps {
 }
 
 const STATUS_COLORS: Record<string, string> = {
-  completed: 'bg-emerald-500',
-  running: 'bg-amber-500 animate-pulse',
-  failed: 'bg-red-500',
-  cancelled: 'bg-slate-400',
-  pending: 'bg-blue-400',
-}
-
-function computeDuration(startedAt?: string, endedAt?: string): string | null {
-  if (!startedAt) return null
-  const start = new Date(startedAt).getTime()
-  if (Number.isNaN(start)) return null
-  const end = endedAt ? new Date(endedAt).getTime() : Date.now()
-  if (Number.isNaN(end)) return null
-  const diffMs = end - start
-  if (diffMs < 0) return null
-  const secs = Math.floor(diffMs / 1000)
-  const mins = Math.floor(secs / 60)
-  const hrs = Math.floor(mins / 60)
-  if (hrs > 0) return `${hrs}h ${mins % 60}m`
-  if (mins > 0) return `${mins}m ${secs % 60}s`
-  return `${secs}s`
+  completed: 'bg-app-success',
+  running: 'bg-app-warning animate-pulse',
+  failed: 'bg-app-danger',
+  cancelled: 'bg-app-surface-muted',
+  pending: 'bg-app-primary',
 }
 
 export function RunEditorPanel({
@@ -58,58 +46,35 @@ export function RunEditorPanel({
   className,
 }: RunEditorPanelProps) {
   const [activeTab, setActiveTab] = useState('info')
-  const [runDetails, setRunDetails] = useState<RunDetails | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [elapsed, setElapsed] = useState('')
-  const isCompactHeader = useIsCompactHeader()
+  const isCompactHeader = useMediaQuery("(max-width: 389px)")
+  const origin: unknown = useLocation().state
+  const fromWork = origin && typeof origin === 'object' && 'workScope' in origin ? origin : undefined
+  const backLabel = fromWork && 'fromReport' in fromWork && fromWork.fromReport === true ? 'Back to report' : 'Back to Activity'
   const isMobileSidebarToggle = Boolean(onOpenSidebar)
 
-  // Fetch run details
-  useEffect(() => {
-    const controller = new AbortController()
-    setLoading(true)
-
-    void (async () => {
-      try {
-        const details = await getRunDetails(runId)
-        if (controller.signal.aborted) return
-        setRunDetails(details)
-      } catch {
-        // Non-critical for header display
-      } finally {
-        if (!controller.signal.aborted) setLoading(false)
-      }
-    })()
-
-    return () => controller.abort()
-  }, [runId])
-
-  // Live elapsed ticker
-  const isRunning = runDetails?.status === 'running'
-  const startedAt = runDetails?.startedAt
-
-  useEffect(() => {
-    if (!isRunning || !startedAt) return
-    const tick = () => setElapsed(computeDuration(startedAt) ?? '')
-    tick()
-    const interval = setInterval(tick, 1000)
-    return () => clearInterval(interval)
-  }, [isRunning, startedAt])
+  const { data, isPending: loading, error } = useQuery({
+    queryKey: ['runDetails', runId],
+    queryFn: async () => {
+      const details = await getRunDetails(runId)
+      if (details.id !== runId) throw new Error('Received details for a different run.')
+      return details
+    },
+    retry: false,
+    gcTime: 0,
+  })
+  const runDetails = error ? undefined : data
+  const isRunning = runDetails?.status === 'running' && !runDetails.endedAt
+  const duration = useRunDuration(runDetails)
 
   // Keyboard shortcut: Escape to close
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose()
-      }
+  useGlobalKeydown((e) => {
+    if (e.key === 'Escape') {
+      onClose()
     }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [onClose])
+  })
 
   const status = runDetails?.status ?? 'unknown'
   const title = runDetails?.tag || `Run ${runId.slice(0, 8)}`
-  const duration = isRunning ? elapsed : computeDuration(startedAt, runDetails?.endedAt)
 
   return (
     <div className={cn('h-full flex flex-col bg-card/50', className)}>
@@ -119,8 +84,10 @@ export function RunEditorPanel({
         data-testid={selectors.runEditor.header}
       >
         <div className="flex items-center gap-2 min-w-0">
-          {/* Close button */}
-          <button
+          {fromWork && <button type="button" className="flex min-h-11 items-center gap-1 text-sm font-semibold" onClick={onClose}>
+            <ArrowLeft size={16} />{backLabel}
+          </button>}
+          {(!fromWork || isMobileSidebarToggle) && <button
             type="button"
             onClick={onOpenSidebar ?? onClose}
             className="h-9 w-9 flex items-center justify-center rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors flex-shrink-0"
@@ -128,7 +95,7 @@ export function RunEditorPanel({
             title={isMobileSidebarToggle ? 'Open sidebar' : 'Close (Esc)'}
           >
             {isMobileSidebarToggle ? <Menu className="h-5 w-5" /> : <X className="h-5 w-5" />}
-          </button>
+          </button>}
 
           {/* Status badge */}
           {loading ? (
@@ -137,7 +104,7 @@ export function RunEditorPanel({
             <span
               className={cn(
                 'inline-block h-3 w-3 rounded-full flex-shrink-0',
-                STATUS_COLORS[status] ?? 'bg-slate-400'
+                STATUS_COLORS[status] ?? 'bg-app-surface-muted'
               )}
               title={status}
             />
@@ -161,12 +128,12 @@ export function RunEditorPanel({
           <span
             className={cn(
               'px-2 py-1 text-xs font-medium rounded-full capitalize max-[389px]:hidden',
-              status === 'completed' && 'bg-emerald-500/15 text-emerald-500',
-              status === 'running' && 'bg-amber-500/15 text-amber-500',
-              status === 'failed' && 'bg-red-500/15 text-red-500',
-              status === 'cancelled' && 'bg-slate-500/20 text-slate-400',
-              status === 'pending' && 'bg-blue-500/15 text-blue-400',
-              !['completed', 'running', 'failed', 'cancelled', 'pending'].includes(status) && 'bg-slate-500/20 text-slate-400'
+              status === 'completed' && 'bg-app-success/15 text-app-success',
+              status === 'running' && 'bg-app-warning/15 text-app-warning',
+              status === 'failed' && 'bg-app-danger/15 text-app-danger',
+              status === 'cancelled' && 'bg-app-surface/20 text-app-muted-foreground',
+              status === 'pending' && 'bg-app-primary/15 text-app-primary',
+              !['completed', 'running', 'failed', 'cancelled', 'pending'].includes(status) && 'bg-app-surface/20 text-app-muted-foreground'
             )}
           >
             {status}
@@ -211,12 +178,14 @@ export function RunEditorPanel({
           <TabTrigger value="investigation" icon={<Search className="h-4 w-4" />} label="Investigation" testId={selectors.runEditor.tabInvestigation} />
         </TabList>
 
-        <div className="flex-1 min-h-0 flex flex-col">
+        <div key={runId} className="flex-1 min-h-0 flex flex-col">
           <Tabs.Content
             value="info"
             className="flex-1 min-h-0 overflow-y-auto p-4 data-[state=inactive]:hidden"
           >
-            <RunInfoTab runId={runId} />
+            {loading && <Loader2 className="mx-auto my-12 h-5 w-5 animate-spin text-muted-foreground" />}
+            {error && <p role="alert" className="text-sm text-destructive py-4">{error.message || 'Failed to load run details'}</p>}
+            {runDetails && <RunInfoTab runDetails={runDetails} duration={duration} />}
           </Tabs.Content>
 
           <Tabs.Content
@@ -237,4 +206,3 @@ export function RunEditorPanel({
     </div>
   )
 }
-

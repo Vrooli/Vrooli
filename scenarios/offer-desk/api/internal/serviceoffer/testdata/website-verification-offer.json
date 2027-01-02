@@ -1,0 +1,54 @@
+{
+  "id": "website-verification",
+  "version": 1,
+  "name": "Device Control website verification",
+  "summary": "Check one page in Chromium and get a private ZIP with screenshots and machine-readable results for each viewport.",
+  "audience": "Release teams and automated agents checking a site they control",
+  "intake_schema": {
+    "type": "object",
+    "required": ["url", "profile"],
+    "additionalProperties": false,
+    "properties": {
+      "url": {"type": "string", "maxLength": 2048, "description": "An approved HTTPS page without a query, fragment or credentials, or fixture://healthy or fixture://broken for local tests."},
+      "profile": {"type": "string", "enum": ["quick", "standard"], "description": "Quick checks desktop. Standard also checks a mobile viewport."},
+      "expect_text": {"type": "string", "minLength": 1, "maxLength": 120},
+      "interaction": {
+        "type": "object",
+        "required": ["click", "expect_text"],
+        "additionalProperties": false,
+        "properties": {
+          "click": {"type": "string", "minLength": 1, "maxLength": 120},
+          "expect_text": {"type": "string", "minLength": 1, "maxLength": 120}
+        }
+      }
+    }
+  },
+  "limits": [
+    "One authorized, anonymous page and at most one read-only interaction per viewport.",
+    "One local Chromium job for up to 45 seconds, with one or two viewport screenshots. No paid compute or inference.",
+    "The mobile viewport simulates a screen size. This check does not exercise a physical phone."
+  ],
+  "privacy_terms": "Use a non-sensitive test page. Omit credentials, personal data and private tokens. Only the order's buyer bearer can retrieve its private report through checkout.",
+  "proposed_price": {"amount_minor": 100, "currency": "USD"},
+  "delivery": {"target_minutes": 2, "retrieval_hours": 24, "format": "ZIP with JSON report and JPEG screenshots"},
+  "verification_promise": "A complete report counts as delivery even when a check fails.",
+  "refund_rule": "We verify the results and screenshot for each requested screen before charging. If we cannot produce a complete report, we void the authorization.",
+  "sample": {
+    "path": "website-verification.md",
+    "sha256": "5e7ca2129333bae53bd68cb676220c09e9a1baf542735e37b561469fc4b04177",
+    "description": "How to interpret a mobile layout failure",
+    "no_signup": true
+  },
+  "legal": {
+    "reviewed_at": "",
+    "status": "open",
+    "notes": ["Operator approval, site testing rights, retention terms and live pricing remain open. Local rehearsal only."],
+    "evidence": []
+  },
+  "checkout_mode": "test",
+  "mcp_tool_name": "website-verification",
+  "mpp_resource_path": "/api/v1/services/website-verification",
+  "x402_price_id": "website-verification-v1",
+  "plugin_disposition": "free-discovery-only",
+  "operator_approval": "pending"
+}

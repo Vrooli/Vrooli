@@ -1,0 +1,6 @@
+.disk-detail__utilization[data-rcl-progress],
+.disk-usage-meter[data-rcl-progress] { inline-size: 100%; min-inline-size: 0; }
+.utilization-percent[data-utilization="danger"] { color: var(--color-danger); }
+.utilization-percent[data-utilization="warning"] { color: var(--color-warning); }
+.utilization-percent[data-utilization="success"] { color: var(--color-success); }
+.utilization-percent[data-utilization="neutral"] { color: var(--color-text-secondary); }

@@ -1,8 +1,9 @@
 import {
   createScenarioProxyHost,
   createScenarioServer,
-  createProxyMiddleware,
   injectBaseTag,
+  refuseUpgrade,
+  SAME_ORIGIN_POLICY,
 } from '@vrooli/api-base/server'
 import axios from 'axios'
 import http from 'http'
@@ -102,17 +103,6 @@ const proxyHost = createScenarioProxyHost({
   },
 })
 
-const additionalProxyRoutes = [
-  '/scenarios',
-  '/metadata',
-  '/logs',
-  '/health-aggregate',
-  '/orchestrator',
-  '/docker',
-  '/timeline',
-  '/resources',
-]
-
 const app = createScenarioServer({
   uiPort: PORT,
   apiPort: API_PORT,
@@ -120,7 +110,6 @@ const app = createScenarioServer({
   distDir: path.join(__dirname, 'dist'),
   serviceName: 'app-monitor-ui',
   version: '1.0.0',
-  corsOrigins: '*',
   verbose: true,
   proxyTimeoutMs: API_PROXY_TIMEOUT_MS,
   setupRoutes: (expressApp) => {
@@ -147,15 +136,6 @@ const app = createScenarioServer({
       }
 
       next()
-    })
-
-    additionalProxyRoutes.forEach((route) => {
-      expressApp.use(route, createProxyMiddleware({
-        apiPort: API_PORT,
-        apiHost: LOOPBACK_HOST,
-        timeout: API_PROXY_TIMEOUT_MS,
-        verbose: true,
-      }))
     })
 
     expressApp.post('/__debug/client-event', (req, res) => {
@@ -228,6 +208,13 @@ server.on('upgrade', (req, socket, head) => {
     try {
       const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`)
       if (url.pathname === '/ws') {
+        // This socket is served here rather than through the API Base proxy,
+        // so it applies the same browser origin policy itself.
+        const decision = SAME_ORIGIN_POLICY.evaluateUpgrade(req)
+        if (decision.verdict === 'refused') {
+          refuseUpgrade(socket, decision.reason)
+          return
+        }
         wss.handleUpgrade(req, socket, head, (ws) => {
           wss.emit('connection', ws, req)
         })

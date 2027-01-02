@@ -2,6 +2,8 @@ import { useState, useRef, useEffect } from "react";
 import { MessageSquarePlus, X } from "lucide-react";
 import { cn } from "../../lib/utils";
 
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Textarea } from "@vrooli/react-component-library/Textarea/1";
 interface MessagePopoverProps {
   message: string;
   onChange: (message: string) => void;
@@ -51,7 +53,7 @@ export function MessagePopover({
 
   return (
     <div className={cn("relative inline-block", className)} data-testid={dataTestId}>
-      <button
+      <Button
         ref={buttonRef}
         type="button"
         onClick={() => setIsOpen(!isOpen)}
@@ -69,7 +71,7 @@ export function MessagePopover({
         {hasMessage && (
           <span className="ml-0.5 h-1.5 w-1.5 rounded-full bg-violet-400" />
         )}
-      </button>
+      </Button>
 
       {isOpen && (
         <div
@@ -80,15 +82,15 @@ export function MessagePopover({
             <label className="text-xs font-medium text-slate-300">
               Additional Context
             </label>
-            <button
+            <Button
               type="button"
               onClick={() => setIsOpen(false)}
               className="text-slate-500 hover:text-slate-300"
             >
               <X className="h-4 w-4" />
-            </button>
+            </Button>
           </div>
-          <textarea
+          <Textarea
             value={message}
             onChange={(e) => onChange(e.target.value)}
             placeholder={placeholder}

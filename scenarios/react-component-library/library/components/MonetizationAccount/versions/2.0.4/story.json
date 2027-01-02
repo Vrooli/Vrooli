@@ -1,0 +1,635 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "configured": false,
+        "creditsLabel": "Unavailable",
+        "pendingSync": 0,
+        "plan": "free",
+        "status": "signed_out",
+        "statusLabel": "Not connected"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Panel",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "Without an account the panel invites sign-in and keeps local access explicit.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Subscription and access",
+          "role": "region"
+        },
+        {
+          "kind": "role",
+          "name": "Sign in",
+          "role": "button"
+        },
+        {
+          "kind": "text",
+          "value": "Not signed in"
+        },
+        {
+          "kind": "text",
+          "value": "Unavailable"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Signed out",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "configured": true,
+        "creditsLabel": "1,200 of 2,000",
+        "pendingSync": 0,
+        "plan": "solo",
+        "renewalLabel": "Renews 14 Dec",
+        "status": "active",
+        "statusLabel": "Active"
+      },
+      "axis": "plan",
+      "composition": {
+        "specimen": {
+          "export": "Panel",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "plan": [
+          "solo"
+        ]
+      },
+      "description": "The Solo plan badge and label.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Subscription and access",
+          "role": "region"
+        },
+        {
+          "kind": "text",
+          "value": "Solo"
+        },
+        {
+          "kind": "role",
+          "name": "Sign out",
+          "role": "button"
+        }
+      ],
+      "id": "plan-solo",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Solo plan",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "configured": true,
+        "creditsLabel": "1,200 of 2,000",
+        "pendingSync": 0,
+        "plan": "pro",
+        "renewalLabel": "Renews 14 Dec",
+        "status": "active",
+        "statusLabel": "Active"
+      },
+      "axis": "plan",
+      "composition": {
+        "specimen": {
+          "export": "Panel",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "plan": [
+          "pro"
+        ]
+      },
+      "description": "The Pro plan badge and label.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Subscription and access",
+          "role": "region"
+        },
+        {
+          "kind": "text",
+          "value": "Pro"
+        },
+        {
+          "kind": "role",
+          "name": "Sign out",
+          "role": "button"
+        }
+      ],
+      "id": "plan-pro",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Pro plan",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "configured": true,
+        "creditsLabel": "1,200 of 2,000",
+        "pendingSync": 0,
+        "plan": "studio",
+        "renewalLabel": "Renews 14 Dec",
+        "status": "active",
+        "statusLabel": "Active"
+      },
+      "axis": "plan",
+      "composition": {
+        "specimen": {
+          "export": "Panel",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "plan": [
+          "studio"
+        ]
+      },
+      "description": "The Studio plan badge and label.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Subscription and access",
+          "role": "region"
+        },
+        {
+          "kind": "text",
+          "value": "Studio"
+        },
+        {
+          "kind": "role",
+          "name": "Sign out",
+          "role": "button"
+        }
+      ],
+      "id": "plan-studio",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Studio plan",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "configured": true,
+        "creditsLabel": "1,200 of 2,000",
+        "pendingSync": 0,
+        "plan": "business",
+        "renewalLabel": "Renews 14 Dec",
+        "status": "active",
+        "statusLabel": "Active"
+      },
+      "axis": "plan",
+      "composition": {
+        "specimen": {
+          "export": "Panel",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "plan": [
+          "business"
+        ]
+      },
+      "description": "The Business plan badge and label.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Subscription and access",
+          "role": "region"
+        },
+        {
+          "kind": "text",
+          "value": "Business"
+        },
+        {
+          "kind": "role",
+          "name": "Sign out",
+          "role": "button"
+        }
+      ],
+      "id": "plan-business",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Business plan",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "configured": false,
+        "creditsLabel": "Unavailable",
+        "pendingSync": 0,
+        "plan": "free",
+        "signInDetails": "Use the code shown on your other device.",
+        "status": "signed_out",
+        "statusLabel": "Not connected"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Panel",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "Details passed for the signed-out journey appear under the sign-in action.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Use the code shown on your other device."
+        }
+      ],
+      "id": "sign-in-details",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Sign-in details",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "configured": true,
+        "creditsLabel": "1,200 of 2,000",
+        "pendingSync": 2,
+        "plan": "pro",
+        "renewalLabel": "Renews 14 Dec",
+        "status": "active",
+        "statusLabel": "Active"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Panel",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "Queued usage is announced as a status.",
+      "expect": [
+        {
+          "kind": "visible",
+          "selector": "[data-testid='account-pending-sync']"
+        },
+        {
+          "kind": "text",
+          "value": "2 usage items waiting to sync."
+        }
+      ],
+      "id": "pending-sync",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Pending sync",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "busyAction": "refresh",
+        "configured": true,
+        "creditsLabel": "1,200 of 2,000",
+        "pendingSync": 0,
+        "plan": "pro",
+        "renewalLabel": "Renews 14 Dec",
+        "status": "active",
+        "statusLabel": "Active"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Panel",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A busy refresh disables the refresh action and says so.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Refreshing…"
+        },
+        {
+          "attribute": "disabled",
+          "kind": "attribute",
+          "selector": "[aria-label='Refresh account status']",
+          "value": ""
+        }
+      ],
+      "id": "busy",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Refresh in flight",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "configured": true,
+        "creditsLabel": "1,200 of 2,000",
+        "error": "Account status is temporarily unavailable. Local access remains available.",
+        "pendingSync": 0,
+        "plan": "pro",
+        "renewalLabel": "Renews 14 Dec",
+        "status": "active",
+        "statusLabel": "Active"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Panel",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "An error is announced as an alert without hiding the account.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "alert"
+        },
+        {
+          "kind": "text",
+          "value": "Account status is temporarily unavailable."
+        }
+      ],
+      "id": "error",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Account status unavailable",
+      "role": "boundary",
+      "states": [
+        "error"
+      ]
+    },
+    {
+      "args": {
+        "configured": true,
+        "creditsLabel": "",
+        "pendingSync": 0,
+        "plan": "pro",
+        "renewalLabel": "Renews 14 Dec",
+        "status": "active",
+        "statusLabel": ""
+      },
+      "composition": {
+        "specimen": {
+          "export": "Panel",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "With empty status and credits labels the panel still shows its structure.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Subscription and access",
+          "role": "region"
+        },
+        {
+          "kind": "role",
+          "name": "Sign out",
+          "role": "button"
+        }
+      ],
+      "id": "empty",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "No labels",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "configured": true,
+        "creditsLabel": "1,200 of 2,000 credits remaining across every connected machine and workspace",
+        "error": "A deliberately long account error that must wrap cleanly across several lines inside the panel without widening it.",
+        "pendingSync": 0,
+        "plan": "pro",
+        "renewalLabel": "Renews 14 Dec",
+        "status": "active",
+        "statusLabel": "Active, renewing at the end of the current billing period"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Panel",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "Long labels and error text wrap inside the panel instead of widening it.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "must wrap cleanly"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='monetization-account-panel']"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long labels and error",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    },
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "SignedOut",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "The account action offers sign-in with its own accessible name.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Sign in",
+          "role": "button"
+        }
+      ],
+      "id": "auth-signed-out",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Signed-out action",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "limit": 10,
+        "used": 7
+      },
+      "composition": {
+        "specimen": {
+          "export": "Usage",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "Usage is a named region with a bounded progress value.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "credits usage",
+          "role": "region"
+        },
+        {
+          "kind": "text",
+          "value": "7 / 10 credits"
+        }
+      ],
+      "id": "usage-meter",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Usage meter",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "errorType": "unauthorized"
+      },
+      "composition": {
+        "specimen": {
+          "export": "EntitlementError",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "The unauthorized branch asks the reader to sign in.",
+      "expect": [
+        {
+          "attribute": "role",
+          "kind": "attribute",
+          "selector": "[data-error-type='unauthorized']",
+          "value": "alert"
+        },
+        {
+          "kind": "text",
+          "value": "Sign in to use this feature."
+        }
+      ],
+      "id": "error-unauthorized",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Unauthorized",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "creditsLimit": 2000,
+        "creditsUsed": 2000,
+        "errorType": "credits_required",
+        "plan": "Pro"
+      },
+      "composition": {
+        "specimen": {
+          "export": "EntitlementError",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "The credits branch reports usage against the limit.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "More credits are required for this operation."
+        },
+        {
+          "kind": "text",
+          "value": "2000 / 2000 credits used"
+        },
+        {
+          "kind": "text",
+          "value": "Current plan: Pro"
+        }
+      ],
+      "id": "error-credits-required",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Credits required",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "errorType": "unknown"
+      },
+      "composition": {
+        "specimen": {
+          "export": "EntitlementError",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "An unrecognised error type falls back to the supplied message.",
+      "expect": [
+        {
+          "attribute": "role",
+          "kind": "attribute",
+          "selector": "[data-error-type='unknown']",
+          "value": "alert"
+        },
+        {
+          "kind": "text",
+          "value": "Subscription access is temporarily unavailable."
+        }
+      ],
+      "id": "error-unknown",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Unknown error type",
+      "role": "boundary"
+    }
+  ],
+  "title": "MonetizationAccount"
+}

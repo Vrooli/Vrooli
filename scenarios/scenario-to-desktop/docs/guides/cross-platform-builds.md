@@ -2,6 +2,47 @@
 
 This guide explains how to build Electron desktop applications for Windows, macOS, and Linux from a single machine.
 
+## Electron artwork
+
+Apply Brand Manager's `electron-v1` profile to populate
+`platforms/electron/assets`. Generation keeps valid size-specific artwork.
+When the desktop source is absent, it looks for the `web-public-v1` mark at
+`ui/public/public/icon-512.png`, then staged and legacy renderer icons.
+An explicit custom PNG replaces all sizes. Supply a square PNG up to 4096 pixels
+on each side. Generation stops on a missing source, a corrupt file, a known
+placeholder, or a single visible color with uniform opacity.
+
+Scenario-owned launch and installer appearance lives in
+`ui/desktop/desktop.json`, `splash.png`, `installerHeader.bmp` and
+`installerSidebar.bmp`. Generation validates these files, removes stale staged
+assets and renders default branded installer artwork from the palette and icon
+when custom files are absent. See the [desktop wrapper guide](../../templates/DESKTOP_WRAPPER_GUIDE.md#optional-appearance-and-artwork).
+
+Both desktop build entry points check `assets/icon.png` again before running
+Electron build commands. The master must be a 512 × 512 PNG. To verify a local
+Linux AppImage, inspect its SquashFS directory with
+`unsquashfs -o "$("$app" --appimage-offset)" -ll "$app"` for a trusted local
+build. Follow the `.DirIcon` link and extract its target using `-cat` in
+place of `-ll`. Compare the result with the intended master.
+
+## Validation claims by target
+
+Build output and visual qualification are separate claims. The current
+scenario-to-desktop runner provides a complete native Linux/Xvfb qualification
+only; it does not use Linux emulation to claim native Windows or macOS behavior.
+
+| Target | Build/package claim | Visual claim | Required runner |
+|---|---|---|---|
+| Linux | Native AppImage/DEB/RPM packaging | Supported end-to-end when Xvfb, Openbox, xdotool, FFmpeg, and Electron are available | `linux-xvfb-openbox` |
+| Windows | Package/compile result only on non-Windows hosts | Unverified until native or remote Windows runner executes the semantic journey | Native or remote Windows |
+| macOS | ZIP/package result only on non-macOS hosts | Unverified until native or remote macOS runner executes the semantic journey | Native or remote macOS |
+
+An artifact is not release-visual merely because it builds or passes the
+protocol smoke marker. The visual profile requires a usable attributed window,
+semantic interaction, persisted screenshots and journey, an inspected MP4,
+and a complete producer-owned evidence manifest. A release-visual profile also
+requires governance reporting.
+
 ## Build Compatibility Matrix
 
 The following table shows which installer formats can be built on which host operating system:
@@ -145,19 +186,9 @@ sudo apt-get install rpm  # If building RPM
 ```
 
 #### For Windows Builds on Linux (Wine)
-Wine is automatically installed by the build scripts:
-```bash
-npm run dist:win  # Runs setup-wine.js automatically
-```
-
-Or install manually:
-```bash
-# Using AppImage (no sudo required)
-node scripts/setup-wine.js
-
-# Or via Flatpak
-flatpak --user install flathub org.winehq.Wine
-```
+Generated packages require working host Wine. The published Wine 1.0.1 bundle
+lacks PE builtins and is not selected. Packaging does not install or overwrite
+host Wine wrappers; see [Wine prerequisites](wine-installation.md).
 
 #### For macOS Builds on Linux
 No additional setup needed for ZIP target. DMG/PKG require macOS.
@@ -213,6 +244,57 @@ Edit `package.json` build configuration:
 - **macOS**: `zip`, `dmg`, `pkg`, `mas` (Mac App Store)
 - **Linux**: `AppImage`, `deb`, `rpm`, `snap`, `pacman`, `freebsd`
 
+For Windows icon configuration, set `win.icon` and `nsis.installerIcon` to
+`assets/icon.ico` and do not set `nsis.uninstallerIcon` (or add a
+`build/uninstallerIcon.ico` resource). electron-builder maps that ICO to the
+executable, installer and removal executable (`MUI_UNICON`), while `DisplayIcon`
+defaults to `$appExe,0`. Setting `nsis.uninstallerIcon` also writes an
+unmeasured `uninstallerIcon.ico` into the installed root; the generated NSIS
+include fails compilation if that define appears.
+
+### Optional prior-installation repair record
+
+An assisted Windows NSIS build may bind one reviewed prior installation for
+repair through the normal installer's explicit user choice. This is not a
+general adoption path or an alternative delivery channel. Supply both
+environment variables for the build:
+
+- `VROOLI_DESKTOP_REPAIR_RECORD`: absolute, normalized path to the reviewed
+  record. The file must be a bounded regular UTF-8 file outside the generated
+  project and application tree, with no symbolic links or hard links.
+- `VROOLI_DESKTOP_REPAIR_SHA256`: exact SHA-256 of the record bytes as
+  `<64 lowercase hex>` (bare lowercase hex is also accepted).
+
+The record is strict JSON with exactly these fields:
+
+```json
+{
+  "schema": "desktop-installer-repair/v1",
+  "appId": "com.example.app",
+  "productFilename": "Example App",
+  "version": "1.2.3",
+  "fileListSha256": "<64 lowercase hex>",
+  "removalSha256": "<64 lowercase hex>",
+  "iconSha256": "<64 lowercase hex>",
+  "iconBytes": 4096
+}
+```
+
+`appId` and `productFilename` must match the build's application identity.
+`version` must be a strict semantic version earlier than the current build
+version. Each file digest uses the same 64 lowercase hex digits as the Windows inventory.
+The icon must be between 1 byte and 8 MiB. Setup accepts only the exact fields.
+Duplicate, unknown, malformed, oversized or non-canonical input stops packaging
+before NSIS runs.
+
+The Windows signing hook validates the record and atomically writes UTF-8
+`assets/installerRepair.nsh` containing only data defines for `RepairVersion`,
+`RepairFileList`, `RepairRemoval`, `RepairIcon` and `RepairIconBytes`. The
+generated file is excluded from packaged application assets. When neither
+environment variable is set, a stale generated `installerRepair.nsh` is
+removed and the default build is unchanged. A repair request on any build other
+than the assisted Windows NSIS target fails packaging.
+
 ## CI/CD Recommendations
 
 For production releases, use platform-native CI runners:
@@ -258,11 +340,9 @@ npm run dist:all
 ### Wine Build Issues
 
 **"spawn wine ENOENT"**
-Wine is not in PATH. Run:
-```bash
-node scripts/setup-wine.js
-export PATH="$HOME/.local/bin:$PATH"
-```
+Wine is not in the build process PATH. Confirm the existing Wine installation
+with `scenario-to-desktop wine check --json`, then select that toolchain in the
+build environment. Host installation and repair belong to the control plane.
 
 **WiX/MSI errors under Wine**
 Switch to NSIS target (see "Setting Up Cross-Platform Builds").
@@ -325,4 +405,4 @@ dist-electron/
 
 - [Wine Installation Guide](./wine-installation.md) - Detailed Wine setup
 - [Debugging Windows Apps](./debugging-windows.md) - Windows-specific troubleshooting
-- [electron-builder Targets](https://www.electron.build/multi-platform-build) - Official docs
+- [electron-builder Multi-Platform Build](https://www.electron.build/docs/features/multi-platform-build/) - Official docs

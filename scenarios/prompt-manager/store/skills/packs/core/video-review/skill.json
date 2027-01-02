@@ -1,0 +1,42 @@
+{
+  "createdAt": "2026-12-16T00:00:00Z",
+  "description": "Evaluate the exact delivered export against the destination\u2014technical floors, viewer comprehension, craft, claims/disclosure and exact-version operator judgment\u2014and route defects to the owning stage instead of substituting a green check or AI score for taste.",
+  "entry": "SKILL.md",
+  "icon": "clapperboard",
+  "id": "video-review",
+  "kind": "skill",
+  "license": "CC-BY-4.0",
+  "modes": [
+    "practice"
+  ],
+  "name": "video-review",
+  "origin": {
+    "kind": "authored"
+  },
+  "requires": {
+    "scenarios": [
+      "prompt-manager",
+      "video-studio"
+    ],
+    "commands": [
+      "python3 tools/media-production/film.py lint --help",
+      "python3 tools/media-production/film.py check --help",
+      "python3 tools/media-production/script_lint.py lint --help",
+      "python3 tools/media-production/text_layers.py lint --help",
+      "python3 tools/media-production/html_film.py audit --help",
+      "node packages/video-floors/bin/rules.mjs evaluate --help",
+      "video-studio review --help"
+    ]
+  },
+  "revision": 1,
+  "schemaVersion": 1,
+  "status": "active",
+  "tags": [
+    "video",
+    "capability",
+    "review",
+    "video-production",
+    "video-research"
+  ],
+  "updatedAt": "2026-12-16T00:00:00Z"
+}

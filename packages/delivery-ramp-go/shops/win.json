@@ -1,0 +1,42 @@
+{
+  "id": "win",
+  "name": "Windows",
+  "building": "step",
+  "reviewer": "Microsoft",
+  "accepts": [
+    "windows"
+  ],
+  "papers": [
+    "Partner Center"
+  ],
+  "limits": {
+    "description": 10000,
+    "short": 1000,
+    "pictures_min": 1,
+    "pictures_max": 10
+  },
+  "required": [
+    "name",
+    "short",
+    "help",
+    "privacy",
+    "description",
+    "category",
+    "brand",
+    "pictures"
+  ],
+  "questions": {
+    "age": "Who is the app for?"
+  },
+  "small_start": "Gradual package rollout where supported",
+  "stop": "Halt rollout",
+  "back": "Submit a replacement package",
+  "review_time": "Allow time for certification",
+  "fee": "Depends on checkout",
+  "fee_source": "https://learn.microsoft.com/en-us/windows/apps/publish/",
+  "checked_on": "2026-12-25",
+  "human_jobs": [
+    "Reserve the name",
+    "Complete the age rating"
+  ]
+}

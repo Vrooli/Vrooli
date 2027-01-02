@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <title>Silent Founder OS</title>
+  <style>
+    :root { color-scheme: light dark; --ink:#111c2b; --paper:#f7fafc; --muted:#47586d; --accent:#056ab0; --button:#123c5e; --on-button:white; --line:#c5d5e0; }
+    @media (prefers-color-scheme:dark) {
+      :root { --ink:#ecf5ff; --paper:#0a101a; --muted:#adbed3; --accent:#4bc6ff; --button:#82d7ff; --on-button:#0a1b2d; --line:#36506a; }
+    }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; display:grid; grid-template-rows:auto 1fr; background:var(--paper); color:var(--ink); font:16px/1.55 system-ui,sans-serif; }
+    header { display:flex; align-items:center; gap:12px; padding:clamp(18px,4vw,40px); font-weight:680; letter-spacing:-.04em; font-size:19px; }
+    header img { width:36px; height:36px; }
+    main { align-self:center; justify-self:center; width:min(840px,100%); display:grid; grid-template-columns:1.1fr 1fr; gap:42px; align-items:center; padding:24px 32px 12vh; }
+    section { display:none; }
+    section:target { display:block; }
+    h1 { max-width:13em; margin:0; font-size:clamp(28px,4.4vw,43px); font-weight:690; line-height:1.1; letter-spacing:-.052em; text-wrap:balance; }
+    p { margin:18px 0 0; font-size:17px; line-height:1.58; color:var(--muted); max-width:36ch; text-wrap:pretty; }
+    a { margin-top:28px; display:inline-flex; align-items:center; justify-content:center; gap:10px; min-height:46px; background:var(--button); color:var(--on-button); border-radius:12px; padding:12px 22px; font-weight:650; text-decoration:none; }
+    a:hover { filter:brightness(1.18); }
+    a:focus-visible { outline:3px solid var(--accent); outline-offset:5px; }
+    #opening:target ~ a { display:none; }
+    .picture { width:100%; color:var(--accent); fill:none; stroke:currentColor; stroke-width:3; stroke-linecap:round; stroke-linejoin:round; }
+    .guide { stroke:var(--line); stroke-width:1.5; }
+    .signal { stroke-dasharray:3 10; }
+    main:has(#opening:target) .signal { animation:flow 1s linear infinite; }
+    main:has(#opening:target) .pause { display:none; }
+    @keyframes flow { to { stroke-dashoffset:-26; } }
+    @media (prefers-reduced-motion:reduce) { main:has(#opening:target) .signal { animation:none; } }
+    @media (max-width:680px) {
+      main { grid-template-columns:1fr; justify-items:center; text-align:center; width:min(480px,100%); padding:18px 28px 9vh; gap:18px; }
+      .picture { order:-1; max-width:240px; }
+    }
+    @media (max-height:500px) { main { display:block; padding:16px 24px 24px; } .picture { display:none; } p { max-width:48ch; } }
+  </style>
+</head>
+<body>
+  <header><img src="../assets/icon.png" alt="">Silent Founder OS</header>
+  <main>
+    <div aria-live="polite">
+      <section id="opening">
+        <h1>Opening vrooli.com</h1>
+        <p>Connecting to your online workspace…</p>
+      </section>
+      <section id="network">
+        <h1>Can’t reach vrooli.com</h1>
+        <p>Silent Founder OS needs an internet connection. Check your network and try again.</p>
+      </section>
+      <section id="timeout">
+        <h1>Still waiting for vrooli.com</h1>
+        <p>The connection took too long. Check your network or try again in a moment.</p>
+      </section>
+      <section id="service">
+        <h1>Vrooli is unavailable</h1>
+        <p>The site didn’t open correctly. Give it a moment, then try again.</p>
+      </section>
+      <section id="security">
+        <h1>Connection stopped</h1>
+        <p>We couldn’t verify a secure connection to vrooli.com. Check your network before you retry.</p>
+      </section>
+      <a href="https://vrooli.com/">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 1 3 6.7M3 5v7h7"/></svg>
+        Try again
+      </a>
+    </div>
+    <svg class="picture" aria-hidden="true" viewBox="0 0 354 238">
+      <g class="guide">
+        <path d="M13 187h158m-133 12h65M218 115h119m-92 11h56"/>
+        <circle cx="74" cy="138" r="79" stroke-dasharray="1 9"/><circle cx="282" cy="67" r="65" stroke-dasharray="1 9"/>
+      </g>
+      <path d="M38 166v-58a7 7 0 0 1 7-7h79a7 7 0 0 1 7 7v58M24 166h122l-7 9H31z"/>
+      <path fill="currentColor" stroke="none" d="M68 148v-28h8l8 12 8-12h8v28h-8v-15l-8 12-8-12v15z"/>
+      <path d="M252 100a20 20 0 0 1-2-40 30 30 0 0 1 58 9 16 16 0 0 1-1 31z"/>
+      <path class="signal" d="M113 81c17-24 31-26 57-26h46M241 151c-15 20-30 21-64 21"/>
+      <path class="pause" d="M194 96l-19 35m35-35-19 35"/>
+    </svg>
+  </main>
+</body>
+</html>

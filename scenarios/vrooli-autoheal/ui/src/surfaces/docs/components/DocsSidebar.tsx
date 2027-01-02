@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { ChevronDown, ChevronRight, FileText, Search, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import type { DocsManifest } from "../../../hooks/useDocs";
-import { Input } from "../../../shared/ui/primitives";
+import { Input } from "@vrooli/react-component-library/Input/1";
 
+import { Button } from "@vrooli/react-component-library/Button/2";
 interface DocsSidebarProps {
   manifest: DocsManifest | undefined;
   selectedPath: string | null;
@@ -97,7 +98,7 @@ export function DocsSidebar({
       data-testid="docs-sidebar"
     >
       {isMobile && (
-        <button
+        <Button
           type="button"
           onClick={() => setMobileNavOpen((prev) => !prev)}
           className="mb-3 flex w-full items-center justify-between rounded-lg border border-border-default/70 bg-surface-overlay/40 px-3 py-2 text-sm font-medium text-text-primary transition-colors hover:bg-surface-overlay/70"
@@ -106,7 +107,7 @@ export function DocsSidebar({
         >
           <span>Browse documents</span>
           {mobileNavOpen ? <PanelLeftClose className="h-4 w-4" /> : <PanelLeftOpen className="h-4 w-4" />}
-        </button>
+        </Button>
       )}
 
       {(mobileNavOpen || !isMobile) && (
@@ -131,7 +132,7 @@ export function DocsSidebar({
 
             {filteredSections?.map((section) => (
               <div key={section.id}>
-                <button
+                <Button
                   type="button"
                   onClick={() => toggleSection(section.id)}
                   className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium text-text-primary transition-colors hover:bg-surface-overlay/50"
@@ -145,12 +146,12 @@ export function DocsSidebar({
                   {section.visibility === "developers-only" && (
                     <span className="ml-auto text-[10px] uppercase text-text-muted/70">Dev</span>
                   )}
-                </button>
+                </Button>
 
                 {expandedSections.has(section.id) && (
                   <div className="ml-4 mt-1 space-y-1">
                     {section.documents.map((doc) => (
-                      <button
+                      <Button
                         key={doc.path}
                         type="button"
                         onClick={() => onSelectDoc(doc.path)}
@@ -164,7 +165,7 @@ export function DocsSidebar({
                       >
                         <FileText className="h-4 w-4 shrink-0" />
                         <span className="truncate text-left">{doc.title}</span>
-                      </button>
+                      </Button>
                     ))}
                   </div>
                 )}

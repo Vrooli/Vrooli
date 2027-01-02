@@ -1,0 +1,113 @@
+{
+  "schema_version": "vrooli.video.format/v1",
+  "id": "colour-set-sketch",
+  "name": "Colour-Set Sketch",
+  "category": "story",
+  "description": "Seamless-paper sets in saturated flats, one character per persona, and the product interface as the plot of a short comic scene.",
+  "promise": "The viewer follows a quick character-driven sketch and remembers the product's role as the punchline.",
+  "runtime_seconds": {
+    "min": 15,
+    "max": 45,
+    "default": 25
+  },
+  "aspect_ratios": [
+    "16:9",
+    "9:16",
+    "1:1"
+  ],
+  "channels": [
+    "landing-page",
+    "youtube",
+    "x",
+    "linkedin"
+  ],
+  "hook": {
+    "archetype": "persona-problem-punchline",
+    "first_seconds": 2,
+    "guidance": "Open on the character and their flat-colour problem already in action; no logo or character intro card."
+  },
+  "structure": [
+    {
+      "role": "setup",
+      "seconds": [
+        0,
+        6
+      ],
+      "guidance": "One persona and one exaggerated everyday problem in a saturated paper set."
+    },
+    {
+      "role": "escalation",
+      "seconds": [
+        6,
+        16
+      ],
+      "guidance": "The problem escalates through one or two visual gags; product absent or hinted."
+    },
+    {
+      "role": "turn",
+      "seconds": [
+        16,
+        22
+      ],
+      "guidance": "The UI/plot turn solves it; the interface is the visual punchline."
+    },
+    {
+      "role": "close",
+      "seconds": [
+        22,
+        25
+      ],
+      "guidance": "One-word or short logo lock-up on the set colour."
+    }
+  ],
+  "visual_grammar": "Seamless saturated paper grounds, flat cut-out characters with clear silhouettes, one accent prop; UI appears as a real screen element inside the set, not a floating mockup.",
+  "typography": "One rounded or grotesk family; 1-4 word cards; UI text enlarged; no realistic texture or drop shadows.",
+  "motion": "Stop-motion or cut-out pop timing: snap entrances, squash/stretch on characters, hold the punchline 0.5-1 s; 5-8 shots per 10 s.",
+  "sound": "Playful rhythmic bed with bright foley pops and UI clicks; character voice optional; keep the mix bright but not harsh.",
+  "design_aesthetics": [
+    "reference-seeds-mexico-68-optical-art",
+    "supergraphics",
+    "stamp"
+  ],
+  "quality_rules": [
+    "The character and set use one consistent flat-colour system; reject mixed realism.",
+    "The UI is the plot turn, not a decorative sticker.",
+    "One gag per beat; hold the punchline long enough to read.",
+    "No stock mascot or borrowed character; original silhouettes.",
+    "Cards are <=4 words and readable at phone width.",
+    "No dark void or glow; paper sets stay saturated and grounded."
+  ],
+  "technologies": [
+    "remotion",
+    "hyperframes",
+    "blender",
+    "image-tools",
+    "audio-tools",
+    "ffmpeg"
+  ],
+  "skills": [
+    "video-production"
+  ],
+  "generate_skill": true,
+  "skill_icon": "video",
+  "skill_description": "The viewer follows a quick character-driven sketch and remembers the product's role as the punchline.",
+  "workflow": [
+    "Write one persona problem and one UI punchline in 3-4 beats.",
+    "Design flat-colour paper set, character silhouettes and one accent prop.",
+    "Animate cut-out states with snap timing and hold the punchline.",
+    "Record bright foley and optional voice; review muted comprehension.",
+    "Export with original character/set provenance and disclosure."
+  ],
+  "failure_modes": [
+    "Mixed flat and photoreal styles",
+    "UI floating as a sticker with no plot role",
+    "Borrowed mascot",
+    "Fast gag with no held punchline"
+  ],
+  "disclosure": "If any footage, voice or imagery is AI-generated, disclose at birth and apply the destination platform label.",
+  "sources": [
+    "docs/research/video/corpora/marketing-creative/lists/01-video-style-vocabulary.md#colour-set-sketch"
+  ],
+  "evidence_grade": "E1",
+  "status": "active"
+}

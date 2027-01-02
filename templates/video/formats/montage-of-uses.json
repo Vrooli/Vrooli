@@ -1,0 +1,113 @@
+{
+  "schema_version": "vrooli.video.format/v1",
+  "id": "montage-of-uses",
+  "name": "Montage of Uses",
+  "category": "product-launch",
+  "description": "Many short vignettes built on one habit or one claim, cut to music, with the product visible inside the vignettes and no feature tour.",
+  "promise": "The viewer recognizes their own day inside the vignettes and wants the next one.",
+  "runtime_seconds": {
+    "min": 15,
+    "max": 60,
+    "default": 30
+  },
+  "aspect_ratios": [
+    "16:9",
+    "9:16",
+    "1:1"
+  ],
+  "channels": [
+    "landing-page",
+    "youtube",
+    "x",
+    "linkedin"
+  ],
+  "hook": {
+    "archetype": "cold-open-vignette-run",
+    "first_seconds": 2,
+    "guidance": "Open on the fastest, most concrete vignette already in motion; no title card before the first use."
+  },
+  "structure": [
+    {
+      "role": "hook",
+      "seconds": [
+        0,
+        4
+      ],
+      "guidance": "First use vignette lands the habit or tension."
+    },
+    {
+      "role": "vignettes",
+      "seconds": [
+        4,
+        22
+      ],
+      "guidance": "A run of 1.2-2.5 s vignettes, each one use or one consequence, cut on the track."
+    },
+    {
+      "role": "turn",
+      "seconds": [
+        22,
+        26
+      ],
+      "guidance": "A single claim card names what the run means."
+    },
+    {
+      "role": "close",
+      "seconds": [
+        26,
+        30
+      ],
+      "guidance": "End card with the name and one destination."
+    }
+  ],
+  "visual_grammar": "Frameless diegetic shots and real hands/screens; every vignette has one dominant object and one action; use a consistent grade or graphic device to bind the run.",
+  "typography": "Almost no type; one 2-5 word claim card and a 4-6 word end card; use one accent word, not a caption on every shot.",
+  "motion": "Music is the editor; cuts land on beats, state changes or lyric lines; 4-8 cuts per 10 s; no slow pan between vignettes.",
+  "sound": "Music-led; foley supports the visible action (tap, whoosh, spray, click); no narration unless the script is written as one continuous voice line.",
+  "design_aesthetics": [
+    "reference-seeds-patrick-nagel",
+    "american-dynamism",
+    "surfaces-materials-finishes-halftone"
+  ],
+  "quality_rules": [
+    "Each vignette shows the product doing something; reject filler b-roll with no product truth.",
+    "The claim card names the throughline of the vignettes rather than a list of features.",
+    "No repeated identical framing for consecutive vignettes; vary scale and angle.",
+    "Keep the product visible inside the vignettes, not only in the last logo card.",
+    "Every cut lands with the music or an action; never cut on a dead beat.",
+    "No fake person or borrowed creator footage without rights and disclosure."
+  ],
+  "technologies": [
+    "browser-automation-studio",
+    "device-studio",
+    "remotion",
+    "ffmpeg",
+    "audio-tools",
+    "image-tools"
+  ],
+  "skills": [
+    "video-production"
+  ],
+  "generate_skill": true,
+  "skill_icon": "video",
+  "skill_description": "The viewer recognizes their own day inside the vignettes and wants the next one.",
+  "workflow": [
+    "Write the one habit or claim and list 6-12 concrete vignettes that prove it.",
+    "Pick the music section first; map each vignette to a beat or phrase.",
+    "Capture or stage each vignette at source pixels with the product visible.",
+    "Cut to the track, keep one graphic device binding the run, and check the mute pass.",
+    "Export the exact cut with music rights and provenance."
+  ],
+  "failure_modes": [
+    "Feature list with stock b-roll",
+    "Vignettes with no product truth",
+    "Cutting arbitrarily rather than to the track",
+    "Same framing held across the whole run"
+  ],
+  "disclosure": "If any footage, voice or imagery is AI-generated, disclose at birth and apply the destination platform label.",
+  "sources": [
+    "docs/research/video/corpora/marketing-creative/lists/01-video-style-vocabulary.md#montage-of-uses"
+  ],
+  "evidence_grade": "E1",
+  "status": "active"
+}

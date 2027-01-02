@@ -53,11 +53,24 @@ func (rl *RepoLock) Acquire(ctx context.Context, repoDir string) (unlock func(),
 
 	select {
 	case <-ch:
-		var once sync.Once
-		return func() {
-			once.Do(func() { ch <- struct{}{} })
-		}, nil
+		return repoUnlock(ch), nil
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
+}
+
+// TryAcquire takes the same repository lock without waiting for a busy repo.
+func (rl *RepoLock) TryAcquire(repoDir string) (unlock func(), ok bool) {
+	ch := rl.getOrCreate(repoDir)
+	select {
+	case <-ch:
+		return repoUnlock(ch), true
+	default:
+		return nil, false
+	}
+}
+
+func repoUnlock(ch chan struct{}) func() {
+	var once sync.Once
+	return func() { once.Do(func() { ch <- struct{}{} }) }
 }

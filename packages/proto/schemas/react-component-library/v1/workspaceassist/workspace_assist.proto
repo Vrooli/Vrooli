@@ -1,0 +1,18 @@
+syntax = "proto3";
+
+package vrooli.react_component_library.v1.workspaceassist;
+
+import "react-component-library/v1/sketch/sketch.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/react-component-library/v1/workspaceassist;workspaceassist_v1";
+
+import "react-component-library/v1/shared/shared.proto";
+
+// WorkspaceAssistService owns catalog-backed proposal and governed inference
+// operations for an existing workspace page.
+service WorkspaceAssistService {
+  rpc ProposeSketch(shared.ProposeSketchRequest) returns (shared.ProposeSketchResponse);
+  rpc InferSketch(sketch.InferSketchRequest) returns (sketch.SketchInferenceOperation);
+  rpc GetSketchInference(sketch.GetSketchInferenceRequest) returns (sketch.SketchInferenceOperation);
+  rpc RefineCandidate(sketch.RefineCandidateRequest) returns (sketch.RefineCandidateResponse);
+}

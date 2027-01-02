@@ -93,7 +93,7 @@ function RequirementGroupNode({
   return (
     <div className={depth > 0 ? "ml-4 border-l border-slate-700/50 pl-3" : ""}>
       <div className="flex items-center gap-1">
-        <button type="button" onClick={() => setExpanded(!expanded)} className="flex flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm font-medium text-slate-200 hover:bg-slate-800/50">
+        <button type="button" onClick={() => setExpanded(!expanded)} className="flex flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm font-medium text-slate-200 hover:bg-app-surface-muted/50">
           {expanded ? <ChevronDown className="h-3.5 w-3.5 text-slate-500" /> : <ChevronRight className="h-3.5 w-3.5 text-slate-500" />}
           <span>{group.name}</span>
           <span className="text-xs text-slate-500">({group.requirements.length})</span>
@@ -132,12 +132,12 @@ function RequirementGroupNode({
 
             if (onToggle) {
               return (
-                <button key={req.id} type="button" onClick={() => onToggle(req.id)} className={cn("group/req flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-slate-800/30 select-none", effectiveStatus === "flagged" && "border-l-2 border-l-amber-500/60")}>
+                <button key={req.id} type="button" onClick={() => onToggle(req.id)} className={cn("group/req flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-app-surface-muted/30 select-none", effectiveStatus === "flagged" && "border-l-2 border-l-amber-500/60")}>
                   <input type="checkbox" checked={selectedIds?.has(req.id) ?? false} readOnly tabIndex={-1} className="mt-0.5 h-4 w-4 accent-cyan-500 pointer-events-none" />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       <span className="font-mono text-xs text-slate-500">{req.id}</span>
-                      {req.category && <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-400">{req.category}</span>}
+                      {req.category && <span className="rounded bg-app-surface-muted px-1.5 py-0.5 text-[10px] text-app-muted-foreground">{req.category}</span>}
                       <ReviewStatusIndicator reviewStatus={effectiveStatus} />
                     </div>
                     <p className="text-slate-300">{req.title}</p>
@@ -148,12 +148,12 @@ function RequirementGroupNode({
             }
 
             return (
-              <div key={req.id} className={cn("group/req flex items-start gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-slate-800/30", effectiveStatus === "flagged" && "border-l-2 border-l-amber-500/60")}>
+              <div key={req.id} className={cn("group/req flex items-start gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-app-surface-muted/30", effectiveStatus === "flagged" && "border-l-2 border-l-amber-500/60")}>
                 <StatusIcon status={req.status} />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <span className="font-mono text-xs text-slate-500">{req.id}</span>
-                    {req.category && <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-400">{req.category}</span>}
+                    {req.category && <span className="rounded bg-app-surface-muted px-1.5 py-0.5 text-[10px] text-app-muted-foreground">{req.category}</span>}
                     <ReviewStatusIndicator reviewStatus={effectiveStatus} />
                   </div>
                   <p className="text-slate-300">{req.title}</p>
@@ -199,17 +199,21 @@ export function OperationalTargetsPanel({
   const [requirementsExpanded, setRequirementsExpanded] = useState(true);
 
   const groupedTargets = useMemo(() => {
-    const groups = CRITICALITY_ORDER.reduce<Record<string, ArchiveTarget[]>>((acc, level) => {
-      acc[level] = targets.filter((t) => t.criticality === level);
-      return acc;
-    }, {} as Record<string, ArchiveTarget[]>);
+    const groups: Partial<Record<(typeof CRITICALITY_ORDER)[number] | "Other", ArchiveTarget[]>> =
+      {};
+    for (const level of CRITICALITY_ORDER) {
+      groups[level] = targets.filter((t) => t.criticality === level);
+    }
     const knownIds = new Set<string>(CRITICALITY_ORDER);
     const other = targets.filter((t) => !knownIds.has(t.criticality));
     if (other.length > 0) groups["Other"] = other;
     return groups;
   }, [targets]);
 
-  const allRequirements = useMemo(() => countAllRequirements(requirements), [requirements]);
+  const allRequirements = useMemo(
+    () => countAllRequirements(requirements) as ArchiveRequirement[],
+    [requirements],
+  );
 
   const targetReviewStats = useMemo(() => {
     let reviewed = 0, flagged = 0;
@@ -219,7 +223,7 @@ export function OperationalTargetsPanel({
 
   const reqReviewStats = useMemo(() => {
     let reviewed = 0, flagged = 0;
-    for (const r of allRequirements as { review_status?: string }[]) { const s = r.review_status ?? "unreviewed"; if (s !== "unreviewed") reviewed++; if (s === "flagged") flagged++; }
+    for (const r of allRequirements) { const s = r.review_status ?? "unreviewed"; if (s !== "unreviewed") reviewed++; if (s === "flagged") flagged++; }
     return { reviewed, flagged, total: allRequirements.length };
   }, [allRequirements]);
 
@@ -233,7 +237,7 @@ export function OperationalTargetsPanel({
       onClick={onToggleReviewMode}
       className={cn(
         "ml-2 flex items-center gap-1 rounded px-2 py-1 text-xs transition-colors",
-        reviewMode ? "bg-cyan-500/10 text-cyan-400 hover:bg-cyan-500/20" : "text-slate-400 hover:bg-slate-800/50 hover:text-slate-200",
+        reviewMode ? "bg-cyan-500/10 text-cyan-400 hover:bg-cyan-500/20" : "text-app-muted-foreground hover:bg-app-surface-muted/50 hover:text-slate-200",
       )}
       title={reviewMode ? "Exit review mode" : "Enter review mode"}
     >
@@ -253,14 +257,14 @@ export function OperationalTargetsPanel({
         <div className="space-y-4 mt-4 border-t border-slate-800 pt-4">
             <div className="flex items-center border-b border-slate-800 pb-2">
               <button type="button" onClick={() => setTargetsExpanded(!targetsExpanded)} className="flex flex-1 items-center gap-2 text-left">
-                {targetsExpanded ? <ChevronDown className="h-4 w-4 text-slate-400" /> : <ChevronRight className="h-4 w-4 text-slate-400" />}
-                <Target className="h-4 w-4 text-slate-400" />
+                {targetsExpanded ? <ChevronDown className="h-4 w-4 text-app-muted-foreground" /> : <ChevronRight className="h-4 w-4 text-app-muted-foreground" />}
+                <Target className="h-4 w-4 text-app-muted-foreground" />
                 <h2 className="text-base font-semibold text-slate-100">Operational Targets</h2>
                 <span className="ml-auto text-xs text-slate-500">{targets.length} targets</span>
               </button>
               {reviewToggle}
               {editable && onCreateTarget && !reviewMode && (
-                <button type="button" onClick={onCreateTarget} className="ml-2 flex items-center gap-1 rounded px-2 py-1 text-xs text-slate-400 hover:bg-slate-800/50 hover:text-slate-200" title="Add target">
+                <button type="button" onClick={onCreateTarget} className="ml-2 flex items-center gap-1 rounded px-2 py-1 text-xs text-app-muted-foreground hover:bg-app-surface-muted/50 hover:text-slate-200" title="Add target">
                   <Plus className="h-3.5 w-3.5" /><span>Add Target</span>
                 </button>
               )}
@@ -269,12 +273,12 @@ export function OperationalTargetsPanel({
             {targetsExpanded && (
               <div className="space-y-4">
                 {reviewMode && <ReviewProgressBar reviewed={targetReviewStats.reviewed} total={targetReviewStats.total} />}
-                {CRITICALITY_ORDER.map((level) => {
+                {([...CRITICALITY_ORDER, "Other"] as const).map((level) => {
                   const group = groupedTargets[level];
                   if (!group || group.length === 0) return null;
                   return (
                     <div key={level}>
-                      <div className={`mb-2 inline-block rounded-full border px-2.5 py-0.5 text-xs font-medium ${CRITICALITY_COLORS[level] ?? "text-slate-400 border-slate-600 bg-slate-800"}`}>
+                      <div className={`mb-2 inline-block rounded-full border px-2.5 py-0.5 text-xs font-medium ${CRITICALITY_COLORS[level] ?? "text-app-muted-foreground border-slate-600 bg-app-surface-muted"}`}>
                         {CRITICALITY_LABELS[level] ?? level}
                       </div>
                       <div className="space-y-1">
@@ -299,7 +303,7 @@ export function OperationalTargetsPanel({
 
                           if (onTargetToggle) {
                             return (
-                              <button key={target.id} type="button" onClick={() => onTargetToggle(target.id)} className={cn("group/target flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-slate-800/30 select-none", effectiveStatus === "flagged" && "border-l-2 border-l-amber-500/60")}>
+                              <button key={target.id} type="button" onClick={() => onTargetToggle(target.id)} className={cn("group/target flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-app-surface-muted/30 select-none", effectiveStatus === "flagged" && "border-l-2 border-l-amber-500/60")}>
                                 <input type="checkbox" checked={selectedTargetIds?.has(target.id) ?? false} readOnly tabIndex={-1} className="mt-0.5 h-4 w-4 accent-cyan-500 pointer-events-none" />
                                 <div className="min-w-0 flex-1">
                                   <div className="flex items-center gap-2">
@@ -319,7 +323,7 @@ export function OperationalTargetsPanel({
                           }
 
                           return (
-                            <div key={target.id} className={cn("group/target flex items-start gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-slate-800/30", effectiveStatus === "flagged" && "border-l-2 border-l-amber-500/60")}>
+                            <div key={target.id} className={cn("group/target flex items-start gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-app-surface-muted/30", effectiveStatus === "flagged" && "border-l-2 border-l-amber-500/60")}>
                               <StatusIcon status={target.status} />
                               <div className="min-w-0 flex-1">
                                 <div className="flex items-center gap-2">
@@ -352,12 +356,12 @@ export function OperationalTargetsPanel({
         <div className="space-y-3 mt-4 border-t border-slate-800 pt-4">
             <div className="flex items-center border-b border-slate-800 pb-2">
               <button type="button" onClick={() => setRequirementsExpanded(!requirementsExpanded)} className="flex flex-1 items-center gap-2 text-left">
-                {requirementsExpanded ? <ChevronDown className="h-4 w-4 text-slate-400" /> : <ChevronRight className="h-4 w-4 text-slate-400" />}
-                <FileCheck className="h-4 w-4 text-slate-400" />
+                {requirementsExpanded ? <ChevronDown className="h-4 w-4 text-app-muted-foreground" /> : <ChevronRight className="h-4 w-4 text-app-muted-foreground" />}
+                <FileCheck className="h-4 w-4 text-app-muted-foreground" />
                 <h2 className="text-base font-semibold text-slate-100">Requirements</h2>
               </button>
               {editable && onCreateModule && !reviewMode && (
-                <button type="button" onClick={onCreateModule} className="flex items-center gap-1 rounded px-2 py-1 text-xs text-slate-400 hover:bg-slate-800/50 hover:text-slate-200" title="Add module">
+                <button type="button" onClick={onCreateModule} className="flex items-center gap-1 rounded px-2 py-1 text-xs text-app-muted-foreground hover:bg-app-surface-muted/50 hover:text-slate-200" title="Add module">
                   <Plus className="h-3.5 w-3.5" /><span>Add Module</span>
                 </button>
               )}

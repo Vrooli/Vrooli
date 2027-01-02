@@ -1,0 +1,124 @@
+{
+  "schema_version": "vrooli.video.format/v1",
+  "id": "math-visual-essay",
+  "name": "Mathematical Visual Essay",
+  "category": "longform-education",
+  "description": "A long-form film where one mathematical idea is seen before it is named: a typeset, continuously transforming picture that builds intuition, then states the rule and generalises it.",
+  "promise": "The viewer understands one piece of mathematics by watching it move, and can restate it after a single watch.",
+  "runtime_seconds": {
+    "min": 240,
+    "max": 1500,
+    "default": 600
+  },
+  "aspect_ratios": [
+    "16:9"
+  ],
+  "channels": [
+    "youtube"
+  ],
+  "hook": {
+    "archetype": "teacher",
+    "first_seconds": 8,
+    "guidance": "Open on a concrete picture doing something surprising, name the question in one sentence, and promise the structure behind it."
+  },
+  "structure": [
+    {
+      "role": "cold-open-question",
+      "seconds": [
+        0,
+        15
+      ],
+      "guidance": "Show the object of thought doing something unexpected; name the question, not the topic."
+    },
+    {
+      "role": "build-the-toy",
+      "seconds": [
+        15,
+        120
+      ],
+      "guidance": "Build the simplest model and let the viewer watch it move; define only the terms this beat needs."
+    },
+    {
+      "role": "reveal-the-rule",
+      "seconds": [
+        120,
+        300
+      ],
+      "guidance": "Name the idea once, then show the same rule on a second, different example so it stops looking like a special case."
+    },
+    {
+      "role": "generalize",
+      "seconds": [
+        300,
+        540
+      ],
+      "guidance": "Turn one parameter and let the picture change continuously; state what survives and what breaks."
+    },
+    {
+      "role": "payoff",
+      "seconds": [
+        540,
+        600
+      ],
+      "guidance": "Land the result, connect it to the opening question, and leave one honest open thread; no summary slide."
+    }
+  ],
+  "visual_grammar": "A dark stage with luminous strokes and real typeset maths; every change is a continuous transform of the previous state; the camera frames the object of thought; no page chrome.",
+  "typography": "Typeset maths in a serif/CMU-like face at generous size; labels are part of the diagram; captions optional and minimal; never a caption bar or section label.",
+  "motion": "Grow-on, morph, sweep and drag with slow-in/slow-out; holds let a result land; never cut between unconnected states.",
+  "sound": "Calm spoken narration over a quiet bed; soft transforms; silence carries the reveal; no meme SFX.",
+  "design_aesthetics": [
+    "space-age",
+    "surfaces-materials-finishes-blueprint-grid"
+  ],
+  "quality_rules": [
+    "First frame is never black or a bare logo; the first seconds name the subject, artefact or question.",
+    "Every factual claim traces to a cited source or a captured artefact, or is explicitly marked as a gap or an intuition.",
+    "No page chrome: no section labels, slide numbers, headers, footers, counters or progress bars ever appear in frame.",
+    "One idea per beat; every beat resolves before the next begins.",
+    "Type is legible at phone width and stays inside platform masks; captions are timed to the mix.",
+    "Maths is typeset (LaTeX/Typst), never a baked screenshot, and every glyph position is derived per frame.",
+    "At least one worked example generalises a single parameter continuously."
+  ],
+  "technologies": [
+    "manim",
+    "lean-proof",
+    "ffmpeg",
+    "html-film"
+  ],
+  "skills": [
+    "video-research",
+    "video-prose",
+    "video-styles",
+    "video-review",
+    "video-delivery",
+    "video-channel-3blue1brown",
+    "video-kit-math-video"
+  ],
+  "workflow": [
+    "Resolve the one idea, the audience and the destination; write the claim/lemma list before any scene.",
+    "Prove the picture: sketch the transform beat by beat, then implement the scene in Manim with values tracked to narration.",
+    "Machine-check any proof-based claim with Lean, or mark it as a labelled intuition in the script and on screen.",
+    "Record narration, then lock the visuals to the measured word timings; keep music and effects as separate stems.",
+    "Render with receipts, audit the frames for chrome/legibility, review muted and at phone width, then register the exact master."
+  ],
+  "failure_modes": [
+    "Baking maths as images so steps cannot transform",
+    "Cutting between static states instead of a continuous transform",
+    "Stating a proof that was never actually proved",
+    "Section labels or slide numbers leaking on screen",
+    "Camera movement or colour with no fixed meaning"
+  ],
+  "skill_description": "Produce a long-form mathematical visual essay where the idea is seen before it is named, the maths is typeset and transforms continuously, and proof-based claims are machine-checked.",
+  "disclosure": "State whether each claim is a proof (and whether it was machine-checked), an intuition, or an approximation; state when a visual is illustrative rather than exact.",
+  "sources": [
+    "templates/video/channels/3blue1brown.json",
+    "templates/video/styles/catalog.json",
+    "templates/video/adapters/manim.json",
+    "templates/video/adapters/lean-proof.json",
+    "docs/research/video/corpora/video-production-craft/lists/16-explainer-motion-design.md"
+  ],
+  "evidence_grade": "directional",
+  "status": "active",
+  "generate_skill": true
+}

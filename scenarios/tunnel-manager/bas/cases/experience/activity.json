@@ -1,0 +1,109 @@
+{
+  "metadata": {
+    "name": "experience-activity",
+    "description": "Check the activity page and its settled result.",
+    "requirement": "UX-EXPERIENCE-ACTIVITY",
+    "version": "1",
+    "labels": {
+      "spec_entry_id": "activity",
+      "reset": "none",
+      "purpose": "experience-contract"
+    },
+    "execution_mode": "observer"
+  },
+  "settings": {
+    "viewport_width": 1280,
+    "viewport_height": 800
+  },
+  "nodes": [
+    {
+      "id": "navigate-activity",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "tunnel-manager",
+          "scenario_path": "/activity",
+          "wait_until": "NAVIGATE_WAIT_EVENT_DOMCONTENTLOADED",
+          "timeout_ms": 30000
+        },
+        "metadata": {
+          "label": "Navigate to activity"
+        }
+      }
+    },
+    {
+      "id": "wait-activity-page",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/pages.activity",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "Wait for the activity surface"
+        }
+      }
+    },
+    {
+      "id": "assert-activity-page",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/pages.activity",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "Activity did not render its bound page surface"
+        },
+        "metadata": {
+          "label": "Assert activity surface is visible"
+        }
+      }
+    },
+    {
+      "id": "assert-activity-region",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "metadata": {
+          "label": "Check the bound result region"
+        },
+        "assert": {
+          "selector": "[data-experience-surface=\"activity-results\"]",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "activity-results is missing"
+        }
+      }
+    },
+    {
+      "id": "wait-activity-loaded",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "[data-experience-surface=\"activity-results\"][data-experience-state=\"loading\"]",
+          "state": "WAIT_STATE_HIDDEN",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "Wait for the initial request to settle"
+        }
+      }
+    },
+    {
+      "id": "assert-activity-ready",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "metadata": {
+          "label": "Check inventory and activity loaded"
+        },
+        "assert": {
+          "selector": "[data-experience-surface=\"activity-results\"][data-experience-state=\"ready\"]",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "activity-results did not load its data"
+        }
+      }
+    }
+  ]
+}

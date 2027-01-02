@@ -1,0 +1,617 @@
+{
+  "schemaVersion": 6,
+  "flowId": "gct.baseline.identity.lifecycle.api",
+  "source": {
+    "contractPath": "api/internal/baseline/lifecycleflow/flow/flow.json",
+    "contractSha256": "0984b6c45101324430e331be6bcd3ad85139e5172ab3d480b9e6353f63c4ebe4",
+    "generatorPath": "flow-verifier",
+    "generatorSha256": "1737e2a389135a2c6b6ee2dcfa653680a67b7d237f2d701cc60af362864e3090",
+    "generatorVersion": 7,
+    "modelPath": "api/internal/baseline/lifecycleflow/flow/generated/model.qnt",
+    "modelSha256": "f725ac481335c3ce296de8fec10c1ca1336d49bf5f4d4ce19fe733099b331c89",
+    "quintVersion": "0.32.0",
+    "verificationBackend": "apalache"
+  },
+  "commands": {
+    "run": [
+      "quint",
+      "run",
+      "api/internal/baseline/lifecycleflow/flow/generated/model.qnt",
+      "--mbt",
+      "--seed",
+      "2026121001",
+      "--max-samples",
+      "6",
+      "--n-traces",
+      "6",
+      "--max-steps",
+      "6",
+      "--out-itf",
+      "<temp-itf-pattern>"
+    ],
+    "test": [
+      "quint",
+      "test",
+      "api/internal/baseline/lifecycleflow/flow/generated/model.qnt",
+      "--seed",
+      "2026121001"
+    ],
+    "typecheck": [
+      "quint",
+      "typecheck",
+      "api/internal/baseline/lifecycleflow/flow/generated/model.qnt"
+    ],
+    "verify": [
+      "quint",
+      "verify",
+      "api/internal/baseline/lifecycleflow/flow/generated/model.qnt",
+      "--invariants",
+      "TypeOK",
+      "IllegalTransitionsPreserveState",
+      "--max-steps",
+      "6"
+    ]
+  },
+  "states": [
+    "absent",
+    "capturing",
+    "ready",
+    "failed",
+    "deleted"
+  ],
+  "events": [
+    "begin_capture",
+    "replace_run",
+    "mark_ready",
+    "mark_failed",
+    "mark_deleted"
+  ],
+  "transitions": [
+    {
+      "from": "absent",
+      "event": "begin_capture",
+      "to": "capturing",
+      "wantError": false
+    },
+    {
+      "from": "absent",
+      "event": "replace_run",
+      "to": "absent",
+      "wantError": true
+    },
+    {
+      "from": "absent",
+      "event": "mark_ready",
+      "to": "absent",
+      "wantError": true
+    },
+    {
+      "from": "absent",
+      "event": "mark_failed",
+      "to": "absent",
+      "wantError": true
+    },
+    {
+      "from": "absent",
+      "event": "mark_deleted",
+      "to": "deleted",
+      "wantError": false
+    },
+    {
+      "from": "capturing",
+      "event": "begin_capture",
+      "to": "capturing",
+      "wantError": false
+    },
+    {
+      "from": "capturing",
+      "event": "replace_run",
+      "to": "capturing",
+      "wantError": false
+    },
+    {
+      "from": "capturing",
+      "event": "mark_ready",
+      "to": "ready",
+      "wantError": false
+    },
+    {
+      "from": "capturing",
+      "event": "mark_failed",
+      "to": "failed",
+      "wantError": false
+    },
+    {
+      "from": "capturing",
+      "event": "mark_deleted",
+      "to": "deleted",
+      "wantError": false
+    },
+    {
+      "from": "ready",
+      "event": "begin_capture",
+      "to": "capturing",
+      "wantError": false
+    },
+    {
+      "from": "ready",
+      "event": "replace_run",
+      "to": "ready",
+      "wantError": true
+    },
+    {
+      "from": "ready",
+      "event": "mark_ready",
+      "to": "ready",
+      "wantError": false
+    },
+    {
+      "from": "ready",
+      "event": "mark_failed",
+      "to": "ready",
+      "wantError": true
+    },
+    {
+      "from": "ready",
+      "event": "mark_deleted",
+      "to": "deleted",
+      "wantError": false
+    },
+    {
+      "from": "failed",
+      "event": "begin_capture",
+      "to": "capturing",
+      "wantError": false
+    },
+    {
+      "from": "failed",
+      "event": "replace_run",
+      "to": "failed",
+      "wantError": true
+    },
+    {
+      "from": "failed",
+      "event": "mark_ready",
+      "to": "failed",
+      "wantError": true
+    },
+    {
+      "from": "failed",
+      "event": "mark_failed",
+      "to": "failed",
+      "wantError": false
+    },
+    {
+      "from": "failed",
+      "event": "mark_deleted",
+      "to": "failed",
+      "wantError": true
+    },
+    {
+      "from": "deleted",
+      "event": "begin_capture",
+      "to": "capturing",
+      "wantError": false
+    },
+    {
+      "from": "deleted",
+      "event": "replace_run",
+      "to": "deleted",
+      "wantError": true
+    },
+    {
+      "from": "deleted",
+      "event": "mark_ready",
+      "to": "deleted",
+      "wantError": true
+    },
+    {
+      "from": "deleted",
+      "event": "mark_failed",
+      "to": "deleted",
+      "wantError": true
+    },
+    {
+      "from": "deleted",
+      "event": "mark_deleted",
+      "to": "deleted",
+      "wantError": false
+    }
+  ],
+  "namedTraces": [
+    {
+      "name": "capture_retry_ready_then_delete",
+      "initial": "absent",
+      "steps": [
+        {
+          "event": "begin_capture",
+          "want": "capturing",
+          "wantError": false
+        },
+        {
+          "event": "begin_capture",
+          "want": "capturing",
+          "wantError": false
+        },
+        {
+          "event": "replace_run",
+          "want": "capturing",
+          "wantError": false
+        },
+        {
+          "event": "mark_ready",
+          "want": "ready",
+          "wantError": false
+        },
+        {
+          "event": "mark_deleted",
+          "want": "deleted",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "failed_generation_restarts_at_next_generation",
+      "initial": "absent",
+      "steps": [
+        {
+          "event": "begin_capture",
+          "want": "capturing",
+          "wantError": false
+        },
+        {
+          "event": "mark_failed",
+          "want": "failed",
+          "wantError": false
+        },
+        {
+          "event": "begin_capture",
+          "want": "capturing",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "deleted_tombstone_reopens_only_with_new_capture",
+      "initial": "absent",
+      "steps": [
+        {
+          "event": "mark_deleted",
+          "want": "deleted",
+          "wantError": false
+        },
+        {
+          "event": "mark_ready",
+          "want": "deleted",
+          "wantError": true
+        },
+        {
+          "event": "begin_capture",
+          "want": "capturing",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "all_states_and_events_have_bounded_examples",
+      "initial": "absent",
+      "steps": [
+        {
+          "event": "begin_capture",
+          "want": "capturing",
+          "wantError": false
+        },
+        {
+          "event": "mark_ready",
+          "want": "ready",
+          "wantError": false
+        },
+        {
+          "event": "mark_ready",
+          "want": "ready",
+          "wantError": false
+        },
+        {
+          "event": "begin_capture",
+          "want": "capturing",
+          "wantError": false
+        },
+        {
+          "event": "mark_failed",
+          "want": "failed",
+          "wantError": false
+        }
+      ]
+    }
+  ],
+  "generatedTraces": [
+    {
+      "name": "generated_model_001",
+      "initial": "absent",
+      "steps": [
+        {
+          "event": "mark_ready",
+          "want": "absent",
+          "wantError": true
+        },
+        {
+          "event": "replace_run",
+          "want": "absent",
+          "wantError": true
+        },
+        {
+          "event": "mark_ready",
+          "want": "absent",
+          "wantError": true
+        },
+        {
+          "event": "replace_run",
+          "want": "absent",
+          "wantError": true
+        },
+        {
+          "event": "begin_capture",
+          "want": "capturing",
+          "wantError": false
+        },
+        {
+          "event": "replace_run",
+          "want": "capturing",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "generated_model_002",
+      "initial": "absent",
+      "steps": [
+        {
+          "event": "mark_deleted",
+          "want": "deleted",
+          "wantError": false
+        },
+        {
+          "event": "replace_run",
+          "want": "deleted",
+          "wantError": true
+        },
+        {
+          "event": "begin_capture",
+          "want": "capturing",
+          "wantError": false
+        },
+        {
+          "event": "mark_deleted",
+          "want": "deleted",
+          "wantError": false
+        },
+        {
+          "event": "replace_run",
+          "want": "deleted",
+          "wantError": true
+        },
+        {
+          "event": "mark_deleted",
+          "want": "deleted",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "generated_model_003",
+      "initial": "absent",
+      "steps": [
+        {
+          "event": "begin_capture",
+          "want": "capturing",
+          "wantError": false
+        },
+        {
+          "event": "mark_failed",
+          "want": "failed",
+          "wantError": false
+        },
+        {
+          "event": "begin_capture",
+          "want": "capturing",
+          "wantError": false
+        },
+        {
+          "event": "begin_capture",
+          "want": "capturing",
+          "wantError": false
+        },
+        {
+          "event": "begin_capture",
+          "want": "capturing",
+          "wantError": false
+        },
+        {
+          "event": "mark_deleted",
+          "want": "deleted",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "generated_model_004",
+      "initial": "absent",
+      "steps": [
+        {
+          "event": "replace_run",
+          "want": "absent",
+          "wantError": true
+        },
+        {
+          "event": "mark_deleted",
+          "want": "deleted",
+          "wantError": false
+        },
+        {
+          "event": "replace_run",
+          "want": "deleted",
+          "wantError": true
+        },
+        {
+          "event": "begin_capture",
+          "want": "capturing",
+          "wantError": false
+        },
+        {
+          "event": "mark_failed",
+          "want": "failed",
+          "wantError": false
+        },
+        {
+          "event": "begin_capture",
+          "want": "capturing",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "generated_model_005",
+      "initial": "absent",
+      "steps": [
+        {
+          "event": "mark_ready",
+          "want": "absent",
+          "wantError": true
+        },
+        {
+          "event": "begin_capture",
+          "want": "capturing",
+          "wantError": false
+        },
+        {
+          "event": "mark_failed",
+          "want": "failed",
+          "wantError": false
+        },
+        {
+          "event": "mark_failed",
+          "want": "failed",
+          "wantError": false
+        },
+        {
+          "event": "mark_ready",
+          "want": "failed",
+          "wantError": true
+        },
+        {
+          "event": "mark_deleted",
+          "want": "failed",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_006",
+      "initial": "absent",
+      "steps": [
+        {
+          "event": "mark_failed",
+          "want": "absent",
+          "wantError": true
+        },
+        {
+          "event": "replace_run",
+          "want": "absent",
+          "wantError": true
+        },
+        {
+          "event": "replace_run",
+          "want": "absent",
+          "wantError": true
+        },
+        {
+          "event": "replace_run",
+          "want": "absent",
+          "wantError": true
+        },
+        {
+          "event": "mark_failed",
+          "want": "absent",
+          "wantError": true
+        },
+        {
+          "event": "begin_capture",
+          "want": "capturing",
+          "wantError": false
+        }
+      ]
+    }
+  ],
+  "invariants": [
+    "TypeOK",
+    "IllegalTransitionsPreserveState"
+  ],
+  "generatedChecks": [
+    "transitionTable"
+  ],
+  "coverage": {
+    "transitionMatrixComplete": true,
+    "terminalTransitionsChecked": true,
+    "namedTraces": {
+      "allStatesCovered": true,
+      "allEventsCovered": true,
+      "coveredStates": [
+        "absent",
+        "capturing",
+        "ready",
+        "failed",
+        "deleted"
+      ],
+      "coveredEvents": [
+        "begin_capture",
+        "replace_run",
+        "mark_ready",
+        "mark_failed",
+        "mark_deleted"
+      ]
+    },
+    "generatedTraces": {
+      "allStatesCovered": false,
+      "allEventsCovered": true,
+      "coveredStates": [
+        "absent",
+        "capturing",
+        "failed",
+        "deleted"
+      ],
+      "coveredEvents": [
+        "begin_capture",
+        "replace_run",
+        "mark_ready",
+        "mark_failed",
+        "mark_deleted"
+      ],
+      "coveredPairs": [
+        "absent/begin_capture",
+        "absent/replace_run",
+        "absent/mark_ready",
+        "absent/mark_failed",
+        "absent/mark_deleted",
+        "capturing/begin_capture",
+        "capturing/replace_run",
+        "capturing/mark_failed",
+        "capturing/mark_deleted",
+        "failed/begin_capture",
+        "failed/mark_ready",
+        "failed/mark_failed",
+        "failed/mark_deleted",
+        "deleted/begin_capture",
+        "deleted/replace_run",
+        "deleted/mark_deleted"
+      ],
+      "allPairsCovered": false
+    }
+  },
+  "checks": {
+    "typechecked": true,
+    "tested": true,
+    "verified": true,
+    "generatedFromContract": true,
+    "generatedFromModel": true
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "schema": "vrooli.video.channel/v1",
+  "id": "real-engineering",
+  "name": "Real Engineering",
+  "kind": "educational",
+  "url": "https://www.youtube.com/@RealEngineering",
+  "promise": "Break down how a real machine or system works from first principles, honestly weighing the trade-offs.",
+  "audience": "Engineering-curious viewers who want the mechanism and the trade-offs, not a hype reel.",
+  "runtime": {
+    "min": 480,
+    "max": 1200,
+    "default": 720
+  },
+  "topic_selection": "Pick a machine/system with a genuine engineering story and a hard physical constraint; favour things people think they understand.",
+  "narrative": "State the hard problem, derive what physics allows, weigh the competing designs and the losing trade-offs, then tear down the chosen solution and its cost.",
+  "audio": "Measured host narration over a restrained score; the machine's own sound as texture; no hype.",
+  "visual_grammar": "Clean technical diagrams, exploded views, real photos/footage and simple animated derivations; blueprint discipline.",
+  "pacing": "Methodical; diagrams build in the order the logic needs; no gratuitous camera moves.",
+  "packaging": "Problem-named titles; thumbnails show the machine and a call-out; a sober engineering brand.",
+  "signature_devices": [
+    "First-principles derivation before the design",
+    "An exploded/cutaway view of the mechanism",
+    "The losing trade-off shown honestly",
+    "Cited performance figures"
+  ],
+  "copy_without": [
+    "Hand-waving the physics",
+    "Hype language over trade-offs",
+    "Uncited performance numbers",
+    "Copying their diagrams or scripts"
+  ],
+  "routes": {
+    "formats": [
+      "engineering-breakdown"
+    ],
+    "styles": [
+      "blueprint-teardown"
+    ],
+    "capabilities": [
+      "research",
+      "prose",
+      "capture",
+      "broll",
+      "voice",
+      "music",
+      "edit",
+      "approaches",
+      "styles",
+      "review",
+      "delivery",
+      "sourcing"
+    ],
+    "adapters": [
+      "html-film",
+      "ffmpeg",
+      "blender",
+      "manim"
+    ]
+  },
+  "status": "active",
+  "sources": [
+    "https://www.youtube.com/@RealEngineering",
+    "templates/video/formats/engineering-breakdown.json"
+  ]
+}

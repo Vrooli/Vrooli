@@ -1,0 +1,27 @@
+{
+  "_metadata": {
+    "schema_version": "1.0.0",
+    "module": "testgenie-adoption"
+  },
+  "requirements": [
+    {
+      "category": "integration",
+      "dependencies": [],
+      "description": "Verify Test Genie uses the shared comparison service for a representative workflow.",
+      "id": "IMG-P2-002",
+      "prd_ref": "OT-P2-002",
+      "status": "planned",
+      "title": "Visual comparisons",
+      "validation": [
+        {
+          "type": "manual",
+          "ref": "docs/internal/PROGRESS.md",
+          "phase": "business",
+          "status": "planned",
+          "notes": "Verify Test Genie uses the shared comparison service for a representative workflow."
+        }
+      ],
+      "criticality": "P2"
+    }
+  ]
+}

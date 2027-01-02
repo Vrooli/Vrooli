@@ -1,0 +1,22 @@
+{
+  "version": "1.0.0",
+  "contract": {
+    "kind": "scenario-architecture",
+    "schema": "scenario-architecture-manifest/v1",
+    "template": "react-vite",
+    "extensionRule": "Video Studio owns the video library, location registry, format catalogue and review state. Bytes remain in declared scenario storage, Asset Studio, or registered external locations."
+  },
+  "zones": {
+    "pathPatterns": {
+      "transport": ["api/internal/server/"],
+      "domain": ["api/internal/store/", "api/internal/library/", "api/internal/importer/"],
+      "cli": ["cli/"],
+      "ui": ["ui/src/"],
+      "composition-root": ["api/main.go"],
+      "substrate": ["api/internal/<segment>/"]
+    },
+    "builtinSubstrateSegments": ["clock", "config", "database", "git", "httpc", "httpx", "middleware", "observability", "server", "suppressions", "testutil"],
+    "compositionRootSegments": ["app", "module", "modules"],
+    "coordinatingArchetypes": ["aggregation", "composition-root", "infrastructure", "mutation", "orchestration", "provider", "service"]
+  }
+}

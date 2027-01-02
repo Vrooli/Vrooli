@@ -1,0 +1,16 @@
+.ts-frame-button {margin-bottom:12px;min-height:44px}
+.ts-crop {display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.ts-crop-board {position:relative;width:fit-content;max-width:100%;margin-inline:auto;overflow:hidden;touch-action:none;user-select:none}
+.ts-crop-board img {display:block;max-height:56dvh;max-width:100%}
+.ts-crop-box {position:absolute;box-shadow:0 0 0 100vmax #07090db0;outline:1px solid white;outline-offset:-1px}
+.ts-crop-box button {position:absolute;touch-action:none}
+.ts-crop-box [data-handle=move] {inset:0;cursor:move;background:repeating-linear-gradient(to bottom,transparent 0 calc(33.333% - 1px),#ffffffa6 calc(33.333% - 1px) 33.333%),repeating-linear-gradient(to right,transparent 0 calc(33.333% - 1px),#ffffffa6 calc(33.333% - 1px) 33.333%)}
+.ts-crop-box button:not([data-handle=move]) {width:44px;height:44px;cursor:nwse-resize}
+.ts-crop-box [data-handle=nw] {left:0;top:0}
+.ts-crop-box [data-handle=se] {right:0;bottom:0;transform:rotate(180deg)}
+.ts-crop-box button[data-handle=sw] {left:0;bottom:0;transform:rotate(-90deg);cursor:nesw-resize}
+.ts-crop-box button[data-handle=ne] {right:0;top:0;transform:rotate(90deg);cursor:nesw-resize}
+.ts-crop-box button:not([data-handle=move])::before {content:"";position:absolute;top:1px;left:1px;width:19px;height:19px;border:solid white;border-width:4px 0 0 4px;filter:drop-shadow(0 0 2px #222)}
+.ts-crop-box button:focus-visible {outline-offset:-4px;outline-color:#ffe45e}
+.ts-crop output {font-variant-numeric:tabular-nums}
+.ts-crop p {font-size:.875rem}

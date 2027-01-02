@@ -1,0 +1,38 @@
+{
+  "$schema": "schemas/package.schema.json",
+  "version": "1.0.0",
+  "package": {
+    "name": "agent-launch",
+    "display_name": "@vrooli/agent-launch",
+    "description": "Shared, data-driven agent-launch experience: a config schema, a plain-language permission sheet from the authorization catalog, and one accessible form.",
+    "kind": "js_runtime",
+    "language": "javascript",
+    "module_identifiers": ["@vrooli/agent-launch"],
+    "adoption": {
+      "scenario_adoptable": true,
+      "allowed_consumers": ["scenario_ui"],
+      "adoption_modes": ["file_dependency"]
+    },
+    "lifecycle": {
+      "requires": ["react-component-library"],
+      "build": [
+        {
+          "name": "build",
+          "run": ["node", "scripts/build.mjs"],
+          "outputs": ["dist/**"]
+        }
+      ],
+      "test": [
+        {
+          "name": "test",
+          "run": ["node", "--test", "test/schema.test.mjs", "test/catalog.test.mjs", "test/resolve.test.mjs"]
+        }
+      ]
+    },
+    "refresh": {
+      "strategy": "scenario_setup",
+      "restart_running_consumers": false
+    },
+    "docs": ["packages/agent-launch/README.md"]
+  }
+}

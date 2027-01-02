@@ -1,0 +1,113 @@
+{
+  "id": "kinetic-type-film",
+  "name": "Kinetic Type Manifesto",
+  "category": "product-launch",
+  "description": "Type on a colour/material ground carries the argument, one phrase per card, with the product appearing only as short cropped proof.",
+  "promise": "A muted viewer understands the thesis and remembers the key phrase.",
+  "runtime_seconds": {
+    "min": 20,
+    "max": 90,
+    "default": 45
+  },
+  "aspect_ratios": [
+    "16:9",
+    "9:16",
+    "1:1"
+  ],
+  "channels": [
+    "landing-page",
+    "x",
+    "linkedin",
+    "youtube"
+  ],
+  "hook": {
+    "archetype": "claim-about-the-viewer",
+    "first_seconds": 2,
+    "guidance": "First card is a claim about the world/viewer in <= 8 words, not the product name."
+  },
+  "structure": [
+    {
+      "role": "claim",
+      "seconds": [
+        0,
+        7
+      ],
+      "guidance": "One assertion on a bold ground; 1-4 words per card, 1.2-2 s holds."
+    },
+    {
+      "role": "promise",
+      "seconds": [
+        7,
+        20
+      ],
+      "guidance": "Brand + promise + one number as proof."
+    },
+    {
+      "role": "demo-proof",
+      "seconds": [
+        20,
+        36
+      ],
+      "guidance": "Cropped real product proofs inserted between cards."
+    },
+    {
+      "role": "close",
+      "seconds": [
+        36,
+        45
+      ],
+      "guidance": "Wordmark + one-line action; hold 2-3 s."
+    }
+  ],
+  "visual_grammar": "One colour or material ground per act; type is the hero; real product cropped tight as texture/proof, not a full screenshot; one accent word/phrase per card; no floating glass cards on a dark void.",
+  "typography": "One geometric grotesk or editorial pairing; sentence case; card text 6-9% frame height, numerals up to 3x; one family voices the film; tight but readable tracking; card enters word-by-word or weight-wave.",
+  "motion": "Cards enter with blur/weight/word-rise or split-flap; 0.3 s per word + 0.2 s per word reading hold; no uniform fade on every card; at least 3 different entrance kinds in a >30 s film.",
+  "sound": "Rhythmic electronic/percussive bed; type ticks sync to cards; optional sparse voice; avoid wall-to-wall whooshes.",
+  "design_aesthetics": [
+    "japanese-swiss",
+    "surfaces-materials-finishes-thermal-gradient",
+    "reference-seeds-y2k-sony-ads"
+  ],
+  "quality_rules": [
+    "First frame is never black or a bare logo; show a face, the result, or one legible claim by 1.0 s.",
+    "One idea per beat; every claim is traceable to supplied evidence or marked as a hypothesis.",
+    "Text set for phone width: headline <= 6 words, body labels >= 2.6% of the short side, safe inside platform masks.",
+    "Use at least three distinct entry/motion devices over a 30 s film; never animate every layer with the same fade.",
+    "Vary caption/overlay family by section (hook lockup, calm explanation, proof callout); keep words translatable as sidecar data.",
+    "Never bake demo, sample, draft, mock, status or production labels into an audience frame; keep provenance in the manifest.",
+    "Every card is readable at phone width and held long enough to read once.",
+    "No card states a number or claim that is not backed by the film or approved evidence."
+  ],
+  "technologies": [
+    "hyperframes",
+    "remotion",
+    "ffmpeg",
+    "image-tools"
+  ],
+  "skills": [
+    "video-production"
+  ],
+  "generate_skill": true,
+  "skill_icon": "type",
+  "skill_description": "Create a kinetic-type manifesto film where typography carries the argument, cards enter with varied motion and real product proofs punctuate the claims.",
+  "workflow": [
+    "Write the thesis in 8-12 cards of 1-4 words plus one numeric proof and close.",
+    "Choose ground/material and one type family; record style card.",
+    "Build card timing and entrance variety; insert tight real product crops.",
+    "Check muted comprehension, card reading time and phone-width fit."
+  ],
+  "failure_modes": [
+    "Everything fades the same way",
+    "Centred dark void with glow",
+    "Too much text per card",
+    "Claims with no real proof"
+  ],
+  "disclosure": "Disclose AI-generated imagery; use shipped marks/fonts with licence provenance.",
+  "sources": [
+    "library/marketing-creative/lists/01-video-style-vocabulary.md#kinetic-type-manifesto",
+    "library/marketing-creative/lists/03-launch-hooks-and-scripts.md"
+  ],
+  "evidence_grade": "E1",
+  "status": "active",
+  "schema_version": "vrooli.video.format/v1"
+}

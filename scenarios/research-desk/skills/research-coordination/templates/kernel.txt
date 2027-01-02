@@ -1,0 +1,1 @@
+Work the plan in {{charter_path}}: {{plan_sentence}}; owners take each next move; {{allowance_hours}}h. Stance: "{{kernel_excerpt}}". Follow `docs/agent-system/LONG_EFFORT_DESIGN.md` §3; the charter and STATE.md carry this commission's details. No domain work.

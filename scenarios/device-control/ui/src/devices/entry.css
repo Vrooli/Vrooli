@@ -1,0 +1,77 @@
+.visitor main { padding-bottom: max(26px,env(safe-area-inset-bottom)); max-width: 1230px; }
+html:has(.visitor) { scroll-padding-bottom: 24px; }
+.visitor-language { position: relative; display: flex; align-items: center; }
+.visitor-language svg { position: absolute; inset-inline-start: 10px; pointer-events: none; }
+.visitor-language select { cursor: pointer; background: transparent; padding-inline-start: 37px; border-color: transparent; font-size: 14px; font-weight: 580; }
+.visitor-language select:hover { background: var(--soft); }
+.visitor-language option { background: var(--surface); }
+.visitor .top:has(.locale-error) { flex-wrap: wrap; }
+.visitor .utilities:has(.locale-error) { display: contents; }
+.visitor-language:has(+ .locale-error) { margin-inline-start: auto; }
+.visitor .locale-error {
+  order: 1; flex-basis: 100%; color: var(--danger); background: var(--danger-soft);
+  border: 1px solid var(--danger-line); padding: 9px 12px; border-radius: 12px;
+}
+.visitor .utilities { gap: 10px; }
+.studio-access .welcome-hero {
+  padding: 6% 7% 6% 5.5%; position: relative; isolation: isolate;
+  background: radial-gradient(ellipse at 77% 37%,color-mix(in srgb,var(--accent) 15%,var(--soft)),transparent 55%),var(--soft);
+}
+.studio-access .welcome-drawing { width: 97%; justify-self: center; }
+.studio-access .welcome-hero small { color: color-mix(in srgb, var(--muted) 65%, var(--ink)); }
+.studio-access .explore { justify-self: start; min-height: 48px; font-size: 15px; padding-inline: 20px; margin-top: 8px; }
+.studio-access h1 { font-size: clamp(44px,4.7vw,69px); font-weight: 680; letter-spacing: -.045em; }
+.studio-access .welcome-hero p { max-width: 37ch; line-height: 1.56; }
+.access-options { margin: 40px auto 0; max-width: 1080px; }
+.access-options h2 { min-width: min(100%, 265px); }
+.access-options small { gap: 7px; }
+.access-options svg { color: var(--accent); }
+.access-paths {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 5%;
+  margin-top: 17px; padding-top: 22px; border-top: 1px solid var(--line);
+}
+.access-paths p { color: var(--muted); max-width: 62ch; }
+@media (max-width: 840px) {
+  .visitor main { max-width: 670px; }
+  .studio-access .welcome-hero { padding: 32px min(7%,34px); gap: 24px; }
+  .studio-access .welcome-drawing { order: -1; width: min(81%,345px); margin: 0 0 12px; }
+  .studio-access h1 { max-width: 17ch; font-size: clamp(34px,7.8vw,45px); }
+  .access-options { margin: 29px 4px 0; }
+  .access-options > .row { gap: 10px; }
+  .access-paths { gap: 12px; padding-top: 17px; margin-top: 16px; }
+  .access-paths button { white-space: nowrap; }
+}
+@media (max-width: 540px) {
+  .visitor main { padding-top: 16px; }
+  .visitor .utilities { gap: 0; }
+  .studio-access .welcome-hero { padding: 24px 21px; gap: 20px; }
+  .studio-access .welcome-drawing { width: min(81%,270px); }
+  .studio-access .explore { width: 100%; justify-self: stretch; margin-top: 4px; }
+  .studio-access .welcome-hero small { text-align: center; }
+  .access-paths p { font-size: 14px; }
+}
+@media (max-width: 375px) {
+  .visitor .top { padding-inline: 10px; }
+  .visitor .brand { font-size: 16px; }
+  .visitor-language select { padding-inline-start: 7px; }
+  .visitor-language svg { display: none; }
+  .studio-access .welcome-hero { padding: 22px 17px; }
+  .studio-access .welcome-hero h1 { font-size: 31px; }
+  .studio-access .welcome-hero small { font-size: 12px; }
+}
+
+@media (min-width: 550px) and (max-height: 540px) {
+  .visitor .top { min-height: 52px; padding: 4px 16px; }
+  .visitor main { max-width: 1000px; padding-top: 12px; }
+  .studio-access .welcome-hero {
+    min-height: 0; grid-template-columns: minmax(232px,1fr) minmax(0,1fr);
+    padding: 18px 4%; gap: 5%; border-radius: 20px;
+  }
+  .studio-access .welcome-drawing { order: 0; width: 94%; margin: 0; }
+  .studio-access .welcome-hero > .stack { gap: 9px; }
+  .studio-access h1 { font-size: clamp(29px,4.5vw,40px); max-width: 13ch; }
+  .studio-access .welcome-hero p { font-size: 14px; line-height: 1.4; }
+  .studio-access .explore { margin-top: 1px; min-height: 44px; padding-inline: 15px; font-size: 14px; }
+  .studio-access .welcome-hero small { font-size: 12px; }
+  .access-options { margin-top: 24px; }
+}

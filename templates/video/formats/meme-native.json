@@ -1,0 +1,103 @@
+{
+  "schema_version": "vrooli.video.format/v1",
+  "id": "meme-native",
+  "name": "Meme-Native Ad",
+  "category": "social-ads",
+  "description": "A platform-native in-joke built for an audience that already gets the format, with the product mapping naturally onto the meme's existing meaning.",
+  "promise": "The target viewer recognizes the in-joke instantly and shares it because it feels native to their feed.",
+  "runtime_seconds": {
+    "min": 5,
+    "max": 25,
+    "default": 12
+  },
+  "aspect_ratios": [
+    "9:16",
+    "1:1",
+    "16:9"
+  ],
+  "channels": [
+    "tiktok",
+    "instagram",
+    "x",
+    "youtube"
+  ],
+  "hook": {
+    "archetype": "recognizable-template-twist",
+    "first_seconds": 1,
+    "guidance": "Match the recognizable template's first frame immediately; the first second must read as native, not an ad."
+  },
+  "structure": [
+    {
+      "role": "setup",
+      "seconds": [
+        0,
+        3
+      ],
+      "guidance": "The known template's setup is recognizable in one frame or line."
+    },
+    {
+      "role": "twist",
+      "seconds": [
+        3,
+        8
+      ],
+      "guidance": "The brand/product twist lands; the joke maps onto the product's real meaning."
+    },
+    {
+      "role": "payoff",
+      "seconds": [
+        8,
+        12
+      ],
+      "guidance": "The punchline and product payoff land together; one small destination card."
+    }
+  ],
+  "visual_grammar": "Faithful to the meme/template grammar; phone-native aspect and pace; product inserted honestly into the template; no studio sheen or corporate overlay.",
+  "typography": "Template-consistent face and caption style; one punchline line <=8 words; no paragraph copy.",
+  "motion": "Fast template-native pacing, holds on the punchline; avoid cinematic slow moves.",
+  "sound": "Native audio or template sound if licensed; punchline timed to the edit; no polished jingle.",
+  "design_aesthetics": [
+    "bitmap-editorial",
+    "surfaces-materials-finishes-pixel-mosaic",
+    "screen-internet-web-brutalism"
+  ],
+  "quality_rules": [
+    "The audience must recognize the template in the first second.",
+    "The product maps onto the template's real meaning; reject forced memes.",
+    "Do not use copyrighted characters, footage or music without clearance.",
+    "No misleading claim hidden in the joke; disclosure stays readable.",
+    "Keep it short and shareable; reject a 60-second meme.",
+    "The punchline lands even muted."
+  ],
+  "technologies": [
+    "remotion",
+    "hyperframes",
+    "ffmpeg",
+    "image-tools",
+    "audio-tools"
+  ],
+  "skills": [
+    "video-production"
+  ],
+  "generate_skill": true,
+  "skill_icon": "video",
+  "skill_description": "The target viewer recognizes the in-joke instantly and shares it because it feels native to their feed.",
+  "workflow": [
+    "Confirm the in-group, the specific template and why the product maps to it.",
+    "Draft three punchlines; pick the one that works muted and in-context.",
+    "Produce the template-native frames with a clear product insertion.",
+    "Time audio/punchline, check first second, and export with disclosure."
+  ],
+  "failure_modes": [
+    "Forced brand meme with no in-group",
+    "Borrowed copyrighted character or audio",
+    "Long ad wrapped around a weak joke",
+    "Misleading claim inside the joke"
+  ],
+  "disclosure": "If any footage, voice or imagery is AI-generated, disclose at birth and apply the destination platform label.",
+  "sources": [
+    "docs/research/video/corpora/marketing-creative/lists/01-video-style-vocabulary.md#meme-native"
+  ],
+  "evidence_grade": "E1",
+  "status": "active"
+}

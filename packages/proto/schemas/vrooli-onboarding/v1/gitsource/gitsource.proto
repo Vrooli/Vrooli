@@ -1,0 +1,161 @@
+syntax = "proto3";
+
+package vrooli.vrooli_onboarding.v1.gitsource;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/gitsource;gitsourcev1";
+
+// GitSourceService owns the app-facing Git flow into the library. Inspect
+// resolves and pins a repository without executing it. Build runs only the
+// explicit reviewed request on the deployment-manager source-build owner and
+// never treats an unsigned or unverified stage as installable. Plan hands a
+// verified signed package to the existing library plan flow by opaque handle.
+service GitSourceService {
+  rpc InspectGitSource(InspectGitSourceRequest) returns (InspectGitSourceResponse);
+  rpc ExecuteGitSource(ExecuteGitSourceRequest) returns (ExecuteGitSourceResponse);
+  rpc BindGitSource(BindGitSourceRequest) returns (ExecuteGitSourceResponse);
+  rpc PlanGitSource(PlanGitSourceRequest) returns (PlanGitSourceResponse);
+}
+
+enum RepositoryKind {
+  REPOSITORY_KIND_UNSPECIFIED = 0;
+  REPOSITORY_KIND_OFFICIAL = 1;
+  REPOSITORY_KIND_PERSONAL = 2;
+}
+
+enum ReferenceKind {
+  REFERENCE_KIND_UNSPECIFIED = 0;
+  REFERENCE_KIND_DEFAULT = 1;
+  REFERENCE_KIND_BRANCH = 2;
+  REFERENCE_KIND_TAG = 3;
+  REFERENCE_KIND_COMMIT = 4;
+}
+
+enum GitBuildTarget {
+  GIT_BUILD_TARGET_UNSPECIFIED = 0;
+  GIT_BUILD_TARGET_PACKAGE = 1;
+  GIT_BUILD_TARGET_DESKTOP = 2;
+}
+
+message InspectGitSourceRequest {
+  // Only the local computer is allowed. Other computers are refused.
+  string target = 1;
+  RepositoryKind repository_kind = 2;
+  // Private repository location for a personal or custom repository. The
+  // official repository ignores this field. Never returned or stored in
+  // browser history.
+  string repository = 3;
+  string branch = 4;
+  string tag = 5;
+  // Exact commit request. Refused until the source build owner can pin it.
+  string commit = 6;
+  string scenario = 7;
+  string version = 8;
+  GitBuildTarget build_target = 9;
+  string platform = 10;
+}
+
+message GitSourceReference {
+  ReferenceKind kind = 1;
+  string name = 2;
+  string commit = 3;
+}
+
+message GitSourceRequirement {
+  string id = 1;
+  bool satisfied = 2;
+  string detail = 3;
+}
+
+message GitSourceInspection {
+  RepositoryKind repository_kind = 1;
+  GitSourceReference reference = 2;
+  string source_snapshot = 3;
+  string content_manifest_sha256 = 4;
+  string scenario_tree_sha256 = 5;
+  string scenario_root = 6;
+  int32 file_count = 7;
+  string scenario_version = 8;
+  string build_target = 9;
+  string platform = 10;
+  string os = 11;
+  string arch = 12;
+  string builder = 13;
+  string packaging = 14;
+  string signing = 15;
+  bool requires_startup_proof = 16;
+  string trust = 17;
+  string isolation = 18;
+  repeated GitSourceRequirement requirements = 19;
+}
+
+message InspectGitSourceResponse {
+  // Opaque server-side handle for the exact inspected request.
+  string review_handle = 1;
+  GitSourceInspection inspection = 2;
+}
+
+message ExecuteGitSourceRequest {
+  string target = 1;
+  string review_handle = 2;
+}
+
+message BindGitSourceRequest {
+  string target = 1;
+  string review_handle = 2;
+  // Content only: an already-signed release entry and archive. Paths are never
+  // accepted or returned.
+  string entry_signed_json = 3;
+  string component_archive_base64 = 4;
+  // Optional content of started.json from the same reviewed release media for
+  // a desktop build. Required when the reviewed desktop candidate has not
+  // already attached its matching startup proof. Never a path.
+  optional string startup_json = 5;
+}
+
+message GitSourceArtifact {
+  string kind = 1;
+  string name = 2;
+  string sha256 = 3;
+  int64 size_bytes = 4;
+  string entry_name = 5;
+  string entry_sha256 = 6;
+  bool signed = 7;
+  string app_id = 8;
+  string app_version = 9;
+  string app_os = 10;
+  string app_arch = 11;
+  string app_sha256 = 12;
+  string app_tree_sha256 = 13;
+  int64 app_size_bytes = 14;
+  bool startup_proof = 15;
+}
+
+message ExecuteGitSourceResponse {
+  string status = 1;
+  // Opaque handle to the verified signed package. Empty until the build owner
+  // returns artifact_verified.
+  string package_handle = 2;
+  string app_id = 3;
+  string app_name = 4;
+  string version = 5;
+  GitSourceReference reference = 6;
+  GitSourceArtifact artifact = 7;
+  string isolation = 8;
+  repeated string outstanding = 9;
+  string trust = 10;
+  string guidance = 11;
+  repeated GitSourceRequirement requirements = 12;
+}
+
+message PlanGitSourceRequest {
+  string target = 1;
+  string package_handle = 2;
+}
+
+message PlanGitSourceResponse {
+  string plan_id = 1;
+  string app_id = 2;
+  string app_name = 3;
+  string version = 4;
+  string source_fingerprint = 5;
+}

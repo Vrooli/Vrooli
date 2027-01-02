@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vrooli.local/schemas/video-candidate.schema.json",
+  "title": "Video idea candidate",
+  "type": "object",
+  "required": ["schema", "id", "title", "lane", "format_card", "runtime_seconds", "bricks", "proof", "fit_note", "our_difference", "checks", "package", "demand", "chosen_hook", "shortlist"],
+  "properties": {
+    "schema": { "const": "vrooli.video.candidate/v1" },
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+    "title": { "type": "string", "minLength": 2 },
+    "lane": { "type": "string", "minLength": 1 },
+    "format_card": { "type": "string", "minLength": 1 },
+    "runtime_seconds": { "type": "number", "exclusiveMinimum": 0 },
+    "subject": { "type": "string" },
+    "bricks": {
+      "type": "object",
+      "required": ["topic", "angle", "hook", "story_structure", "visual_format", "key_visuals", "audio"],
+      "properties": {
+        "topic": { "type": "string", "minLength": 1 },
+        "angle": { "type": "string", "minLength": 1 },
+        "hook": { "type": "string", "minLength": 1 },
+        "story_structure": { "type": "string", "minLength": 1 },
+        "visual_format": { "type": "string", "minLength": 1 },
+        "key_visuals": { "type": "string", "minLength": 1 },
+        "audio": { "type": "string", "minLength": 1 }
+      }
+    },
+    "proof": {
+      "oneOf": [
+        { "type": "array", "minItems": 1, "items": { "type": "object", "required": ["source"], "properties": { "source": { "type": "string", "minLength": 1 }, "ratio": { "type": "number" }, "views": { "type": "number" }, "note": { "type": "string" } } } },
+        { "type": "object", "required": ["kind", "reason"], "properties": { "kind": { "const": "no-lane-proof" }, "reason": { "type": "string", "minLength": 3 } } }
+      ]
+    },
+    "fit_note": { "type": "string", "minLength": 1 },
+    "our_difference": { "type": "string", "minLength": 1 },
+    "checks": {
+      "type": "object",
+      "required": ["novelty", "fit", "proof", "packageable", "feasible", "safe"],
+      "properties": {
+        "novelty": { "type": "boolean" },
+        "fit": { "type": "boolean" },
+        "proof": { "type": "boolean" },
+        "packageable": { "type": "boolean" },
+        "feasible": { "type": "boolean" },
+        "safe": { "type": "boolean" }
+      }
+    },
+    "package": {
+      "type": "object",
+      "required": ["titles", "title_types", "thumbnail_concept", "expectation"],
+      "properties": {
+        "titles": { "type": "array", "minItems": 3, "items": { "type": "string", "minLength": 2 } },
+        "title_types": { "type": "array", "items": { "type": "string" } },
+        "thumbnail_concept": { "type": "object", "minProperties": 1 },
+        "expectation": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }
+      }
+    },
+    "demand": {
+      "type": "object",
+      "required": ["stems"],
+      "properties": { "stems": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } } }
+    },
+    "hook_candidates": { "type": "array", "items": { "type": "object" } },
+    "chosen_hook": {
+      "type": "object",
+      "required": ["archetype", "line"],
+      "properties": {
+        "archetype": { "type": "string", "minLength": 1 },
+        "line": { "type": "string", "minLength": 1 },
+        "device": { "type": "string" }
+      }
+    },
+    "shortlist": {
+      "type": "object",
+      "required": ["excitement", "confidence", "effort"],
+      "properties": {
+        "excitement": { "type": "number", "minimum": 1, "maximum": 5 },
+        "confidence": { "type": "number", "minimum": 1, "maximum": 5 },
+        "effort": { "type": "number", "minimum": 1, "maximum": 5 },
+        "notes": { "type": "string" }
+      }
+    }
+  }
+}

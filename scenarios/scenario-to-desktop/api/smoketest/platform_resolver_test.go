@@ -2,12 +2,16 @@ package smoketest_test
 
 import (
 	"os"
+	"os/exec"
+	"path/filepath"
 	"runtime"
-	"strings"
+	"slices"
 	"testing"
 
 	"scenario-to-desktop-api/smoketest"
 	"scenario-to-desktop-api/smoketest/mocks"
+
+	"github.com/vrooli/repo-contract-go/repocontracttest"
 )
 
 func TestPlatformResolver_CurrentPlatform(t *testing.T) {
@@ -57,7 +61,7 @@ func TestPlatformResolver_ResolveCommand_Linux(t *testing.T) {
 					ModeVal: 0o644, // Not executable yet
 				})
 			},
-			wantDisplay: "/path/to/MyApp.AppImage --smoke-test (with AppImage extract fallback)",
+			wantDisplay: "/path/to/MyApp.AppImage --smoke-test (AppImage extract-and-run)",
 			wantErr:     false,
 		},
 		{
@@ -69,7 +73,7 @@ func TestPlatformResolver_ResolveCommand_Linux(t *testing.T) {
 					ModeVal: 0o755, // Already executable
 				})
 			},
-			wantDisplay: "/path/to/MyApp.AppImage --smoke-test (with AppImage extract fallback)",
+			wantDisplay: "/path/to/MyApp.AppImage --smoke-test (AppImage extract-and-run)",
 			wantErr:     false,
 		},
 		{
@@ -108,34 +112,63 @@ func TestPlatformResolver_ResolveCommand_Linux(t *testing.T) {
 				return
 			}
 
-			// Linux AppImage smoke test uses a shell wrapper with an extract+run fallback
-			// to avoid requiring FUSE mounts.
-			if cmd != "sh" {
-				t.Errorf("ResolveCommand() cmd = %q, want %q", cmd, "sh")
-			}
-			if len(args) < 5 {
-				t.Errorf("ResolveCommand() args too short = %v", args)
-			} else {
-				if args[0] != "-c" {
-					t.Errorf("ResolveCommand() args[0] = %q, want %q", args[0], "-c")
-				}
-				if args[1] == "" || !strings.Contains(args[1], "--appimage-extract") {
-					t.Errorf("ResolveCommand() args[1] missing extract fallback script")
-				}
-				if args[2] != "sh" {
-					t.Errorf("ResolveCommand() args[2] = %q, want %q", args[2], "sh")
-				}
-				if args[3] != tt.artifactPath {
-					t.Errorf("ResolveCommand() args[3] = %q, want %q", args[3], tt.artifactPath)
-				}
-				if args[4] != "--smoke-test" {
-					t.Errorf("ResolveCommand() args[4] = %q, want %q", args[4], "--smoke-test")
-				}
+			if cmd != "/bin/sh" || len(args) != 5 || !slices.Equal(args[3:], []string{tt.artifactPath, "--smoke-test"}) {
+				t.Errorf("unexpected Linux command %q %q", cmd, args)
 			}
 			if display != tt.wantDisplay {
 				t.Errorf("ResolveCommand() display = %q, want %q", display, tt.wantDisplay)
 			}
 		})
+	}
+}
+
+func TestLinuxSmokeTestPropagatesApplicationFailureOnce(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("Linux launch contract")
+	}
+	dir := t.TempDir()
+	artifact := filepath.Join(dir, "Application with spaces.AppImage")
+	const script = `#!/bin/sh
+printf '%s %s\n' "$APPIMAGE_EXTRACT_AND_RUN" "$*" >> "$PROBE"
+[ "$TMPDIR" != "$PARENT" ] && [ -d "$TMPDIR" ] && [ -z "${NO_CLEANUP:-}" ] || exit 24
+mkdir "$TMPDIR/appimage_extracted_probe" || exit 25
+exit 23
+`
+	if err := os.WriteFile(artifact, []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	fs := mocks.NewMockFileSystem()
+	fs.AddFileInfo(artifact, &mocks.MockFileInfo{NameVal: filepath.Base(artifact), ModeVal: 0o700})
+	resolver := smoketest.NewPlatformResolver(mocks.NewMockProcessExecutor(), smoketest.DefaultConfig(), mocks.NewMockEnvironmentReader(), fs)
+	command, args, _, err := resolver.ResolveCommand("linux", artifact)
+	if err != nil {
+		t.Fatal(err)
+	}
+	probe := filepath.Join(dir, "attempts")
+	cmd := exec.Command(command, args...)
+	cmd.Env = []string{"PATH=/usr/bin:/bin", "TMPDIR=" + dir, "PARENT=" + dir, "NO_CLEANUP=1", "PROBE=" + probe}
+	if err := cmd.Run(); err == nil || cmd.ProcessState == nil || cmd.ProcessState.ExitCode() != 23 {
+		t.Fatalf("expected exit 23 from application, got %v", err)
+	}
+	if files, err := os.ReadDir(dir); err != nil || len(files) != 2 {
+		t.Fatalf("expected only original image and launch receipt after cleanup: %v, %v", files, err)
+	}
+	if attempts, err := os.ReadFile(probe); err != nil || string(attempts) != "1 --smoke-test\n" {
+		t.Fatalf("unexpected attempts %q, error %v", attempts, err)
+	}
+}
+
+func TestPlatformResolver_ResolveCommand_AcceptsConcretePipelineTarget(t *testing.T) {
+	config := smoketest.DefaultConfig()
+	executor := mocks.NewMockProcessExecutor()
+	envReader := mocks.NewMockEnvironmentReader()
+	fs := mocks.NewMockFileSystem()
+	artifact := "/path/to/MyApp.AppImage"
+	fs.AddFileInfo(artifact, &mocks.MockFileInfo{NameVal: "MyApp.AppImage", ModeVal: 0o755})
+	resolver := smoketest.NewPlatformResolver(executor, config, envReader, fs)
+
+	if _, _, _, err := resolver.ResolveCommand("linux-amd64", artifact); err != nil {
+		t.Fatalf("ResolveCommand(linux-amd64) = %v", err)
 	}
 }
 
@@ -281,7 +314,7 @@ func TestPlatformResolver_ResolveCommand_UnsupportedPlatform(t *testing.T) {
 
 func TestPlatformResolver_RequiresHeadlessWrapper(t *testing.T) {
 	if runtime.GOOS != "linux" {
-		t.Skip("RequiresHeadlessWrapper tests only run on Linux")
+		repocontracttest.SkipPlatform(t, "RequiresHeadlessWrapper tests only run on Linux")
 	}
 
 	config := smoketest.DefaultConfig()
@@ -456,14 +489,11 @@ func TestPlatformResolver_ResolveCommand_CrossPlatform(t *testing.T) {
 		if err != nil {
 			t.Fatalf("ResolveCommand() error = %v", err)
 		}
-		if cmd != "sh" {
-			t.Errorf("cmd = %q, want %q", cmd, "sh")
+		if cmd != "/bin/sh" || len(args) != 5 || !slices.Equal(args[3:], []string{"/path/to/MyApp.AppImage", "--smoke-test"}) {
+			t.Errorf("unexpected Linux command %q %q", cmd, args)
 		}
-		if len(args) < 5 || args[4] != "--smoke-test" {
-			t.Errorf("args = %v, want shell wrapper ending with --smoke-test", args)
-		}
-		if display != "/path/to/MyApp.AppImage --smoke-test (with AppImage extract fallback)" {
-			t.Errorf("display = %q, want %q", display, "/path/to/MyApp.AppImage --smoke-test (with AppImage extract fallback)")
+		if display != "/path/to/MyApp.AppImage --smoke-test (AppImage extract-and-run)" {
+			t.Errorf("display = %q, want %q", display, "/path/to/MyApp.AppImage --smoke-test (AppImage extract-and-run)")
 		}
 
 		// Verify chmod was called to make it executable

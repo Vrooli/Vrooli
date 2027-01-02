@@ -1,0 +1,46 @@
+{
+  "$schema": "schemas/package.schema.json",
+  "version": "1.0.0",
+  "package": {
+    "name": "video-floors",
+    "display_name": "Vrooli Video Floors",
+    "description": "Reviewed film, text, audio, story and packaging rules with calibrated planted defects for video production.",
+    "kind": "schema_or_contract",
+    "language": "javascript",
+    "module_identifiers": [
+      "@vrooli/video-floors"
+    ],
+    "adoption": {
+      "scenario_adoptable": false,
+      "allowed_consumers": [],
+      "adoption_modes": []
+    },
+    "lifecycle": {
+      "test": [
+        {
+          "name": "test",
+          "run": [
+            "node",
+            "--test",
+            "bin/rules.test.mjs"
+          ]
+        },
+        {
+          "name": "validate",
+          "run": [
+            "node",
+            "bin/rules.mjs",
+            "validate"
+          ]
+        }
+      ]
+    },
+    "refresh": {
+      "strategy": "none",
+      "restart_running_consumers": false
+    },
+    "docs": [
+      "README.md"
+    ]
+  }
+}

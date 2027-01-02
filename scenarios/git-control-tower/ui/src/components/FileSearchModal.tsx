@@ -1,7 +1,7 @@
+import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import {
   Search,
-  X,
   FileCode,
   Loader2,
   AlertCircle,
@@ -22,8 +22,7 @@ import {
   addToFileHistory,
   getSavedSearchMode,
   saveSearchMode,
-  fuzzyMatch,
-  fuzzyScore,
+  rankFileSearch,
   getFileIconColor,
   groupMatchesByFile,
   highlightContent,
@@ -108,17 +107,7 @@ export function FileSearchModal({
   const filteredFiles = useMemo(() => {
     if (searchMode !== "files" || !fileData?.files) return [];
 
-    const matched = fileData.files
-      .filter((file) => fuzzyMatch(file.path, debouncedQuery))
-      .map((file) => ({
-        file,
-        score: fuzzyScore(file.path, debouncedQuery)
-      }))
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 100) // Limit to 100 results for performance
-      .map((item) => item.file);
-
-    return matched;
+    return rankFileSearch(fileData.files, debouncedQuery);
   }, [fileData?.files, debouncedQuery, searchMode]);
 
   // Group content search results
@@ -270,19 +259,8 @@ export function FileSearchModal({
         event.preventDefault();
         handleEnterKey();
         break;
-      case "Escape":
-        event.preventDefault();
-        onClose();
-        break;
     }
   }, [searchMode, totalNavigableItems, handleModeSwitch, handleEnterKey, onClose]);
-
-  // Handle click outside
-  const handleBackdropClick = useCallback((event: React.MouseEvent) => {
-    if (event.target === event.currentTarget) {
-      onClose();
-    }
-  }, [onClose]);
 
   // Handle file selection
   const handleSelectFile = useCallback((file: FileInfo) => {
@@ -324,24 +302,30 @@ export function FileSearchModal({
   const error = searchMode === "files" ? fileError : contentError;
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-start justify-center pt-[15vh]"
-      onClick={handleBackdropClick}
-      data-testid="file-search-modal"
+    <ResponsiveDialog
+      open={isOpen}
+      onClose={onClose}
+      title="File search"
+      ariaLabel="File search"
+      closeLabel="Close file search"
+      initialFocusRef={inputRef}
+      avoidKeyboard
+      size="lg"
+      contentClassName="p-0"
+      testId="file-search-modal"
     >
       <div
-        className="bg-slate-900 border border-slate-700 rounded-lg shadow-2xl w-full max-w-2xl max-h-[60vh] flex flex-col"
-        onClick={(e) => e.stopPropagation()}
+        className="flex max-h-[75vh] min-h-0 flex-col"
       >
         {/* Tabs */}
-        <div className="flex border-b border-slate-700">
+        <div className="flex border-b border-app-border">
           <button
             type="button"
             onClick={() => handleModeSwitch("files")}
             className={`flex-1 flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium transition-colors ${
               searchMode === "files"
                 ? "text-blue-400 border-b-2 border-blue-400 -mb-px"
-                : "text-slate-400 hover:text-slate-300"
+                : "text-app-muted-foreground hover:text-slate-300"
             }`}
           >
             <FileCode className="h-4 w-4" />
@@ -353,24 +337,16 @@ export function FileSearchModal({
             className={`flex-1 flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium transition-colors ${
               searchMode === "content"
                 ? "text-blue-400 border-b-2 border-blue-400 -mb-px"
-                : "text-slate-400 hover:text-slate-300"
+                : "text-app-muted-foreground hover:text-slate-300"
             }`}
           >
             <FileText className="h-4 w-4" />
             Content
           </button>
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-3 py-2 text-slate-500 hover:text-slate-300 transition-colors"
-            aria-label="Close"
-          >
-            <X className="h-5 w-5" />
-          </button>
         </div>
 
         {/* Search Input */}
-        <div className="flex items-center gap-3 px-4 py-3 border-b border-slate-700">
+        <div className="flex items-center gap-3 px-4 py-3 border-b border-app-border">
           <Search className="h-5 w-5 text-slate-500 flex-shrink-0" />
           <input
             ref={inputRef}
@@ -389,7 +365,7 @@ export function FileSearchModal({
 
         {/* Advanced Options (Content mode only) */}
         {searchMode === "content" && (
-          <div className="px-4 py-2 border-b border-slate-800 bg-slate-800/30">
+          <div className="px-4 py-2 border-b border-slate-800 bg-app-surface-muted/30">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <button
@@ -399,7 +375,7 @@ export function FileSearchModal({
                   className={`p-1.5 rounded transition-colors ${
                     caseSensitive
                       ? "bg-blue-600/20 text-blue-400 border border-blue-600/30"
-                      : "text-slate-500 hover:text-slate-400 hover:bg-slate-700/50"
+                      : "text-slate-500 hover:text-app-muted-foreground hover:bg-slate-700/50"
                   }`}
                 >
                   <CaseSensitive className="h-4 w-4" />
@@ -411,7 +387,7 @@ export function FileSearchModal({
                   className={`p-1.5 rounded transition-colors ${
                     wholeWord
                       ? "bg-blue-600/20 text-blue-400 border border-blue-600/30"
-                      : "text-slate-500 hover:text-slate-400 hover:bg-slate-700/50"
+                      : "text-slate-500 hover:text-app-muted-foreground hover:bg-slate-700/50"
                   }`}
                 >
                   <WholeWord className="h-4 w-4" />
@@ -423,7 +399,7 @@ export function FileSearchModal({
                   className={`p-1.5 rounded transition-colors ${
                     regex
                       ? "bg-blue-600/20 text-blue-400 border border-blue-600/30"
-                      : "text-slate-500 hover:text-slate-400 hover:bg-slate-700/50"
+                      : "text-slate-500 hover:text-app-muted-foreground hover:bg-slate-700/50"
                   }`}
                 >
                   <Regex className="h-4 w-4" />
@@ -431,7 +407,7 @@ export function FileSearchModal({
                 <button
                   type="button"
                   onClick={() => setShowAdvanced(!showAdvanced)}
-                  className="flex items-center gap-1 px-2 py-1 text-xs text-slate-500 hover:text-slate-400 transition-colors"
+                  className="flex items-center gap-1 px-2 py-1 text-xs text-slate-500 hover:text-app-muted-foreground transition-colors"
                 >
                   {showAdvanced ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
                   Filters
@@ -453,7 +429,7 @@ export function FileSearchModal({
                     value={include}
                     onChange={(e) => setInclude(e.target.value)}
                     placeholder="*.go, *.ts"
-                    className="w-full px-2 py-1 bg-slate-800 border border-slate-700 rounded text-sm text-slate-300 placeholder-slate-500 outline-none focus:border-slate-600"
+                    className="w-full px-2 py-1 bg-app-surface-muted border border-app-border rounded text-sm text-slate-300 placeholder-slate-500 outline-none focus:border-slate-600"
                   />
                 </div>
                 <div className="flex-1">
@@ -463,7 +439,7 @@ export function FileSearchModal({
                     value={exclude}
                     onChange={(e) => setExclude(e.target.value)}
                     placeholder="*.test.ts"
-                    className="w-full px-2 py-1 bg-slate-800 border border-slate-700 rounded text-sm text-slate-300 placeholder-slate-500 outline-none focus:border-slate-600"
+                    className="w-full px-2 py-1 bg-app-surface-muted border border-app-border rounded text-sm text-slate-300 placeholder-slate-500 outline-none focus:border-slate-600"
                   />
                 </div>
               </div>
@@ -473,7 +449,7 @@ export function FileSearchModal({
 
         {/* Deep Search Toggle (Files mode only) */}
         {searchMode === "files" && (
-          <div className="flex items-center justify-between px-4 py-2 border-b border-slate-800 bg-slate-800/30">
+          <div className="flex items-center justify-between px-4 py-2 border-b border-slate-800 bg-app-surface-muted/30">
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -481,14 +457,14 @@ export function FileSearchModal({
                 className={`flex items-center gap-1.5 px-2 py-1 rounded text-xs transition-colors ${
                   isDeepSearch
                     ? "bg-amber-600/20 text-amber-400 border border-amber-600/30"
-                    : "bg-slate-700/50 text-slate-400 border border-slate-600/50 hover:bg-slate-700"
+                    : "bg-slate-700/50 text-app-muted-foreground border border-slate-600/50 hover:bg-slate-700"
                 }`}
               >
                 {isDeepSearch ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
                 Deep Search
               </button>
               {isDeepSearch && (
-                <span className="text-xs text-amber-500">
+                <span className="text-xs text-app-warning">
                   Includes all files (may be slow)
                 </span>
               )}
@@ -504,7 +480,7 @@ export function FileSearchModal({
         {/* Results */}
         <div ref={listRef} className="flex-1 overflow-y-auto min-h-0">
           {error && (
-            <div className="flex items-center gap-2 px-4 py-6 text-red-400">
+            <div className="flex items-center gap-2 px-4 py-6 text-app-danger">
               <AlertCircle className="h-5 w-5" />
               <span className="text-sm">
                 {searchMode === "files" ? "Failed to load files" : "Search failed"}: {error.message}
@@ -535,7 +511,7 @@ export function FileSearchModal({
                         className={`w-full flex items-center gap-3 px-4 py-2 text-left transition-colors ${
                           index === selectedIndex
                             ? "bg-blue-600/20 text-slate-100"
-                            : "text-slate-300 hover:bg-slate-800/50"
+                            : "text-slate-300 hover:bg-app-surface-muted/50"
                         }`}
                       >
                         <Clock className="h-4 w-4 flex-shrink-0 text-slate-500" />
@@ -593,7 +569,7 @@ export function FileSearchModal({
                         className={`w-full flex items-center gap-3 px-4 py-2 text-left transition-colors ${
                           displayIndex === selectedIndex
                             ? "bg-blue-600/20 text-slate-100"
-                            : "text-slate-300 hover:bg-slate-800/50"
+                            : "text-slate-300 hover:bg-app-surface-muted/50"
                         }`}
                       >
                         <FileCode className={`h-4 w-4 flex-shrink-0 ${getFileIconColor(file.language)}`} />
@@ -657,7 +633,7 @@ export function FileSearchModal({
                             className={`w-full flex items-center gap-2 px-4 py-2 text-left transition-colors ${
                               fileHeaderIndex === selectedIndex
                                 ? "bg-blue-600/20 text-slate-100"
-                                : "text-slate-300 hover:bg-slate-800/50"
+                                : "text-slate-300 hover:bg-app-surface-muted/50"
                             }`}
                           >
                             <ChevronRight
@@ -688,7 +664,7 @@ export function FileSearchModal({
                                     className={`w-full flex items-start gap-3 px-4 py-1.5 text-left transition-colors ${
                                       matchIndex === selectedIndex
                                         ? "bg-blue-600/20 text-slate-100"
-                                        : "text-slate-400 hover:bg-slate-800/50"
+                                        : "text-app-muted-foreground hover:bg-app-surface-muted/50"
                                     }`}
                                   >
                                     <span className="text-xs text-slate-500 font-mono min-w-[3rem] text-right">
@@ -713,31 +689,31 @@ export function FileSearchModal({
         </div>
 
         {/* Footer with keyboard hints */}
-        <div className="flex items-center justify-between px-4 py-2 border-t border-slate-700 bg-slate-800/30 text-xs text-slate-500">
+        <div className="flex items-center justify-between px-4 py-2 border-t border-app-border bg-app-surface-muted/30 text-xs text-slate-500">
           <div className="flex items-center gap-4">
             <span className="flex items-center gap-1">
-              <kbd className="px-1.5 py-0.5 bg-slate-700 rounded text-slate-400">↑↓</kbd>
+              <kbd className="px-1.5 py-0.5 bg-slate-700 rounded text-app-muted-foreground">↑↓</kbd>
               navigate
             </span>
             <span className="flex items-center gap-1">
-              <kbd className="px-1.5 py-0.5 bg-slate-700 rounded text-slate-400">↵</kbd>
+              <kbd className="px-1.5 py-0.5 bg-slate-700 rounded text-app-muted-foreground">↵</kbd>
               select
             </span>
             <span className="flex items-center gap-1">
-              <kbd className="px-1.5 py-0.5 bg-slate-700 rounded text-slate-400">tab</kbd>
+              <kbd className="px-1.5 py-0.5 bg-slate-700 rounded text-app-muted-foreground">tab</kbd>
               switch
             </span>
             <span className="flex items-center gap-1">
-              <kbd className="px-1.5 py-0.5 bg-slate-700 rounded text-slate-400">esc</kbd>
+              <kbd className="px-1.5 py-0.5 bg-slate-700 rounded text-app-muted-foreground">esc</kbd>
               close
             </span>
           </div>
           <span>
-            <kbd className="px-1.5 py-0.5 bg-slate-700 rounded text-slate-400">⌘K</kbd>
+            <kbd className="px-1.5 py-0.5 bg-slate-700 rounded text-app-muted-foreground">⌘K</kbd>
             to open
           </span>
         </div>
       </div>
-    </div>
+    </ResponsiveDialog>
   );
 }

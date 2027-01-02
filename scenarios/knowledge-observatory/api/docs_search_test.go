@@ -42,6 +42,50 @@ func TestHandleDocsSearchFiles(t *testing.T) {
 	}
 }
 
+func TestDocSearchCoverageErrorsReturnServiceUnavailable(t *testing.T) {
+	rec := httptest.NewRecorder()
+	respondDocSearchError(rec, docsearch.ErrSearchCoverageUnavailable)
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected status 503 for unavailable search coverage, got %d", rec.Code)
+	}
+}
+
+func TestHandleDocsSearchTextReturns503WhenTheSearchSourceIsPartial(t *testing.T) {
+	root, srv := setupDocSearchServer(t)
+	blocked := filepath.Join(root, "scenarios", "alpha", "docs", "blocked.md")
+	if err := os.Symlink(filepath.Join(root, "missing.md"), blocked); err != nil {
+		t.Fatal(err)
+	}
+	body, err := json.Marshal(TextSearchRequest{
+		Query: "anything", Scope: "scenario", Scenario: "alpha", Limit: 10,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest("POST", "/api/v1/docs/search/text", bytes.NewReader(body))
+	rec := httptest.NewRecorder()
+	srv.handleDocsSearchText(rec, req)
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected status 503 for partial source coverage, got %d body=%s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestHandleDocsSearchTextReturns503WhenResultsAreTruncated(t *testing.T) {
+	_, srv := setupDocSearchServer(t)
+	body, err := json.Marshal(TextSearchRequest{
+		Query: "l", Scope: "scenario", Scenario: "alpha", Limit: 1,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest("POST", "/api/v1/docs/search/text", bytes.NewReader(body))
+	rec := httptest.NewRecorder()
+	srv.handleDocsSearchText(rec, req)
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected status 503 for truncated results, got %d body=%s", rec.Code, rec.Body.String())
+	}
+}
+
 func TestHandleDocsSearchText(t *testing.T) {
 	_, srv := setupDocSearchServer(t)
 	body, _ := json.Marshal(TextSearchRequest{

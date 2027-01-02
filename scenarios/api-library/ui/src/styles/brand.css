@@ -1,0 +1,16 @@
+/* brand-manager:colors - Auto-generated brand colors */
+:root {
+  --brand-primary: #315FCE; /* brand-manager:primary */
+  --brand-secondary: #18324A; /* brand-manager:secondary */
+  --brand-accent: #22D3EE; /* brand-manager:accent */
+  --brand-background: #F5F6F4; /* brand-manager:background */
+  --brand-surface: #FFFFFF; /* brand-manager:surface */
+  --brand-text: #17232F; /* brand-manager:text */
+}
+/* brand-manager:typography - Auto-generated brand typography */
+:root {
+  --brand-heading-font: system-ui, -apple-system, Segoe UI, sans-serif; /* brand-manager:heading-font */
+  --brand-body-font: system-ui, -apple-system, Segoe UI, sans-serif; /* brand-manager:body-font */
+  --brand-mono-font: ui-monospace, SFMono-Regular, monospace; /* brand-manager:mono-font */
+  --brand-base-font-size: 16px; /* brand-manager:base-font-size */
+}

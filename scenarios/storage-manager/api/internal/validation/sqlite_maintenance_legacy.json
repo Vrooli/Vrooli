@@ -1,0 +1,36 @@
+{
+  "internal/tools/rasdaemon/tool.json": {
+    "event_database": "4a190bb210d53f37b27aefdc23e1ea32a6f1af0bf45a6a49312bfddba9c8a79b"
+  },
+  "scenarios/browser-automation-studio/.vrooli/service.json": {
+    "database": "48262f40ad4fe4c5d10c6fab40c09e552270b3bfcb75a40920986692495aff07"
+  },
+  "scenarios/device-studio/.vrooli/service.json": {
+    "database": "eb6e0b25b2ac8d0e0f1ceb6e01a1da592beaaed931b172950c143d9ac148f867"
+  },
+  "scenarios/image-tools/.vrooli/service.json": {
+    "database": "657077aee334e74065213d627ed60b8cdc406723fddab334b17732494a8ab263"
+  },
+  "scenarios/music-tools/.vrooli/service.json": {
+    "database": "d2827fd10a4a06adb50bd8468720caac240d4d17f6fd02b9361cec0e53760fd9"
+  },
+  "scenarios/notification-hub/.vrooli/service.json": {
+    "notification-db": "da57c63016796a8561c8f9edc60ad8a15b68dd300c8c2cf5bc011d328efdb104"
+  },
+  "scenarios/nutrition-planner/.vrooli/service.json": {
+    "nutrition-planner-db": "f97bbdb27de5f1ed8dfbbcad393c4b1ea72cf5290ac4432858a357bb7a41d85c"
+  },
+  "scenarios/scenario-to-cloud/.vrooli/service.json": {
+    "bundle_database": "69112ae88677cd3a27db3fb1f4abf07cfd4828ea1606368fc6ae73b70213b9ae"
+  },
+  "scenarios/storage-manager/.vrooli/service.json": {
+    "cleanup_database": "19c2831b2963b5c211ddf125df06e679368d122545b4a305b3d26834fcdc24dd"
+  },
+  "scenarios/swarm-manager/.vrooli/service.json": {
+    "events-db": "a7567b86bb3eaffdfe46146cfda8c5ae67882bcd7ff2557da319271e0a3bf86c"
+  },
+  "scenarios/vrooli-autoheal/.vrooli/service.json": {
+    "data": "9016b97ae77a57e3d58eadd23509a8303a618fe46ce98cf45aa5c1b4b57599e1",
+    "legacy_user_data_database": "a0bb2fd193d7570ddd4aaa92d61f0a52b1d235a46f56a22940e27076aaef52c6"
+  }
+}

@@ -1,0 +1,568 @@
+{
+ "schema": "book-interiors/template/v1",
+ "type": "chapter-book",
+ "title": "Illustrated chapter book and middle grade",
+ "audience": "ages 6 to 12",
+ "built": "2026-12-11",
+ "list": "11-book-type-templates",
+ "book_studio_reading_level": "middle-grade",
+ "source_key": "NN/slug = list NN in lists/, item slug (or table slug) inside it",
+ "params": {
+  "trim and pagination": {
+   "trim_in": {
+    "value": "5.5 x 8.5",
+    "range": [
+     "5 x 8",
+     "5.5 x 8.5",
+     "6 x 9"
+    ],
+    "source": [
+     "09/trim-sizes-regular"
+    ],
+    "estimate": true
+   },
+   "bleed_in": {
+    "value": 0.125,
+    "source": [
+     "10/bleed-amount"
+    ],
+    "note": "only when a plate or opener bleeds"
+   },
+   "words_total": {
+    "value": [
+     5000,
+     15000
+    ],
+    "source": [
+     "09/chapter-book-density",
+     "02/read-aloud-long-form-bands"
+    ],
+    "note": "first chapter book 3,000-5,000 per one source; middle grade 20,000-55,000 (see Where sources disagree)"
+   },
+   "pages": {
+    "value": [
+     100,
+     180
+    ],
+    "source": [
+     "09/chapter-book-density"
+    ]
+   },
+   "chapter_length_words": {
+    "value": 3159,
+    "source": [
+     "09/chapter-length-norm"
+    ],
+    "estimate": true,
+    "note": "adult-novel median; scale down for 6-9"
+   },
+   "chapter_opens": {
+    "value": "new page; recto for the classic form",
+    "source": [
+     "09/chapter-opener-page",
+     "09/chapters-start-recto"
+    ]
+   },
+   "signature_multiple": {
+    "value": "multiple of 4 (pod) or 8 (offset)",
+    "source": [
+     "09/page-count-signatures",
+     "10/signature-by-trim"
+    ]
+   }
+  },
+  "art placement and rhythm": {
+   "illustration_rate": {
+    "value": {
+     "ages_6_9": "about every other page, mostly spots",
+     "ages_9_12": "a handful, perhaps one per chapter"
+    },
+    "source": [
+     "09/chapter-book-density"
+    ]
+   },
+   "three_weights": {
+    "value": {
+     "plates": "a left page or a whole spread",
+     "tinted_ground_pages": "art as a wash behind text",
+     "marginal_vignettes": "1/5 to 1/4 page, soft edge"
+    },
+    "source": [
+     "08/three-weights-of-illustration"
+    ]
+   },
+   "spread_art_rates": {
+    "value": {
+     "full_page_or_spread_painting": "about 1 in 3 (Half-Blood Prince)",
+     "some_art": "about 1 in 2",
+     "half_page": "about 1 in 8",
+     "all_text_on_cream": "about a third (Order of the Phoenix sample)"
+    },
+    "source": [
+     "08/three-weights-of-illustration"
+    ],
+    "estimate": true
+   },
+   "dark_or_tinted_spreads": {
+    "value": "cluster by scene, not at random",
+    "source": [
+     "08/three-weights-of-illustration"
+    ]
+   },
+   "double_spread_painting": {
+    "value": "one per 40-60 pages with half and quarter-page spots between",
+    "source": [
+     "08/hero-image-budget"
+    ]
+   },
+   "plate": {
+    "value": {
+     "width_pct_of_page": 78,
+     "height_pct_of_page": 82,
+     "every_book_pages": [
+      6,
+      14
+     ],
+     "verso": "blank, unnumbered, counted",
+     "caption": "quoted from the text, tracked small caps about 7 pt, 2 lines max"
+    },
+    "source": [
+     "09/plate-placement"
+    ],
+    "estimate": true
+   },
+   "art_share_pct_of_page": {
+    "value": {
+     "chapter_opener": 22,
+     "plate_page": 80,
+     "text_runs_between": 0
+    },
+    "source": [
+     "09/plate-placement"
+    ],
+    "estimate": true,
+    "note": "0 % art on 30+ page runs"
+   },
+   "chapter_opener_picture": {
+    "value": {
+     "share_of_page_height_pct": [
+      18,
+      28
+     ],
+     "top_pct_of_page": 35,
+     "title_notch": "CHAPTER I in a white notch cut from the lower right"
+    },
+    "source": [
+     "08/chapter-opener-picture-with-notch-title",
+     "09/kidnapped-device-family"
+    ]
+   },
+   "one_component_for_section_heads": {
+    "value": "same opener component on contents, list of illustrations and dedication",
+    "source": [
+     "09/kidnapped-device-family"
+    ]
+   },
+   "text_block_pct_of_page": {
+    "value": {
+     "width": [
+      77,
+      85
+     ],
+     "height": [
+      80,
+      85
+     ],
+     "picture_led_novella_width": 65
+    },
+    "source": [
+     "09/text-block-share"
+    ],
+    "note": "under 70 % wide needs a reason (art or a short block)"
+   },
+   "text_wrap_and_initials": {
+    "value": "dropped initial wrap rules; text sandwich between plates",
+    "source": [
+     "08/dropped-initial-wrap-rules",
+     "08/text-sandwich-and-running-head-as-caption"
+    ]
+   },
+   "inline_objects": {
+    "value": "letters, notes, signs as in-world objects",
+    "source": [
+     "08/inline-objects-in-the-story",
+     "08/in-world-document-spread",
+     "09/letters-in-text"
+    ]
+   },
+   "silhouette_strip": {
+    "value": "along the foot of text pages as a running device",
+    "source": [
+     "08/silhouette-strip-along-the-foot"
+    ]
+   },
+   "per_chapter_border_and_ground": {
+    "value": "optional",
+    "source": [
+     "08/per-chapter-border-and-ground",
+     "08/opener-spread-from-one-image"
+    ]
+   },
+   "figure_css": {
+    "value": "figure placement rules for the plate and spot",
+    "source": [
+     "09/figure-css",
+     "09/illustrated-novel-lesson"
+    ]
+   }
+  },
+  "type chassis": {
+   "body_face": {
+    "value": "old-style serif, or a readable sans for ages 6-8 (Andika class)",
+    "source": [
+     "09/body-face-class",
+     "02/readable-face-test"
+    ]
+   },
+   "body_size_pt": {
+    "value": {
+     "ages_9_12": [
+      11,
+      12
+     ],
+     "ages_6_8": [
+      13,
+      14
+     ]
+    },
+    "source": [
+     "09/body-size-print",
+     "02/size-ladder-by-reader"
+    ],
+    "estimate": true,
+    "note": "adult default 10.5-11 pt; children larger"
+   },
+   "leading_ratio": {
+    "value": 1.4,
+    "range": [
+     1.25,
+     1.45
+    ],
+    "source": [
+     "09/leading-ratio"
+    ],
+    "note": "adult 125-130 %; Book Studio middle-grade today 1.4"
+   },
+   "measure_chars": {
+    "value": 52,
+    "range": [
+     48,
+     60
+    ],
+    "source": [
+     "09/measure-chars"
+    ],
+    "note": "Book Studio middle-grade today 52"
+   },
+   "justify": {
+    "value": "justified with hyphenation for ages 9-12; ragged right for 6-8",
+    "source": [
+     "09/justify-and-hyphenate",
+     "02/ragged-right-never-justified"
+    ],
+    "note": "see Where sources disagree"
+   },
+   "first_paragraph": {
+    "value": "flush, small-caps run-in",
+    "source": [
+     "09/first-paragraph-flush",
+     "09/small-caps-run-in"
+    ]
+   },
+   "indent": {
+    "value": "1 em, no paragraph space",
+    "source": [
+     "09/indent-size",
+     "09/indent-xor-space"
+    ]
+   },
+   "drop_cap": {
+    "value": "off by default",
+    "source": [
+     "09/drop-cap-usage"
+    ]
+   },
+   "widows_orphans": {
+    "value": "controlled",
+    "source": [
+     "09/widows-orphans"
+    ]
+   }
+  },
+  "furniture": {
+   "chapter_head": {
+    "value": "sunk 12 to 25 % of the page; no running head on the opener; folio at the foot",
+    "source": [
+     "09/chapter-opener-page",
+     "09/no-head-on-openers"
+    ]
+   },
+   "running_head": {
+    "value": "title verso, chapter recto; folio at the outer corner",
+    "source": [
+     "09/running-head-recipes",
+     "09/folio-styles"
+    ]
+   },
+   "scene_break": {
+    "value": "blank line or spaced dots in print",
+    "source": [
+     "09/break-escalation",
+     "09/break-blank-line",
+     "09/break-spaced-dots"
+    ]
+   },
+   "front_matter": {
+    "value": "half-title, title, copyright, dedication, contents with list of illustrations",
+    "source": [
+     "09/front-matter-order"
+    ]
+   },
+   "back_matter": {
+    "value": "about the author, other books",
+    "source": [
+     "09/back-matter-set"
+    ]
+   },
+   "cover": {
+    "value": "type as cover art; title block per the size table",
+    "source": [
+     "09/cover-is-type",
+     "09/title-block-type-sizes"
+    ]
+   }
+  }
+ },
+ "page_types": [
+  {
+   "id": "opener",
+   "role": "chapter opener with picture",
+   "share": "one per chapter",
+   "text": "Picture 18-28 % of page height, title in a notch, decorated initial.",
+   "source": [
+    "08/chapter-opener-picture-with-notch-title"
+   ]
+  },
+  {
+   "id": "text",
+   "role": "text page",
+   "share": "most pages",
+   "text": "Prose with scene breaks.",
+   "source": [
+    "09/chapter-opener-page"
+   ]
+  },
+  {
+   "id": "spot",
+   "role": "text page with spot art",
+   "share": "every other page (6-9) or per chapter (9-12)",
+   "text": "Spot of a fifth to a quarter of a page.",
+   "source": [
+    "09/chapter-book-density",
+    "08/three-weights-of-illustration"
+   ]
+  },
+  {
+   "id": "plate",
+   "role": "plate on a recto, blank verso",
+   "share": "every 6-14 pages (classic form)",
+   "text": "78 x 82 % of the page.",
+   "source": [
+    "09/plate-placement"
+   ]
+  },
+  {
+   "id": "tinted",
+   "role": "tinted-ground page",
+   "share": "clusters by scene",
+   "text": "Art as a wash behind text.",
+   "source": [
+    "08/three-weights-of-illustration"
+   ]
+  },
+  {
+   "id": "double-spread",
+   "role": "full double-spread painting",
+   "share": "one per 40-60 pages",
+   "text": "A set piece.",
+   "source": [
+    "08/hero-image-budget"
+   ]
+  }
+ ],
+ "sequence_rules": [
+  {
+   "id": "plate-rhythm",
+   "rule": "Plates every 6 to 14 pages, on a recto.",
+   "source": [
+    "09/plate-placement"
+   ]
+  },
+  {
+   "id": "no-long-bare-run",
+   "rule": "No bare text run beyond 30 pages without art.",
+   "source": [
+    "09/plate-placement"
+   ]
+  },
+  {
+   "id": "cluster",
+   "rule": "Dark or tinted spreads cluster by scene.",
+   "source": [
+    "08/three-weights-of-illustration"
+   ]
+  },
+  {
+   "id": "set-piece",
+   "rule": "Set-piece pictures between dense text.",
+   "source": [
+    "08/set-piece-pictures-between-dense-text"
+   ]
+  }
+ ],
+ "weak_form_replaced": [
+  {
+   "weak": "Prose-only flow; inline figure with caption below",
+   "instead": "opener picture, spots, plates and tinted pages at stated rates",
+   "source": [
+    "08/three-weights-of-illustration",
+    "09/chapter-book-density"
+   ]
+  },
+  {
+   "weak": "Chapter opener is a bold line like the body",
+   "instead": "chapter head sunk 12-25 % with a picture and one component for all section heads",
+   "source": [
+    "09/chapter-opener-page",
+    "09/kidnapped-device-family"
+   ]
+  }
+ ],
+ "randomise": {
+  "note": "A generator may vary only the parameters below, within the stated range or choices, and must keep every invariant. Same seed, same book.",
+  "parameters": [
+   {
+    "name": "illustration rate",
+    "path": "art placement and rhythm.illustration_rate",
+    "kind": "choice",
+    "choices": [
+     "every other page",
+     "one per chapter",
+     "plate every 6-14 pages"
+    ],
+    "source": [
+     "09/chapter-book-density",
+     "09/plate-placement"
+    ],
+    "constraint": "age band decides"
+   },
+   {
+    "name": "plate interval",
+    "path": "art placement and rhythm.plate.every_book_pages",
+    "kind": "int",
+    "range": [
+     6,
+     14
+    ],
+    "source": [
+     "09/plate-placement"
+    ]
+   },
+   {
+    "name": "opener picture height",
+    "path": "art placement and rhythm.chapter_opener_picture.share_of_page_height_pct",
+    "kind": "range",
+    "range": [
+     18,
+     28
+    ],
+    "source": [
+     "08/chapter-opener-picture-with-notch-title"
+    ]
+   },
+   {
+    "name": "spot size",
+    "path": "art placement and rhythm.three_weights.marginal_vignettes",
+    "kind": "range",
+    "range": [
+     20,
+     25
+    ],
+    "source": [
+     "08/three-weights-of-illustration"
+    ],
+    "constraint": "percent of page"
+   },
+   {
+    "name": "chapter head sink",
+    "path": "furniture.chapter_head",
+    "kind": "range",
+    "range": [
+     12,
+     25
+    ],
+    "source": [
+     "09/chapter-opener-page"
+    ],
+    "constraint": "percent of page height"
+   },
+   {
+    "name": "body size",
+    "path": "type chassis.body_size_pt",
+    "kind": "range",
+    "range": [
+     11,
+     14
+    ],
+    "source": [
+     "09/body-size-print"
+    ]
+   },
+   {
+    "name": "scene break form",
+    "path": "furniture.scene_break",
+    "kind": "choice",
+    "choices": [
+     "blank line",
+     "spaced dots"
+    ],
+    "source": [
+     "09/break-escalation"
+    ]
+   }
+  ],
+  "invariants": [
+   {
+    "id": "plate-verso",
+    "rule": "a plate has a blank, unnumbered verso counted in the pagination",
+    "source": [
+     "09/plate-placement"
+    ]
+   },
+   {
+    "id": "no-bare-30",
+    "rule": "no art-free run over 30 pages",
+    "source": [
+     "09/plate-placement"
+    ]
+   }
+  ]
+ },
+ "counts": {
+  "params": 37,
+  "page_types": 6,
+  "sequence_rules": 4,
+  "randomised": 7,
+  "invariants": 2
+ }
+}

@@ -53,11 +53,11 @@ export const LAYOUT = {
    * - section: Large section containers
    */
   card: {
-    base: 'border-white/10 bg-slate-900/60',
-    hover: 'hover:border-white/20',
-    elevated: 'rounded-2xl border border-white/10 bg-white/5 shadow-lg',
-    interactive: 'rounded-2xl border border-white/10 bg-white/5 hover:border-white/20 transition-colors',
-    section: 'rounded-3xl border border-white/5 bg-white/5',
+    base: 'border-app-foreground/10 bg-app-surface/60',
+    hover: 'hover:border-app-foreground/20',
+    elevated: 'rounded-2xl border border-app-foreground/10 bg-app-foreground/5 shadow-lg',
+    interactive: 'rounded-2xl border border-app-foreground/10 bg-app-foreground/5 hover:border-app-foreground/20 transition-colors',
+    section: 'rounded-3xl border border-app-foreground/5 bg-app-foreground/5',
   },
 
   /**
@@ -73,9 +73,9 @@ export const LAYOUT = {
    * Border opacity presets.
    */
   borderOpacity: {
-    subtle: 'border-white/5',
-    default: 'border-white/10',
-    prominent: 'border-white/20',
+    subtle: 'border-app-foreground/5',
+    default: 'border-app-foreground/10',
+    prominent: 'border-app-foreground/20',
   },
 } as const;
 

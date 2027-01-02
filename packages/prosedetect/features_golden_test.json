@@ -1,0 +1,320 @@
+{
+  "version": "prosedetect-features/v1",
+  "cases": [
+    {
+      "text": "",
+      "words": 0,
+      "sentences": 0,
+      "features": [
+        {
+          "name": "mean_sentence_len",
+          "value": 0
+        },
+        {
+          "name": "sentence_len_cv",
+          "value": 0
+        },
+        {
+          "name": "compression_ratio",
+          "value": 0
+        },
+        {
+          "name": "type_token_ratio",
+          "value": 0
+        },
+        {
+          "name": "mattr50",
+          "value": 0
+        },
+        {
+          "name": "self_repetition",
+          "value": 0
+        },
+        {
+          "name": "distinct2",
+          "value": 0
+        },
+        {
+          "name": "slop_rate",
+          "value": 0
+        },
+        {
+          "name": "hedge_rate",
+          "value": 0
+        },
+        {
+          "name": "contraction_rate",
+          "value": 0
+        },
+        {
+          "name": "list_marker_rate",
+          "value": 0
+        },
+        {
+          "name": "long_word_rate",
+          "value": 0
+        },
+        {
+          "name": "function_word_rate",
+          "value": 0
+        },
+        {
+          "name": "repeated_opener_rate",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "text": "Short one. Two words here.",
+      "words": 5,
+      "sentences": 2,
+      "features": [
+        {
+          "name": "mean_sentence_len",
+          "value": 2.5
+        },
+        {
+          "name": "sentence_len_cv",
+          "value": 0.8
+        },
+        {
+          "name": "compression_ratio",
+          "value": 1.923077
+        },
+        {
+          "name": "type_token_ratio",
+          "value": 1
+        },
+        {
+          "name": "mattr50",
+          "value": 1
+        },
+        {
+          "name": "self_repetition",
+          "value": 0
+        },
+        {
+          "name": "distinct2",
+          "value": 1
+        },
+        {
+          "name": "slop_rate",
+          "value": 0
+        },
+        {
+          "name": "hedge_rate",
+          "value": 0
+        },
+        {
+          "name": "contraction_rate",
+          "value": 0
+        },
+        {
+          "name": "list_marker_rate",
+          "value": 0
+        },
+        {
+          "name": "long_word_rate",
+          "value": 0
+        },
+        {
+          "name": "function_word_rate",
+          "value": 20
+        },
+        {
+          "name": "repeated_opener_rate",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "text": "Contractions make a voice, don't they? I'd say it's the small words that carry a person.",
+      "words": 16,
+      "sentences": 2,
+      "features": [
+        {
+          "name": "mean_sentence_len",
+          "value": 8
+        },
+        {
+          "name": "sentence_len_cv",
+          "value": 0.4375
+        },
+        {
+          "name": "compression_ratio",
+          "value": 1.147727
+        },
+        {
+          "name": "type_token_ratio",
+          "value": 0.9375
+        },
+        {
+          "name": "mattr50",
+          "value": 0.9375
+        },
+        {
+          "name": "self_repetition",
+          "value": 0
+        },
+        {
+          "name": "distinct2",
+          "value": 1
+        },
+        {
+          "name": "slop_rate",
+          "value": 0
+        },
+        {
+          "name": "hedge_rate",
+          "value": 0
+        },
+        {
+          "name": "contraction_rate",
+          "value": 18.75
+        },
+        {
+          "name": "list_marker_rate",
+          "value": 0
+        },
+        {
+          "name": "long_word_rate",
+          "value": 6.25
+        },
+        {
+          "name": "function_word_rate",
+          "value": 31.25
+        },
+        {
+          "name": "repeated_opener_rate",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "text": "Rain hit the tin roof all night and nobody slept well. By morning the yard smelled\nlike worms and wet leaves. I made coffee, burned the first pot, and drank the second on the\nporch steps while the dog chased a squirrel he never catches. It was, honestly, a good start.",
+      "words": 51,
+      "sentences": 4,
+      "features": [
+        {
+          "name": "mean_sentence_len",
+          "value": 12.75
+        },
+        {
+          "name": "sentence_len_cv",
+          "value": 2.249012
+        },
+        {
+          "name": "compression_ratio",
+          "value": 0.742537
+        },
+        {
+          "name": "type_token_ratio",
+          "value": 0.843137
+        },
+        {
+          "name": "mattr50",
+          "value": 0.84
+        },
+        {
+          "name": "self_repetition",
+          "value": 0
+        },
+        {
+          "name": "distinct2",
+          "value": 1
+        },
+        {
+          "name": "slop_rate",
+          "value": 0
+        },
+        {
+          "name": "hedge_rate",
+          "value": 0
+        },
+        {
+          "name": "contraction_rate",
+          "value": 0
+        },
+        {
+          "name": "list_marker_rate",
+          "value": 0
+        },
+        {
+          "name": "long_word_rate",
+          "value": 3.921569
+        },
+        {
+          "name": "function_word_rate",
+          "value": 37.254902
+        },
+        {
+          "name": "repeated_opener_rate",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "text": "In today's fast-paced world, it is important to note that effective communication is a\ngame-changer. As an AI, I hope this helps. It is important to note that when it comes to\nproductivity, you should delve into the complexities of your workflow. Furthermore, it is\nimportant to note that unlocking the power of your tools is essential. In conclusion, I hope\nthat helps, and let's dive in.",
+      "words": 69,
+      "sentences": 5,
+      "features": [
+        {
+          "name": "mean_sentence_len",
+          "value": 13.8
+        },
+        {
+          "name": "sentence_len_cv",
+          "value": 2.014232
+        },
+        {
+          "name": "compression_ratio",
+          "value": 0.624679
+        },
+        {
+          "name": "type_token_ratio",
+          "value": 0.637681
+        },
+        {
+          "name": "mattr50",
+          "value": 0.691
+        },
+        {
+          "name": "self_repetition",
+          "value": 0.176471
+        },
+        {
+          "name": "distinct2",
+          "value": 0.823529
+        },
+        {
+          "name": "slop_rate",
+          "value": 14.492754
+        },
+        {
+          "name": "hedge_rate",
+          "value": 0
+        },
+        {
+          "name": "contraction_rate",
+          "value": 2.898551
+        },
+        {
+          "name": "list_marker_rate",
+          "value": 0
+        },
+        {
+          "name": "long_word_rate",
+          "value": 17.391304
+        },
+        {
+          "name": "function_word_rate",
+          "value": 53.623188
+        },
+        {
+          "name": "repeated_opener_rate",
+          "value": 0.2
+        }
+      ]
+    }
+  ]
+}

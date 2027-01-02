@@ -52,3 +52,17 @@ export function createHighlightMatch(
     matchRanges: ranges,
   }
 }
+
+/** Read cross-reference highlight parameters from a route query string. */
+export function highlightFromSearchParams(params: URLSearchParams): HighlightRequest | null {
+  const file = params.get('hlFile') ?? undefined
+  const lineValue = params.get('hlLine')
+  const text = params.get('hlText') ?? ''
+  if (!file && !lineValue && !text) return null
+  const parsedLine = lineValue ? Number.parseInt(lineValue, 10) : 1
+  return {
+    file,
+    line: Number.isFinite(parsedLine) && parsedLine > 0 ? parsedLine : 1,
+    text,
+  }
+}

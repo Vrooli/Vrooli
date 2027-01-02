@@ -1,0 +1,28 @@
+.async-progress {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+  block-size: 2px;
+  overflow: hidden;
+  color: var(--color-primary);
+  pointer-events: none;
+}
+
+.async-progress__bar[data-rcl-progress] {
+  display: flex;
+  inline-size: 100%;
+  min-inline-size: 0;
+  block-size: 2px;
+}
+
+.async-progress__bar [data-rcl-progress-track] {
+  block-size: 2px;
+  border-radius: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .async-progress .async-progress__bar[data-rcl-progress][data-mode="indeterminate"] [data-rcl-progress-fill] {
+    animation: none;
+    transform: translateX(0);
+  }
+}

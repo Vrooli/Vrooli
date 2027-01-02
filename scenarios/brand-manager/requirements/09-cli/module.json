@@ -1,0 +1,56 @@
+{
+  "_metadata": {
+    "description": "CLI operations over Connect services and the managed workspace API.",
+    "module": "cli",
+    "prd_ref": "PRD.md",
+    "priority": "P0",
+    "schema_version": "1.0.0"
+  },
+  "requirements": [
+    {
+      "id": "CLI-001",
+      "title": "Operate the library through the CLI",
+      "status": "complete",
+      "prd_ref": "OT-P0-009",
+      "category": "cli",
+      "criticality": "P0",
+      "description": "Create a workspace record, approve a version, preview, deliver, check, restore and detach from the command line.",
+      "tags": [
+        "cli",
+        "manifest",
+        "connect-rpc"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "phase": "integration",
+          "ref": "api/workspace_e2e_test.go",
+          "status": "passing",
+          "notes": "Operate the library through the CLI."
+        }
+      ]
+    },
+    {
+      "id": "CLI-002",
+      "title": "Publish command metadata",
+      "status": "complete",
+      "prd_ref": "OT-P0-009",
+      "category": "cli",
+      "criticality": "P0",
+      "description": "Expose command help, version and machine-readable metadata for agent discovery.",
+      "tags": [
+        "cli",
+        "bindings"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "phase": "unit",
+          "ref": "cli/app_test.go",
+          "status": "passing",
+          "notes": "Publish command metadata."
+        }
+      ]
+    }
+  ]
+}

@@ -12,6 +12,8 @@ import (
 var (
 	// ErrNotFound indicates the requested profile does not exist.
 	ErrNotFound = errors.New("profile not found")
+	// ErrVersionConflict indicates that a profile changed after it was read.
+	ErrVersionConflict = errors.New("profile was updated by another request")
 )
 
 // Profile represents a deployment profile stored in the database.
@@ -78,9 +80,6 @@ type Repository interface {
 
 	// GetScenarioAndTier retrieves just the scenario name and tier count for a profile.
 	GetScenarioAndTier(ctx context.Context, idOrName string) (scenario string, tierCount int, err error)
-
-	// AddSwap adds a swap to a profile's swap list.
-	AddSwap(ctx context.Context, idOrName string, swap Swap) error
 
 	// GetSwaps returns the swaps configured for a profile.
 	GetSwaps(ctx context.Context, idOrName string) ([]Swap, error)

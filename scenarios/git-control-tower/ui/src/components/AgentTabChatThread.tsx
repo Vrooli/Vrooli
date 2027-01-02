@@ -84,7 +84,7 @@ export function AgentTabChatThread({
               {activeRunId ? "No messages available for this run" : "Send a message to start an agent run"}
             </p>
             {runEventsError && (
-              <p className="text-[11px] text-red-400/70 mt-2 text-center max-w-xs">
+              <p className="text-[11px] text-app-danger/70 mt-2 text-center max-w-xs">
                 Failed to load events: {runEventsError.message}
               </p>
             )}
@@ -139,11 +139,8 @@ export function AgentTabChatThread({
 
         {/* Progress bar for running state */}
         {activeRun?.progressPercent != null && activeRun.progressPercent > 0 && isRunning && (
-          <div className="h-1.5 bg-slate-800 rounded-full overflow-hidden">
-            <div
-              className="h-full bg-blue-500 rounded-full transition-all"
-              style={{ width: `${activeRun.progressPercent}%` }}
-            />
+          <div className="h-1.5 bg-app-surface-muted rounded-full overflow-hidden">
+            <svg aria-hidden="true" className="h-full w-full" viewBox="0 0 100 1" preserveAspectRatio="none"><rect className="fill-blue-500 transition-all" width={`${String(activeRun.progressPercent)}%`} height="1" /></svg>
           </div>
         )}
 

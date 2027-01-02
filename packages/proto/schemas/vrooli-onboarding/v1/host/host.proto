@@ -1,0 +1,296 @@
+syntax = "proto3";
+
+package vrooli.vrooli_onboarding.v1.host;
+
+import "buf/validate/validate.proto";
+import "google/protobuf/struct.proto";
+import "vrooli-onboarding/v1/library/library.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/host;hostv1";
+
+// HostService exposes the operator-facing host substrate for one onboarding
+// node. Requirements and facts are target-scoped; the target list describes
+// the fleet and is therefore deliberately fleet-wide.
+service HostService {
+  rpc ListHostRequirements(ListHostRequirementsRequest) returns (ListHostRequirementsResponse);
+  // The optional Advanced setup catalog: embedded tool and safeguard owners,
+  // catalog resources, and only supported operations per row.
+  rpc ListHostCatalog(ListHostCatalogRequest) returns (ListHostCatalogResponse);
+  // Read-only review for the optional portable FFmpeg + FFprobe pair.
+  rpc PlanPortableMedia(PlanPortableMediaRequest) returns (PlanPortableMediaResponse);
+  // Explicit apply of one reviewed portable-media plan.
+  rpc ApplyPortableMedia(ApplyPortableMediaRequest) returns (ApplyPortableMediaResponse);
+  // Independent recheck of the installed portable FFmpeg + FFprobe pair.
+  rpc RecheckPortableMedia(RecheckPortableMediaRequest) returns (RecheckPortableMediaResponse);
+  rpc PatchHostSafeguardConfig(PatchHostSafeguardConfigRequest) returns (PatchHostSafeguardConfigResponse);
+  rpc SetNotificationRecipient(SetNotificationRecipientRequest) returns (SetNotificationRecipientResponse);
+  // Read-only review for one optional approved account tool.
+  rpc PlanAccountTool(PlanAccountToolRequest) returns (PlanAccountToolResponse);
+  // Explicit apply of one reviewed account-tool plan.
+  rpc ApplyAccountTool(ApplyAccountToolRequest) returns (ApplyAccountToolResponse);
+}
+
+message ListHostRequirementsRequest { string target = 1; }
+
+message HostRequirement {
+  string name = 1;
+  bool required = 2;
+  string reason = 3;
+  string notes = 4;
+  string description = 5;
+  string risk = 6;
+  string privilege = 7;
+  string bundling = 8;
+  repeated string platforms = 9;
+  repeated string commands = 10;
+  google.protobuf.Struct config_schema = 11;
+  google.protobuf.Struct config = 12;
+  string status = 13;
+  SafeguardDisposition disposition = 14;
+  string detail = 15;
+  string remediation = 16;
+  // What it is and what it does, in words for a person who has never seen
+  // Vrooli. From the safeguard's own file. Empty: it has no such words yet.
+  string plain_name = 17;
+  string plain_line = 18;
+}
+
+enum SafeguardDisposition {
+  SAFEGUARD_DISPOSITION_UNSPECIFIED = 0;
+  SAFEGUARD_DISPOSITION_READY = 1;
+  SAFEGUARD_DISPOSITION_MISSING = 2;
+  // The probe could not inspect the host because the required privilege was
+  // unavailable. This is distinct from a readable content mismatch.
+  SAFEGUARD_DISPOSITION_PERMISSION_DENIED = 3;
+  // The host was readable, but its observed content differs from the
+  // declared safeguard.
+  SAFEGUARD_DISPOSITION_CONTENT_MISMATCH = 4;
+  SAFEGUARD_DISPOSITION_DEFERRED = 5;
+  SAFEGUARD_DISPOSITION_UNSUPPORTED = 6;
+  SAFEGUARD_DISPOSITION_NOT_APPLICABLE = 7;
+}
+
+message ListHostRequirementsResponse {
+  repeated HostRequirement tools = 1;
+  repeated HostRequirement safeguards = 2;
+  // The computer this answer came from.
+  vrooli.vrooli_onboarding.v1.library.Computer computer = 3;
+}
+
+message ListHostCatalogRequest {
+  string target = 1;
+  // Optional case-insensitive search across id, names, descriptions and reasons.
+  string query = 2;
+}
+
+enum HostCatalogKind {
+  HOST_CATALOG_KIND_UNSPECIFIED = 0;
+  HOST_CATALOG_KIND_TOOL = 1;
+  HOST_CATALOG_KIND_RESOURCE = 2;
+  HOST_CATALOG_KIND_SAFEGUARD = 3;
+}
+
+enum HostCatalogState {
+  HOST_CATALOG_STATE_UNSPECIFIED = 0;
+  HOST_CATALOG_STATE_READY = 1;
+  HOST_CATALOG_STATE_MISSING = 2;
+  HOST_CATALOG_STATE_DEFERRED = 3;
+  HOST_CATALOG_STATE_NOT_APPLICABLE = 4;
+  HOST_CATALOG_STATE_UNSUPPORTED = 5;
+  HOST_CATALOG_STATE_PERMISSION_DENIED = 6;
+  HOST_CATALOG_STATE_CONTENT_MISMATCH = 7;
+  HOST_CATALOG_STATE_NOT_KNOWN = 8;
+}
+
+enum HostCatalogOperation {
+  HOST_CATALOG_OPERATION_UNSPECIFIED = 0;
+  // PlanPortableMedia -> ApplyPortableMedia -> RecheckPortableMedia.
+  HOST_CATALOG_OPERATION_PORTABLE_MEDIA = 1;
+  // Existing PatchHostSafeguardConfig for the item's config_schema fields.
+  HOST_CATALOG_OPERATION_SAFEGUARD_CONFIG = 2;
+  // PlanAccountTool -> ApplyAccountTool for one optional approved tool.
+  HOST_CATALOG_OPERATION_ACCOUNT_TOOL = 3;
+}
+
+message HostCatalogItem {
+  string id = 1;
+  HostCatalogKind kind = 2;
+  string name = 3;
+  string plain_name = 4;
+  string plain_line = 5;
+  string description = 6;
+  string reason = 7;
+  string notes = 8;
+  bool required = 9;
+  bool selected = 10;
+  HostCatalogState state = 11;
+  string state_detail = 12;
+  string remediation = 13;
+  string risk = 14;
+  string privilege = 15;
+  string bundling = 16;
+  repeated string platforms = 17;
+  bool cost_known = 18;
+  uint64 download_bytes = 19;
+  uint64 install_bytes = 20;
+  string cost_note = 21;
+  repeated HostCatalogOperation operations = 22;
+  string actionability = 23;
+  // embedded_tool | embedded_safeguard | catalog_resource | portable_media
+  string source = 24;
+  google.protobuf.Struct config_schema = 25;
+  google.protobuf.Struct config = 26;
+}
+
+message ListHostCatalogResponse {
+  repeated HostCatalogItem items = 1;
+  vrooli.vrooli_onboarding.v1.library.Computer computer = 2;
+  string catalog_note = 3;
+}
+
+enum PortableMediaSource {
+  PORTABLE_MEDIA_SOURCE_UNSPECIFIED = 0;
+  // The owner-pinned release. Unset resolves to this same source.
+  PORTABLE_MEDIA_SOURCE_PINNED = 1;
+  // The exact local zip at archive_path, matching the approved identity.
+  PORTABLE_MEDIA_SOURCE_LOCAL_ARCHIVE = 2;
+}
+
+enum PortableMediaOperation {
+  // Default retained install: plan or apply the pinned portable pair.
+  PORTABLE_MEDIA_OPERATION_UNSPECIFIED = 0;
+  PORTABLE_MEDIA_OPERATION_INSTALL = 1;
+  // Explicit controlled removal of the exact verified portable root.
+  PORTABLE_MEDIA_OPERATION_REMOVE = 2;
+}
+
+message PortableMediaStatus {
+  // ready | missing | drifted | unsupported | not_applicable | not_known
+  string status = 1;
+  string detail = 2;
+  string remediation = 3;
+  bool ffmpeg_ready = 4;
+  bool ffprobe_ready = 5;
+  string ffmpeg_version = 6;
+  string ffprobe_version = 7;
+  string install_dir = 8;
+  string license = 9;
+  bool system_changes = 10;
+  bool path_changes = 11;
+}
+
+message PortableMediaPlan {
+  string review_sha256 = 1;
+  // install | keep | blocked | remove
+  string action = 2;
+  PortableMediaSource source = 3;
+  string version = 4;
+  string archive_sha256 = 5;
+  string license = 6;
+  uint64 download_bytes = 7;
+  uint64 install_bytes = 8;
+  bool cost_known = 9;
+  string install_dir = 10;
+  repeated string files = 11;
+  string summary = 12;
+  string risk = 13;
+  string privilege = 14;
+  bool system_changes = 15;
+  bool path_changes = 16;
+  bool network_required = 17;
+  string blocked_reason = 18;
+  string source_note = 19;
+}
+
+message PlanPortableMediaRequest {
+  string target = 1;
+  PortableMediaSource source = 2;
+  // Private exact local archive path. Never echoed or logged.
+  string archive_path = 3;
+  // Default install when unset. REMOVE takes no source or archive path.
+  PortableMediaOperation operation = 4;
+}
+
+message PlanPortableMediaResponse {
+  PortableMediaPlan plan = 1;
+  PortableMediaStatus current = 2;
+}
+
+message ApplyPortableMediaRequest {
+  string target = 1;
+  PortableMediaSource source = 2;
+  // Private exact local archive path; must reproduce the reviewed plan.
+  string archive_path = 3;
+  string review_sha256 = 4 [(buf.validate.field).string.min_len = 1];
+  // Must be true; a reviewed plan alone never applies itself.
+  bool approve = 5;
+  // Default install when unset. REMOVE requires its own removal review digest
+  // and takes no source or archive path; an install approval never removes.
+  PortableMediaOperation operation = 6;
+}
+
+message ApplyPortableMediaResponse {
+  // installed | already_installed | removed
+  string status = 1;
+  PortableMediaStatus current = 2;
+}
+
+message RecheckPortableMediaRequest { string target = 1; }
+
+message RecheckPortableMediaResponse { PortableMediaStatus current = 1; }
+
+message PatchHostSafeguardConfigRequest {
+  string target = 1;
+  string safeguard_name = 2 [(buf.validate.field).string.min_len = 1];
+  string config_key = 3 [(buf.validate.field).string.min_len = 1];
+  google.protobuf.Value value = 4;
+}
+
+message PatchHostSafeguardConfigResponse {
+  string status = 1;
+}
+
+message SetNotificationRecipientRequest {
+  string target = 1;
+  string subject = 2 [(buf.validate.field).string.min_len = 1];
+}
+
+message SetNotificationRecipientResponse {
+  string status = 1;
+}
+
+message AccountToolPlan {
+  string name = 1;
+  string version = 2;
+  // install | keep | blocked
+  string action = 3;
+  string sha256 = 4;
+  string review_sha256 = 5;
+  string reason = 6;
+  uint64 download_bytes = 7;
+  uint64 installed_bytes = 8;
+  uint64 required_bytes = 9;
+}
+
+message PlanAccountToolRequest {
+  // Must be local.
+  string target = 1;
+  string name = 2 [(buf.validate.field).string.min_len = 1];
+}
+
+message PlanAccountToolResponse {
+  AccountToolPlan plan = 1;
+}
+
+message ApplyAccountToolRequest {
+  // Must be local.
+  string target = 1;
+  string name = 2 [(buf.validate.field).string.min_len = 1];
+  string review_sha256 = 3 [(buf.validate.field).string.min_len = 1];
+  // Must be true; a reviewed plan alone never applies itself.
+  bool approve = 4;
+}
+
+message ApplyAccountToolResponse {
+  AccountToolPlan current = 1;
+}

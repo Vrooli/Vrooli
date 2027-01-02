@@ -1,0 +1,35 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-journey",
+  "schemaVersion": "1.0.0",
+  "journey": {
+    "id": "add-what-does-not-fit",
+    "title": "Something that is too big",
+    "purpose": "A person wants an app with a part that is larger than their computer.",
+    "prd_refs": [
+      "OT-P0-005",
+      "OT-P1-005"
+    ]
+  },
+  "steps": [
+    {
+      "page": "get-more",
+      "intent": "Choose the app.",
+      "via": "the search"
+    },
+    {
+      "page": "app",
+      "state": "too-big",
+      "intent": "See which part is too large and what costs nothing.",
+      "via": "the name of the app"
+    }
+  ],
+  "claims": [
+    {
+      "id": "free-first",
+      "type": "custom",
+      "statement": "Ways that cost nothing come before ways that cost money.",
+      "tier": "manual"
+    }
+  ]
+}

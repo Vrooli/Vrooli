@@ -1,6 +1,9 @@
 /* Loading Skeleton - Neon shimmer */
 
 .loading-skeleton {
+  width: var(--skeleton-width, 100%);
+  height: var(--skeleton-height, 1em);
+  border-radius: var(--skeleton-radius, 4px);
   background: linear-gradient(90deg,
     rgba(44, 56, 92, 0.65) 0%,
     rgba(122, 160, 255, 0.25) 50%,

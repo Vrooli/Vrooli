@@ -1,8 +1,8 @@
 import { CheckCircle2, Loader2, XCircle } from "lucide-react";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { ConfirmDialog } from "../ui/confirm-dialog";
 import { InlineLoadingIndicator } from "../ui/loading-states";
-import { Select } from "../ui/select";
+import { Select } from "@vrooli/react-component-library/Select/2";
 import { FileSelectionDialog, type FileSelectionResult } from "./file-selection-dialog";
 import { ARCHIVE_PRESET_OPTIONS } from "../../hooks/useArchivePreferences";
 import { selectors } from "../../consts/selectors";
@@ -11,6 +11,8 @@ import type { SpecSyncPhase } from "../../hooks/useScenarioDetailData";
 
 interface ScenarioDeleteDialogProps {
   isOpen: boolean;
+  /** When true (strong level), the user must type the scenario name to confirm. */
+  requireNameConfirmation: boolean;
   scenarioDisplayName: string;
   scenarioName: string | undefined;
   isDeleteLoading: boolean;
@@ -48,6 +50,7 @@ interface ScenarioDeleteDialogProps {
 
 export function ScenarioDeleteDialog({
   isOpen,
+  requireNameConfirmation,
   scenarioDisplayName,
   scenarioName,
   isDeleteLoading,
@@ -87,7 +90,7 @@ export function ScenarioDeleteDialog({
         onConfirm={onConfirm}
         title="Delete Scenario"
         description={`Are you sure you want to delete "${scenarioDisplayName}"? This will remove the scenario from the catalog.`}
-        confirmationText={scenarioName}
+        confirmationText={requireNameConfirmation ? scenarioName : undefined}
         confirmLabel={specSyncEnabled && archiveOnDelete ? "Sync & Archive" : "Delete Scenario"}
         isLoading={isDeleteLoading || isSpecSyncInProgress}
         checkboxContent={{
@@ -107,11 +110,11 @@ export function ScenarioDeleteDialog({
                       <Loader2 className="h-4 w-4 animate-spin text-cyan-400" />
                       <span className="text-sm font-medium text-cyan-300">Syncing specs with code...</span>
                     </div>
-                    <p className="text-xs text-slate-400">
+                    <p className="text-xs text-app-muted-foreground">
                       An agent is updating docs to match the implementation. This may take several minutes.
                     </p>
                     <Button
-                      variant="outline"
+                      variant="ghost" data-swarm-outline="true"
                       size="sm"
                       className="mt-1"
                       onClick={onSpecSyncCancel}
@@ -140,13 +143,13 @@ export function ScenarioDeleteDialog({
                     </div>
                     <p className="text-xs text-red-300/80">{specSyncError}</p>
                     <div className="flex gap-2 pt-1">
-                      <Button variant="outline" size="sm" onClick={onSpecSyncRetry}>
+                      <Button variant="ghost" data-swarm-outline="true" size="sm" onClick={onSpecSyncRetry}>
                         Retry
                       </Button>
-                      <Button variant="outline" size="sm" onClick={onArchiveWithoutSync}>
+                      <Button variant="ghost" data-swarm-outline="true" size="sm" onClick={onArchiveWithoutSync}>
                         Archive Without Sync
                       </Button>
-                      <Button variant="outline" size="sm" onClick={onClose}>
+                      <Button variant="ghost" data-swarm-outline="true" size="sm" onClick={onClose}>
                         Cancel
                       </Button>
                     </div>
@@ -157,13 +160,13 @@ export function ScenarioDeleteDialog({
 
             <div className="space-y-1">
               <h3 className="text-sm font-semibold uppercase tracking-wide text-cyan-300">Archive Preview</h3>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-app-muted-foreground">
                 Choose what to keep with the archived idea before deletion.
               </p>
             </div>
 
             {/* Spec-sync toggle */}
-            <label className="flex items-start gap-2 rounded-lg bg-slate-800/50 p-3 cursor-pointer" data-testid="spec-sync-toggle">
+            <label className="flex items-start gap-2 rounded-lg bg-app-surface-muted/50 p-3 cursor-pointer" data-testid="spec-sync-toggle">
               <input
                 type="checkbox"
                 checked={specSyncEnabled}
@@ -173,7 +176,7 @@ export function ScenarioDeleteDialog({
               />
               <div className="space-y-0.5">
                 <span className="text-xs font-medium text-slate-200">Sync specs with code before archiving</span>
-                <p className="text-[11px] text-slate-400">
+                <p className="text-[11px] text-app-muted-foreground">
                   An agent will update PRD, requirements, and docs to match the current code. Takes several minutes.
                 </p>
               </div>
@@ -185,25 +188,19 @@ export function ScenarioDeleteDialog({
               </label>
               <Select
                 id="archive-preset-select"
+                options={ARCHIVE_PRESET_OPTIONS}
                 value={archivePreset}
                 onChange={(e) => {
                   onArchivePresetChange(e.target.value as PreserveFilesPreset);
                   onArchiveModeChange("preset");
                 }}
-                withChevron
                 data-testid="archive-preset-select"
-              >
-                {ARCHIVE_PRESET_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </Select>
+              />
               <p className="text-xs text-slate-500">
                 {ARCHIVE_PRESET_OPTIONS.find((preset) => preset.value === archivePreset)?.description}
               </p>
             </div>
-            <div className="rounded-lg border border-white/10 bg-slate-800/70 p-3">
+            <div className="rounded-lg border border-white/10 bg-app-surface-muted/70 p-3">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-medium text-slate-200">
                   {effectiveArchiveMode === "custom" ? "Custom Selection" : "Included Files"}
@@ -216,7 +213,7 @@ export function ScenarioDeleteDialog({
                 {filesLoading ? (
                   <InlineLoadingIndicator
                     label="Loading file tree..."
-                    className="border-transparent bg-transparent px-0 text-slate-400"
+                    className="border-transparent bg-transparent px-0 text-app-muted-foreground"
                     testId="scenario-archive-file-tree-loading"
                   />
                 ) : previewList.length > 0 ? (
@@ -247,6 +244,7 @@ export function ScenarioDeleteDialog({
           dialog: selectors.scenarioDetails.deleteDialog,
           confirmButton: selectors.scenarioDetails.deleteConfirmButton,
           cancelButton: selectors.scenarioDetails.deleteCancelButton,
+          copyButton: selectors.scenarioDetails.deleteCopyButton,
         }}
       />
 

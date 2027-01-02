@@ -1,0 +1,16 @@
+{
+  "id": "reduced-motion-presence",
+  "kind": "source",
+  "source": "L08.143-151",
+  "detector": "source-text",
+  "severity": "warning",
+  "pastFailure": "Motion was authored without a reduced-motion path, so users who request less motion received the same animation.",
+  "remediation": "Add an @media (prefers-reduced-motion: reduce) rule that removes nonessential movement.",
+  "threshold": {
+    "operation": "require-pattern-for-trigger",
+    "triggerPattern": "(?i)(?:animation\\s*:\\s*[a-z_-][\\w-]*\\s+[0-9.]+(?:ms|s)\\b|transition(?:-property)?\\s*:[^;]*(?:transform|translate|scale|inset|top|right|bottom|left|margin|padding|width|height|flex|grid))",
+    "requiredPattern": "(?i)@media\\s*\\([^)]*prefers-reduced-motion\\s*:\\s*reduce\\s*\\)",
+    "extensions": [".css"]
+  },
+  "calibration": "source-reduced-motion-presence.json"
+}

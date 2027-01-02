@@ -1,0 +1,124 @@
+{
+  "metadata": {
+    "name": "experience-admin-overview",
+    "description": "Confirm Advanced overview renders and reports a settled result.",
+    "requirement": "UX-EXPERIENCE-ADMIN-OVERVIEW",
+    "version": "1",
+    "labels": {
+      "spec_entry_id": "admin-overview",
+      "reset": "none",
+      "purpose": "experience-contract"
+    },
+    "execution_mode": "observer"
+  },
+  "settings": {
+    "viewport_width": 1280,
+    "viewport_height": 800
+  },
+  "nodes": [
+    {
+      "id": "navigate-admin-overview",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "tunnel-manager",
+          "scenario_path": "/admin/overview",
+          "wait_until": "NAVIGATE_WAIT_EVENT_DOMCONTENTLOADED",
+          "timeout_ms": 30000
+        },
+        "metadata": {
+          "label": "Navigate to admin-overview"
+        }
+      }
+    },
+    {
+      "id": "wait-admin-overview-page",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/pages.overview",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "Wait for the admin-overview surface"
+        }
+      }
+    },
+    {
+      "id": "assert-admin-overview-page",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/pages.overview",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "Advanced overview did not render its bound page surface"
+        },
+        "metadata": {
+          "label": "Assert admin-overview surface is visible"
+        }
+      }
+    },
+    {
+      "id": "assert-admin-overview-region",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "metadata": {
+          "label": "Check the bound result region"
+        },
+        "assert": {
+          "selector": "[data-experience-surface=\"overview-results\"]",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "overview-results is missing"
+        }
+      }
+    },
+    {
+      "id": "wait-admin-overview-loaded",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "[data-experience-surface=\"overview-results\"][data-experience-state=\"loading\"]",
+          "state": "WAIT_STATE_HIDDEN",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "Wait for the initial request to settle"
+        }
+      }
+    },
+    {
+      "id": "assert-admin-overview-request-error",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "metadata": {
+          "label": "Check for a failed primary request"
+        },
+        "assert": {
+          "selector": "[data-experience-surface=\"overview-results\"][data-experience-state=\"error\"]",
+          "mode": "ASSERTION_MODE_NOT_EXISTS",
+          "timeout_ms": 10000,
+          "failure_message": "overview-results reported a failed request"
+        }
+      }
+    },
+    {
+      "id": "assert-admin-overview-results-lifecycle",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "[data-experience-surface=\"overview-results\"][data-experience-state=\"ready\"], [data-experience-surface=\"overview-results\"][data-experience-state=\"empty\"], [data-experience-surface=\"overview-results\"][data-experience-state=\"partial\"]",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "overview-results did not show a settled result"
+        },
+        "metadata": {
+          "label": "Check the result is ready, empty or partial"
+        }
+      }
+    }
+  ]
+}

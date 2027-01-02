@@ -1,0 +1,299 @@
+{
+  "$schema": "../../../../.vrooli/schemas/service.schema.json",
+  "components": {
+    "api": {
+      "role": "api",
+      "build": {
+        "kind": "go_module",
+        "dir": "api"
+      },
+      "run": {
+        "argv": [
+          "{{bin.api}}"
+        ],
+        "cwd": "api",
+        "port": "api"
+      }
+    },
+    "ui": {
+      "role": "ui",
+      "build": {
+        "kind": "pnpm_vite",
+        "dir": "ui"
+      },
+      "run": {
+        "argv": [
+          "node",
+          "server.js"
+        ],
+        "cwd": "ui",
+        "port": "ui"
+      }
+    }
+  },
+  "credentials": {},
+  "dependencies": {
+    "resources": {},
+    "scenarios": {
+      "personal-planner": {
+        "degraded_behavior": "Review queue remains available without scheduled time",
+        "description": "Schedule book reviews",
+        "enabled": true,
+        "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "Runtime HTTP only",
+        "startup_policy": "ignore",
+        "type": "scenario"
+      },
+      "notification-hub": {
+        "degraded_behavior": "Review schedule remains available without reminders",
+        "description": "Review reminders",
+        "enabled": true,
+        "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "Runtime HTTP only",
+        "startup_policy": "ignore",
+        "type": "scenario"
+      }
+    }
+  },
+  "generation": {
+    "content_sha": "5d48d0ac341f7d4433589b3012737004803ef6ca0c4854ca7b890053019a02ff",
+    "design": {
+      "adapter": "react-vite-tailwind",
+      "id": "book-studio-proof-desk",
+      "version": "1.0.0"
+    },
+    "generated_at": "2026-12-01T06:13:56Z",
+    "manifest_sha": "667fbb127ceb4af1571c132d83d42fda67096b913828aab3f4cd8f8786cd54b7",
+    "template": {
+      "id": "python-uv-react-vite",
+      "version": "1.0.1"
+    }
+  },
+  "hostTools": [
+    {
+      "name": "uv",
+      "required": true,
+      "reason": "Runs the private Python edition repository worker",
+      "when": [
+        "setup",
+        "develop",
+        "test"
+      ],
+      "platforms": [
+        "linux",
+        "macos",
+        "windows"
+      ]
+    }
+  ],
+  "lifecycle": {
+    "version": "2.0.0",
+    "health": {
+      "description": "Standard API/UI health checks",
+      "endpoints": {
+        "api": "/health",
+        "ui": "/health"
+      },
+      "startup_grace_period": 15000,
+      "checks": [
+        {
+          "name": "api_endpoint",
+          "type": "http",
+          "target": "http://localhost:${API_PORT}/health",
+          "critical": true,
+          "timeout": 10000,
+          "interval": 30000
+        },
+        {
+          "name": "ui_endpoint",
+          "type": "http",
+          "target": "http://localhost:${UI_PORT}/health",
+          "timeout": 5000,
+          "interval": 30000
+        }
+      ]
+    }
+  },
+  "ports": {
+    "api": {
+      "env_var": "API_PORT",
+      "description": "Python API server",
+      "range": "15000-19999"
+    },
+    "ui": {
+      "env_var": "UI_PORT",
+      "description": "React UI (fixed port for the permanent Tunnel Manager route)",
+      "port": 20006
+    }
+  },
+  "service": {
+    "parent": "vrooli",
+    "name": "book-studio",
+    "displayName": "Book Studio",
+    "description": "Review exact book editions, anchored notes, and reproducible proofs.",
+    "version": "0.0.1",
+    "type": "business-application",
+    "category": "ai_tools",
+    "tags": [
+      "python-api",
+      "react-ui"
+    ]
+  },
+  "version": "1.0.0",
+  "cli": {
+    "enabled": true,
+    "command": "book-studio",
+    "adapter": {
+      "kind": "go_module",
+      "module_dir": "cli"
+    },
+    "source_build": {
+      "kind": "go_module"
+    },
+    "invoke": {
+      "kind": "installed_command",
+      "command": "book-studio"
+    },
+    "freshness": {
+      "inputs": [
+        "cli/**",
+        ".vrooli/service.json"
+      ]
+    }
+  },
+  "skills": {
+    "usage": {
+      "source": "skills/book-studio/SKILL.md",
+      "programs": []
+    },
+    "improve": {
+      "source": "skills/book-studio-improve/SKILL.md",
+      "programs": []
+    },
+    "feature": [
+      {
+        "source": "skills/book-studio-book-design/SKILL.md",
+        "programs": []
+      },
+      {
+        "source": "skills/book-studio-cover-design/SKILL.md",
+        "programs": []
+      },
+      {
+        "source": "skills/book-studio-illustration-design/SKILL.md",
+        "programs": []
+      },
+      {
+        "source": "skills/book-studio-interactive-design/SKILL.md",
+        "programs": []
+      },
+      {
+        "source": "skills/book-studio-release/SKILL.md",
+        "programs": []
+      }
+    ]
+  },
+  "storage": {
+    "rationale": "Book Studio owns immutable retained book editions, derived proof-library presentation cache assets, the durable production-snapshot and review quality ledger, the operator portfolio of concepts and completed books, and its local renderer toolchain under storage classes resolved by api-core/storage.",
+    "entries": {
+      "editions": {
+        "rung": "owned",
+        "kind": "dir",
+        "class": "data",
+        "subpath": "editions",
+        "regenerable": false,
+        "rationale": "Immutable retained book edition packages, exact review proofs, notes, selection state, imported verdicts and catalog are durable operator evidence; never auto-pruned.",
+        "budget": {
+          "max_bytes": "20GiB",
+          "rationale": "Sized for the retained edition library plus subsequent proof/cover packages; new editions grow this directory until the budget binds."
+        }
+      },
+      "proofs": {
+        "rung": "owned",
+        "kind": "dir",
+        "class": "cache",
+        "subpath": "proofs",
+        "regenerable": true,
+        "budget": {
+          "max_bytes": "8GiB",
+          "rationale": "Derived proof-library previews and metadata can be regenerated from retained editions; cache class marks it reclaimable within the cap."
+        },
+        "rationale": "Derived proof-library presentation store: web-sized previews, cover/art assets, audit gate metadata and index.json served by the Book Studio proof view."
+      },
+      "quality": {
+        "rung": "owned",
+        "kind": "dir",
+        "class": "data",
+        "subpath": "quality",
+        "regenerable": false,
+        "budget": {
+          "max_bytes": "1GiB",
+          "rationale": "Production snapshots and structured review findings are small JSON records owned by Book Studio; a generous cap leaves room for years of review history."
+        },
+        "rationale": "Durable Book Studio quality ledger: immutable production snapshots per retained edition, structured review findings with facets/root causes, offline review imports and propagation evidence."
+      },
+      "portfolio": {
+        "rung": "owned",
+        "kind": "dir",
+        "class": "data",
+        "subpath": "portfolio",
+        "regenerable": false,
+        "budget": {
+          "max_bytes": "256MiB",
+          "rationale": "One small JSON record per concept and per completed book (preferred cover, completion approvals, lifecycle, listings, analytics sources, history); the cap leaves room for a large catalogue and years of history."
+        },
+        "rationale": "Durable operator portfolio decisions above the edition store: preferred covers, exact-edition completion approvals that release readiness counts, book lifecycle, publishing listings and analytics sources. Operator-entered, not derivable; never auto-pruned."
+      },
+      "renderer_config": {
+        "rung": "owned",
+        "kind": "file",
+        "class": "data",
+        "subpath": "renderer.json",
+        "regenerable": false,
+        "rationale": "Local renderer wiring (renderer directory, EPUBCheck jar, Python path) pinned by scenario setup for private proof rebuilds.",
+        "budget": {
+          "max_bytes": "1MiB",
+          "rationale": "One small JSON renderer-wiring file; ceiling leaves ample room for future renderer keys."
+        }
+      },
+      "toolchain": {
+        "rung": "owned",
+        "kind": "dir",
+        "class": "data",
+        "subpath": "toolchain",
+        "regenerable": false,
+        "rationale": "Scenario-local proof verification tools (EPUBCheck) retained beside the edition store.",
+        "budget": {
+          "max_bytes": "256MiB",
+          "rationale": "Local EPUBCheck distribution and license files fit well below a quarter-gigabyte ceiling."
+        }
+      },
+      "deployment": {
+        "rung": "owned",
+        "kind": "dir",
+        "class": "data",
+        "subpath": "deployment",
+        "regenerable": false,
+        "rationale": "Lifecycle deployment metadata written under the scenario data root.",
+        "budget": {
+          "max_bytes": "64MiB",
+          "rationale": "Lifecycle deployment metadata is small and regenerated by deploy steps."
+        }
+      },
+      "retention_receipts": {
+        "rung": "owned",
+        "kind": "dir",
+        "class": "state",
+        "subpath": "retention",
+        "regenerable": false,
+        "rationale": "Shared api-core retention enforcement receipts record the latest output and thumbnail retention cycles for operator audit.",
+        "budget": {
+          "max_bytes": "1MiB",
+          "rationale": "Latest enforcement receipts for output and thumbnail retention cycles are tiny JSON documents."
+        }
+      }
+    }
+  }
+}

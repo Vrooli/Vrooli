@@ -1,0 +1,39 @@
+{
+  "family_id": "bk3-shared-floor-v1",
+  "book_id": "BK3",
+  "composition": "shared-floor",
+  "palette": {
+    "paper": "#F3EEE4",
+    "ink": "#183746",
+    "rust": "#B65B3D",
+    "teal": "#4A817C"
+  },
+  "type_pairing": {
+    "display": "Georgia, Times New Roman, serif; weight 700",
+    "text": "Arial, Helvetica, sans-serif; weight 400",
+    "audit": "System stacks only; no bundled font files. Licensing and glyph coverage unaudited."
+  },
+  "grid": {
+    "viewBox": "0 0 600 900",
+    "safeInset": 54,
+    "titleBand": [
+      55,
+      660,
+      490,
+      140
+    ],
+    "artSlot": [
+      45,
+      100,
+      510,
+      500
+    ],
+    "artScale": 1.05,
+    "displaySize": 48,
+    "titleAlign": "center"
+  },
+  "art_asset": "assets/covers/nb7/BK3/bk3-shared-floor-v1.svg",
+  "source_family": "families/BK3/shared-floor/family.json",
+  "art_sha256": "03c461934e939da61966e39842ffeadb8097250d1ca5c3c140e7f01e2586e583",
+  "rights": "Original SVG geometry authored for this concept; no external assets."
+}

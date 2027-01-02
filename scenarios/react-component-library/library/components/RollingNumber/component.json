@@ -1,0 +1,28 @@
+{
+  "catalogId": "data-display.rolling-number",
+  "deprecatedVersions": [
+    "0.1.2",
+    "0.1.0",
+    "0.1.1"
+  ],
+  "description": "A number drawn in an ink. The glyph box is identical in every ink so a metric going live never moves a pixel, and only the digits that changed roll.",
+  "designStyles": [
+    {
+      "affinity": "native",
+      "reason": "Provides the board's large animated figure treatment.",
+      "styleId": "vrooli-command-display"
+    }
+  ],
+  "displayName": "RollingNumber",
+  "draft": "",
+  "evictedVersions": [
+    "0.1.0",
+    "0.1.1",
+    "0.1.4",
+    "0.1.3",
+    "0.1.5"
+  ],
+  "latest": "0.1.7",
+  "libraryId": "react-component-library:RollingNumber",
+  "tags": []
+}

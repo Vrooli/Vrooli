@@ -1,0 +1,93 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "classic",
+    "title": "Classic writing",
+    "purpose": "Reopen the classic workspace and existing links to role-specific material.",
+    "prd_refs": [
+      "OT-P0-040"
+    ],
+    "routes": [
+      "/classic",
+      "/write/:situation/:source/:id"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "Use the classic brief and writing workspace."
+    },
+    {
+      "statement": "Open a draft with its linked job context."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "description": "Use the classic brief and writing workspace.",
+      "setup": {
+        "route": "/classic"
+      }
+    },
+    {
+      "id": "application",
+      "description": "Open a draft with its linked job context."
+    },
+    {
+      "id": "request-error",
+      "description": "A missing application links back to job preparation.",
+      "setup": {
+        "route": "/write/resume/opening/unavailable"
+      }
+    }
+  ],
+  "elements": [
+    {
+      "id": "surface",
+      "role": "main",
+      "description": "Open the Classic writing workspace."
+    },
+    {
+      "id": "home",
+      "role": "link",
+      "description": "Return to the library from the classic workspace."
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "surface": {
+        "testid": "page-classic"
+      },
+      "home": {
+        "testid": "app-title"
+      }
+    }
+  },
+  "claims": [
+    {
+      "id": "show-surface",
+      "type": "element-present",
+      "tier": "machine",
+      "statement": "Open the Classic writing workspace.",
+      "elements": [
+        "surface"
+      ],
+      "states": [
+        "default"
+      ]
+    },
+    {
+      "id": "show-home",
+      "type": "element-present",
+      "tier": "machine",
+      "statement": "Return to the library from the classic workspace.",
+      "elements": [
+        "home"
+      ],
+      "states": [
+        "default"
+      ]
+    }
+  ]
+}

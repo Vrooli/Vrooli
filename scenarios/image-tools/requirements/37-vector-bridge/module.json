@@ -1,0 +1,140 @@
+{
+  "_metadata": {
+    "schema_version": "1.0.0",
+    "module": "vector-bridge"
+  },
+  "requirements": [
+    {
+      "id": "VEC-001",
+      "title": "rasterize op",
+      "status": "complete",
+      "prd_ref": "OT-P0-015",
+      "category": "deterministic-ops",
+      "criticality": "P0",
+      "description": "rasterize takes SVG bytes plus width, height and background and returns a PNG at that exact size, using rasterizeSVG directly (pure-Go oksvg) and the Chrome path only when the SVG requires it. Sizes above MaxSVGRasterDimension are rejected.",
+      "tags": [
+        "ops",
+        "svg"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/ops/rasterize_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/ops/vectorize_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/ops/iconcontainer_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "VEC-002",
+      "title": "vectorize op",
+      "status": "complete",
+      "prd_ref": "OT-P0-015",
+      "category": "deterministic-ops",
+      "criticality": "P0",
+      "description": "vectorize quantizes a raster to a k-colour palette, builds per-colour masks, traces contours with hole hierarchy, simplifies with Ramer–Douglas–Peucker, optionally smooths, and emits an evenodd SVG. Options include colors, drop_background_layers, keep_colors, clip_to_largest_rounded_region, smoothing and tolerance_px.",
+      "tags": [
+        "ops",
+        "vector"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/ops/rasterize_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/ops/vectorize_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/ops/iconcontainer_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "VEC-003",
+      "title": "icon_container op",
+      "status": "complete",
+      "prd_ref": "OT-P0-015",
+      "category": "deterministic-ops",
+      "criticality": "P0",
+      "description": "icon_container packs PNG renders of one source into an ICO (ICONDIR with PNG payloads, byte 0 for 256) or an ICNS ('icns' header with typed PNG entries ic11/ic12/ic07/ic08/ic13/ic09/ic14/ic10).",
+      "tags": [
+        "ops",
+        "icons"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/ops/rasterize_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/ops/vectorize_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/ops/iconcontainer_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "VEC-004",
+      "title": "ico and icns are encodable and listed",
+      "status": "complete",
+      "prd_ref": "OT-P0-015",
+      "category": "deterministic-ops",
+      "criticality": "P0",
+      "description": "The codec allows SVG as the output of vectorize only and adds ico and icns to the encodable list that ops list reports.",
+      "tags": [
+        "ops",
+        "codec"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/ops/rasterize_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/ops/vectorize_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/ops/iconcontainer_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    }
+  ]
+}

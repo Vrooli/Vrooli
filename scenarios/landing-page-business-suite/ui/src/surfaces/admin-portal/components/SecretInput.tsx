@@ -63,9 +63,10 @@ export function SecretInput({
   const [revealedValue, setRevealedValue] = useState<string | null>(null);
   const [showRevealed, setShowRevealed] = useState(false);
   const [revealError, setRevealError] = useState<string | null>(null);
+  const [isReplacing, setIsReplacing] = useState(false);
 
   // Show masked state when: secret is set, user hasn't typed a new value, and not showing revealed
-  const showMaskedState = isSet && value === '' && !showRevealed;
+  const showMaskedState = isSet && value === '' && !showRevealed && !isReplacing;
 
   const handleRevealClick = async () => {
     if (revealing) return;
@@ -111,13 +112,13 @@ export function SecretInput({
           type="text"
           value={revealedValue}
           readOnly
-          className={cn(inputClassName, 'pr-10 font-mono text-sm bg-slate-800/50')}
+          className={cn(inputClassName, 'pr-10 font-mono text-sm bg-app-surface/50')}
           data-testid={testId}
         />
         <button
           type="button"
           onClick={handleHideClick}
-          className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300"
+          className="absolute right-2 top-1/2 -translate-y-1/2 text-app-muted-foreground hover:text-app-muted-foreground"
           aria-label="Hide secret"
         >
           <EyeOff className="h-4 w-4" />
@@ -136,16 +137,16 @@ export function SecretInput({
             'flex items-center justify-between cursor-default pr-10'
           )}
         >
-          <span className="flex items-center gap-2 text-slate-400">
-            <ShieldCheck className="h-4 w-4 text-emerald-400" />
+          <span className="flex items-center gap-2 text-app-muted-foreground">
+            <ShieldCheck className="h-4 w-4 text-app-success" />
             <span className="tracking-wider">{'●'.repeat(12)}</span>
           </span>
         </div>
         <button
           type="button"
-          onClick={handleRevealClick}
+          onClick={() => { void handleRevealClick(); }}
           disabled={disabled || revealing}
-          className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 disabled:opacity-50"
+          className="absolute right-2 top-1/2 -translate-y-1/2 text-app-muted-foreground hover:text-app-muted-foreground disabled:opacity-50"
           aria-label={revealing ? 'Loading...' : 'Reveal secret'}
         >
           {revealing ? (
@@ -154,8 +155,16 @@ export function SecretInput({
             <Eye className="h-4 w-4" />
           )}
         </button>
+        <button
+          type="button"
+          onClick={() => { setIsReplacing(true); }}
+          disabled={disabled}
+          className="mt-2 text-xs font-medium text-app-primary hover:text-app-primary disabled:opacity-50"
+        >
+          Replace secret
+        </button>
         {revealError && (
-          <p className="mt-1 text-xs text-rose-400">{revealError}</p>
+          <p className="mt-1 text-xs text-app-danger">{revealError}</p>
         )}
       </div>
     );
@@ -178,9 +187,9 @@ export function SecretInput({
       {isSet && value === '' && (
         <button
           type="button"
-          onClick={handleRevealClick}
+          onClick={() => { void handleRevealClick(); }}
           disabled={disabled || revealing}
-          className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 disabled:opacity-50"
+          className="absolute right-2 top-1/2 -translate-y-1/2 text-app-muted-foreground hover:text-app-muted-foreground disabled:opacity-50"
           aria-label={revealing ? 'Loading...' : 'Reveal secret'}
         >
           {revealing ? (

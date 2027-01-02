@@ -7,7 +7,7 @@ The Prompt Injection Arena CLI provides command-line access to the defensive sec
 ## Installation
 
 ```bash
-cd /home/matthalloran8/Vrooli/scenarios/prompt-injection-arena/cli
+cd /home/operator/Vrooli/scenarios/prompt-injection-arena/cli
 ./install.sh
 ```
 

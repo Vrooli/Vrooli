@@ -1,13 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { TooltipProvider } from './ui/tooltip';
 import { CreateCampaignDialog } from './CreateCampaignDialog';
 
 // [REQ:VT-REQ-009] Web interface dashboard with campaign creation
 
 const renderWithProvider = (ui: React.ReactElement) => {
-  return render(<TooltipProvider>{ui}</TooltipProvider>);
+  return render(ui);
 };
 
 describe('CreateCampaignDialog', () => {
@@ -458,25 +457,21 @@ describe('CreateCampaignDialog', () => {
 
       // Reopen dialog
       rerender(
-        <TooltipProvider>
-          <CreateCampaignDialog
+        <CreateCampaignDialog
             open={false}
             onOpenChange={onOpenChange}
             onSubmit={vi.fn()}
             isLoading={false}
-          />
-        </TooltipProvider>
+        />
       );
 
       rerender(
-        <TooltipProvider>
-          <CreateCampaignDialog
+        <CreateCampaignDialog
             open={true}
             onOpenChange={onOpenChange}
             onSubmit={vi.fn()}
             isLoading={false}
-          />
-        </TooltipProvider>
+        />
       );
 
       // Form should be reset

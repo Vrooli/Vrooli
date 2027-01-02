@@ -1,0 +1,240 @@
+
+/* Vega's page: one question, answered by the instrument itself. */
+.nx-vega {
+  --mint:#5ce9d3;
+  --amber:#f2c078;
+  --soft:#b9c9d6;
+}
+html:has(.nx-vega) {
+  background:#070d15;
+}
+.nx-vega {
+  color:#eaf2f7;
+  font:450 19px/1.5 NightArchivo,system-ui,sans-serif;
+  background:repeating-linear-gradient(90deg,#8fd6e310 0 1px,transparent 1px 72px),repeating-linear-gradient(0deg,#8fd6e310 0 1px,transparent 1px 72px),radial-gradient(90vw 700px at 75% 0,#12303d,transparent 70%),#070d15;
+}
+:where(.nx-vega) .go {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-height:62px;
+  padding:0 30px;
+  border-radius:4px;
+  background:var(--mint);
+  color:#04211c;
+  font-weight:700;
+  font-size:20px;
+  text-decoration:none;
+  transition:background .16s,transform .16s;
+}
+:where(.nx-vega) .go:hover {
+  background:#93f5e5;
+}
+:where(.nx-vega) .go:active {
+  transform:scale(.98);
+}
+:where(.nx-vega) h2 {
+  font-size:clamp(42px,6.4vw,112px);
+  line-height:.92;
+  letter-spacing:-.055em;
+  word-spacing:.05em;
+  font-weight:600;
+  font-stretch:115%;
+}
+:where(.nx-vega) .top {
+  padding:clamp(96px,14vh,140px) var(--gut) 0;
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr);
+  gap:20px clamp(30px,4vw,70px);
+  align-items:end;
+}
+:where(.nx-vega) h1 {
+  font-size:clamp(70px,14.2vw,248px);
+  line-height:.8;
+  font-weight:640;
+  font-stretch:125%;
+  letter-spacing:-.065em;
+  word-spacing:.03em;
+  margin-left:-.04em;
+  white-space:nowrap;
+  padding-bottom:.06em;
+  grid-column:1/-1;
+}
+:where(.nx-vega) .top p {
+  color:#d3e0e9;
+  font-size:clamp(20px,2vw,31px);
+  letter-spacing:-.02em;
+  grid-column:1/-1;
+}
+:where(.nx-vega) .board {
+  margin:clamp(26px,4vh,44px) var(--gut) 0;
+  padding:clamp(14px,2vw,28px);
+  border:1px solid #223a4e;
+  background:#0a121dee;
+  border-radius:4px;
+  box-shadow:0 40px 120px #000a;
+  color:var(--mint);
+}
+:where(.nx-vega) .p-plan {
+  --tall:754px;
+}
+:where(.nx-vega) .p-fleet {
+  --tall:774px;
+  margin:clamp(26px,4vh,44px) var(--gut) 0;
+  color:var(--mint);
+  filter:drop-shadow(0 30px 60px #0009);
+}
+:where(.nx-vega) .under {
+  padding:0 var(--gut);
+  color:#5ce9d3;
+}
+:where(.nx-vega) .ask .soon {
+  margin:0;
+  color:#5ce9d3;
+}
+:where(.nx-vega) .p-heatmap {
+  --tall:879px;
+}
+:where(.nx-vega) .slow,
+:where(.nx-vega) .week {
+  padding-top:clamp(110px,18vh,210px);
+}
+:where(.nx-vega) .ask {
+  padding:0 var(--gut);
+  display:grid;
+  grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);
+  gap:24px 60px;
+  align-items:end;
+}
+:where(.nx-vega) .ask p {
+  color:var(--soft);
+  font-size:clamp(20px,1.7vw,26px);
+}
+:where(.nx-vega) .pick {
+  display:flex;
+  gap:8px;
+  font-size:19px!important;
+}
+:where(.nx-vega) .pick button {
+  min-height:48px;
+  padding:0 18px;
+  border:1.5px solid #35566d;
+  background:none;
+  border-radius:4px;
+  font-weight:650;
+  font-stretch:110%;
+  font-variant-numeric:tabular-nums;
+}
+:where(.nx-vega) .pick [aria-pressed=true] {
+  background:var(--mint);
+  color:#04211c;
+  border-color:var(--mint);
+}
+:where(.nx-vega) .p-overview {
+  --tall:494px;
+  margin:44px var(--gut) 0;
+  color:var(--mint);
+  filter:drop-shadow(0 30px 60px #0009);
+}
+:where(.nx-vega) .look {
+  margin-top:clamp(110px,18vh,210px);
+  background:var(--mint);
+  color:#04211c;
+  padding:clamp(50px,8vw,130px) var(--gut);
+}
+:where(.nx-vega) .look h2 {
+  font-size:clamp(50px,10.2vw,176px);
+  line-height:.86;
+}
+:where(.nx-vega) .look div {
+  margin-top:clamp(34px,5vw,80px);
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:30px clamp(24px,3vw,50px);
+}
+:where(.nx-vega) .look p {
+  border-top:3px solid #04211c;
+  padding-top:16px;
+  font-weight:620;
+  font-size:clamp(23px,2.3vw,36px);
+  line-height:1.1;
+  letter-spacing:-.03em;
+}
+:where(.nx-vega) .last {
+  padding:18vh var(--gut) 70px;
+}
+:where(.nx-vega) .last h2 {
+  font-size:clamp(60px,12vw,210px);
+}
+:where(.nx-vega) .fare {
+  --rule:#2b465b;
+  --face:#0a121d;
+  --hover:#10202c;
+  --fr:4px;
+  margin-top:clamp(30px,5vh,60px);
+}
+:where(.nx-vega) footer {
+  padding:0 var(--gut) 34px;
+}
+@media(max-width:1000px) {
+  :where(.nx-vega) .look div {
+    grid-template-columns:1fr;
+  }
+  :where(.nx-vega) .ask {
+    grid-template-columns:1fr;
+  }
+}
+@media(max-width:860px) {
+  :where(.nx-vega) h1 {
+    font-size:20.4vw;
+    font-stretch:100%;
+  }
+  :where(.nx-vega) .top {
+    padding-top:118px;
+  }
+  :where(.nx-vega) h2 {
+    font-size:clamp(44px,13.4vw,90px);
+    font-stretch:100%;
+  }
+  :where(.nx-vega) .board {
+    margin-left:8px;
+    margin-right:8px;
+    padding:12px 10px;
+  }
+  :where(.nx-vega) .p-overview {
+    margin:34px 8px 0;
+    --tall:538px;
+  }
+  :where(.nx-vega) .p-plan {
+    --tall:915px;
+  }
+  :where(.nx-vega) .p-fleet {
+    margin:30px 8px 0;
+    --tall:872px;
+  }
+  :where(.nx-vega) .last {
+    padding:14vh 14px 50px;
+  }
+  :where(.nx-vega) footer {
+    padding:0 18px 30px;
+  }
+  :where(.nx-vega) .p-heatmap {
+    --tall:964px;
+  }
+  :where(.nx-vega) .go {
+    width:100%;
+  }
+}
+@media(max-width:560px) {
+  :where(.nx-vega) .look div {
+    grid-template-columns:1fr;
+  }
+}
+@media(max-width:350px) {
+  :where(.nx-vega) .p-plan {
+    --tall:970px;
+  }
+  :where(.nx-vega) .p-heatmap {
+    --tall:1051px;
+  }
+}

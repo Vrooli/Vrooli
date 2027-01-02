@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "id": "ui-design-system-migration",
   "name": "UI Design System Migration",
-  "description": "Migrate scenario UIs to a token-driven design system with phased rollout, quality gates, and convergence tracking",
+  "description": "Adopt mature shared UI assets, repair them at their owner, and remove duplicated scenario styling and tests",
   "modes": [
     "steer",
     "react",
@@ -15,8 +15,29 @@
   "icon": "palette",
   "status": "active",
   "entry": "SKILL.md",
-  "defaultScope": "architecture-scope",
-  "revision": 2,
+  "defaultScope": "work-scope",
+  "requires": {
+    "scenarios": [
+      "prompt-manager"
+    ],
+    "commands": [
+      "prompt-manager skill",
+      "prompt-manager skill read"
+    ]
+  },
+  "origin": {
+    "kind": "authored",
+    "sourceUrl": "",
+    "commit": "",
+    "license": "",
+    "checksum": "",
+    "importedBy": "",
+    "importedAt": "",
+    "review": {
+      "verdict": ""
+    }
+  },
+  "revision": 5,
   "createdAt": "2026-02-07T00:00:00Z",
-  "updatedAt": "2026-02-07T20:12:00Z"
+  "updatedAt": "2026-12-14T15:23:59Z"
 }

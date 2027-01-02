@@ -4,8 +4,8 @@ export function TroubleshootingHelp() {
   return (
     <div className="space-y-6 text-sm">
       <section>
-        <h3 className="text-base font-semibold text-white mb-2">Common Connection Issues</h3>
-        <p className="text-slate-300">
+        <h3 className="text-base font-semibold text-app-foreground mb-2">Common Connection Issues</h3>
+        <p className="text-app-muted-foreground">
           Connection tests can fail for various reasons. Here are the most common issues and their solutions.
         </p>
       </section>
@@ -77,15 +77,15 @@ export function TroubleshootingHelp() {
       />
 
       <section>
-        <h3 className="text-base font-semibold text-white mb-3">CORS Configuration Examples</h3>
-        <p className="text-slate-300 mb-3">
+        <h3 className="text-base font-semibold text-app-foreground mb-3">CORS Configuration Examples</h3>
+        <p className="text-app-muted-foreground mb-3">
           Here are working CORS configurations for each provider:
         </p>
 
         <div className="space-y-4">
           <div>
-            <h4 className="text-white font-medium mb-2">AWS S3</h4>
-            <pre className="p-3 rounded-lg bg-slate-800 text-slate-300 text-xs overflow-x-auto">
+            <h4 className="text-app-foreground font-medium mb-2">AWS S3</h4>
+            <pre className="p-3 rounded-lg bg-app-surface text-app-muted-foreground text-xs overflow-x-auto">
 {`[
   {
     "AllowedHeaders": ["*"],
@@ -99,18 +99,18 @@ export function TroubleshootingHelp() {
           </div>
 
           <div>
-            <h4 className="text-white font-medium mb-2">Cloudflare R2</h4>
-            <p className="text-xs text-slate-400 mb-2">
+            <h4 className="text-app-foreground font-medium mb-2">Cloudflare R2</h4>
+            <p className="text-xs text-app-muted-foreground mb-2">
               R2 uses a simplified CORS UI. Add your domain to the allowed origins list in bucket settings.
             </p>
           </div>
 
           <div>
-            <h4 className="text-white font-medium mb-2">MinIO</h4>
-            <p className="text-xs text-slate-400 mb-2">
+            <h4 className="text-app-foreground font-medium mb-2">MinIO</h4>
+            <p className="text-xs text-app-muted-foreground mb-2">
               Configure CORS via the mc client:
             </p>
-            <pre className="p-3 rounded-lg bg-slate-800 text-slate-300 text-xs overflow-x-auto">
+            <pre className="p-3 rounded-lg bg-app-surface text-app-muted-foreground text-xs overflow-x-auto">
 {`mc admin config set myminio api cors_allow_origin="https://yourdomain.com"`}
             </pre>
           </div>
@@ -118,10 +118,10 @@ export function TroubleshootingHelp() {
       </section>
 
       <section>
-        <h3 className="text-base font-semibold text-white mb-2">Still Having Issues?</h3>
-        <div className="space-y-2 text-slate-300">
+        <h3 className="text-base font-semibold text-app-foreground mb-2">Still Having Issues?</h3>
+        <div className="space-y-2 text-app-muted-foreground">
           <p>Try these debugging steps:</p>
-          <ol className="list-decimal list-inside space-y-1 text-slate-400">
+          <ol className="list-decimal list-inside space-y-1 text-app-muted-foreground">
             <li>Test credentials using your provider's CLI tool (aws s3, wrangler r2, mc)</li>
             <li>Check browser developer tools (Network tab) for detailed error messages</li>
             <li>Verify your server can reach the storage endpoint (no firewall blocking)</li>
@@ -130,8 +130,8 @@ export function TroubleshootingHelp() {
         </div>
       </section>
 
-      <section className="border-t border-white/10 pt-4">
-        <h3 className="text-base font-semibold text-white mb-3">Official CORS Documentation</h3>
+      <section className="border-t border-app-foreground/10 pt-4">
+        <h3 className="text-base font-semibold text-app-foreground mb-3">Official CORS Documentation</h3>
         <ul className="space-y-2">
           <li>
             <ExternalLinkInline href="https://docs.aws.amazon.com/AmazonS3/latest/userguide/enabling-cors-examples.html">
@@ -160,7 +160,7 @@ function ExternalLinkInline({ href, children }: { href: string; children: React.
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className="inline-flex items-center gap-1 text-blue-400 hover:text-blue-300"
+      className="inline-flex items-center gap-1 text-app-primary hover:text-app-primary"
     >
       {children}
       <ExternalLink className="h-3 w-3" />
@@ -178,27 +178,27 @@ function TroubleshootingItem({
   solutions: string[];
 }) {
   return (
-    <div className="rounded-xl border border-white/10 bg-white/5 p-4 space-y-3">
-      <h4 className="font-semibold text-white">{title}</h4>
+    <div className="rounded-xl border border-app-foreground/10 bg-app-foreground/5 p-4 space-y-3">
+      <h4 className="font-semibold text-app-foreground">{title}</h4>
 
       <div>
-        <p className="text-xs font-medium text-slate-400 mb-1.5">Symptoms:</p>
+        <p className="text-xs font-medium text-app-muted-foreground mb-1.5">Symptoms:</p>
         <ul className="space-y-1">
           {symptoms.map((symptom, i) => (
-            <li key={i} className="flex items-start gap-2 text-slate-300 text-xs">
-              <AlertTriangle className="h-3 w-3 text-amber-400 flex-shrink-0 mt-0.5" />
-              <code className="text-amber-200/80">{symptom}</code>
+            <li key={i} className="flex items-start gap-2 text-app-muted-foreground text-xs">
+              <AlertTriangle className="h-3 w-3 text-app-warning flex-shrink-0 mt-0.5" />
+              <code className="text-app-warning/80">{symptom}</code>
             </li>
           ))}
         </ul>
       </div>
 
       <div>
-        <p className="text-xs font-medium text-slate-400 mb-1.5">Solutions:</p>
+        <p className="text-xs font-medium text-app-muted-foreground mb-1.5">Solutions:</p>
         <ul className="space-y-1">
           {solutions.map((solution, i) => (
-            <li key={i} className="flex items-start gap-2 text-slate-300 text-xs">
-              <CheckCircle2 className="h-3 w-3 text-emerald-400 flex-shrink-0 mt-0.5" />
+            <li key={i} className="flex items-start gap-2 text-app-muted-foreground text-xs">
+              <CheckCircle2 className="h-3 w-3 text-app-success flex-shrink-0 mt-0.5" />
               <span>{solution}</span>
             </li>
           ))}

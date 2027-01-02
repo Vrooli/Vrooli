@@ -10,6 +10,7 @@ import { ConnectionStatus } from "./components/ConnectionStatus";
 import { ExportButton } from "./components/ExportButton";
 import { PanelErrorBoundary } from "./components/PanelErrorBoundary";
 import type { Scheme } from "./lib/types";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 type ViewMode = "canvas" | "graph";
 
@@ -34,7 +35,7 @@ export default function App() {
           {activeScheme && (
             <div className="flex items-center gap-1">
               <ExportButton schemeId={activeScheme.id} schemeName={activeScheme.name} />
-              <button
+              <RclButton type="submit"
                 data-testid="view-canvas-btn"
                 onClick={() => setViewMode("canvas")}
                 className={`p-1.5 rounded text-sm ${viewMode === "canvas" ? "bg-white/10 text-white" : "text-slate-400 hover:text-white"}`}
@@ -42,8 +43,8 @@ export default function App() {
                 aria-pressed={viewMode === "canvas"}
               >
                 <Layout className="h-4 w-4" aria-hidden="true" />
-              </button>
-              <button
+              </RclButton>
+              <RclButton type="submit"
                 data-testid="view-graph-btn"
                 onClick={() => setViewMode("graph")}
                 className={`p-1.5 rounded text-sm ${viewMode === "graph" ? "bg-white/10 text-white" : "text-slate-400 hover:text-white"}`}
@@ -51,7 +52,7 @@ export default function App() {
                 aria-pressed={viewMode === "graph"}
               >
                 <GitBranch className="h-4 w-4" aria-hidden="true" />
-              </button>
+              </RclButton>
             </div>
           )}
         </div>

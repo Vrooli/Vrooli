@@ -1,0 +1,228 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "hook",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "defaultSize": 120,
+        "disabled": false,
+        "max": 200,
+        "min": 80,
+        "panelName": "Sidebar"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Panel",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "The separator reports its bounds, its current size and a sentence describing it.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Resize Sidebar",
+          "role": "separator"
+        },
+        {
+          "attribute": "aria-valuenow",
+          "kind": "attribute",
+          "selector": "[data-testid='hooks.use-resizable-panel']",
+          "value": "120"
+        },
+        {
+          "attribute": "aria-valuetext",
+          "kind": "attribute",
+          "selector": "[data-testid='hooks.use-resizable-panel']",
+          "value": "Sidebar 120 pixels"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Bounded and announced",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "defaultSize": 120,
+        "disabled": false,
+        "max": 200,
+        "min": 80,
+        "panelName": "Sidebar"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Panel",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "End reaches the maximum and an arrow steps back from it.",
+      "expect": [
+        {
+          "attribute": "aria-valuenow",
+          "kind": "attribute",
+          "selector": "[data-testid='hooks.use-resizable-panel']",
+          "value": "192"
+        }
+      ],
+      "id": "keyboard",
+      "interactions": [
+        {
+          "kind": "key",
+          "target": {
+            "name": "Resize Sidebar",
+            "role": "separator"
+          },
+          "text": "End"
+        },
+        {
+          "kind": "key",
+          "target": {
+            "name": "Resize Sidebar",
+            "role": "separator"
+          },
+          "text": "ArrowLeft"
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Keyboard operation",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "defaultSize": 120,
+        "disabled": false,
+        "max": 200,
+        "min": 80,
+        "panelName": "Sidebar",
+        "storageKey": "story.sidebar.width"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Panel",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A stored size seeds the initial size, clamped into the declared bounds.",
+      "expect": [
+        {
+          "attribute": "aria-valuenow",
+          "kind": "attribute",
+          "selector": "[data-testid='hooks.use-resizable-panel']",
+          "value": "150"
+        }
+      ],
+      "id": "persisted",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Restored from storage",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "collapseBelow": 100,
+        "defaultSize": 120,
+        "disabled": false,
+        "max": 200,
+        "min": 60,
+        "panelName": "Sidebar"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Panel",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "Driven under its threshold the panel reports itself collapsed.",
+      "expect": [
+        {
+          "attribute": "data-collapsed",
+          "kind": "attribute",
+          "selector": "[data-testid='hooks.use-resizable-panel']",
+          "value": "true"
+        }
+      ],
+      "id": "collapsed",
+      "interactions": [
+        {
+          "kind": "key",
+          "target": {
+            "name": "Resize Sidebar",
+            "role": "separator"
+          },
+          "text": "Home"
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Below the collapse threshold",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "defaultSize": 120,
+        "disabled": true,
+        "max": 200,
+        "min": 80,
+        "panelName": "Sidebar"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Panel",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A disabled separator is announced as disabled and leaves the tab order.",
+      "expect": [
+        {
+          "attribute": "aria-disabled",
+          "kind": "attribute",
+          "selector": "[data-testid='hooks.use-resizable-panel']",
+          "value": "true"
+        },
+        {
+          "attribute": "tabindex",
+          "kind": "attribute",
+          "selector": "[data-testid='hooks.use-resizable-panel']",
+          "value": "-1"
+        },
+        {
+          "attribute": "aria-valuenow",
+          "kind": "attribute",
+          "selector": "[data-testid='hooks.use-resizable-panel']",
+          "value": "120"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-resizable-panel][style*='--rcl-panel-size: 120px']",
+          "value": "1"
+        }
+      ],
+      "id": "disabled",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Disabled",
+      "role": "boundary",
+      "states": [
+        "disabled"
+      ]
+    }
+  ],
+  "title": "useResizablePanel"
+}

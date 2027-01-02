@@ -1,0 +1,115 @@
+{
+  "schema_version": 1,
+  "units": "inches unless a field says otherwise",
+  "platforms": [
+    {
+      "id": "kdp-paperback-us",
+      "name": "Amazon KDP paperback (US trim catalog)",
+      "binding": "paperback",
+      "bleed_in": {
+        "interior_trim_edges": "0.125",
+        "interior_bind_edge": "0",
+        "cover_trim_edges": "0.125"
+      },
+      "trim_sizes_in": [
+        ["5", "8"], ["5.06", "7.81"], ["5.25", "8"], ["5.5", "8.5"],
+        ["6", "9"], ["6.14", "9.21"], ["6.69", "9.61"], ["7", "10"],
+        ["7.44", "9.69"], ["7.5", "9.25"], ["8", "10"], ["8.25", "6"],
+        ["8.25", "8.25"], ["8.27", "11.69"], ["8.5", "8.5"], ["8.5", "11"]
+      ],
+      "custom_trim_range_in": {"width": ["4", "8.5"], "height": ["6", "11.69"]},
+      "minimum_cover_page_count": 24,
+      "minimum_pages_for_spine_text": 79,
+      "margin_bands_by_page_count": [
+        {"from": 24, "through": 150, "inside_gutter_in": "0.375", "outside_no_bleed_in": "0.25", "outside_with_bleed_in": "0.375"},
+        {"from": 151, "through": 300, "inside_gutter_in": "0.5", "outside_no_bleed_in": "0.25", "outside_with_bleed_in": "0.375"},
+        {"from": 301, "through": 500, "inside_gutter_in": "0.625", "outside_no_bleed_in": "0.25", "outside_with_bleed_in": "0.375"},
+        {"from": 501, "through": 700, "inside_gutter_in": "0.75", "outside_no_bleed_in": "0.25", "outside_with_bleed_in": "0.375"},
+        {"from": 701, "through": 828, "inside_gutter_in": "0.875", "outside_no_bleed_in": "0.25", "outside_with_bleed_in": "0.375"}
+      ],
+      "spine_factor_in_per_page_by_paper": {
+        "white": "0.002252",
+        "cream": "0.0025",
+        "groundwood": "0.00235",
+        "standard_color": "0.002252",
+        "premium_color": "0.002347"
+      },
+      "minimum_font_pt": 7,
+      "barcode_box": {
+        "suggested_size_in": ["2", "1.2"],
+        "minimum_size_in": ["1.4", "0.8"],
+        "minimum_clearance_from_spine_and_trim_in": "0.25",
+        "placement": "publisher may supply barcode or leave clear space for KDP placement"
+      },
+      "tac_limit_percent": null,
+      "pdf_standard": null,
+      "safe_zone_in": {
+        "cover_text_from_trim": "0.125",
+        "minimum_border_inset": "0.25",
+        "scope": "cover text minimum and border guidance; interior safe area is the margin table"
+      },
+      "checked_on": "2026-12-11",
+      "source": "https://kdp.amazon.com/en_US/help/topic/G201857950",
+      "source_urls": [
+        "https://kdp.amazon.com/en_US/help/topic/GVBQ3CMEQW3W2VL6",
+        "https://kdp.amazon.com/en_US/help/topic/G201953020",
+        "https://kdp.amazon.com/en_US/help/topic/G5HDYGP4BXLX4RUW"
+      ],
+      "unspecified_specs": {
+        "tac_limit_percent": "KDP does not publish a numeric TAC limit in the checked specifications.",
+        "pdf_standard": "KDP requires a PDF for bleed manuscripts and covers but does not mandate a PDF/X standard in the checked specifications."
+      }
+    },
+    {
+      "id": "kdp-hardcover-us",
+      "name": "Amazon KDP hardcover (US trim catalog)",
+      "binding": "case-laminate hardcover",
+      "bleed_in": {
+        "interior_trim_edges": "0.125",
+        "interior_bind_edge": "0",
+        "cover_wrap_past_cover_edge": "0.51"
+      },
+      "trim_sizes_in": [["5.5", "8.5"], ["6", "9"], ["6.14", "9.21"], ["7", "10"], ["8.25", "11"]],
+      "margin_bands_by_page_count": [
+        {"from": 75, "through": 150, "inside_gutter_in": "0.375", "outside_no_bleed_in": "0.25", "outside_with_bleed_in": "0.375"},
+        {"from": 151, "through": 300, "inside_gutter_in": "0.5", "outside_no_bleed_in": "0.25", "outside_with_bleed_in": "0.375"},
+        {"from": 301, "through": 500, "inside_gutter_in": "0.625", "outside_no_bleed_in": "0.25", "outside_with_bleed_in": "0.375"},
+        {"from": 501, "through": 550, "inside_gutter_in": "0.75", "outside_no_bleed_in": "0.25", "outside_with_bleed_in": "0.375"}
+      ],
+      "spine_factor_in_per_page_by_paper": {
+        "white": null,
+        "cream": null,
+        "premium_color_white": null,
+        "calculation": "KDP cover calculator/template generator returns the cover and spine dimensions for the selected trim, page count, paper, and ink."
+      },
+      "minimum_font_pt": 7,
+      "barcode_box": {
+        "size_in": ["2", "1.2"],
+        "placement": "lower right of back cover; leave clear if KDP places the ISBN barcode",
+        "minimum_from_bottom_in": "0.76",
+        "minimum_from_spine_hinge_in": "0.25"
+      },
+      "tac_limit_percent": null,
+      "pdf_standard": "PDF (single cover file; PDF/X standard unspecified)",
+      "safe_zone_in": {
+        "cover_text_and_images_from_book_edge": "0.635",
+        "spine_hinge_width": "0.4",
+        "cover_wrap_past_front_cover": "0.51"
+      },
+      "checked_on": "2026-12-11",
+      "source": "https://kdp.amazon.com/en_US/help/topic/GAVW3FZZAKA2KY3B",
+      "source_urls": [
+        "https://kdp.amazon.com/en_US/help/topic/G201834180",
+        "https://kdp.amazon.com/en_US/help/topic/GVBQ3CMEQW3W2VL6",
+        "https://kdp.amazon.com/en_US/help/topic/GDTKFJPNQCBTMRV6",
+        "https://kdp.amazon.com/en_US/help/topic/GKYZVNAAFYWVKZWL8",
+        "https://kdp.amazon.com/en_US/help/topic/G202145060",
+        "https://kdp.amazon.com/en_US/help/topic/G201834230"
+      ],
+      "unspecified_specs": {
+        "spine_factor_in_per_page_by_paper": "KDP publishes calculator-generated hardcover spine dimensions, not a paper-specific linear factor.",
+        "tac_limit_percent": "KDP does not publish a numeric TAC limit in the checked specifications."
+      }
+    }
+  ]
+}

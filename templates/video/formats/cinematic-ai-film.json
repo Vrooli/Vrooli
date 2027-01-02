@@ -1,0 +1,122 @@
+{
+  "id": "cinematic-ai-film",
+  "name": "Cinematic AI Short Film",
+  "category": "story",
+  "description": "A photoreal or stylized short film with a small cast, a visual twist ending and a compact shot list built for image/video generation or hybrid capture.",
+  "promise": "A viewer stays for the turn and re-reads the opening image differently at the end.",
+  "runtime_seconds": {
+    "min": 20,
+    "max": 60,
+    "default": 30
+  },
+  "aspect_ratios": [
+    "16:9",
+    "9:16",
+    "2.39:1"
+  ],
+  "channels": [
+    "youtube",
+    "x",
+    "tiktok",
+    "reels"
+  ],
+  "hook": {
+    "archetype": "unexplained-image",
+    "first_seconds": 2,
+    "guidance": "Frame 0 holds one striking, specific image with a visible clue; no text preamble, no establishing drone shot."
+  },
+  "structure": [
+    {
+      "role": "image-hook",
+      "seconds": [
+        0,
+        4
+      ],
+      "guidance": "One uncanny or specific image; clue planted."
+    },
+    {
+      "role": "setup",
+      "seconds": [
+        4,
+        12
+      ],
+      "guidance": "Show the simple rule or action; one character, one goal."
+    },
+    {
+      "role": "escalation",
+      "seconds": [
+        12,
+        22
+      ],
+      "guidance": "A visible consequence or reversal; short shots on movement."
+    },
+    {
+      "role": "twist",
+      "seconds": [
+        22,
+        27
+      ],
+      "guidance": "The opening clue pays off; hold one beat."
+    },
+    {
+      "role": "land",
+      "seconds": [
+        27,
+        30
+      ],
+      "guidance": "One closing image or line; no credits montage."
+    }
+  ],
+  "visual_grammar": "Locked cast/location/style identity blocks across shots; one motivated key light and consistent grade; shallow depth of field; shots 2-4 s; practical detail over spectacle; keep continuity of props/costume/time of day.",
+  "typography": "Minimal: subtitle/forced line or one short end title; never cover the twist; captions as sidecar or broadcast style.",
+  "motion": "Slow push or locked frame per shot; cut on action; no random camera drift; match action across cuts; generate/select stills or clips against the exact shot list.",
+  "sound": "Designed ambience + one music cue rising to the twist; short voice/dialogue only if it adds; sound effects land on visible action; keep true peak under -1.5 dBTP.",
+  "design_aesthetics": [
+    "surfaces-materials-finishes-thermal-gradient",
+    "japanese-swiss"
+  ],
+  "quality_rules": [
+    "First frame is never black or a bare logo; show a face, the result, or one legible claim by 1.0 s.",
+    "One idea per beat; every claim is traceable to supplied evidence or marked as a hypothesis.",
+    "Text set for phone width: headline <= 6 words, body labels >= 2.6% of the short side, safe inside platform masks.",
+    "Use at least three distinct entry/motion devices over a 30 s film; never animate every layer with the same fade.",
+    "Vary caption/overlay family by section (hook lockup, calm explanation, proof callout); keep words translatable as sidecar data.",
+    "Never bake demo, sample, draft, mock, status or production labels into an audience frame; keep provenance in the manifest.",
+    "Audio is present on every film over 15 s; mix to the destination target (-14 LUFS online default, -1.5 dBTP ceiling) with voice separate from music/SFX stems.",
+    "Continuity locked: same character, costume, prop, location and light across shots.",
+    "The twist is set up by a visible frame-0 clue; no narration explaining the surprise."
+  ],
+  "technologies": [
+    "image-tools",
+    "ai-gateway",
+    "hyperframes",
+    "ffmpeg",
+    "audio-tools"
+  ],
+  "skills": [
+    "video-production"
+  ],
+  "generate_skill": true,
+  "skill_icon": "film",
+  "skill_description": "Write and produce a compact cinematic AI short film with a shot list, locked identity continuity, a visual twist and designed sound.",
+  "workflow": [
+    "Design the twist and the frame-0 clue before anything else.",
+    "Write 5-12 shots with action, framing, continuity block and duration; generate/select keyframes.",
+    "Generate or capture clips against locked references; reject drift and continuity breaks.",
+    "Cut, design sound to the twist, check continuity and output disclosure/provenance."
+  ],
+  "failure_modes": [
+    "Twist not planted in opening frame",
+    "Character drift across shots",
+    "Random slow camera drift",
+    "Narration explaining the entire plot"
+  ],
+  "disclosure": "AI-generated imagery/voice must be disclosed; synthetic faces are not real-person likeness; record model/licence provenance.",
+  "sources": [
+    "https://dsrx.vercel.app/r/cinematic-ai-film-skill",
+    "library/video-story-and-formats/lists/04-story-structure.md"
+  ],
+  "evidence_grade": "E2",
+  "status": "active",
+  "schema_version": "vrooli.video.format/v1"
+}

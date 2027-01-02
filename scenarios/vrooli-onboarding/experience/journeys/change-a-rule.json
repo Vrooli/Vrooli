@@ -1,0 +1,38 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-journey",
+  "schemaVersion": "1.0.0",
+  "journey": {
+    "id": "change-a-rule",
+    "title": "Change a house rule",
+    "purpose": "A person wants updates at another time.",
+    "prd_refs": [
+      "OT-P0-011"
+    ]
+  },
+  "steps": [
+    {
+      "page": "rules",
+      "intent": "Read how this computer behaves.",
+      "via": "Rules"
+    },
+    {
+      "page": "rules",
+      "intent": "Press the marked part and choose.",
+      "via": "the marked part"
+    },
+    {
+      "page": "past",
+      "intent": "See that it is written down.",
+      "via": "what changed lately"
+    }
+  ],
+  "claims": [
+    {
+      "id": "two-presses",
+      "type": "custom",
+      "statement": "From the paragraph to the new rule takes two presses.",
+      "tier": "manual"
+    }
+  ]
+}

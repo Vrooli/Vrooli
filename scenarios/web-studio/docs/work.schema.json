@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Web Studio work.json",
+  "type": "object",
+  "properties": {
+    "workId": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    },
+    "project": {
+      "type": "string"
+    },
+    "target": {
+      "type": "string"
+    },
+    "artifact": {
+      "type": "string"
+    },
+    "scope": {
+      "type": "string"
+    },
+    "entry": {
+      "type": "string"
+    },
+    "label": {
+      "type": "string"
+    },
+    "revises": {
+      "type": "string"
+    },
+    "notes": {
+      "type": "string"
+    },
+    "sync": {
+      "type": "boolean",
+      "default": true
+    },
+    "versions": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  }
+}

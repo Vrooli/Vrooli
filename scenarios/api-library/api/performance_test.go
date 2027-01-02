@@ -1,4 +1,3 @@
-
 package main
 
 import (
@@ -7,6 +6,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/vrooli/scenarios/api-library/api/internal/testutil"
 )
 
 // BenchmarkSearchAPIs benchmarks search performance
@@ -14,12 +15,7 @@ func BenchmarkSearchAPIs(b *testing.B) {
 	cleanup := setupTestLogger()
 	defer cleanup()
 
-	env := setupTestEnvironment(&testing.T{})
-	if env == nil {
-		b.Skip("Test environment not available")
-		return
-	}
-	defer env.Cleanup()
+	setupTestEnvironment(b)
 
 	searchReq := SearchRequest{
 		Query: "payment processing",
@@ -28,7 +24,7 @@ func BenchmarkSearchAPIs(b *testing.B) {
 
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		w, httpReq, err := makeHTTPRequest(HTTPTestRequest{
+		w, httpReq, err := testutil.NewRequest(testutil.Request{
 			Method: "POST",
 			Path:   "/api/v1/search",
 			Body:   searchReq,
@@ -46,16 +42,11 @@ func BenchmarkListAPIs(b *testing.B) {
 	cleanup := setupTestLogger()
 	defer cleanup()
 
-	env := setupTestEnvironment(&testing.T{})
-	if env == nil {
-		b.Skip("Test environment not available")
-		return
-	}
-	defer env.Cleanup()
+	setupTestEnvironment(b)
 
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		w, httpReq, err := makeHTTPRequest(HTTPTestRequest{
+		w, httpReq, err := testutil.NewRequest(testutil.Request{
 			Method: "GET",
 			Path:   "/api/v1/apis",
 		})
@@ -72,19 +63,14 @@ func BenchmarkGetAPI(b *testing.B) {
 	cleanup := setupTestLogger()
 	defer cleanup()
 
-	env := setupTestEnvironment(&testing.T{})
-	if env == nil {
-		b.Skip("Test environment not available")
-		return
-	}
-	defer env.Cleanup()
+	env := setupTestEnvironment(b)
 
-	testAPI := setupTestAPI(&testing.T{}, env.DB, "Benchmark API")
+	testAPI := setupTestAPI(b, env.DB, "Benchmark API")
 	defer testAPI.Cleanup()
 
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		w, httpReq, err := makeHTTPRequest(HTTPTestRequest{
+		w, httpReq, err := testutil.NewRequest(testutil.Request{
 			Method:  "GET",
 			Path:    "/api/v1/apis/" + testAPI.API.ID,
 			URLVars: map[string]string{"id": testAPI.API.ID},
@@ -103,11 +89,6 @@ func TestSearchResponseTime(t *testing.T) {
 	defer cleanup()
 
 	env := setupTestEnvironment(t)
-	if env == nil {
-		t.Skip("Test environment not available")
-		return
-	}
-	defer env.Cleanup()
 
 	// Create test APIs
 	for i := 0; i < 5; i++ {
@@ -123,7 +104,7 @@ func TestSearchResponseTime(t *testing.T) {
 	t.Run("Response_under_100ms", func(t *testing.T) {
 		start := time.Now()
 
-		w, httpReq, err := makeHTTPRequest(HTTPTestRequest{
+		w, httpReq, err := testutil.NewRequest(testutil.Request{
 			Method: "POST",
 			Path:   "/api/v1/search",
 			Body:   searchReq,
@@ -148,12 +129,7 @@ func TestConcurrentSearchRequests(t *testing.T) {
 	cleanup := setupTestLogger()
 	defer cleanup()
 
-	env := setupTestEnvironment(t)
-	if env == nil {
-		t.Skip("Test environment not available")
-		return
-	}
-	defer env.Cleanup()
+	setupTestEnvironment(t)
 
 	numRequests := 50
 	var wg sync.WaitGroup
@@ -173,7 +149,7 @@ func TestConcurrentSearchRequests(t *testing.T) {
 					Limit: 5,
 				}
 
-				w, httpReq, err := makeHTTPRequest(HTTPTestRequest{
+				w, httpReq, err := testutil.NewRequest(testutil.Request{
 					Method: "POST",
 					Path:   "/api/v1/search",
 					Body:   searchReq,
@@ -199,7 +175,7 @@ func TestConcurrentSearchRequests(t *testing.T) {
 		t.Logf("Completed %d requests in %v", numRequests, elapsed)
 		t.Logf("Success: %d, Errors: %d", successCount, errorCount)
 
-		if successCount < int32(numRequests)*80/100 {
+		if successCount != int32(numRequests) {
 			t.Errorf("Success rate too low: %d/%d", successCount, numRequests)
 		}
 	})
@@ -211,11 +187,6 @@ func TestDatabaseConnectionPool(t *testing.T) {
 	defer cleanup()
 
 	env := setupTestEnvironment(t)
-	if env == nil {
-		t.Skip("Test environment not available")
-		return
-	}
-	defer env.Cleanup()
 
 	t.Run("Connection_pool_handles_load", func(t *testing.T) {
 		var wg sync.WaitGroup
@@ -248,70 +219,11 @@ func TestDatabaseConnectionPool(t *testing.T) {
 	})
 }
 
-// TestCachePerformance tests cache hit/miss performance
-func TestCachePerformance(t *testing.T) {
-	cleanup := setupTestLogger()
-	defer cleanup()
-
-	env := setupTestEnvironment(t)
-	if env == nil {
-		t.Skip("Test environment not available")
-		return
-	}
-	defer env.Cleanup()
-
-	if redisClient == nil {
-		initRedisCache()
-	}
-
-	if redisClient == nil {
-		t.Skip("Redis client not available")
-		return
-	}
-
-	testAPI := setupTestAPI(t, env.DB, "Cache Perf API")
-	defer testAPI.Cleanup()
-
-	t.Run("Cache_hit_faster_than_database", func(t *testing.T) {
-		// First request - cache miss
-		start1 := time.Now()
-		w1, httpReq1, _ := makeHTTPRequest(HTTPTestRequest{
-			Method:  "GET",
-			Path:    "/api/v1/apis/" + testAPI.API.ID,
-			URLVars: map[string]string{"id": testAPI.API.ID},
-		})
-		getAPIHandler(w1, httpReq1)
-		duration1 := time.Since(start1)
-
-		// Second request - cache hit (if caching is implemented)
-		start2 := time.Now()
-		w2, httpReq2, _ := makeHTTPRequest(HTTPTestRequest{
-			Method:  "GET",
-			Path:    "/api/v1/apis/" + testAPI.API.ID,
-			URLVars: map[string]string{"id": testAPI.API.ID},
-		})
-		getAPIHandler(w2, httpReq2)
-		duration2 := time.Since(start2)
-
-		t.Logf("First request: %v, Second request: %v", duration1, duration2)
-
-		if duration2 > duration1 {
-			t.Log("Note: Cache may not be implemented or second request was slower")
-		}
-	})
-}
-
-// TestMemoryUsage tests memory efficiency
 func TestMemoryUsage(t *testing.T) {
 	cleanup := setupTestLogger()
 	defer cleanup()
 
 	env := setupTestEnvironment(t)
-	if env == nil {
-		t.Skip("Test environment not available")
-		return
-	}
-	defer env.Cleanup()
 
 	t.Run("Large_result_set_handling", func(t *testing.T) {
 		// Create multiple test APIs
@@ -326,7 +238,7 @@ func TestMemoryUsage(t *testing.T) {
 			Limit: 100,
 		}
 
-		w, httpReq, err := makeHTTPRequest(HTTPTestRequest{
+		w, httpReq, err := testutil.NewRequest(testutil.Request{
 			Method: "POST",
 			Path:   "/api/v1/search",
 			Body:   searchReq,
@@ -344,49 +256,21 @@ func TestMemoryUsage(t *testing.T) {
 }
 
 // TestRateLimitPerformance tests rate limiter performance
-func TestRateLimitPerformance(t *testing.T) {
-	cleanup := setupTestLogger()
-	defer cleanup()
-
-	t.Run("RateLimiter_allows_burst", func(t *testing.T) {
-		// Send burst of requests
-		numRequests := 20
-		var wg sync.WaitGroup
-		var allowed int32
-		var blocked int32
-
-		start := time.Now()
-
-		for i := 0; i < numRequests; i++ {
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
-
-				w, httpReq, err := makeHTTPRequest(HTTPTestRequest{
-					Method: "GET",
-					Path:   "/health",
-				})
-				if err != nil {
-					return
-				}
-
-				healthHandler(w, httpReq)
-
-				if w.Code == 200 {
-					atomic.AddInt32(&allowed, 1)
-				} else if w.Code == 429 {
-					atomic.AddInt32(&blocked, 1)
-				}
-			}()
-		}
-
-		wg.Wait()
-		elapsed := time.Since(start)
-
-		t.Logf("Burst test: %d allowed, %d blocked in %v", allowed, blocked, elapsed)
-
-		if allowed < int32(numRequests)*50/100 {
-			t.Logf("Note: More than 50%% of requests were blocked")
-		}
-	})
+func TestConcurrentRateLimit(t *testing.T) {
+	limiter := &RateLimiter{clients: make(map[string]*ClientRateInfo)}
+	var allowed atomic.Int32
+	var wg sync.WaitGroup
+	for i := 0; i < 60; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if limiter.Allow("fixture", 30, time.Minute) {
+				allowed.Add(1)
+			}
+		}()
+	}
+	wg.Wait()
+	if allowed.Load() != 30 {
+		t.Errorf("allowed %d of 60, want 30", allowed.Load())
+	}
 }

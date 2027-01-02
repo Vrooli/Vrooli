@@ -1,124 +1,48 @@
-# Configuration
+# Brand Manager configuration
 
-Brand Manager exposes a small, intentional set of tunable levers. All levers have sane defaults that work out of the box. Override via environment variables when you need to adapt to different workloads or environments.
+## Environment variables
 
-## Control Surface Overview
+| Input | Purpose |
+|---|---|
+| `API_PORT`, `UI_PORT` | Lifecycle-assigned listeners. The UI server uses the API port for proxy routing. |
+| `VROOLI_ROOT` | Repository root used to locate the original database and logo studies during migration |
+| `VROOLI_STORAGE_NAMESPACE` | API Core instance namespace for managed data |
+| `ASSETS_PATH` | Optional external directory for original asset bytes. Back it up separately. Managed ZIP creation requires assets inside the workspace. |
+| `SCENARIOS_PATH`, `SCENARIOS_DIR` | Overrides for the existing Connect apply and discovery services. Manual delivery resolves targets through Repository Contract. |
+| `OLLAMA_URL`, `OPENROUTER_API_KEY` | Provider configuration supplied by the runtime. Keep keys out of source and saved artifacts. |
+| `BRAND_MANAGER_API_TOKEN`, `VROOLI_API_TOKEN` | Optional CLI credentials for endpoints that require authentication |
+| `BRAND_MANAGER_HTTP_TIMEOUT`, `VROOLI_HTTP_TIMEOUT` | CLI request timeouts |
 
-| Group | Lever | Env Var | Default | Impact |
-|-------|-------|---------|---------|--------|
-| Database | SQLite path | `BM_SQLITE_PATH` | `~/.vrooli/brand-manager/brand-manager.db` | Where brand data lives |
-| Database | Busy timeout | `BM_BUSY_TIMEOUT_MS` | `10000` (10s) | Higher = more tolerant of contention |
-| Database | Cache size | `BM_CACHE_SIZE_KB` | `2000` (~2 MB) | Higher = faster reads, more memory |
-| API | Default list limit | `BM_DEFAULT_LIST_LIMIT` | `100` | Items returned when no `?limit=` |
-| API | Max list limit | `BM_MAX_LIST_LIMIT` | `1000` | Absolute ceiling for `?limit=` |
-| Contrast | AA normal threshold | `BM_CONTRAST_AA_NORMAL` | `4.5` | WCAG AA for normal text |
-| Contrast | AA large threshold | `BM_CONTRAST_AA_LARGE` | `3.0` | WCAG AA for large text |
-| Contrast | Display precision | `BM_CONTRAST_PRECISION` | `2` | Decimal places in ratio output |
+## Service manifest (`.vrooli/service.json`)
 
-## Database Configuration
+The [service manifest](../../.vrooli/service.json) declares lifecycle steps, health probes, optional resources and the Image Tools dependency. Start through the scenario lifecycle. Changing a display preference or release policy belongs in workspace settings.
 
-### SQLite Path
+The `outside` array identifies apps distributed externally. With `stop` enabled, a warning can block an external app unless the question is disabled through `m` or set aside with a note under `muted` keyed by `scenario|question`. Internal apps retain advisory findings. Review this list before treating a passing test as release evidence.
 
-The database path is resolved in priority order:
+## Schema bootstrap
 
-1. `BM_SQLITE_PATH` (primary, scenario-specific)
-2. `SQLITE_PATH` (shared fallback)
-3. `SQLITE_DB` (shared fallback)
-4. Default: `~/.vrooli/brand-manager/brand-manager.db`
+`workspace.IndexDSN` resolves the managed index. On first startup it can snapshot the previous scenario-local database. API Core initializes module schemas before workspace migration. `studies.json` records the completed import. Startup replays incomplete workspace commits and repairs missing lookup rows. Keep `index.db` with the library because it also contains asset and candidate metadata.
 
-See [CODE: api/config/config.go#Load] for the resolution chain.
+An active location override is stored under `library-control/active.json` in the default namespace. An unavailable selected volume prevents opening the library. See the [runbook](../operations/RUNBOOK.md) before moving data.
 
-### SQLite Pragmas
+## CLI config file
 
-The database connection applies these pragmas for performance (see [CODE: api/config/config.go#DSN]):
+Run `brand-manager configure` to inspect the active configuration privately. CLI Core reads `config.json` from `BRAND_MANAGER_CONFIG_DIR`, then `VROOLI_CLI_CONFIG_DIR`, then the OS user configuration location. The normal Linux path is `~/.config/vrooli/brand-manager/config.json`. Existing legacy configuration directories are recognized. The file can hold an `api_base` and credentials.
 
-| Pragma | Value | Tunable? | Purpose |
-|--------|-------|----------|---------|
-| `foreign_keys` | ON | No | Enforce referential integrity (non-negotiable) |
-| `journal_mode` | WAL | No | Write-ahead logging for concurrent reads |
-| `busy_timeout` | `BM_BUSY_TIMEOUT_MS` (default 10000ms) | **Yes** | Wait before returning SQLITE_BUSY |
-| `cache_size` | `-BM_CACHE_SIZE_KB` (default -2000, ~2 MB) | **Yes** | In-memory page cache |
-| `synchronous` | NORMAL | No | Balance durability and speed |
-| `temp_store` | MEMORY | No | Keep temp tables in RAM |
+## API-base resolution precedence
 
-**Why `busy_timeout` is tunable:** Under high write contention (many concurrent API requests), increasing this avoids SQLITE_BUSY errors. Under low load, the default 10s is generous.
+1. Explicit command override.
+2. `BRAND_MANAGER_API_BASE`, `BRAND_MANAGER_API_URL`, followed by eligible `API_BASE_URL` and `VITE_API_BASE_URL` values.
+3. Saved `api_base`.
+4. `BRAND_MANAGER_API_PORT` on localhost.
+5. Lifecycle port discovery.
 
-**Why `cache_size` is tunable:** Memory-constrained environments (e.g., small VPS) may want to reduce this; high-traffic deployments benefit from more cache.
+The CLI has no fixed fallback port. Use `vrooli scenario port brand-manager API_PORT` to check the current instance.
 
-**Why `journal_mode`, `synchronous`, and `foreign_keys` are NOT tunable:** These affect data integrity and correctness. Changing them could cause data loss or constraint violations.
+## Test/CI configuration
 
-### Connection Limits
+The scenario suite uses Test Genie. `BRAND_AUDIT` enables replay of the original app icon classifications. `BRAND_MANAGER_REHEARSAL_ROOT` enables the archived migration test. Use the [testing guide](../internal/TESTING.md) for exact commands. Workspace routes reject routed test-mode requests to avoid writes to the live library. Exercise filesystem mutations against isolated fixtures.
 
-`MaxOpenConns` is fixed at 1. SQLite's single-writer architecture means additional connections add overhead without benefit. This is intentionally not exposed.
+## Cross-references
 
-## API Configuration
-
-### List Pagination
-
-| Lever | Env Var | Default | Min | Max | Impact |
-|-------|---------|---------|-----|-----|--------|
-| Default list limit | `BM_DEFAULT_LIST_LIMIT` | 100 | 1 | — | Applied when caller omits `?limit=` |
-| Max list limit | `BM_MAX_LIST_LIMIT` | 1000 | ≥ default | — | Caps `?limit=` to prevent unbounded queries |
-
-When a caller provides `?limit=5000` and `BM_MAX_LIST_LIMIT=1000`, the response silently caps at 1000 items.
-
-### API Version
-
-The version reported at `/health` is set at build time (`1.0.0`). It is not currently tunable via environment — change it in `config.Default()` when releasing a new version.
-
-## WCAG Contrast Configuration
-
-| Lever | Env Var | Default | Min | Max | Use Case |
-|-------|---------|---------|-----|-----|----------|
-| AA normal text | `BM_CONTRAST_AA_NORMAL` | 4.5 | 1.0 | — | Override to 7.0 for AAA testing |
-| AA large text | `BM_CONTRAST_AA_LARGE` | 3.0 | 1.0 | — | Override to 4.5 for AAA testing |
-| Display precision | `BM_CONTRAST_PRECISION` | 2 | 0 | 6 | More decimals = more precise ratios |
-
-**Why these are tunable:** WCAG AA (4.5/3.0) are the spec defaults. Some organizations require AAA compliance (7.0/4.5). The threshold levers let operators enforce stricter or custom standards without code changes.
-
-**Guardrails:** Thresholds below 1.0 are clamped to 1.0 (the mathematical minimum for a contrast ratio). Precision above 6 is capped to prevent floating-point noise.
-
-## UI Constants
-
-UI tunable values live in [CODE: ui/src/config/constants.ts]:
-
-| Constant | Default | Purpose |
-|----------|---------|---------|
-| `HEALTH_CHECK_RETRY` | 2 | How many times to retry a failed health check |
-| `HEALTH_CHECK_INTERVAL_MS` | 30,000 (30s) | Polling interval for API health |
-| `WCAG_AA_NORMAL` | 4.5 | Display threshold for contrast badges |
-| `WCAG_AA_LARGE` | 3.0 | Display threshold for contrast badges |
-| `DEFAULT_PAGE_SIZE` | 20 | Brands per page (future pagination) |
-
-These are compile-time constants. To change them, edit the file and rebuild the UI.
-
-## CLI Configuration
-
-The CLI resolves the API base URL from multiple sources:
-
-1. `--api-base` flag
-2. `API_BASE_URL` / `VITE_API_BASE_URL` environment variables
-3. Vrooli port detection (`vrooli scenario port brand-manager API_PORT`)
-
-See [CODE: cli/app.go#NewApp] for the full resolution chain.
-
-## Service Configuration
-
-The service lifecycle is configured via [CODE: .vrooli/service.json]:
-
-- **Ports**: API, UI, and WebSocket ports allocated from Vrooli's port ranges
-- **Health checks**: HTTP checks on `/health` for both API and UI
-- **Resources**: SQLite (embedded, no daemon required)
-- **Lifecycle**: Setup builds Go API and React UI; develop starts both servers
-
-## What Is Intentionally NOT Configurable
-
-| Setting | Value | Reason |
-|---------|-------|--------|
-| SQLite `journal_mode` | WAL | Changing from WAL risks data corruption under concurrent access |
-| SQLite `foreign_keys` | ON | Disabling would allow orphaned records |
-| SQLite `synchronous` | NORMAL | FULL is too slow; OFF risks data loss on crash |
-| SQLite `MaxOpenConns` | 1 | SQLite single-writer; more connections add overhead, not throughput |
-| API version string | `1.0.0` | Compile-time constant; versioned with releases |
-| Initial brand version | 1 | Semantic: first version is always 1 |
-| WCAG color pairing set | 5 pairings | Defined by brand color semantics (text/primary/accent on background/surface) |
+[API endpoints](api-endpoints.md) · [Data ownership](../concepts/DATA.md) · [Integrations](../concepts/INTEGRATIONS.md)

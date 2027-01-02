@@ -208,6 +208,10 @@ func (s *Server) handleAgentGetScenarios(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
+	writeScenarioList(w, allScenarios, issueCounts)
+}
+
+func writeScenarioList(w http.ResponseWriter, allScenarios []string, issueCounts map[string]IssueCounts) {
 	// Combine all scenarios with their issue counts (0 if no issues)
 	scenarios := []map[string]interface{}{}
 	for _, scenarioName := range allScenarios {
@@ -450,7 +454,7 @@ func (s *Server) handleAgentGetScenarioDetail(w http.ResponseWriter, r *http.Req
 	}
 	defer rows.Close()
 
-	files := []map[string]interface{}{}
+	files := []inventoryFile{}
 	for rows.Next() {
 		var filePath sql.NullString
 		var lineCount, issueCount sql.NullInt64
@@ -458,23 +462,23 @@ func (s *Server) handleAgentGetScenarioDetail(w http.ResponseWriter, r *http.Req
 			continue
 		}
 
-		file := map[string]interface{}{
-			"path":        assignNullString(filePath),
-			"lines":       0,
-			"totalIssues": 0,
-			"visitCount":  0,
-		}
-
-		if lineCount.Valid {
-			file["lines"] = int(lineCount.Int64)
-		}
-		if issueCount.Valid {
-			file["totalIssues"] = int(issueCount.Int64)
-		}
-
-		files = append(files, file)
+		files = append(files, inventoryFile{Path: assignNullString(filePath), Lines: int(lineCount.Int64), TotalIssues: int(issueCount.Int64)})
 	}
+	if err := rows.Err(); err != nil {
+		respondError(w, http.StatusInternalServerError, "failed to read files")
+		return
+	}
+	writeScenarioDetail(w, scenarioName, lightIssues, aiIssues, longFiles, files)
+}
 
+type inventoryFile struct {
+	Path        string `json:"path"`
+	Lines       int    `json:"lines"`
+	TotalIssues int    `json:"totalIssues"`
+	VisitCount  int    `json:"visitCount"`
+}
+
+func writeScenarioDetail(w http.ResponseWriter, scenarioName string, lightIssues, aiIssues, longFiles int, files []inventoryFile) {
 	respondJSON(w, http.StatusOK, map[string]interface{}{
 		"scenario":    scenarioName,
 		"lightIssues": lightIssues,
@@ -493,12 +497,16 @@ func (s *Server) handleGetStalenessInfo(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	// Resolve scenario path
-	vrooli_root := os.Getenv("VROOLI_ROOT")
-	if vrooli_root == "" {
-		vrooli_root = os.Getenv("HOME") + "/Vrooli"
+	if s.scenarioLocator == nil {
+		respondError(w, http.StatusInternalServerError, "scenario locator not initialized")
+		return
 	}
-	scenarioPath := vrooli_root + "/scenarios/" + scenario
+
+	scenarioPath, err := s.scenarioLocator.ScenarioPath(scenario)
+	if err != nil {
+		respondError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
 
 	// Check if scenario directory exists
 	if _, err := os.Stat(scenarioPath); os.IsNotExist(err) {
@@ -523,7 +531,11 @@ func (s *Server) handleGetStalenessInfo(w http.ResponseWriter, r *http.Request) 
 // getAllScenarios fetches all scenarios from the vrooli CLI with caching
 func (s *Server) getAllScenarios(parentCtx context.Context) ([]string, error) {
 	if s.scenarioLocator == nil {
-		s.scenarioLocator = NewScenarioLocator(5 * time.Minute)
+		locator, err := NewScenarioLocator(5 * time.Minute)
+		if err != nil {
+			return nil, err
+		}
+		s.scenarioLocator = locator
 	}
 
 	return s.scenarioLocator.List(parentCtx)

@@ -1,0 +1,5 @@
+{
+  "rule": "edge-corners-zero",
+  "broken": { "input": { "measurement": { "violations": 1 } }, "expected": "fail" },
+  "clean": { "input": { "measurement": { "violations": 0 } }, "expected": "pass" }
+}

@@ -13,7 +13,7 @@ describe('Host scenario host-endpoint metadata', () => {
   let ctx: TestContext
 
   beforeAll(async () => {
-    ctx = await setupTestEnvironment(5000, { hostEndpoints })
+    ctx = await setupTestEnvironment({ hostEndpoints })
   }, 60000)
 
   afterAll(async () => {

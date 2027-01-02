@@ -1,0 +1,1 @@
+{"rule":"tooltip-width","broken":{"input":{"measurement":{"violations":1,"widthPx":320}},"expected":"fail"},"clean":{"input":{"measurement":{"violations":0,"widthPx":300}},"expected":"pass"}}

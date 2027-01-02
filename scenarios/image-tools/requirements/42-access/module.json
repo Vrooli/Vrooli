@@ -1,0 +1,37 @@
+{
+  "_metadata": {
+    "schema_version": "1.0.0",
+    "module": "access"
+  },
+  "requirements": [
+    {
+      "id": "IMG-P0-021",
+      "prd_ref": "OT-P0-021",
+      "title": "Home and guest access",
+      "description": "Home opens on loopback without sign-in. Isolate shared owners and keep private data out of guest reads, including after a restart.",
+      "status": "complete",
+      "criticality": "P0",
+      "category": "access",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/access_contract_test.go",
+          "phase": "integration",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/library/owner_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "scripts/browser/journeys.py",
+          "phase": "integration",
+          "status": "implemented"
+        }
+      ]
+    }
+  ]
+}

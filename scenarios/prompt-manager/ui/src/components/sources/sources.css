@@ -1,0 +1,111 @@
+.pm-sources {
+  height: 100dvh;
+  overflow: auto;
+  color: var(--ink);
+  background: radial-gradient(var(--page-dot) 1px, transparent 1px) 0 0 / 17px 17px, var(--sand);
+  font: 700 16px/1.5 var(--body);
+}
+.pm-sources.pm-sources-embedded {
+  height: 100%;
+  min-height: 0;
+  overflow: visible;
+  background: transparent;
+  color: var(--ink);
+}
+.pm-sources-embedded > section {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 32px clamp(16px, 4vw, 32px) 96px;
+}
+.pm-sources-embedded h1 {
+  font-family: var(--display);
+  font-weight: 800;
+  letter-spacing: -1.4px;
+}
+.pm-sources-embedded .pm-worlds-eyebrow {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font: 900 11px/1.2 var(--body);
+  letter-spacing: 1.6px;
+  text-transform: uppercase;
+}
+.pm-sources-embedded .pm-source-card {
+  border-color: var(--line, var(--edge));
+  background: var(--paper);
+  box-shadow: var(--shadow-card, 0 1px 2px rgba(34, 51, 74, 0.08), 0 16px 36px -26px rgba(34, 51, 74, 0.38));
+}
+.pm-sources-embedded .pm-source-card .choice svg:first-child {
+  background: var(--wash);
+  color: var(--ink);
+}
+.pm-sources-embedded .pm-source-card .choice:hover { background: var(--wash); }
+.pm-sources-embedded p { color: var(--muted); }
+.pm-sources-embedded footer button,
+.pm-sources-embedded footer a {
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  padding: 9px 13px;
+  color: inherit;
+  font-weight: 850;
+}
+.pm-sources-embedded footer :is(a, button):hover { background: var(--wash); }
+.pm-sources-embedded .pm-source-card input,
+.pm-sources-embedded .pm-source-card textarea {
+  color: var(--ink);
+  border-color: var(--edge);
+  background: var(--paper);
+}
+.pm-sources-embedded button.primary {
+  border: 1px solid color-mix(in srgb, var(--ink) 24%, var(--accent));
+  background: var(--accent);
+  color: var(--ink);
+  box-shadow: var(--shadow-control, 0 1px 2px rgba(34, 51, 74, 0.14));
+}
+@media (max-width: 840px) {
+  .pm-sources-embedded > section { padding: 24px 16px 76px; }
+}
+.pm-sources > header,
+.pm-sources footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pm-sources > header { padding: 5px max(14px, calc(50% - 400px)); background: var(--paper); border-bottom: 1px solid var(--line, var(--edge)); }
+.pm-sources > section { max-width: 660px; margin: auto; padding: 22px 14px 52px; overflow-wrap: anywhere; }
+.pm-sources small { text-transform: uppercase; font-size: 11px; letter-spacing: .16em; font-weight: 950; color: var(--muted); }
+.pm-sources h1 { font-size: clamp(25px, 7vw, 36px); letter-spacing: -.035em; line-height: 1.16; margin: 8px 0; font-weight: 1000; }
+.pm-sources h2 { font-size: 22px; font-weight: 950; }
+.pm-sources p { color: var(--muted); }
+.pm-sources :is(a, button, summary) { min-height: 44px; display: flex; gap: 8px; align-items: center; font-weight: 900; cursor: pointer; border-radius: 13px; }
+.pm-sources button:disabled { opacity: .55; cursor: default; }
+.pm-sources :is(a, button, summary):hover { background-color: var(--wash); }
+.pm-sources :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.pm-sources :is(footer a, button:not(.choice)) { padding: 8px 12px; border: 1px solid var(--edge); justify-content: center; }
+.pm-sources footer { flex-wrap: wrap; font-size: 15px; }
+.pm-sources button.primary { background: var(--accent); border: 1px solid var(--line-strong, var(--edge)); color: var(--ink); box-shadow: var(--shadow-control, none); }
+.pm-source-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  border: 1px solid var(--line, var(--edge));
+  border-radius: 20px;
+  background: var(--paper);
+  box-shadow: var(--shadow-card, 0 1px 2px rgba(34, 51, 74, 0.08));
+  margin: 22px 0;
+  padding: 16px;
+}
+.pm-source-card img { width: 100%; height: clamp(132px, 38vw, 216px); object-fit: cover; object-position: 50% 38%; background: var(--world-hero-bg); border-radius: 17px; }
+.pm-source-card .choice { text-align: left; font-weight: 1000; padding: 8px 0; }
+.pm-source-card .choice span { flex: 1; min-width: 0; }
+.pm-source-card .choice svg:first-child { width: 36px; height: 36px; padding: 7px; border-radius: 12px; background: var(--wash); }
+.pm-source-card em { display: block; font-style: normal; font-weight: 650; font-size: 14px; color: var(--muted); }
+.pm-source-card details { border-top: 1px solid var(--edge); padding-top: 6px; }
+.pm-source-card summary::after { content: '+'; margin-left: auto; }
+.pm-source-card details[open] summary::after { content: '−'; }
+.pm-source-card input { width: 100%; padding: 10px; border: 1px solid var(--edge); border-radius: 12px; background: var(--paper); margin-top: 8px; color: var(--ink); }
+.pm-source-card details > button { margin-top: 12px; }
+.pm-source-note { display: grid; gap: 10px; margin-top: 12px; font-size: 14px; }
+.pm-source-note textarea { width: 100%; padding: 12px; border: 1px solid var(--edge); border-radius: 12px; background: var(--paper); color: var(--ink); resize: vertical; }
+.pm-source-note button { background: var(--accent); }
+.pm-source-card .pm-share-path { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; }
+.pm-source-card .pm-share-path input { width: 20px; height: 20px; margin: 0; accent-color: var(--ink); }
+.pm-source-card code { display: block; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
+.pm-source-options { display: flex; flex-wrap: wrap; gap: 6px; }
+.pm-source-options button { flex: 1 0 auto; font-size: 14px; background: var(--paper); border: 1px solid var(--edge); color: var(--ink); }
+.pm-source-options button[aria-pressed="true"] { background: var(--wash); border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }

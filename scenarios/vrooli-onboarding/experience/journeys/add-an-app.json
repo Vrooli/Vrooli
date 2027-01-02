@@ -1,0 +1,50 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-journey",
+  "schemaVersion": "1.0.0",
+  "journey": {
+    "id": "add-an-app",
+    "title": "Add an app",
+    "purpose": "A person looks for something they need, sees what it brings, and has it in the house.",
+    "prd_refs": [
+      "OT-P0-009",
+      "OT-P0-005"
+    ]
+  },
+  "steps": [
+    {
+      "page": "home",
+      "intent": "See that there is room for another app.",
+      "via": "the address"
+    },
+    {
+      "page": "get-more",
+      "intent": "Find an app by what it does.",
+      "via": "get another app"
+    },
+    {
+      "page": "app",
+      "state": "not-here-yet",
+      "intent": "See what comes along and what it costs.",
+      "via": "the name of the app"
+    },
+    {
+      "page": "change",
+      "intent": "Watch it move in.",
+      "via": "add"
+    },
+    {
+      "page": "home",
+      "intent": "Find it among the others.",
+      "via": "go home"
+    }
+  ],
+  "claims": [
+    {
+      "id": "one-yes",
+      "type": "custom",
+      "statement": "Between finding the app and having it there is one press when nothing is lost.",
+      "tier": "manual"
+    }
+  ]
+}

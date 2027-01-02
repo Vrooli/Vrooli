@@ -1,0 +1,130 @@
+{
+  "id": "technical-blog-browser-consent",
+  "group": "technical-blog",
+  "situation": "technical-article",
+  "audience": "developers integrating agent browser control",
+  "mediumKind": "article",
+  "medium": "technical article with heading, sections and a short implementation checklist, roughly 500 words",
+  "message": "Write a practical technical article of roughly 500 words for developers integrating agent browser control. Explain Web Console's consent boundary for a shared Chrome tab: the agent browser starts isolated without Chrome cookies or tabs; the user approves one tab or declines; only that tab is shared; passwords, OAuth consent and account decisions remain with the user; and Take control pauses the agent while the preview stays blank for private steps finished in Chrome. Include a short bulleted implementation checklist and state one limitation the supplied evidence leaves open. Use only supplied context; no invented users, incidents, metrics, security guarantees or URLs.",
+  "evidence": [
+    {
+      "path": "scenarios/web-console/README.md",
+      "excerpt": "Ordinary agents can open an isolated browser, visit websites and test local apps. This browser starts without your Chrome cookies or tabs. If the task needs your signed-in Chrome session, the conversation offers **Approve one tab** or **Decline**. A request expires after five minutes."
+    },
+    {
+      "path": "scenarios/web-console/README.md",
+      "excerpt": "After approval, open the page in Chrome and choose **Share this tab** in the [Device Control extension](../device-control/extension/README.md). Only that tab is shared. Complete passwords, OAuth consent and account decisions yourself."
+    },
+    {
+      "path": "scenarios/web-console/README.md",
+      "excerpt": "Choose **Take control** to pause the agent. For a private step on a shared Chrome tab, finish it directly in Chrome. The preview stays blank until it is safe to resume."
+    }
+  ],
+  "requirements": [
+    {
+      "name": "article heading",
+      "any": [
+        "(?m)^#{1,3}\\s+\\S"
+      ]
+    },
+    {
+      "name": "isolated agent browser",
+      "any": [
+        "(?i)isolat(?:ed|ion)[^.\\n]{0,60}browser",
+        "(?i)agent browser"
+      ]
+    },
+    {
+      "name": "no Chrome cookies or tabs",
+      "any": [
+        "(?i)(?:without|no|zero)[^.\\n]{0,60}(?:Chrome )?(?:cookies|tabs)",
+        "(?i)no (?:Chrome )?cookies",
+        "(?i)(?:cookies|tabs)[^.\\n]{0,40}(?:absent|not included|excluded|zero|none)",
+        "(?i)(?:does not|doesn't|do not|don't|never)\\s+have access to[^.\\n]{0,60}(?:cookies|tabs)"
+      ]
+    },
+    {
+      "name": "approve one tab or decline",
+      "any": [
+        "(?i)approv(?:e|es|ed|ing)[^.\\n]{0,60}(?:one )?tab"
+      ]
+    },
+    {
+      "name": "decline option",
+      "any": [
+        "(?i)\\bdeclin(?:e|es|ed|ing)\\b",
+        "(?i)\\bden(?:y|ies|ied)\\b"
+      ]
+    },
+    {
+      "name": "only that tab is shared",
+      "any": [
+        "(?i)only[^.\\n]{0,50}(?:that|this|one|selected|single)[^.\\n]{0,20}tab",
+        "(?i)(?:that|one) tab only"
+      ]
+    },
+    {
+      "name": "passwords stay with user",
+      "any": [
+        "(?i)\\bpasswords?\\b"
+      ]
+    },
+    {
+      "name": "OAuth consent stays with user",
+      "any": [
+        "(?i)\\bOAuth\\b",
+        "(?i)\\bconsent\\b"
+      ]
+    },
+    {
+      "name": "account decisions stay with user",
+      "any": [
+        "(?i)account (?:decisions?|choices?|control|actions?)",
+        "(?i)(?:yourself|user)[^.\\n]{0,40}account"
+      ]
+    },
+    {
+      "name": "Take control pauses agent",
+      "any": [
+        "(?i)take control"
+      ]
+    },
+    {
+      "name": "preview stays blank",
+      "any": [
+        "(?i)preview[^.\\n]{0,50}blank",
+        "(?i)blank[^.\\n]{0,30}preview"
+      ]
+    },
+    {
+      "name": "private step finishes in Chrome",
+      "any": [
+        "(?i)private step[^.\\n]{0,80}Chrome",
+        "(?i)Chrome[^.\\n]{0,80}private step",
+        "(?i)directly in Chrome"
+      ]
+    },
+    {
+      "name": "implementation checklist",
+      "any": [
+        "(?i)\\bchecklist\\b"
+      ]
+    },
+    {
+      "name": "stated limitation or open question",
+      "any": [
+        "(?i)\\b(?:limitation|open question|not specified|unclear|does not (?:say|explain|describe|cover|specify)|not defined|remains open)\\b"
+      ]
+    }
+  ],
+  "counts": [
+    {
+      "name": "checklist items",
+      "pattern": "(?m)^\\s*(?:[-*•]\\s+|\\[[ xX]\\]\\s+|\\d+[.)]\\s+)",
+      "min": 2
+    }
+  ],
+  "minChars": 500,
+  "minWords": 300,
+  "maxWords": 700
+}

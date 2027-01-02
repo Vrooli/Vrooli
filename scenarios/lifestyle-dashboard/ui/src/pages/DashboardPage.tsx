@@ -113,23 +113,23 @@ export default function DashboardPage() {
         <div className="lg:col-span-2 grid grid-cols-2 gap-4">
         <StatCard
           label="Total Events"
-          value={summaryQuery.data?.total_events ?? "-"}
-          icon={Database}
+          value={String(summaryQuery.data?.total_events ?? "-")}
+          trend={<Database aria-hidden="true" className="h-5 w-5 text-slate-400" />}
         />
         <StatCard
           label="Active Domains"
-          value={summaryQuery.data?.active_domains ?? "-"}
-          icon={Heart}
+          value={String(summaryQuery.data?.active_domains ?? "-")}
+          trend={<Heart aria-hidden="true" className="h-5 w-5 text-slate-400" />}
         />
         <StatCard
           label="Last Activity"
           value={summaryQuery.data?.last_event_at ? formatRelativeTime(summaryQuery.data.last_event_at) : "-"}
-          icon={Clock}
+          trend={<Clock aria-hidden="true" className="h-5 w-5 text-slate-400" />}
         />
         <StatCard
           label="7-Day Trend"
-          value={timelineQuery.data?.timeline?.reduce((sum: number, e: { count: number }) => sum + e.count, 0) ?? "-"}
-          icon={TrendingUp}
+          value={String(timelineQuery.data?.timeline?.reduce((sum: number, e: { count: number }) => sum + e.count, 0) ?? "-")}
+          trend={<TrendingUp aria-hidden="true" className="h-5 w-5 text-slate-400" />}
         />
         </div>
       </div>
@@ -137,7 +137,7 @@ export default function DashboardPage() {
       {/* Main content grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Timeline chart with period selector [REQ:LD-UI-TRENDS] */}
-        <Card padding="lg" className="lg:col-span-2">
+        <Card padding="spacious" className="lg:col-span-2">
           <CardTitle className="mb-4">Activity Timeline</CardTitle>
           {timelineQuery.isLoading ? (
             <div className="h-32 flex items-center justify-center text-slate-500">Loading...</div>
@@ -162,13 +162,13 @@ export default function DashboardPage() {
       {/* Three-column layout for domains breakdown, registered domains, and events */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Domain breakdown */}
-        <Card padding="lg">
+        <Card padding="spacious">
           <CardTitle className="mb-4">Events by Domain</CardTitle>
           <DomainBreakdown data={summaryQuery.data?.events_by_domain ?? []} />
         </Card>
 
         {/* Registered domains */}
-        <Card padding="lg">
+        <Card padding="spacious">
           <CardHeader>
             <CardTitle>Registered Domains</CardTitle>
             <Link
@@ -200,7 +200,7 @@ export default function DashboardPage() {
         </Card>
 
         {/* Recent events */}
-        <Card padding="lg">
+        <Card padding="spacious">
           <CardHeader>
             <CardTitle>Recent Events</CardTitle>
             <Link

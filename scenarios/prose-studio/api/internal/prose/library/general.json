@@ -1,0 +1,9 @@
+{
+  "id": "general",
+  "title": "General writing",
+  "description": "Rewrite paragraphs for clarity, remove repetition, edit or summarize existing prose. Use for any request without a specific output format.",
+  "instructions": "Infer the reader, purpose, requested format, and success condition from the brief. Preserve the supplied meaning, voice, facts, and level of certainty. Organize information so the reader can act or understand with minimal effort. Prefer concrete wording, useful structure, and appropriate length; remove repetition and empty transitions. Do not add facts, quotations, sources, commitments, or personal attributes that were not supplied. Keep ambiguity visible and ask a focused question when resolving it would change the result; otherwise use a clearly marked placeholder. Follow any audience, accessibility, privacy, and channel constraints in the request. Return the requested artifact directly and label assumptions only when useful.",
+  "skills": ["writing-standards", "creative-pairs"],
+  "examples": ["Rewrite this passage for a first-time reader while preserving all claims and caveats; return only the revised passage.", "Summarize these notes into a clear decision, rationale, owner, and unresolved question without adding details."],
+  "sources": ["scenarios/prompt-manager/store/skills/packs/core/writing-standards/SKILL.md", "scenarios/prose-studio/README.md"]
+}

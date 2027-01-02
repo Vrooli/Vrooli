@@ -24,13 +24,9 @@ Enable concurrent scenario previews with pane-local state while preserving exist
 - Preview logs mode is pane-local (`isLogsVisible`) and optional deep-link open uses `paneLogs=1`.
 
 ## Tab Switcher Integration
-- Tab Switcher now exposes scenario open modes:
-  - `Single Preview` -> `/apps/:appId/preview`
-  - `Focused Pane` -> `/apps/workspace?workspaceAppId=<id>&workspaceMode=replace-focused`
-  - `New Pane` -> `/apps/workspace?workspaceAppId=<id>&workspaceMode=add-pane`
+- Tab Switcher exposes two open modes: `Focused Pane` and `New Pane`.
+- `Focused Pane` -> `/apps/workspace?workspaceAppId=<id>&workspaceMode=replace-focused`
+- `New Pane` -> `/apps/workspace?workspaceAppId=<id>&workspaceMode=add-pane`
+- `/apps/:appId/preview` remains the single-preview compatibility route, not an open mode.
 - `PreviewWorkspaceView` consumes these query intents once, applies pane mutations, and clears intent keys from the URL.
-- Keyboard shortcuts in Tab Switcher:
-  - `Alt+O` cycles open mode
-  - `Alt+1` selects `Single Preview`
-  - `Alt+2` selects `Focused Pane`
-  - `Alt+3` selects `New Pane`
+- Shortcuts: `Alt+O` cycles; `Alt+1` selects `Focused Pane`; `Alt+2` selects `New Pane`; `Alt+3` is unbound.

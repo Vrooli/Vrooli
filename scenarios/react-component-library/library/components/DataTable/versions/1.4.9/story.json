@@ -1,0 +1,1219 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "args": {
+    "fields": [
+      {
+        "kind": "array",
+        "label": "Rows",
+        "path": "rows"
+      },
+      {
+        "kind": "array",
+        "label": "Columns",
+        "path": "columns"
+      },
+      {
+        "format": "plain-text",
+        "kind": "text",
+        "label": "Caption",
+        "path": "caption"
+      },
+      {
+        "format": "plain-text",
+        "kind": "text",
+        "label": "Search label",
+        "path": "searchLabel"
+      },
+      {
+        "format": "plain-text",
+        "kind": "text",
+        "label": "Empty message",
+        "path": "emptyMessage"
+      },
+      {
+        "format": "plain-text",
+        "kind": "text",
+        "label": "Empty detail",
+        "path": "emptyDetail"
+      },
+      {
+        "format": "plain-text",
+        "kind": "text",
+        "label": "Status message",
+        "path": "statusMessage"
+      },
+      {
+        "format": "plain-text",
+        "kind": "text",
+        "label": "Error message",
+        "path": "errorMessage"
+      },
+      {
+        "format": "plain-text",
+        "kind": "text",
+        "label": "Permission message",
+        "path": "permissionMessage"
+      },
+      {
+        "kind": "enum",
+        "label": "Status",
+        "options": [
+          "idle",
+          "success",
+          "loading",
+          "refreshing",
+          "empty",
+          "partial",
+          "stale",
+          "request-error",
+          "permission-denied",
+          "offline",
+          "retry"
+        ],
+        "path": "status"
+      },
+      {
+        "kind": "enum",
+        "label": "Density",
+        "options": [
+          "comfortable",
+          "compact"
+        ],
+        "path": "density"
+      },
+      {
+        "kind": "boolean",
+        "label": "Enable selection",
+        "path": "enableSelection"
+      },
+      {
+        "kind": "array",
+        "label": "Selected row keys",
+        "path": "defaultSelectedRowKeys"
+      },
+      {
+        "kind": "number",
+        "label": "Page size",
+        "path": "pageSize"
+      },
+      {
+        "format": "plain-text",
+        "kind": "text",
+        "label": "Query",
+        "path": "query"
+      },
+      {
+        "kind": "array",
+        "label": "Row actions",
+        "path": "rowActions"
+      }
+    ]
+  },
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "caption": "Work items",
+        "columns": [
+          {
+            "header": "Name",
+            "id": "name"
+          },
+          {
+            "header": "Owner",
+            "id": "owner"
+          }
+        ],
+        "density": "comfortable",
+        "enableSelection": true,
+        "rows": [
+          {
+            "id": "alpha",
+            "name": "Alpha",
+            "owner": "Maya Chen"
+          },
+          {
+            "id": "beta",
+            "name": "Beta",
+            "owner": "Sam Okafor"
+          },
+          {
+            "id": "gamma",
+            "name": "Gamma",
+            "owner": "Priya Nair"
+          }
+        ],
+        "searchLabel": "Search work items",
+        "status": "success"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Table",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Work items",
+          "role": "table"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-data-table] tbody tr",
+          "value": "3"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-data-table] input[type='checkbox']",
+          "value": "4"
+        },
+        {
+          "kind": "role",
+          "name": "Search work items",
+          "role": "searchbox"
+        },
+        {
+          "attribute": "data-rcl-data-table-density",
+          "kind": "attribute",
+          "selector": "[data-rcl-data-table]",
+          "value": "comfortable"
+        }
+      ],
+      "id": "default",
+      "name": "Default",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "caption": "Work items",
+        "columns": [
+          {
+            "header": "Name",
+            "id": "name"
+          },
+          {
+            "header": "Owner",
+            "id": "owner"
+          }
+        ],
+        "rows": [
+          {
+            "id": "alpha",
+            "name": "Alpha",
+            "owner": "Maya Chen"
+          },
+          {
+            "id": "beta",
+            "name": "Beta",
+            "owner": "Sam Okafor"
+          },
+          {
+            "id": "gamma",
+            "name": "Gamma",
+            "owner": "Priya Nair"
+          }
+        ],
+        "searchLabel": "Search work items",
+        "status": "idle"
+      },
+      "axis": "status",
+      "composition": {
+        "specimen": {
+          "export": "Table",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "idle"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-data-table] tbody tr",
+          "value": "3"
+        },
+        {
+          "attribute": "data-rcl-data-table-density",
+          "kind": "attribute",
+          "selector": "[data-rcl-data-table]",
+          "value": "comfortable"
+        }
+      ],
+      "id": "status-idle",
+      "name": "Idle",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "caption": "Work items",
+        "columns": [
+          {
+            "header": "Name",
+            "id": "name"
+          },
+          {
+            "header": "Owner",
+            "id": "owner"
+          }
+        ],
+        "rows": [
+          {
+            "id": "alpha",
+            "name": "Alpha",
+            "owner": "Maya Chen"
+          },
+          {
+            "id": "beta",
+            "name": "Beta",
+            "owner": "Sam Okafor"
+          },
+          {
+            "id": "gamma",
+            "name": "Gamma",
+            "owner": "Priya Nair"
+          }
+        ],
+        "searchLabel": "Search work items",
+        "status": "loading"
+      },
+      "axis": "status",
+      "composition": {
+        "specimen": {
+          "export": "Table",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "loading"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Loading"
+        }
+      ],
+      "id": "status-loading",
+      "name": "Loading",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "caption": "Work items",
+        "columns": [
+          {
+            "header": "Name",
+            "id": "name"
+          },
+          {
+            "header": "Owner",
+            "id": "owner"
+          }
+        ],
+        "rows": [
+          {
+            "id": "alpha",
+            "name": "Alpha",
+            "owner": "Maya Chen"
+          },
+          {
+            "id": "beta",
+            "name": "Beta",
+            "owner": "Sam Okafor"
+          },
+          {
+            "id": "gamma",
+            "name": "Gamma",
+            "owner": "Priya Nair"
+          }
+        ],
+        "searchLabel": "Search work items",
+        "status": "refreshing",
+        "statusMessage": "Refreshing work items"
+      },
+      "axis": "status",
+      "composition": {
+        "specimen": {
+          "export": "Table",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "refreshing"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Refreshing work items"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-data-table] tbody tr",
+          "value": "3"
+        }
+      ],
+      "id": "status-refreshing",
+      "name": "Refreshing with rows kept",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "caption": "Work items",
+        "columns": [
+          {
+            "header": "Name",
+            "id": "name"
+          },
+          {
+            "header": "Owner",
+            "id": "owner"
+          }
+        ],
+        "emptyDetail": "Create a work item to begin.",
+        "emptyMessage": "No work items",
+        "rows": [],
+        "searchLabel": "Search work items",
+        "status": "empty"
+      },
+      "axis": "status",
+      "composition": {
+        "specimen": {
+          "export": "Table",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "empty"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "No work items"
+        },
+        {
+          "kind": "text",
+          "value": "Create a work item to begin."
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-data-table] tbody tr",
+          "value": "0"
+        }
+      ],
+      "id": "status-empty",
+      "name": "No rows",
+      "role": "axis",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "caption": "Work items",
+        "columns": [
+          {
+            "header": "Name",
+            "id": "name"
+          },
+          {
+            "header": "Owner",
+            "id": "owner"
+          }
+        ],
+        "rows": [
+          {
+            "id": "alpha",
+            "name": "Alpha",
+            "owner": "Maya Chen"
+          },
+          {
+            "id": "beta",
+            "name": "Beta",
+            "owner": "Sam Okafor"
+          },
+          {
+            "id": "gamma",
+            "name": "Gamma",
+            "owner": "Priya Nair"
+          }
+        ],
+        "searchLabel": "Search work items",
+        "status": "partial",
+        "statusMessage": "Some work items are unavailable"
+      },
+      "axis": "status",
+      "composition": {
+        "specimen": {
+          "export": "Table",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "partial"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Some work items are unavailable"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-data-table] tbody tr",
+          "value": "3"
+        }
+      ],
+      "id": "status-partial",
+      "name": "Partial result",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "caption": "Work items",
+        "columns": [
+          {
+            "header": "Name",
+            "id": "name"
+          },
+          {
+            "header": "Owner",
+            "id": "owner"
+          }
+        ],
+        "rows": [
+          {
+            "id": "alpha",
+            "name": "Alpha",
+            "owner": "Maya Chen"
+          },
+          {
+            "id": "beta",
+            "name": "Beta",
+            "owner": "Sam Okafor"
+          },
+          {
+            "id": "gamma",
+            "name": "Gamma",
+            "owner": "Priya Nair"
+          }
+        ],
+        "searchLabel": "Search work items",
+        "status": "stale"
+      },
+      "axis": "status",
+      "composition": {
+        "specimen": {
+          "export": "Table",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "stale"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Showing results from the last update"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-data-table] tbody tr",
+          "value": "3"
+        }
+      ],
+      "id": "status-stale",
+      "name": "Stale result",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "caption": "Work items",
+        "columns": [
+          {
+            "header": "Name",
+            "id": "name"
+          },
+          {
+            "header": "Owner",
+            "id": "owner"
+          }
+        ],
+        "rows": [
+          {
+            "id": "alpha",
+            "name": "Alpha",
+            "owner": "Maya Chen"
+          },
+          {
+            "id": "beta",
+            "name": "Beta",
+            "owner": "Sam Okafor"
+          },
+          {
+            "id": "gamma",
+            "name": "Gamma",
+            "owner": "Priya Nair"
+          }
+        ],
+        "searchLabel": "Search work items",
+        "status": "offline"
+      },
+      "axis": "status",
+      "composition": {
+        "specimen": {
+          "export": "Table",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "offline"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Showing saved results"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-data-table] tbody tr",
+          "value": "3"
+        }
+      ],
+      "id": "status-offline",
+      "name": "Offline",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "caption": "Work items",
+        "columns": [
+          {
+            "header": "Name",
+            "id": "name"
+          },
+          {
+            "header": "Owner",
+            "id": "owner"
+          }
+        ],
+        "errorMessage": "Work items could not be refreshed",
+        "rows": [
+          {
+            "id": "alpha",
+            "name": "Alpha",
+            "owner": "Maya Chen"
+          },
+          {
+            "id": "beta",
+            "name": "Beta",
+            "owner": "Sam Okafor"
+          },
+          {
+            "id": "gamma",
+            "name": "Gamma",
+            "owner": "Priya Nair"
+          }
+        ],
+        "searchLabel": "Search work items",
+        "status": "request-error"
+      },
+      "axis": "status",
+      "composition": {
+        "specimen": {
+          "export": "Table",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "request-error"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "role": "alert"
+        },
+        {
+          "kind": "text",
+          "value": "Work items could not be refreshed"
+        }
+      ],
+      "id": "status-request-error",
+      "name": "Request error",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "caption": "Work items",
+        "columns": [
+          {
+            "header": "Name",
+            "id": "name"
+          },
+          {
+            "header": "Owner",
+            "id": "owner"
+          }
+        ],
+        "permissionMessage": "Request access to work items",
+        "rows": [
+          {
+            "id": "alpha",
+            "name": "Alpha",
+            "owner": "Maya Chen"
+          },
+          {
+            "id": "beta",
+            "name": "Beta",
+            "owner": "Sam Okafor"
+          },
+          {
+            "id": "gamma",
+            "name": "Gamma",
+            "owner": "Priya Nair"
+          }
+        ],
+        "searchLabel": "Search work items",
+        "status": "permission-denied"
+      },
+      "axis": "status",
+      "composition": {
+        "specimen": {
+          "export": "Table",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "permission-denied"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Access is limited"
+        },
+        {
+          "kind": "text",
+          "value": "Request access to work items"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-data-table] tbody tr",
+          "value": "0"
+        }
+      ],
+      "id": "status-permission-denied",
+      "name": "Permission denied",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "caption": "Work items",
+        "columns": [
+          {
+            "header": "Name",
+            "id": "name"
+          },
+          {
+            "header": "Owner",
+            "id": "owner"
+          }
+        ],
+        "errorMessage": "Work items could not be refreshed",
+        "rows": [
+          {
+            "id": "alpha",
+            "name": "Alpha",
+            "owner": "Maya Chen"
+          },
+          {
+            "id": "beta",
+            "name": "Beta",
+            "owner": "Sam Okafor"
+          },
+          {
+            "id": "gamma",
+            "name": "Gamma",
+            "owner": "Priya Nair"
+          }
+        ],
+        "searchLabel": "Search work items",
+        "status": "retry"
+      },
+      "axis": "status",
+      "composition": {
+        "specimen": {
+          "export": "Table",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "retry"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "role": "alert"
+        },
+        {
+          "kind": "text",
+          "value": "Work items could not be refreshed"
+        }
+      ],
+      "id": "status-retry",
+      "name": "Retry offered",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "caption": "Work items",
+        "columns": [
+          {
+            "header": "Name",
+            "id": "name"
+          },
+          {
+            "header": "Owner",
+            "id": "owner"
+          }
+        ],
+        "density": "compact",
+        "rows": [
+          {
+            "id": "alpha",
+            "name": "Alpha",
+            "owner": "Maya Chen"
+          },
+          {
+            "id": "beta",
+            "name": "Beta",
+            "owner": "Sam Okafor"
+          },
+          {
+            "id": "gamma",
+            "name": "Gamma",
+            "owner": "Priya Nair"
+          }
+        ],
+        "searchLabel": "Search work items",
+        "status": "success"
+      },
+      "axis": "density",
+      "composition": {
+        "specimen": {
+          "export": "Table",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "density": [
+          "compact"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-rcl-data-table-density",
+          "kind": "attribute",
+          "selector": "[data-rcl-data-table]",
+          "value": "compact"
+        }
+      ],
+      "id": "density-compact",
+      "name": "Compact density",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "caption": "Work items",
+        "columns": [
+          {
+            "header": "Name",
+            "id": "name"
+          },
+          {
+            "header": "Owner",
+            "id": "owner"
+          }
+        ],
+        "defaultSelectedRowKeys": [
+          "beta"
+        ],
+        "enableSelection": true,
+        "rows": [
+          {
+            "id": "alpha",
+            "name": "Alpha",
+            "owner": "Maya Chen"
+          },
+          {
+            "id": "beta",
+            "name": "Beta",
+            "owner": "Sam Okafor"
+          },
+          {
+            "id": "gamma",
+            "name": "Gamma",
+            "owner": "Priya Nair"
+          }
+        ],
+        "searchLabel": "Search work items",
+        "status": "success"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Table",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "1 selected"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-data-table] tbody tr input[type='checkbox']:checked",
+          "value": "1"
+        }
+      ],
+      "id": "selected",
+      "name": "Selected row",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "caption": "Work items",
+        "columns": [
+          {
+            "header": "Name",
+            "id": "name"
+          },
+          {
+            "header": "Owner",
+            "id": "owner"
+          }
+        ],
+        "rowActions": [
+          {
+            "id": "open",
+            "label": "Open"
+          }
+        ],
+        "rows": [
+          {
+            "id": "alpha",
+            "name": "Alpha",
+            "owner": "Maya Chen"
+          },
+          {
+            "id": "beta",
+            "name": "Beta",
+            "owner": "Sam Okafor"
+          },
+          {
+            "id": "gamma",
+            "name": "Gamma",
+            "owner": "Priya Nair"
+          }
+        ],
+        "searchLabel": "Search work items",
+        "status": "success"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Table",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-data-table] tbody tr [data-rcl-data-table-actions] button",
+          "value": "3"
+        }
+      ],
+      "id": "row-actions",
+      "name": "Row actions",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "caption": "Work items",
+        "columns": [
+          {
+            "header": "Name",
+            "id": "name"
+          },
+          {
+            "header": "Owner",
+            "id": "owner"
+          }
+        ],
+        "query": "beta",
+        "rows": [
+          {
+            "id": "alpha",
+            "name": "Alpha",
+            "owner": "Maya Chen"
+          },
+          {
+            "id": "beta",
+            "name": "Beta",
+            "owner": "Sam Okafor"
+          },
+          {
+            "id": "gamma",
+            "name": "Gamma",
+            "owner": "Priya Nair"
+          }
+        ],
+        "searchLabel": "Search work items",
+        "status": "success"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Table",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Beta"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-data-table] tbody tr",
+          "value": "1"
+        }
+      ],
+      "id": "filtered",
+      "name": "Filtered by query",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "caption": "Work items",
+        "columns": [
+          {
+            "header": "Name",
+            "id": "name"
+          },
+          {
+            "header": "Owner",
+            "id": "owner"
+          }
+        ],
+        "rows": [
+          {
+            "id": "alpha",
+            "name": "Alpha",
+            "owner": "Maya Chen"
+          }
+        ],
+        "searchLabel": "Search work items",
+        "status": "success"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Table",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Alpha"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-data-table] tbody tr",
+          "value": "1"
+        }
+      ],
+      "id": "one",
+      "name": "One row",
+      "role": "boundary",
+      "states": [
+        "one"
+      ]
+    },
+    {
+      "args": {
+        "caption": "Work items",
+        "columns": [
+          {
+            "header": "Name",
+            "id": "name"
+          },
+          {
+            "header": "Owner",
+            "id": "owner"
+          }
+        ],
+        "pageSize": 5,
+        "rows": [
+          {
+            "id": "item-1",
+            "name": "Item 1",
+            "owner": "Sam Okafor"
+          },
+          {
+            "id": "item-2",
+            "name": "Item 2",
+            "owner": "Priya Nair"
+          },
+          {
+            "id": "item-3",
+            "name": "Item 3",
+            "owner": "Maya Chen"
+          },
+          {
+            "id": "item-4",
+            "name": "Item 4",
+            "owner": "Sam Okafor"
+          },
+          {
+            "id": "item-5",
+            "name": "Item 5",
+            "owner": "Priya Nair"
+          },
+          {
+            "id": "item-6",
+            "name": "Item 6",
+            "owner": "Maya Chen"
+          },
+          {
+            "id": "item-7",
+            "name": "Item 7",
+            "owner": "Sam Okafor"
+          },
+          {
+            "id": "item-8",
+            "name": "Item 8",
+            "owner": "Priya Nair"
+          },
+          {
+            "id": "item-9",
+            "name": "Item 9",
+            "owner": "Maya Chen"
+          },
+          {
+            "id": "item-10",
+            "name": "Item 10",
+            "owner": "Sam Okafor"
+          },
+          {
+            "id": "item-11",
+            "name": "Item 11",
+            "owner": "Priya Nair"
+          },
+          {
+            "id": "item-12",
+            "name": "Item 12",
+            "owner": "Maya Chen"
+          }
+        ],
+        "searchLabel": "Search work items",
+        "status": "success"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Table",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Item 1"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-data-table] tbody tr",
+          "value": "5"
+        },
+        {
+          "kind": "role",
+          "name": "Next",
+          "role": "button"
+        }
+      ],
+      "id": "many",
+      "name": "Many rows paged",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    },
+    {
+      "args": {
+        "caption": "Quarterly migration review for the shared design system across every workspace and connected deployment target",
+        "columns": [
+          {
+            "header": "Name",
+            "id": "name"
+          },
+          {
+            "header": "Owner",
+            "id": "owner"
+          }
+        ],
+        "rows": [
+          {
+            "id": "long",
+            "name": "Quarterly migration review for the shared design system across every workspace and connected deployment target",
+            "owner": "Quarterly migration review for the shared design system across every workspace and connected deployment target"
+          }
+        ],
+        "searchLabel": "Quarterly migration review for the shared design system across every workspace and connected deployment target",
+        "status": "success"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Table",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Quarterly migration review"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-data-table]"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long copy wraps",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "DataTable"
+}

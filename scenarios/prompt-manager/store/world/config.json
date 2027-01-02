@@ -1,0 +1,12 @@
+{
+  "scene": "park",
+  "qualityProfile": "ultra",
+  "qualityAuto": false,
+  "periodMode": "clock",
+  "twoDMode": false,
+  "showDiagnostics": false,
+  "scale": 1,
+  "updatedAt": "2026-12-16T06:16:52Z",
+  "zoomTarget": "cursor",
+  "ambientLife": false
+}

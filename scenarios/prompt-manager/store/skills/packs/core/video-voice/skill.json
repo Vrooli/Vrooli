@@ -1,0 +1,40 @@
+{
+  "createdAt": "2026-12-16T00:00:00Z",
+  "description": "Create or select the film's spoken voice, keep it aligned to the approved words and picture, and carry word-level timing into captions, reveals and the editable mix; narration is a deliberate choice, not a default.",
+  "entry": "SKILL.md",
+  "icon": "clapperboard",
+  "id": "video-voice",
+  "kind": "skill",
+  "license": "CC-BY-4.0",
+  "modes": [
+    "practice"
+  ],
+  "name": "video-voice",
+  "origin": {
+    "kind": "authored"
+  },
+  "requires": {
+    "scenarios": [
+      "prompt-manager",
+      "audio-tools",
+      "prose-studio"
+    ],
+    "commands": [
+      "audio-tools tts --help",
+      "audio-tools audio --help",
+      "python3 tools/media-production/narration.py --help",
+      "python3 tools/media-production/film.py swap-voice-line --help"
+    ]
+  },
+  "revision": 1,
+  "schemaVersion": 1,
+  "status": "active",
+  "tags": [
+    "video",
+    "capability",
+    "voice",
+    "video-production",
+    "video-prose"
+  ],
+  "updatedAt": "2026-12-16T00:00:00Z"
+}

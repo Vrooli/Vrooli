@@ -1,9 +1,21 @@
+import { installChunkReloadGuard } from "@vrooli/api-base";
+import { SpatialNavProvider } from "@vrooli/iframe-bridge/react";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { initIframeBridgeChild } from "@vrooli/iframe-bridge";
+import { initSpatialNav } from "@vrooli/iframe-bridge/spatial";
 import App from "./App";
+import "./design-tokens.css";
 import "./styles.css";
+import "./nashira/nashira.css";
+import "./nashira/deploy.css";
+import "./nashira/folio.css";
+import { onProfilerRender } from "./lib/profiler";
+
+installChunkReloadGuard();
+const spatialNav = initSpatialNav();
+if (import.meta.hot) import.meta.hot.dispose(() => spatialNav.dispose());
 
 const queryClient = new QueryClient();
 
@@ -43,14 +55,19 @@ if (
   window.__deploymentManagerBridgeInitialized = true;
 }
 
+
 const rootElement = document.getElementById("root");
 if (!rootElement) {
   throw new Error("Root element not found - check index.html has <div id=\"root\"></div>");
 }
 ReactDOM.createRoot(rootElement).render(
   <React.StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <App />
-    </QueryClientProvider>
+    <SpatialNavProvider controller={spatialNav}>
+      <React.Profiler id="deployment-manager" onRender={onProfilerRender}>
+        <QueryClientProvider client={queryClient}>
+          <App />
+        </QueryClientProvider>
+      </React.Profiler>
+    </SpatialNavProvider>
   </React.StrictMode>
 );

@@ -1,8 +1,11 @@
+import { HistoryFileSafetyBadge } from "./PushSafetyIndicators";
 import { useMemo, useRef, useState, useEffect } from "react";
-import { File, History, ChevronDown, ChevronRight, Trash2 } from "lucide-react";
-import { Card, CardHeader, CardTitle, CardContent } from "./ui/card";
+import { File, History, Trash2 } from "lucide-react";
+import { WorkspacePaneCollapseButton } from "./WorkspacePaneHeader";
+import { Card, CardHeader, CardTitle, CardContent } from "@vrooli/react-component-library/Card/1";
 import { ScrollArea } from "./ui/scroll-area";
 import type { ViewingCommit } from "./HistoryModeHeader";
+import { formatPath } from "../lib/utils";
 
 interface HistoryFileListProps {
   viewingCommit: ViewingCommit;
@@ -14,30 +17,6 @@ interface HistoryFileListProps {
   onDeletePath?: (path: string, isDir: boolean) => void;
 }
 
-function formatPath(path: string, maxChars: number) {
-  if (path.length <= maxChars) return path;
-
-  const segments = path.split("/");
-  const last = segments[segments.length - 1] || path;
-  const lastTwo = segments.length > 1 ? segments.slice(-2).join("/") : last;
-  const first = segments[0] || path;
-
-  const candidateMiddle = `${first}/.../${lastTwo}`;
-  if (candidateMiddle.length <= maxChars) return candidateMiddle;
-
-  const candidateMiddleShort = `${first}/.../${last}`;
-  if (candidateMiddleShort.length <= maxChars) return candidateMiddleShort;
-
-  const candidateEnd = `.../${lastTwo}`;
-  if (candidateEnd.length <= maxChars) return candidateEnd;
-
-  const candidateEndShort = `.../${last}`;
-  if (candidateEndShort.length <= maxChars) return candidateEndShort;
-
-  const tailMax = Math.max(1, maxChars - 4);
-  return `.../${last.slice(-tailMax)}`;
-}
-
 export function HistoryFileList({
   viewingCommit,
   selectedFile,
@@ -47,7 +26,7 @@ export function HistoryFileList({
   fillHeight = true,
   onDeletePath
 }: HistoryFileListProps) {
-  const handleToggleCollapse = onToggleCollapse ?? (() => {});
+
   const scrollAreaRef = useRef<HTMLDivElement | null>(null);
   const [maxPathChars, setMaxPathChars] = useState(72);
 
@@ -84,18 +63,7 @@ export function HistoryFileList({
     >
       <CardHeader className="flex-row items-center justify-between space-y-0 py-3 gap-2 min-w-0">
         <CardTitle className="flex items-center gap-2 min-w-0">
-          <button
-            className="p-1 rounded hover:bg-slate-800/70 transition-colors"
-            onClick={handleToggleCollapse}
-            aria-label={collapsed ? "Expand files" : "Collapse files"}
-            type="button"
-          >
-            {collapsed ? (
-              <ChevronRight className="h-3 w-3 text-slate-400" />
-            ) : (
-              <ChevronDown className="h-3 w-3 text-slate-400" />
-            )}
-          </button>
+          <WorkspacePaneCollapseButton collapsed={collapsed} onToggle={onToggleCollapse} label="commit files" />
           <History className="h-4 w-4 text-amber-400" />
           <span className="truncate text-amber-200">Commit Files</span>
         </CardTitle>
@@ -112,8 +80,9 @@ export function HistoryFileList({
             </div>
           </div>
 
+
           <ScrollArea className="h-full min-w-0 px-2 pt-2 select-none" ref={scrollAreaRef}>
-            <div style={{ paddingBottom: 48 }}>
+            <div className="pb-12">
             {sortedFiles.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-12 text-center" data-testid="empty-state">
                 <File className="h-8 w-8 text-slate-700 mb-3" />
@@ -131,7 +100,7 @@ export function HistoryFileList({
                       className={`group w-full flex items-center gap-2 rounded cursor-pointer transition-colors min-w-0 overflow-hidden select-none px-2 py-1.5 ${
                         isSelected
                           ? "bg-amber-900/30 text-amber-100 border border-amber-700/50"
-                          : "hover:bg-slate-800/50 active:bg-slate-700/50 text-slate-300"
+                          : "hover:bg-app-surface-muted/50 active:bg-slate-700/50 text-slate-300"
                       }`}
                       data-testid="history-file-item"
                       data-file-path={file}
@@ -142,11 +111,12 @@ export function HistoryFileList({
                         <span className="font-mono text-xs truncate block w-full" title={file}>
                           {displayPath}
                         </span>
+                        <HistoryFileSafetyBadge hash={viewingCommit.hash} path={file} />
                       </div>
                       {onDeletePath && (
                         <button
                           type="button"
-                          className="flex-shrink-0 p-1 rounded opacity-0 group-hover:opacity-100 transition-opacity text-red-400 hover:bg-red-950/50 hover:text-red-300"
+                          className="flex-shrink-0 p-1 rounded opacity-0 group-hover:opacity-100 transition-opacity text-app-danger hover:bg-red-950/50 hover:text-red-300"
                           onClick={(e) => {
                             e.stopPropagation();
                             onDeletePath(file, false);

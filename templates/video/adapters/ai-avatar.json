@@ -1,0 +1,36 @@
+{
+  "schema": "vrooli.video.adapter/v1",
+  "id": "ai-avatar",
+  "name": "AI Avatar / Synthetic Presenter",
+  "kind": "renderer",
+  "owner_type": "local",
+  "owner": "vrooli",
+  "description": "A synthetic on-camera presenter for narration-led films when real footage is unavailable, driven by a local TTS voice and a licence-checked source image, always disclosed as synthetic.",
+  "capabilities": [
+    "capture",
+    "voice",
+    "edit"
+  ],
+  "inputs": [
+    "source image or avatar id",
+    "narration audio/word timings",
+    "framing and background",
+    "disclosure line"
+  ],
+  "outputs": [
+    "talking-head clip",
+    "disclosure metadata",
+    "synthetic-presenter provenance"
+  ],
+  "aspect_ratios": [
+    "16:9",
+    "9:16",
+    "1:1"
+  ],
+  "deterministic_seed": true,
+  "source_project_export": true,
+  "render_receipts": true,
+  "cost": "local",
+  "status": "planned",
+  "notes": "Entrypoint is TBD (a local talking-head model or an image + lip-sync route); status stays planned until a real proof exists. Consent and likeness rules apply: never render a real, identifiable person without permission, and disclose synthetic presenters on screen and in the record. A locally generated person is preferred over a real likeness."
+}

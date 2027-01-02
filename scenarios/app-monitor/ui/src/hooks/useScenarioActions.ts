@@ -1,21 +1,27 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { appService } from '@/services/api';
 
 export const useScenarioActions = () => {
+  const [pendingAction, setPendingAction] = useState<'restart' | 'stop' | null>(null);
   const restartAll = useCallback(async () => {
-    if (confirm('Restart all applications?')) {
-      await appService.controlAllApps('restart');
-    }
+    setPendingAction('restart');
   }, []);
 
   const stopAll = useCallback(async () => {
-    if (confirm('Stop all applications?')) {
-      await appService.controlAllApps('stop');
-    }
+    setPendingAction('stop');
   }, []);
+
+  const confirmAction = useCallback(async () => {
+    const action = pendingAction;
+    setPendingAction(null);
+    if (action) await appService.controlAllApps(action);
+  }, [pendingAction]);
 
   return {
     restartAll,
     stopAll,
+    pendingAction,
+    confirmAction,
+    cancelAction: () => setPendingAction(null),
   };
 };

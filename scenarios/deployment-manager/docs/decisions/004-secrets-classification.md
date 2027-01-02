@@ -8,8 +8,10 @@ Accepted
 
 Secrets handling is one of the hardest problems in portable deployments:
 
-- **Tier 1 (local dev)**: Secrets stored in `.env` files, Vault, or environment variables
-- **Tier 2+ (bundles)**: No access to infrastructure. How do bundles get secrets?
+- **Deployment Tier 1 (local stack)**: Credentials are resolved through the
+  platform authority for the local installation.
+- **Deployment Tier 2+ (portable targets)**: Infrastructure credentials cannot
+  be assumed to exist on the target. Each value needs an explicit target strategy.
 
 Naive approaches failed:
 1. **Bundle secrets directly**: Security disaster. Secrets visible in package.
@@ -21,6 +23,21 @@ Different secrets have fundamentally different characteristics:
 - JWT signing keys: Unique per installation, can be generated
 - API keys: User must provide from external service
 - Session secrets: Can be randomly generated on first run
+
+## Deployment Manager as publisher
+
+The LPBS dependency declares release management and aggregate shop sales.
+Those operations belong to the server. Its release principal exchanges
+an issued credential for a short-lived token. The previous service secret
+is a recovery path only while the principal remains unissued. A failed
+exchange does not trigger recovery. The separate metrics reader supplies
+Money, and missing access leaves the amounts unknown.
+
+The local and hosted server tiers resolve these credentials through the
+authority. Neither belongs in a desktop or phone bundle. These roles do
+not grant customers access to a paid feature of Deployment Manager.
+Introducing such a feature requires its own product decision and
+[monetization declaration](../../../test-genie/docs/phases/monetization-conformance/README.md).
 
 ## Decision
 
@@ -89,9 +106,10 @@ Classify all secrets into **four classes** based on how they can be provisioned 
 
 ### Neutral
 
-- secrets-manager scenario owns classification logic
-- deployment-manager queries secrets-manager for classification
-- Runtime supervisor handles generation and injection
+- secrets-manager owns classification logic;
+- deployment-manager records the target strategy and admission decision;
+- the target runtime performs generation, prompting, resolution, and injection;
+- the credential authority owns secure storage and recovery.
 
 ## Alternatives Considered
 

@@ -1,0 +1,183 @@
+{
+  "$schema": "../../../.vrooli/schemas/service.schema.json",
+  "version": "1.0.0",
+  "storage": {
+    "entries": {
+      "retention": {
+        "rung": "owned",
+        "kind": "file",
+        "class": "state",
+        "format": "json",
+        "subpath": "retention/enforcement-receipt.json",
+        "regenerable": true,
+        "sensitive": false,
+        "rationale": "Storage retention enforcement replaces its latest receipt in Web Studio state.",
+        "budget": {
+          "max_bytes": "1MiB",
+          "rationale": "The receipt measured 144 bytes on 2026-12-20. Allow room for additional retention rules."
+        }
+      },
+      "works": {
+        "rung": "owned",
+        "kind": "dir",
+        "class": "data",
+        "subpath": "works",
+        "regenerable": false,
+        "rationale": "The agent-facing work inbox: one folder per piece of UX work holding its source files, an optional work.json, and the ingest index. Agents create or drop work here; `web-studio works sync` snapshots each changed folder as an exact version. Hand-authored source, never auto-pruned.",
+        "budget": {
+          "max_bytes": "5GiB",
+          "rationale": "Sized for the working source of every open design; retained exact versions live under the data entry."
+        }
+      },
+      "data": {
+        "rung": "owned",
+        "kind": "dir",
+        "class": "data",
+        "regenerable": false,
+        "rationale": "Web Studio SQLite index, immutable exact-version snapshots, captures/screenshots, decision pages and feedback attachments. Snapshots and evidence are exact-version durable records and are never auto-pruned.",
+        "budget": {
+          "max_bytes": "20GiB",
+          "rationale": "Sized for snapshotted HTML folders, screenshots and captures across retained design versions."
+        }
+      }
+    },
+    "rationale": "All mutable runtime state resolves through api-core/storage under the scenario data class. The scenario source tree holds only code, UI, docs, tests and embedded capture adapter."
+  },
+  "service": {
+    "parent": "vrooli",
+    "name": "web-studio",
+    "displayName": "Web Studio",
+    "description": "One workspace for all web and app design work: projects, exact versions, sandboxed live or still previews, measured capture evidence, generation inputs, findings, feedback and operator decisions through Notification Hub.",
+    "version": "0.1.0",
+    "type": "business-application",
+    "category": "design",
+    "tags": [
+      "design",
+      "ux",
+      "web",
+      "rive",
+      "review",
+      "decisions",
+      "go-api",
+      "vanilla-ui"
+    ]
+  },
+  "ports": {
+    "api": {
+      "env_var": "API_PORT",
+      "description": "Web Studio Go API",
+      "range": "15000-19999"
+    },
+    "ui": {
+      "env_var": "UI_PORT",
+      "description": "Web Studio UI server (fixed port for permanent Tunnel Manager route)",
+      "port": 20420
+    }
+  },
+  "cli": {
+    "enabled": true,
+    "command": "web-studio",
+    "adapter": {
+      "kind": "go_module",
+      "module_dir": "cli"
+    },
+    "invoke": {
+      "kind": "installed_command",
+      "command": "web-studio"
+    },
+    "freshness": {
+      "inputs": [
+        "cli/**",
+        ".vrooli/service.json"
+      ]
+    },
+    "source_build": {
+      "kind": "go_module"
+    }
+  },
+  "components": {
+    "api": {
+      "role": "api",
+      "build": {
+        "kind": "go_module",
+        "dir": "api"
+      },
+      "run": {
+        "argv": [
+          "{{bin.api}}"
+        ],
+        "port": "api",
+        "cwd": "api"
+      }
+    },
+    "ui": {
+      "role": "ui",
+      "build": {
+        "kind": "pnpm_vite",
+        "dir": "ui"
+      },
+      "run": {
+        "argv": [
+          "node",
+          "server.mjs"
+        ],
+        "port": "ui",
+        "cwd": "ui"
+      }
+    }
+  },
+  "lifecycle": {
+    "version": "2.0.0",
+    "health": {
+      "description": "Web Studio API and UI health checks",
+      "endpoints": {
+        "api": "/health",
+        "ui": "/health"
+      },
+      "checks": [
+        {
+          "name": "api_endpoint",
+          "type": "http",
+          "target": "http://localhost:${API_PORT}/health",
+          "critical": true,
+          "timeout": 10000,
+          "interval": 30000
+        },
+        {
+          "name": "ui_endpoint",
+          "type": "http",
+          "target": "http://localhost:${UI_PORT}/health",
+          "critical": true,
+          "timeout": 10000,
+          "interval": 30000
+        }
+      ],
+      "timeout": 10000,
+      "interval": 30000,
+      "startup_grace_period": 15000
+    }
+  },
+  "dependencies": {
+    "resources": {},
+    "scenarios": {
+      "notification-hub": {
+        "enabled": false,
+        "required": false,
+        "description": "Optional delivery surface for operator decisions (ask/answer/push/receipts)",
+        "startup_policy": "ignore"
+      }
+    }
+  },
+  "skills": {
+    "improve": {
+      "source": "skills/web-studio-improve/SKILL.md",
+      "programs": []
+    },
+    "feature": [
+      {
+        "source": "skills/web-studio/SKILL.md",
+        "programs": []
+      }
+    ]
+  }
+}

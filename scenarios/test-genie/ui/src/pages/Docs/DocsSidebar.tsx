@@ -4,6 +4,8 @@ import { cn } from "../../lib/utils";
 import { selectors } from "../../consts/selectors";
 import type { DocsManifest } from "../../hooks/useDocs";
 
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Input } from "@vrooli/react-component-library/Input/1";
 interface DocsSidebarProps {
   manifest: DocsManifest | undefined;
   selectedPath: string | null;
@@ -59,7 +61,7 @@ export function DocsSidebar({
       {/* Search */}
       <div className="relative mb-4">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
-        <input
+        <Input
           className="w-full rounded-lg border border-white/10 bg-black/30 pl-9 pr-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-cyan-400"
           placeholder="Search docs..."
           value={searchQuery}
@@ -76,7 +78,7 @@ export function DocsSidebar({
 
         {filteredSections?.map((section) => (
           <div key={section.id}>
-            <button
+            <Button
               type="button"
               onClick={() => toggleSection(section.id)}
               className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium text-slate-200 hover:bg-white/5"
@@ -90,12 +92,12 @@ export function DocsSidebar({
               {section.visibility === "developers-only" && (
                 <span className="ml-auto text-[10px] uppercase text-slate-500">Dev</span>
               )}
-            </button>
+            </Button>
 
             {expandedSections.has(section.id) && (
               <div className="ml-4 mt-1 space-y-1">
                 {section.documents.map((doc) => (
-                  <button
+                  <Button
                     key={doc.path}
                     type="button"
                     onClick={() => onSelectDoc(doc.path)}
@@ -108,7 +110,7 @@ export function DocsSidebar({
                   >
                     <FileText className="h-4 w-4" />
                     {doc.title}
-                  </button>
+                  </Button>
                 ))}
               </div>
             )}

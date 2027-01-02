@@ -1,0 +1,66 @@
+{
+  "schema": "vrooli.video.channel/v1",
+  "id": "minutephysics",
+  "name": "minutephysics",
+  "kind": "educational",
+  "url": "https://www.youtube.com/@minutephysics",
+  "promise": "Think a physics idea out loud with the viewer, drawing it as fast as the thought arrives.",
+  "audience": "Curious viewers who want a fun, fast, hand-drawn take on a physics idea.",
+  "runtime": {
+    "min": 90,
+    "max": 600,
+    "default": 300
+  },
+  "topic_selection": "Pick a physics intuition that can be drawn (an everyday object, a paradox, a units trick); favour the counterintuitive.",
+  "narrative": "Think aloud: pose the question, draw the first guess, notice the problem, redraw, arrive at the idea. The failed attempts are part of the explanation.",
+  "audio": "Fast, conversational narration that carries the pacing; light playful music; pencil-scratch and whoosh SFX; the voice leads.",
+  "visual_grammar": "Hand-drawn ink doodles on a warm paper/white ground with a seeded wobble; two-three ink colours plus a highlighter; anything becomes a character.",
+  "pacing": "Quick and punchy but clear; drawing reveals line-by-line in the narration's cadence; whip-pans reset the board.",
+  "packaging": "Question-led titles; thumbnails are a hand-drawn doodle; consistent doodle brand.",
+  "signature_devices": [
+    "Ink drawing that appears in the narrator's cadence",
+    "A doodle that morphs into the next object",
+    "A whip-pan/scribble board reset",
+    "The wrong first guess drawn and corrected"
+  ],
+  "copy_without": [
+    "Clean vector lines that kill the hand-drawn feel",
+    "Copying a specific video's jokes or doodles",
+    "Text-heavy boards",
+    "Music louder than the voice"
+  ],
+  "routes": {
+    "formats": [
+      "science-animation-explainer",
+      "guided-lesson"
+    ],
+    "styles": [
+      "hand-drawn-doodle"
+    ],
+    "capabilities": [
+      "research",
+      "prose",
+      "capture",
+      "broll",
+      "voice",
+      "music",
+      "edit",
+      "approaches",
+      "styles",
+      "review",
+      "delivery",
+      "sourcing"
+    ],
+    "adapters": [
+      "html-film",
+      "ffmpeg",
+      "image-tools"
+    ]
+  },
+  "status": "active",
+  "sources": [
+    "https://www.youtube.com/@minutephysics",
+    "templates/video/formats/science-animation-explainer.json",
+    "templates/video/styles/catalog.json"
+  ]
+}

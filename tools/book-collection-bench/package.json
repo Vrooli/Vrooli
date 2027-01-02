@@ -1,0 +1,11 @@
+{
+  "name": "@vrooli/book-collection-bench",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.mjs",
+  "description": "Index-gated measurement and find/open runner for book collection interfaces",
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
+}

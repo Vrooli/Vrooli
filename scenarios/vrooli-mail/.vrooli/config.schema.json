@@ -1,0 +1,31 @@
+{
+  "settings": {
+    "allow_owner_agents_read": {
+      "type": "boolean",
+      "default": false
+    },
+    "allow_owner_agents_draft": {
+      "type": "boolean",
+      "default": false
+    },
+    "agent_read_expires_at_unix": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 0
+    },
+    "agent_draft_expires_at_unix": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 0
+    },
+    "allow_owner_agents_read_codes": {
+      "type": "boolean",
+      "default": false
+    },
+    "agent_read_codes_expires_at_unix": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 0
+    }
+  }
+}

@@ -1,0 +1,16 @@
+syntax = "proto3";
+
+package vrooli.device_control.v1.wire;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/wire;wire_v1";
+
+// AndroidPowerDump is the bounded subset of Android's
+// PowerManagerServiceDumpProto (`dumpsys power --proto`) used by the TV display
+// guard. Field numbers match the platform proto; unknown fields are ignored so
+// the probe stays valid across Android releases.
+message AndroidPowerDump {
+  optional uint64 wakefulness = 3;
+  optional uint64 is_wakefulness_changing = 4;
+  optional uint64 is_interactive = 15;
+  optional uint64 is_display_ready = 36;
+}

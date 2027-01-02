@@ -1,0 +1,50 @@
+{
+  "metadata": {
+    "name": "experience-variation-board-spec-smoke",
+    "description": "Check Variation Board at /variation without editing records.",
+    "requirement": "PS-P0-029",
+    "version": "2",
+    "labels": {
+      "reset": "none",
+      "spec_entry_id": "variation-board",
+      "surface": "experience-variation-board"
+    },
+    "execution_mode": "observer"
+  },
+  "settings": {
+    "viewport_width": 1280,
+    "viewport_height": 800
+  },
+  "nodes": [
+    {
+      "id": "open-variation-board-1",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "prose-studio",
+          "scenario_path": "/variation",
+          "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE",
+          "timeout_ms": 30000
+        },
+        "metadata": {
+          "label": "Open /variation"
+        }
+      }
+    },
+    {
+      "id": "wait-variation-board-1-1",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/pages.variation",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "See pages.variation"
+        }
+      }
+    }
+  ]
+}

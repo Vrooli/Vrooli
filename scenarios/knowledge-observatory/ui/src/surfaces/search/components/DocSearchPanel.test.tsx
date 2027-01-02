@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
+import { renderWithProviders } from "../../../test-utils";
 import { DocSearchPanel } from "./DocSearchPanel";
 
 const baseProps = {
@@ -41,19 +42,19 @@ const baseProps = {
 
 describe("DocSearchPanel", () => {
   it("shows pattern input for file mode", () => {
-    render(<DocSearchPanel {...baseProps} mode="files" />);
+    renderWithProviders(<DocSearchPanel {...baseProps} mode="files" />);
     expect(screen.getByPlaceholderText("**/README.md")).toBeTruthy();
     expect(screen.queryByPlaceholderText("health score")).toBeNull();
   });
 
   it("shows query input for text mode", () => {
-    render(<DocSearchPanel {...baseProps} mode="text" />);
+    renderWithProviders(<DocSearchPanel {...baseProps} mode="text" />);
     expect(screen.getByPlaceholderText("health score")).toBeTruthy();
     expect(screen.queryByPlaceholderText("**/README.md")).toBeNull();
   });
 
   it("shows both query and pattern inputs for unified mode", () => {
-    render(<DocSearchPanel {...baseProps} mode="unified" />);
+    renderWithProviders(<DocSearchPanel {...baseProps} mode="unified" />);
     expect(screen.getByPlaceholderText("search documentation by topic or filename")).toBeTruthy();
     expect(screen.getByPlaceholderText("**/README.md")).toBeTruthy();
   });

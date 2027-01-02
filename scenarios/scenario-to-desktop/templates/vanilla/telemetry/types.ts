@@ -93,6 +93,9 @@ export interface IPathUtils {
  * Handles initialization, event recording, and session outcome tracking.
  */
 export interface ITelemetryRecorder {
+    /** Current launch state shared by the window lifecycle and local telemetry. */
+    readonly session: Readonly<SessionInfo>;
+
     /**
      * Initialize the telemetry system.
      * Creates the telemetry file if it doesn't exist.

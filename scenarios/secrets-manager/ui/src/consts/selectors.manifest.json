@@ -1,0 +1,109 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "managed-by-secrets-manager",
+  "selectors": {
+    "navigation.home": {
+      "selector": "button[aria-label=\"Home\"]"
+    },
+    "navigation.vault": {
+      "selector": "button[aria-label=\"Passwords\"]"
+    },
+    "navigation.agents": {
+      "selector": "button[aria-label=\"Agents\"]"
+    },
+    "navigation.checkup": {
+      "selector": "button[aria-label=\"Checkup\"]"
+    },
+    "navigation.activity": {
+      "selector": "button[aria-label=\"Timeline\"]"
+    },
+    "navigation.settings": {
+      "selector": "button[aria-label=\"Settings\"]"
+    },
+    "navigation.find": {
+      "selector": "[data-testid=\"nav-find\"]"
+    },
+    "vault.newItem": {
+      "selector": "[data-testid=\"vault-new-item\"]"
+    },
+    "vault.lock": {
+      "selector": "[data-testid=\"vault-lock\"]"
+    },
+    "vault.unlock": {
+      "selector": "[data-testid=\"vault-unlock\"]"
+    },
+    "vault.reveal": {
+      "selector": "[data-testid=\"vault-reveal\"]"
+    },
+    "locked.counts": {
+      "selector": "[data-testid=\"locked-counts\"]"
+    },
+    "locked.exit": {
+      "selector": "[data-testid=\"locked-everyone-out\"]"
+    },
+    "vault.search": {
+      "selector": "input[aria-label=\"Search passwords\"]"
+    },
+    "vault.collection": {
+      "selector": "[data-experience-surface=\"vault-collection\"]"
+    },
+    "find.input": {
+      "selector": "[role=\"dialog\"][aria-label=\"Find\"] input[aria-label=\"Find\"]"
+    },
+    "route.home": {
+      "selector": "[data-experience-page=\"home\"] main"
+    },
+    "ready.home": {
+      "selector": "[data-experience-page=\"home\"] [data-experience-surface=\"home-workspace\"] [data-testid=\"home-headline\"], [data-experience-page=\"home\"] main .locked h1"
+    },
+    "route.vault": {
+      "selector": "[data-experience-page=\"vault\"] main"
+    },
+    "ready.vault": {
+      "selector": "[data-experience-page=\"vault\"] [data-experience-surface=\"vault-collection\"] input[aria-label=\"Search passwords\"], [data-experience-page=\"vault\"] main .locked h1"
+    },
+    "route.agents": {
+      "selector": "[data-experience-page=\"agents\"] main"
+    },
+    "ready.agents": {
+      "selector": "[data-experience-page=\"agents\"] [data-experience-surface=\"agents-workspace\"] [data-testid=\"agents-view-table\"], [data-experience-page=\"agents\"] main .locked h1"
+    },
+    "route.access": {
+      "selector": "[data-experience-page=\"access\"] main"
+    },
+    "ready.access": {
+      "selector": "[data-experience-page=\"access\"] [data-experience-surface=\"access-workspace\"] [data-testid=\"everyone-out\"], [data-experience-page=\"access\"] main .locked h1"
+    },
+    "route.checkup": {
+      "selector": "[data-experience-page=\"checkup\"] main"
+    },
+    "ready.checkup": {
+      "selector": "[data-experience-page=\"checkup\"] [data-experience-surface=\"checkup-workspace\"] h2, [data-experience-page=\"checkup\"] main .locked h1"
+    },
+    "route.activity": {
+      "selector": "[data-experience-page=\"activity\"] main"
+    },
+    "ready.activity": {
+      "selector": "[data-experience-page=\"activity\"] [data-experience-surface=\"activity-timeline\"] [data-testid=\"play-last-night\"], [data-experience-page=\"activity\"] main .locked h1"
+    },
+    "route.settings": {
+      "selector": "[data-experience-page=\"settings\"] main"
+    },
+    "ready.settings": {
+      "selector": "[data-experience-page=\"settings\"] [data-experience-surface=\"settings-workspace\"] h1, [data-experience-page=\"settings\"] main .locked h1"
+    },
+    "route.sources": {
+      "selector": "[data-experience-page=\"sources\"] main"
+    },
+    "ready.sources": {
+      "selector": "[data-experience-page=\"sources\"] [data-experience-surface=\"sources-workspace\"] h2, [data-experience-page=\"sources\"] main .locked h1"
+    },
+    "route.recovery": {
+      "selector": "[data-experience-page=\"recovery\"] main"
+    },
+    "ready.recovery": {
+      "selector": "[data-experience-page=\"recovery\"] [data-experience-surface=\"recovery-workspace\"] h2, [data-experience-page=\"recovery\"] main .locked h1"
+    }
+  },
+  "dynamicSelectors": {}
+}

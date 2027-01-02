@@ -553,7 +553,7 @@ class PickerWheel {
         container.innerHTML = '';
         
         if (this.savedWheels.length === 0) {
-            container.innerHTML = '<p style="text-align: center; color: var(--text-secondary);">No saved wheels yet</p>';
+            container.innerHTML = '<p style="text-align: center; color: var(--color-muted-foreground);">No saved wheels yet</p>';
             return;
         }
         

@@ -1,0 +1,267 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "editor",
+    "title": "Manuscript",
+    "purpose": "Write on one saved base, evaluate feedback, recover prior wording and prepare a clean copy.",
+    "prd_refs": [
+      "OT-P0-041",
+      "OT-P0-040"
+    ],
+    "routes": [
+      "/pieces/:id/:view",
+      "/pieces/:id/write",
+      "/pieces/:id/reader",
+      "/pieces/:id/brief",
+      "/pieces/:id/plan",
+      "/pieces/:id/revise",
+      "/pieces/:id/takes",
+      "/pieces/:id/versions",
+      "/pieces/:id/proof",
+      "/pieces/:id/inspect",
+      "/pieces/:id/export"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "Keep the manuscript readable while editing."
+    },
+    {
+      "statement": "Show what a proposed change affects."
+    },
+    {
+      "statement": "Distinguish feedback, a personal final read and a verdict on a particular delivery."
+    },
+    {
+      "statement": "Show when the writer must reconcile another save."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "description": "Retry a link whose editor record is unavailable.",
+      "setup": {
+        "route": "/pieces/unavailable/write"
+      }
+    },
+    {
+      "id": "open",
+      "description": "The current piece is open for writing."
+    },
+    {
+      "id": "reader",
+      "description": "Read the piece without editing controls."
+    },
+    {
+      "id": "brief",
+      "description": "Review the brief and source material."
+    },
+    {
+      "id": "plan",
+      "description": "Prepare or revisit the writing plan."
+    },
+    {
+      "id": "saving",
+      "description": "The save status follows the latest draft."
+    },
+    {
+      "id": "stale",
+      "description": "A concurrent save requires reconciliation."
+    },
+    {
+      "id": "revise",
+      "description": "Compare suggested edits against the saved wording."
+    },
+    {
+      "id": "takes",
+      "description": "Review alternative wording."
+    },
+    {
+      "id": "versions",
+      "description": "Reopen previous wording before choosing whether to restore it."
+    },
+    {
+      "id": "proof",
+      "description": "Read the clean draft with supporting checks."
+    },
+    {
+      "id": "delivery",
+      "description": "A review link binds feedback to one deliverable version."
+    },
+    {
+      "id": "export",
+      "description": "Preview the copy to be taken out of the editor."
+    },
+    {
+      "id": "request-error",
+      "description": "If the piece cannot open, the library remains available."
+    }
+  ],
+  "elements": [
+    {
+      "id": "body",
+      "role": "textbox",
+      "description": "The writer can edit the manuscript."
+    },
+    {
+      "id": "conflict",
+      "role": "alert",
+      "description": "Report a conflict before replacing current work."
+    },
+    {
+      "id": "comparison",
+      "role": "main",
+      "description": "Review the proposed change or historical copy."
+    },
+    {
+      "id": "proof",
+      "role": "main",
+      "description": "Read the proof alongside checks."
+    },
+    {
+      "id": "output",
+      "role": "textbox",
+      "description": "Inspect the prepared export text."
+    },
+    {
+      "id": "reading",
+      "role": "heading",
+      "description": "Identify the piece in the reading view."
+    },
+    {
+      "id": "intent",
+      "role": "textbox",
+      "description": "Check the intended reader before changing the wording."
+    },
+    {
+      "id": "retry",
+      "role": "button",
+      "description": "Retry a link whose editor record is unavailable."
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "output": {
+        "selector": "#output"
+      },
+      "retry": {
+        "testid": "editor-retry"
+      },
+      "body": {
+        "selector": "#body"
+      },
+      "conflict": {
+        "selector": "#warning"
+      },
+      "comparison": {
+        "selector": "#rv"
+      },
+      "proof": {
+        "selector": "main.pfDesk"
+      },
+      "reading": {
+        "selector": ".edPages h1"
+      },
+      "intent": {
+        "selector": "label:has(textarea[rows=\"5\"]) textarea"
+      }
+    }
+  },
+  "claims": [
+    {
+      "id": "show-body",
+      "type": "element-present",
+      "tier": "manual",
+      "statement": "The writer can edit the manuscript.",
+      "elements": [
+        "body"
+      ],
+      "states": [
+        "open"
+      ],
+      "rationale": "Requires a seeded piece; exercised by scripts/check_editor.py::new_brief and scripts/check_experience.py::verify_editor_states in a disposable browser."
+    },
+    {
+      "id": "show-conflict",
+      "type": "element-present",
+      "tier": "manual",
+      "statement": "Report a conflict before replacing current work.",
+      "elements": [
+        "conflict"
+      ],
+      "states": [
+        "stale"
+      ],
+      "rationale": "Requires a concurrent save; exercised by scripts/check_experience.py::verify_editor_conflict in a disposable browser."
+    },
+    {
+      "id": "show-comparison",
+      "type": "element-present",
+      "tier": "manual",
+      "statement": "Review the proposed change or historical copy.",
+      "elements": [
+        "comparison"
+      ],
+      "states": [
+        "revise",
+        "takes",
+        "versions"
+      ],
+      "rationale": "Requires a proposed change or saved history; exercised by scripts/check_editor.py::new_brief, scripts/check_studio.py::journey and scripts/check_experience.py::verify_editor_states in a disposable browser."
+    },
+    {
+      "id": "show-proof",
+      "type": "element-present",
+      "tier": "manual",
+      "statement": "Read the proof alongside checks.",
+      "elements": [
+        "proof"
+      ],
+      "states": [
+        "proof"
+      ],
+      "rationale": "Requires a seeded piece; exercised by scripts/check_editor.py::review, scripts/check_studio.py::journey and scripts/check_experience.py::verify_editor_states in a disposable browser."
+    },
+    {
+      "id": "show-reading",
+      "type": "element-present",
+      "tier": "manual",
+      "statement": "Identify the piece in the reading view.",
+      "elements": [
+        "reading"
+      ],
+      "states": [
+        "reader"
+      ],
+      "rationale": "Requires a seeded piece; exercised by scripts/check_experience.py::verify_editor_states in a disposable browser."
+    },
+    {
+      "id": "show-intent",
+      "type": "element-present",
+      "tier": "manual",
+      "statement": "Check the intended reader before changing the wording.",
+      "elements": [
+        "intent"
+      ],
+      "states": [
+        "brief",
+        "plan"
+      ],
+      "rationale": "Requires a seeded piece; exercised by scripts/check_editor.py::new_brief and scripts/check_experience.py::verify_editor_states in a disposable browser."
+    },
+    {
+      "id": "retry-unavailable",
+      "type": "element-present",
+      "tier": "machine",
+      "statement": "Retry a link whose editor record is unavailable.",
+      "elements": [
+        "retry"
+      ],
+      "states": [
+        "default"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "principals": [
+    {
+      "name": "channel-manager-time-requests",
+      "resource": "personal-planner-time-requests",
+      "audience": "scenario-authenticator:personal-planner-time-requests",
+      "scopes": ["personal-planner:time-requests"]
+    }
+  ]
+}

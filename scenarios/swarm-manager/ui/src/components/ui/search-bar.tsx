@@ -1,31 +1,10 @@
-/**
- * SearchBar Component
- *
- * A reusable search input with consistent styling, used across list pages.
- * Extracts the common search pattern used across list views and sidebar tabs.
- */
+import type { ComponentPropsWithoutRef } from "react";
+import { SearchInput } from "@vrooli/react-component-library/SearchInput/1";
 
-import { Search } from "lucide-react";
-import { Input, type InputProps } from "./input";
-
-export interface SearchBarProps extends Omit<InputProps, "leftIcon" | "type"> {
-  /** Optional custom width class (default: "flex-1 sm:w-80") */
+export type SearchBarProps = ComponentPropsWithoutRef<typeof SearchInput> & {
   widthClass?: string;
-}
+};
 
-/**
- * SearchBar provides a consistent search input pattern across the app.
- *
- * Usage:
- * ```tsx
- * <SearchBar
- *   placeholder="Search backlog..."
- *   value={searchTerm}
- *   onChange={(e) => setSearchTerm(e.target.value)}
- *   data-testid="backlog-search"
- * />
- * ```
- */
 export function SearchBar({
   widthClass = "flex-1 sm:w-80",
   className,
@@ -36,9 +15,7 @@ export function SearchBar({
 
   return (
     <div className={widthClass}>
-      <Input
-        type="text"
-        leftIcon={<Search className="h-4 w-4" />}
+      <SearchInput
         className={className}
         aria-label={ariaLabel}
         {...props}

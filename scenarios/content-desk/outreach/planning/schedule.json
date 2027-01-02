@@ -1,0 +1,298 @@
+{
+  "schema": "vrooli.outreach.marketing-schedule/v1",
+  "updated": "2026-12-15",
+  "owner_scenario": "content-desk",
+  "window": {
+    "start": "2026-12-15",
+    "end": "2026-12-31"
+  },
+  "send_policy": "No sends, posts, publications, payments or external contacts occur from this schedule. Every outreach wave is prepare-only until operator setup is complete, the offer is released, the exact Vrooli Mail draft revision is approved and a separate send grant exists. Public posts are operator-executed only.",
+  "cadence": {
+    "monday": "Refresh qualified-lead freshness, pick the week's one measurement and update the schedule.",
+    "tuesday": "Generate the weekly brief and evidence snapshot; surface decisions, not tasks.",
+    "wednesday": "Verify claims/proof for the next proposed post or outreach wave; run copy-check and doctor.",
+    "friday": "Evidence closeout: test, privacy scan, backup verify and journal note.",
+    "operator_minutes_target": 45,
+    "external_effect_rule": "Approval cards are batched; no daily interruption unless safety, money or a blocked loop fires."
+  },
+  "items": [
+    {
+      "id": "SCH-001",
+      "date": "2026-12-15",
+      "day": "Tuesday",
+      "line": "O14",
+      "title": "Build opportunity economics model, schedule and content-sample campaign",
+      "type": "prepare",
+      "status": "done",
+      "approval_gate": "none (internal planning and public-page research only)",
+      "owner": "agent:content-desk-outreach",
+      "linked_campaign": "o14-content-sample-month",
+      "linked_posts": ["post-content-sample-method"],
+      "linked_proof": [
+        "scenarios/content-desk/outreach/proof/content-sample-month/index.html",
+        "scenarios/content-desk/outreach/proof/money-sprint-plan/index.html",
+        "scenarios/content-desk/outreach/proof/proposed-posts/README.md"
+      ],
+      "evidence_target": "docs/marketing/evidence/outreach/2026-12-15-money-sprint/README.md",
+      "notes": "Applied article plays to portfolio and new opportunities; discovered 8 qualified public studio leads; generated 8 exact packets; added 6 proposed posts; no sends."
+    },
+    {
+      "id": "SCH-002",
+      "date": "2026-12-16",
+      "day": "Wednesday",
+      "line": "O14",
+      "title": "Review 8 content-sample packets, rule checks and static decision preview",
+      "type": "verify",
+      "status": "planned",
+      "approval_gate": "none for preparation; operator decision still required before submission",
+      "owner": "agent:content-desk-outreach",
+      "linked_campaign": "o14-content-sample-month",
+      "linked_proof": [
+        "scenarios/content-desk/outreach/proof/content-sample-month/index.html"
+      ],
+      "evidence_target": "docs/marketing/evidence/outreach/2026-12-16-content-sample-review/",
+      "notes": "Run rules check on top lead, copy-check, privacy scan and approval-preview; keep campaign held awaiting O14 offer release and operator setup."
+    },
+    {
+      "id": "SCH-003",
+      "date": "2026-12-16",
+      "day": "Wednesday",
+      "line": "O15",
+      "title": "Verify Aquila shipped-vs-target claims on pinned build and update launch post",
+      "type": "verify",
+      "status": "planned",
+      "approval_gate": "none for verification; publication requires Content Desk exact approval",
+      "owner": "agent:o15-launch",
+      "linked_campaign": "aquila-launch-partners",
+      "linked_posts": ["post-aquila-launch", "post-aquila-reconnect-devlog"],
+      "linked_proof": [
+        "scenarios/content-desk/outreach/proof/aquila-launch/fact-sheet.md",
+        "scenarios/content-desk/outreach/proof/proposed-posts/aquila-launch-post.md"
+      ],
+      "evidence_target": "docs/marketing/evidence/outreach/2026-12-16-aquila-claim-check/",
+      "notes": "Record dated shipped/not-shipped note and demo link; do not convert reconnect-safe target into a shipped claim before verification."
+    },
+    {
+      "id": "SCH-004",
+      "date": "2026-12-17",
+      "day": "Thursday",
+      "line": "O14",
+      "title": "Re-check public-source comparison article claims and stage Content Desk draft if service is reachable",
+      "type": "prepare",
+      "status": "planned",
+      "approval_gate": "none for drafting; publication requires exact-version approval and release receipt",
+      "owner": "agent:content-desk-outreach",
+      "linked_posts": ["post-o14-public-source-comparison", "post-content-sample-method"],
+      "linked_proof": [
+        "scenarios/content-desk/outreach/proof/o14-market-scan-sample/sources.json",
+        "scenarios/content-desk/outreach/proof/proposed-posts/o14-public-source-comparison.md"
+      ],
+      "evidence_target": "docs/marketing/evidence/outreach/2026-12-17-post-claim-check/",
+      "notes": "Verify Calendly/Cal.com pricing pages are still current; if Content Desk API is stopped, keep local claim-annotated draft and record the block."
+    },
+    {
+      "id": "SCH-005",
+      "date": "2026-12-18",
+      "day": "Friday",
+      "line": "O6",
+      "title": "Record fresh SCRYR invited-route or no-fit gate review; keep registration/exclusion gates closed",
+      "type": "hold",
+      "status": "planned",
+      "approval_gate": "none (no contact authorized)",
+      "owner": "agent:scryr-campaigns",
+      "linked_campaign": "scryr-fence-south-jersey",
+      "linked_posts": ["post-scryr-one-street-pilot"],
+      "linked_proof": [
+        "scenarios/content-desk/outreach/proof/scryr-campaign-preview/index.html"
+      ],
+      "evidence_target": "docs/marketing/evidence/outreach/2026-12-18-scryr-gate-review/",
+      "notes": "0/14 qualified because registration and exclusions are unknown; no cold email, no invented pass. Record evidence or explicit no-fit."
+    },
+    {
+      "id": "SCH-006",
+      "date": "2026-12-19",
+      "day": "Saturday",
+      "line": "O14",
+      "title": "Prepare operator decision card for O14 content-sample and Market Scan offer release (not live)",
+      "type": "decision",
+      "status": "planned",
+      "approval_gate": "operator decision required in Notification Hub; this item only prepares the card",
+      "owner": "agent:content-desk-outreach",
+      "linked_campaign": "o14-content-sample-month",
+      "linked_proof": [
+        "scenarios/content-desk/outreach/proof/money-sprint-plan/index.html",
+        "scenarios/content-desk/outreach/proof/content-sample-month/index.html"
+      ],
+      "evidence_target": "docs/marketing/evidence/outreach/2026-12-19-o14-offer-card/",
+      "notes": "Show exact offers, held release status, sample proof, modeled ranges/assumptions, and consequence of silence; do not mark released."
+    },
+    {
+      "id": "SCH-007",
+      "date": "2026-12-19",
+      "day": "Saturday",
+      "line": "O14",
+      "title": "Exact-approved outreach wave (blocked)",
+      "type": "hold",
+      "status": "blocked",
+      "approval_gate": "operator offer release + operator setup + Vrooli Mail draft/review authority + exact-revision approval + send grant",
+      "owner": "operator",
+      "linked_campaign": "o14-content-sample-month",
+      "linked_proof": [
+        "scenarios/content-desk/outreach/proof/content-sample-month/index.html"
+      ],
+      "evidence_target": "scenarios/content-desk/outreach/prepared/INDEX.md",
+      "notes": "Blocked on missing gates. 0 submitted, 0 approved, 0 delivered, 0 sends. Schedule records the dependency; it does not authorize a send."
+    },
+    {
+      "id": "SCH-008",
+      "date": "2026-12-21",
+      "day": "Monday",
+      "line": "O14",
+      "title": "Refresh qualified-lead freshness and extend content-sample discovery to 12 qualified studios",
+      "type": "prepare",
+      "status": "planned",
+      "approval_gate": "none (public source research only)",
+      "owner": "agent:content-desk-outreach",
+      "linked_campaign": "o14-content-sample-month",
+      "evidence_target": "docs/marketing/evidence/outreach/2026-12-21-content-sample-expansion/",
+      "notes": "Add new public queries for Marlton/Medford/Collingswood; re-verify source dates within 14 days before any future send; keep manual review exclusions."
+    },
+    {
+      "id": "SCH-009",
+      "date": "2026-12-21",
+      "day": "Monday",
+      "line": "O14",
+      "title": "Select this week's cheapest uncertainty-reducing measurement from the model",
+      "type": "measure",
+      "status": "planned",
+      "approval_gate": "none for planning; any live measurement follows its own approval",
+      "owner": "agent:content-desk-outreach",
+      "linked_proof": [
+        "scenarios/content-desk/outreach/proof/money-sprint-plan/index.html",
+        "scenarios/content-desk/outreach/planning/model.json"
+      ],
+      "evidence_target": "docs/marketing/evidence/outreach/2026-12-21-model-review/",
+      "notes": "Review top sensitivity drivers and replace the weakest assumption only with observed evidence; if no observed sends exist, record unknown instead of fabricating rates."
+    },
+    {
+      "id": "SCH-010",
+      "date": "2026-12-22",
+      "day": "Tuesday",
+      "line": "portfolio",
+      "title": "Generate weekly marketing brief, dashboard and fresh evidence snapshot",
+      "type": "report",
+      "status": "planned",
+      "approval_gate": "none (read-only reporting)",
+      "owner": "agent:content-desk-outreach",
+      "linked_proof": [
+        "scenarios/content-desk/outreach/dashboard/index.html",
+        "scenarios/content-desk/outreach/proof/money-sprint-plan/index.html"
+      ],
+      "evidence_target": "output/marketing-current-brief.html",
+      "notes": "Show model, schedule, proposed posts, qualified leads, packets, experiments and zero-send status; regenerate backup after updates."
+    },
+    {
+      "id": "SCH-011",
+      "date": "2026-12-23",
+      "day": "Wednesday",
+      "line": "O15",
+      "title": "Verify developer launch channels freshness and prepare Aquila exact release-decision packet",
+      "type": "prepare",
+      "status": "planned",
+      "approval_gate": "operator exact approval required before any submission or post",
+      "owner": "agent:o15-launch",
+      "linked_campaign": "aquila-launch-partners",
+      "linked_proof": [
+        "scenarios/content-desk/outreach/proof/developer-launch-directory/index.html",
+        "scenarios/content-desk/outreach/proof/aquila-launch/fact-sheet.md"
+      ],
+      "evidence_target": "docs/marketing/evidence/outreach/2026-12-23-aquila-launch-review/",
+      "notes": "Check public pages still exist; do not publish or submit while release gate and claim verification are open."
+    },
+    {
+      "id": "SCH-012",
+      "date": "2026-12-24",
+      "day": "Thursday",
+      "line": "O14",
+      "title": "Low-touch holiday window: draft January sample-month content angle without publishing",
+      "type": "prepare",
+      "status": "planned",
+      "approval_gate": "none for drafting; publication requires exact approval",
+      "owner": "agent:content-desk-outreach",
+      "linked_campaign": "o14-content-sample-month",
+      "linked_posts": ["post-content-sample-method"],
+      "linked_proof": [
+        "scenarios/content-desk/outreach/proof/content-sample-month/index.html"
+      ],
+      "evidence_target": "docs/marketing/evidence/outreach/2026-12-24-january-angle/",
+      "notes": "No sends during the holiday window. Keep any January sample clearly fictional and replace placeholders only with verified facts."
+    },
+    {
+      "id": "SCH-013",
+      "date": "2026-12-28",
+      "day": "Monday",
+      "line": "O14",
+      "title": "Re-verify lead freshness and prepare next-wave packets for content-sample campaign",
+      "type": "verify",
+      "status": "planned",
+      "approval_gate": "none for preparation; exact approval still required for any send",
+      "owner": "agent:content-desk-outreach",
+      "linked_campaign": "o14-content-sample-month",
+      "linked_proof": [
+        "scenarios/content-desk/outreach/proof/content-sample-month/README.md"
+      ],
+      "evidence_target": "docs/marketing/evidence/outreach/2026-12-28-content-sample-refresh/",
+      "notes": "Re-check public pages and routes; if source facts are older than 14 days, refresh before any future send. Remove stale/off-target leads with a receipt."
+    },
+    {
+      "id": "SCH-014",
+      "date": "2026-12-29",
+      "day": "Tuesday",
+      "line": "O15",
+      "title": "Recheck Aquila production search readback and release gate",
+      "type": "verify",
+      "status": "planned",
+      "approval_gate": "none for readback; release requires operator exact approval",
+      "owner": "agent:o15-launch",
+      "linked_campaign": "aquila-launch-partners",
+      "linked_proof": [
+        "scenarios/content-desk/outreach/proof/aquila-launch/fact-sheet.md"
+      ],
+      "evidence_target": "docs/marketing/evidence/outreach/2026-12-29-aquila-release-recheck/",
+      "notes": "Record known canonical/sitemap/release readiness state; keep M5 undated until exact approval and verified public pages exist."
+    },
+    {
+      "id": "SCH-015",
+      "date": "2026-12-30",
+      "day": "Wednesday",
+      "line": "portfolio",
+      "title": "Model and stop/scale review: replace assumptions only with observed evidence; preserve unknowns",
+      "type": "measure",
+      "status": "planned",
+      "approval_gate": "none (internal review and reporting)",
+      "owner": "agent:content-desk-outreach",
+      "linked_proof": [
+        "scenarios/content-desk/outreach/planning/model.json",
+        "scenarios/content-desk/outreach/proof/money-sprint-plan/index.html"
+      ],
+      "evidence_target": "docs/marketing/evidence/outreach/2026-12-30-model-review/",
+      "notes": "Likely still 0 observed sends; keep evidence_grade assumed, record missing/unknown and do not invent conversion rates. Update only what actually happened."
+    },
+    {
+      "id": "SCH-016",
+      "date": "2026-12-31",
+      "day": "Thursday",
+      "line": "portfolio",
+      "title": "Month close: evidence, doctor, privacy scan, backup verify and January sprint plan",
+      "type": "report",
+      "status": "planned",
+      "approval_gate": "none (internal operations)",
+      "owner": "agent:content-desk-outreach",
+      "linked_proof": [
+        "scenarios/content-desk/outreach/proof/money-sprint-plan/index.html"
+      ],
+      "evidence_target": "docs/marketing/evidence/outreach/2026-12-31-month-close/",
+      "notes": "Run tests, doctor, privacy-scan, copy-check and backup verify; state what did not happen and what remains blocked; carry the next highest-leverage test into January."
+    }
+  ]
+}

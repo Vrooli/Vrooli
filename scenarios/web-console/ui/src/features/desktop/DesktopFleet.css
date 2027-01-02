@@ -1,0 +1,43 @@
+.desktop-focus {
+  height: 100%;
+  overflow: auto;
+  background: var(--color-surface-muted);
+  padding: 0 clamp(.75rem, 3vw, 2.5rem) 2rem;
+}
+:root[data-resolved-theme="light"] .desktop-focus {
+  --color-surface: #fff;
+  --color-surface-muted: #f7f8f4;
+  --color-foreground: #182f2b;
+  --color-border: #dbe2dc;
+  --color-muted-foreground: #536661;
+  --color-accent: #126c50;
+  --color-primary: #126c50;
+  --color-primary-foreground: white;
+  color: var(--color-foreground);
+}
+.desktop-focus-inner { max-width: 80rem; margin: auto; }
+.desktop-focus-inner:has(.desktop-control-entry, .mac-login-content) { max-width: 44rem; }
+.desktop-focus nav,
+.desktop-focus nav button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .45rem;
+  min-height: 44px;
+}
+.desktop-focus nav {
+  min-height: clamp(3.5rem, 9vh, 6rem);
+  font-size: .84rem;
+  font-weight: 600;
+  color: var(--color-muted-foreground);
+}
+.desktop-focus nav button:hover { color: var(--color-foreground); text-decoration: underline; }
+.desktop-focus .desktop-control-pane:has(.desktop-control-entry) {
+  border-radius: 1.35rem;
+  padding: clamp(.35rem, 1.4vw, 1.2rem);
+  box-shadow: 0 8px 32px -12px #1a392f14;
+}
+.desktop-focus .desktop-control-target h2 { font-size: 1.15rem; }
+.desktop-focus .desktop-companion { padding: .65rem 1rem; font-size: .84rem; }
+.desktop-focus .desktop-companion strong { font-weight: 600; }
+.desktop-focus .desktop-control-entry { padding-block: .4rem clamp(1.2rem, 5vh, 4rem); }

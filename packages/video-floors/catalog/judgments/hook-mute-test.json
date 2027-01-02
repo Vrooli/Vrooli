@@ -1,0 +1,11 @@
+{
+  "id": "hook-mute-test",
+  "title": "Hook mute test",
+  "domain": "judgment",
+  "prompt": "Watch the opening with sound off. Does the first frame alone promise the subject and tension, and does the title match what the picture shows?",
+  "evidenceGrade": "judgment",
+  "source": "video-story-and-formats/lists/03-hooks.md#hook-gate-mute-test",
+  "relatedRules": [
+    "script-hook-names-subject"
+  ]
+}

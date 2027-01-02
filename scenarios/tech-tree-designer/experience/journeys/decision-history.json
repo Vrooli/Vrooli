@@ -1,0 +1,44 @@
+{
+  "kind": "experience-journey",
+  "schemaVersion": "1.0.0",
+  "journey": {
+    "id": "decision-history",
+    "title": "Recover the reason for a decision",
+    "purpose": "Record what happened. Inspect both revisions and preserve the disagreement.",
+    "prd_refs": [
+      "OT-P0-003",
+      "OT-P1-002"
+    ]
+  },
+  "steps": [
+    {
+      "page": "overview",
+      "state": "default",
+      "intent": "Capture a thought without assigning an area. Reload and find the original wording."
+    },
+    {
+      "page": "overview",
+      "state": "default",
+      "intent": "Add an assumption and opposing evidence. Decide and name a condition for reopening."
+    },
+    {
+      "page": "ontology",
+      "state": "default",
+      "intent": "Change the relevant placement and check the decision in What changed."
+    },
+    {
+      "page": "overview",
+      "state": "default",
+      "intent": "Record what happened. Inspect both revisions and preserve the disagreement."
+    }
+  ],
+  "claims": [
+    {
+      "id": "decision-history-outcome",
+      "type": "custom",
+      "tier": "aspirational",
+      "statement": "Record what happened. Inspect both revisions and preserve the disagreement.",
+      "rationale": "Evaluate the decision independently of loading, rendering or transport success."
+    }
+  ]
+}

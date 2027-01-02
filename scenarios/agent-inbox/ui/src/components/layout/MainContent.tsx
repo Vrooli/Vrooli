@@ -1,9 +1,9 @@
-import { Suspense, lazy } from "react";
-import { ErrorBoundary } from "../ErrorBoundary";
-import { EmptyState } from "../chat/EmptyState";
+import { Suspense, lazy, memo, useCallback } from "react";
+import { ErrorBoundary } from "../AppErrorBoundary";
+import { EmptyState } from "../chat/NewChatLanding";
 import type { ViewMode } from "../settings/Settings";
 import type { AsyncStatusUpdate } from "../../hooks/useAsyncStatus";
-import type { ActiveToolCall } from "../../hooks/useChats";
+import type { ActiveToolCall, PendingApproval } from "../../hooks/useChats";
 import type { AsyncResultReference } from "../chat/AsyncResultChip";
 import type { MessagePayload } from "../chat/MessageInput";
 import type { AgentStartConfig } from "../chat/AgentStartModal";
@@ -25,6 +25,10 @@ interface MainContentProps {
   isGenerating: boolean;
   streamingContent: string;
   activeToolCalls: ActiveToolCall[];
+  pendingApprovals: PendingApproval[];
+  awaitingApprovals: boolean;
+  onApproveTool: (toolCallId: string) => void;
+  onRejectTool: (toolCallId: string, reason?: string) => void;
   generatedImages: string[];
   scrollToMessageId: string | null;
   chatViewCallbacks: {
@@ -59,7 +63,7 @@ interface MainContentProps {
   asyncReferences: AsyncResultReference[];
   handleInsertAsyncReference: (op: AsyncStatusUpdate) => void;
   handleRemoveAsyncReference: (toolCallId: string) => void;
-  handleTemplateActivated: (templateId: string, toolIds: string[]) => Promise<void>;
+  handleTemplateActivated: (templateId: string) => Promise<void>;
   activeTemplateId: string | null;
   onTemplateDeactivate: () => void;
   handleOpenAgentSettings: () => void;
@@ -74,7 +78,7 @@ interface MainContentProps {
   isCreatingChat: boolean;
 }
 
-export function MainContent({
+export const MainContent = memo(function MainContent({
   selectedChatId,
   chatData,
   models,
@@ -83,6 +87,10 @@ export function MainContent({
   isGenerating,
   streamingContent,
   activeToolCalls,
+  pendingApprovals,
+  awaitingApprovals,
+  onApproveTool,
+  onRejectTool,
   generatedImages,
   scrollToMessageId,
   chatViewCallbacks,
@@ -118,6 +126,8 @@ export function MainContent({
   handleAttachRunFromEmpty,
   isCreatingChat,
 }: MainContentProps) {
+  const handleOpenSidebar = useCallback(() => setSidebarOpen(true), [setSidebarOpen]);
+
   return (
     <div
       className={`flex-1 flex flex-col min-h-0 min-w-0 ${
@@ -133,13 +143,17 @@ export function MainContent({
           )}>
             <LazyChatView
               key={selectedChatId}
-              chatData={chatData?.chat?.id === selectedChatId ? chatData : null}
+              chatData={chatData?.chat.id === selectedChatId ? chatData : null}
               models={models}
               labels={labels}
-              isLoading={loadingChat || (!!selectedChatId && chatData?.chat?.id !== selectedChatId)}
+              isLoading={loadingChat || (!!selectedChatId && chatData?.chat.id !== selectedChatId)}
               isGenerating={isGenerating}
               streamingContent={streamingContent}
               activeToolCalls={activeToolCalls}
+              pendingApprovals={pendingApprovals}
+              awaitingApprovals={awaitingApprovals}
+              onApproveTool={onApproveTool}
+              onRejectTool={onRejectTool}
               generatedImages={generatedImages}
               scrollToMessageId={scrollToMessageId}
               onScrollComplete={chatViewCallbacks.handleScrollComplete}
@@ -178,7 +192,7 @@ export function MainContent({
               onOpenAgentSettings={handleOpenAgentSettings}
               onBackToList={handleBackToList}
               isMobile={isMobile}
-              onOpenSidebar={() => setSidebarOpen(true)}
+              onOpenSidebar={handleOpenSidebar}
             />
           </Suspense>
         ) : (
@@ -190,10 +204,10 @@ export function MainContent({
             isCreating={isCreatingChat}
             models={models}
             isMobile={isMobile}
-            onOpenSidebar={() => setSidebarOpen(true)}
+            onOpenSidebar={handleOpenSidebar}
           />
         )}
       </ErrorBoundary>
     </div>
   );
-}
+});

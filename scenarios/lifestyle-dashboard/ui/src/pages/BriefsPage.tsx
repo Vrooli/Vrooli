@@ -27,6 +27,8 @@ import {
   type WeeklyDigest,
 } from "../lib/api";
 import { formatDate } from "../lib/format";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
 
 type BriefTab = "current" | "morning" | "evening" | "weekly";
 
@@ -37,7 +39,7 @@ type BriefTab = "current" | "morning" | "evening" | "weekly";
 function WeeklyDigestCard({ digest, isLoading }: { digest: WeeklyDigest | null; isLoading: boolean }) {
   if (isLoading) {
     return (
-      <Card padding="lg" className="animate-pulse">
+      <Card padding="spacious" className="animate-pulse">
         <div className="h-6 bg-white/10 rounded w-1/3 mb-4" />
         <div className="h-4 bg-white/10 rounded w-2/3 mb-2" />
         <div className="h-4 bg-white/10 rounded w-1/2" />
@@ -47,7 +49,7 @@ function WeeklyDigestCard({ digest, isLoading }: { digest: WeeklyDigest | null; 
 
   if (!digest) {
     return (
-      <Card padding="lg" className="text-center text-gray-400 py-12">
+      <Card padding="spacious" className="text-center text-gray-400 py-12">
         <BarChart2 className="w-12 h-12 mx-auto mb-4 text-slate-700" />
         <p className="font-medium">No weekly digest available</p>
         <p className="text-sm text-gray-500 mt-1">
@@ -66,7 +68,7 @@ function WeeklyDigestCard({ digest, isLoading }: { digest: WeeklyDigest | null; 
     : "text-gray-400";
 
   return (
-    <Card padding="lg" data-testid="weekly-digest-card">
+    <Card padding="spacious" data-testid="weekly-digest-card">
       {/* Header */}
       <div className="flex items-start justify-between mb-6">
         <div>
@@ -246,14 +248,14 @@ export default function BriefsPage() {
             Daily summaries and weekly insights across all domains
           </p>
         </div>
-        <button
+        <RclButton type="submit"
           onClick={handleRefresh}
           disabled={activeQuery.isFetching}
           className="flex items-center gap-2 px-3 py-2 text-sm bg-white/10 hover:bg-white/15 rounded-lg transition-colors disabled:opacity-50"
         >
           <RefreshCw className={`w-4 h-4 ${activeQuery.isFetching ? "animate-spin" : ""}`} />
           Refresh
-        </button>
+        </RclButton>
       </div>
 
       {/* Error state */}
@@ -265,7 +267,7 @@ export default function BriefsPage() {
       {/* Tab navigation */}
       <div className="flex gap-2 flex-wrap">
         {tabs.map(({ id, label, icon: Icon }) => (
-          <button
+          <RclButton type="submit"
             key={id}
             onClick={() => setActiveTab(id)}
             data-testid={
@@ -282,7 +284,7 @@ export default function BriefsPage() {
           >
             <Icon className="w-4 h-4" />
             {label}
-          </button>
+          </RclButton>
         ))}
       </div>
 
@@ -291,7 +293,7 @@ export default function BriefsPage() {
         <Card className="flex items-center gap-3 p-3">
           <Calendar className="w-4 h-4 text-gray-400" />
           <label className="text-sm text-gray-400">Select date:</label>
-          <input
+          <RclInput
             type="date"
             value={selectedDate}
             onChange={(e) => {

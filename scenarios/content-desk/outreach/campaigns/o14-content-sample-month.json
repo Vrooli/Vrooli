@@ -1,0 +1,397 @@
+{
+  "schema": "vrooli.outreach.campaign/v1",
+  "id": "o14-content-sample-month",
+  "line": "O14",
+  "project": "tool-sites",
+  "title": "O14 sample-first content month for local studios",
+  "offer": {
+    "name": "Content sample month",
+    "summary": "One month of edited ready-to-post local content: 12 social posts, 4 customer emails and 5 seasonal ideas. Sample first, no charge; paid first-month pilot only after the O14 offer is released and exact scope/price are agreed.",
+    "price_state": "proposed $1,000 first-month pilot; held awaiting O14 offer release and operator approval"
+  },
+  "audience": {
+    "who": "Independent local fitness, yoga, pilates and movement studios in South Jersey with a public website, active class schedule and public business contact route",
+    "source": "Public studio websites discovered via web-search L0 + direct public-page verification; article play: fastest 7-21 day first-dollar content agency"
+  },
+  "status": "prepared_awaiting_offer_release",
+  "approval": {
+    "gate": "vrooli-mail exact draft revision + Notification Hub operator approval; separate send grant; O14 offer release required; agent never sends",
+    "send_credential": "none",
+    "approved_count": 0,
+    "submitted_to_mail_count": 0,
+    "mail_account_status": "no agent account grant; request files staged only"
+  },
+  "sequence_ids": [
+    "o14-content-sample-month"
+  ],
+  "lead_count": 8,
+  "privacy": {
+    "repo_contains_public_business_info": true,
+    "note": "Public business names, website URLs and publicly displayed business contact routes only; no personal profiles, no purchased lists, no login-walled content."
+  },
+  "source_log": [
+    {
+      "tool": "web-search research answer",
+      "level": "L0",
+      "date": "2026-12-15",
+      "query": "independent yoga studio Cherry Hill NJ",
+      "result": "5 rows parsed; 1 accepted candidates",
+      "discovery_receipt": "content-desk/outreach/discovery/o14-content-sample-month-2026-12-15-175643.json"
+    },
+    {
+      "tool": "web-search research answer",
+      "level": "L0",
+      "date": "2026-12-15",
+      "query": "fitness studio Mount Laurel NJ",
+      "result": "5 rows parsed; 2 accepted candidates",
+      "discovery_receipt": "content-desk/outreach/discovery/o14-content-sample-month-2026-12-15-175643.json"
+    },
+    {
+      "tool": "web-search research answer",
+      "level": "L0",
+      "date": "2026-12-15",
+      "query": "pilates studio Voorhees NJ",
+      "result": "5 rows parsed; 2 accepted candidates",
+      "discovery_receipt": "content-desk/outreach/discovery/o14-content-sample-month-2026-12-15-175643.json"
+    },
+    {
+      "tool": "web-search research answer",
+      "level": "L0",
+      "date": "2026-12-15",
+      "query": "barre studio Marlton NJ",
+      "result": "5 rows parsed; 1 accepted candidates",
+      "discovery_receipt": "content-desk/outreach/discovery/o14-content-sample-month-2026-12-15-175643.json"
+    },
+    {
+      "tool": "web-search research answer",
+      "level": "L0",
+      "date": "2026-12-15",
+      "query": "yoga studio Haddonfield NJ",
+      "result": "5 rows parsed; 3 accepted candidates",
+      "discovery_receipt": "content-desk/outreach/discovery/o14-content-sample-month-2026-12-15-175643.json"
+    },
+    {
+      "tool": "web-search research answer",
+      "level": "L0",
+      "date": "2026-12-15",
+      "query": "boutique fitness studio Medford NJ",
+      "result": "5 rows parsed; 2 accepted candidates",
+      "discovery_receipt": "content-desk/outreach/discovery/o14-content-sample-month-2026-12-15-175643.json"
+    },
+    {
+      "tool": "web-search research answer",
+      "level": "L0",
+      "date": "2026-12-15",
+      "query": "pilates studio Moorestown NJ",
+      "result": "5 rows parsed; 1 accepted candidates",
+      "discovery_receipt": "content-desk/outreach/discovery/o14-content-sample-month-2026-12-15-175643.json"
+    },
+    {
+      "tool": "web-search research answer",
+      "level": "L0",
+      "date": "2026-12-15",
+      "query": "movement studio Collingswood NJ",
+      "result": "5 rows parsed; 0 accepted candidates",
+      "discovery_receipt": "content-desk/outreach/discovery/o14-content-sample-month-2026-12-15-175643.json"
+    },
+    {
+      "tool": "manual review",
+      "date": "2026-12-15",
+      "query": "Discovery candidate review",
+      "result": "Removed 4 discovery candidates: C14-001 The Vital Stretch (multi-location/franchise model), C14-004 BODYBAR (franchise; invalid image-filename contact), C14-002 XL Fitness (no public contact route verified), C14-011 Forever Hart Fit (Central Jersey/California locations outside South Jersey core). Verified public contact routes for C14-006 and C14-009 and Moorestown address for C14-012."
+    }
+  ],
+  "evidence_refs": [
+    "docs/marketing/evidence/outreach/2026-12-15-money-sprint/README.md"
+  ],
+  "proof_assets": [
+    {
+      "name": "Content sample month (fictional studio, prepared proof)",
+      "path": "scenarios/content-desk/outreach/proof/content-sample-month/index.html",
+      "status": "prepared_sample_proof_not_published"
+    },
+    {
+      "name": "Content sample month proof notes",
+      "path": "scenarios/content-desk/outreach/proof/content-sample-month/README.md",
+      "status": "prepared_sample_proof_not_published"
+    },
+    {
+      "name": "Content sample month editable copy",
+      "path": "scenarios/content-desk/outreach/proof/content-sample-month/sample-month.md",
+      "status": "prepared_sample_proof_not_published"
+    },
+    {
+      "name": "Proposed sample-month method article (drafted for review)",
+      "path": "scenarios/content-desk/outreach/proof/proposed-posts/content-sample-month-method.md",
+      "status": "drafted_for_review_not_published"
+    }
+  ],
+  "rules_register": "scenarios/content-desk/outreach/rules/register.json",
+  "operator_setup": {
+    "example": "scenarios/content-desk/outreach/operator-setup.example.json",
+    "private_path": "~/private/marketing/operator-setup.json",
+    "status": "operator_action_required"
+  },
+  "origin_policy": "public_business_only",
+  "qualification": {
+    "required_gates": [
+      "public_business_page",
+      "reachability",
+      "geography",
+      "studio_fit",
+      "manual_review"
+    ],
+    "note": "Independent local studio fit, South Jersey geography, reachable public route, public first-party page and manual review. Offer release/payment gates remain separate.",
+    "evidence_store": "outreach.db lead_gate_evidence (DB authoritative; evidence refs required)"
+  },
+  "leads": [
+    {
+      "lead_id": "C14-003",
+      "organization": "Max Fitness",
+      "url": "https://www.maxfitnessnj.com/",
+      "source_date": "2026-12-15",
+      "fit_score": 100,
+      "tier": "A",
+      "strategy": "sample-first-content",
+      "status": "prepared_awaiting_offer_release",
+      "origin": "public_business",
+      "source_family": "public studio website + web-search discovery",
+      "source_family_key": "public_business_website",
+      "notes": "Get expert personal training in Mount Laurel, NJ. Join us for tailored programs & boot camps that fit your lifestyle. Start your journey today! [public business email displayed on site]",
+      "score_components": {
+        "channel_fit": 30,
+        "audience_fit": 20,
+        "public_route": 20,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "score_basis": "channel_fit=30, audience_fit=20, public_route=20, page_accessible=15, service_clarity=15",
+      "gates": {
+        "public_business_page": "pass",
+        "reachability": "pass",
+        "source_terms": "unknown",
+        "manual_qualification": "unknown"
+      },
+      "public_email": "maxfitnessllc10@gmail.com",
+      "contact_url": "https://www.maxfitnessnj.com/",
+      "organization_type": "independent_studio"
+    },
+    {
+      "lead_id": "C14-005",
+      "organization": "HOTFLO Studios",
+      "url": "https://hotflostudios.com/",
+      "source_date": "2026-12-15",
+      "fit_score": 100,
+      "tier": "A",
+      "strategy": "sample-first-content",
+      "status": "prepared_awaiting_offer_release",
+      "origin": "public_business",
+      "source_family": "public studio website + web-search discovery",
+      "source_family_key": "public_business_website",
+      "notes": "Strength, mobility and recovery in a heated Voorhees studio. Explore HOT//SCULPT, HOT//FLO, HOT//26 and HOT//CYCLE at HOTFLO Studios. [public business email displayed on site]",
+      "score_components": {
+        "channel_fit": 30,
+        "audience_fit": 20,
+        "public_route": 20,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "score_basis": "channel_fit=30, audience_fit=20, public_route=20, page_accessible=15, service_clarity=15",
+      "gates": {
+        "public_business_page": "pass",
+        "reachability": "pass",
+        "source_terms": "unknown",
+        "manual_qualification": "unknown"
+      },
+      "public_email": "info@hotflostudios.com",
+      "contact_url": "https://hotflostudios.com/",
+      "organization_type": "independent_studio"
+    },
+    {
+      "lead_id": "C14-006",
+      "organization": "Empower Studio",
+      "url": "https://empowerstudio.net/",
+      "source_date": "2026-12-15",
+      "fit_score": 90,
+      "tier": "A",
+      "strategy": "sample-first-content",
+      "status": "prepared_awaiting_offer_release",
+      "origin": "public_business",
+      "source_family": "public studio website + web-search discovery",
+      "source_family_key": "public_business_website",
+      "notes": "Empower Studio [public site; public business email displayed on contact page (verified 2026-12-15)]",
+      "score_components": {
+        "channel_fit": 30,
+        "audience_fit": 20,
+        "public_route": 10,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "score_basis": "channel_fit=30, audience_fit=20, public_route=10, page_accessible=15, service_clarity=15",
+      "gates": {
+        "public_business_page": "pass",
+        "reachability": "unknown",
+        "source_terms": "unknown",
+        "manual_qualification": "unknown"
+      },
+      "public_email": "hello@empowerstudio.net",
+      "contact_url": "https://empowerstudio.net/contact/",
+      "organization_type": "independent_studio"
+    },
+    {
+      "lead_id": "C14-007",
+      "organization": "Yoga Center of Haddonfield",
+      "url": "https://www.haddonfieldyogacenter.com/",
+      "source_date": "2026-12-15",
+      "fit_score": 100,
+      "tier": "A",
+      "strategy": "sample-first-content",
+      "status": "prepared_awaiting_offer_release",
+      "origin": "public_business",
+      "source_family": "public studio website + web-search discovery",
+      "source_family_key": "public_business_website",
+      "notes": "Yoga Center of Haddonfield [public contact/submission form on site]",
+      "score_components": {
+        "channel_fit": 30,
+        "audience_fit": 20,
+        "public_route": 20,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "score_basis": "channel_fit=30, audience_fit=20, public_route=20, page_accessible=15, service_clarity=15",
+      "gates": {
+        "public_business_page": "pass",
+        "reachability": "pass",
+        "source_terms": "unknown",
+        "manual_qualification": "unknown"
+      },
+      "public_email": "contact form",
+      "contact_url": "https://www.haddonfieldyogacenter.com/",
+      "organization_type": "independent_studio"
+    },
+    {
+      "lead_id": "C14-008",
+      "organization": "Eclipse Hot Yoga",
+      "url": "https://www.eclipsehotyoga.co/",
+      "source_date": "2026-12-15",
+      "fit_score": 100,
+      "tier": "A",
+      "strategy": "sample-first-content",
+      "status": "prepared_awaiting_offer_release",
+      "origin": "public_business",
+      "source_family": "public studio website + web-search discovery",
+      "source_family_key": "public_business_website",
+      "notes": "Power Yoga, Ghosh yoga and more. At Eclipse we know your body is capable of more than you can imagine. Our skilled instructors will empower you to establish, grow and hone your practice. [public business email displayed on site]",
+      "score_components": {
+        "channel_fit": 30,
+        "audience_fit": 20,
+        "public_route": 20,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "score_basis": "channel_fit=30, audience_fit=20, public_route=20, page_accessible=15, service_clarity=15",
+      "gates": {
+        "public_business_page": "pass",
+        "reachability": "pass",
+        "source_terms": "unknown",
+        "manual_qualification": "unknown"
+      },
+      "public_email": "info@eclipsehotyoga.co",
+      "contact_url": "https://www.eclipsehotyoga.co/",
+      "organization_type": "independent_studio"
+    },
+    {
+      "lead_id": "C14-009",
+      "organization": "Anjali Power Yoga",
+      "url": "https://www.anjalipoweryoga.com/",
+      "source_date": "2026-12-15",
+      "fit_score": 90,
+      "tier": "A",
+      "strategy": "sample-first-content",
+      "status": "prepared_awaiting_offer_release",
+      "origin": "public_business",
+      "source_family": "public studio website + web-search discovery",
+      "source_family_key": "public_business_website",
+      "notes": "Anjali Power Yoga is the premier hot yoga studio in Southern New Jersey and Philadelphia are. Anjali Power Yoga offers heated in-studio power and slow flow classes. Specializing in the Journey Into Power yoga sequence that is an invigorating vinyasa styled seq [public site; public business email displayed on contact page (verified 2026-12-15)]",
+      "score_components": {
+        "channel_fit": 30,
+        "audience_fit": 20,
+        "public_route": 10,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "score_basis": "channel_fit=30, audience_fit=20, public_route=10, page_accessible=15, service_clarity=15",
+      "gates": {
+        "public_business_page": "pass",
+        "reachability": "unknown",
+        "source_terms": "unknown",
+        "manual_qualification": "unknown"
+      },
+      "public_email": "info@anjalipoweryoga.com",
+      "contact_url": "https://www.anjalipoweryoga.com/contact",
+      "organization_type": "independent_studio"
+    },
+    {
+      "lead_id": "C14-010",
+      "organization": "Powerhouse Fitness and Yoga",
+      "url": "https://powerhousefitnessandyoga.com/",
+      "source_date": "2026-12-15",
+      "fit_score": 100,
+      "tier": "A",
+      "strategy": "sample-first-content",
+      "status": "prepared_awaiting_offer_release",
+      "origin": "public_business",
+      "source_family": "public studio website + web-search discovery",
+      "source_family_key": "public_business_website",
+      "notes": "Turn to Powerhouse Fitness and Yoga in Medford, NJ for comprehensive fitness and yoga classes. Visit our page now. [public business email displayed on site]",
+      "score_components": {
+        "channel_fit": 30,
+        "audience_fit": 20,
+        "public_route": 20,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "score_basis": "channel_fit=30, audience_fit=20, public_route=20, page_accessible=15, service_clarity=15",
+      "gates": {
+        "public_business_page": "pass",
+        "reachability": "pass",
+        "source_terms": "unknown",
+        "manual_qualification": "unknown"
+      },
+      "public_email": "admin@powerhousefitnessandyoga.com",
+      "contact_url": "https://powerhousefitnessandyoga.com/",
+      "organization_type": "independent_studio"
+    },
+    {
+      "lead_id": "C14-012",
+      "organization": "Izla pilates",
+      "url": "https://www.izlapilates.com/",
+      "source_date": "2026-12-15",
+      "fit_score": 100,
+      "tier": "A",
+      "strategy": "sample-first-content",
+      "status": "prepared_awaiting_offer_release",
+      "origin": "public_business",
+      "source_family": "public studio website + web-search discovery",
+      "source_family_key": "public_business_website",
+      "notes": "Izla pilates [public business email displayed on site] [Moorestown NJ address confirmed in site source 2026-12-15]",
+      "score_components": {
+        "channel_fit": 30,
+        "audience_fit": 20,
+        "public_route": 20,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "score_basis": "channel_fit=30, audience_fit=20, public_route=20, page_accessible=15, service_clarity=15",
+      "gates": {
+        "public_business_page": "pass",
+        "reachability": "pass",
+        "source_terms": "unknown",
+        "manual_qualification": "unknown"
+      },
+      "public_email": "info@izlapilates.com",
+      "contact_url": "https://www.izlapilates.com/",
+      "organization_type": "independent_studio"
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "_metadata": {
+    "schema_version": "1.0.0",
+    "module": "analysis"
+  },
+  "requirements": [
+    {
+      "id": "IMG-P0-004",
+      "title": "Photo analysis",
+      "status": "complete",
+      "prd_ref": "OT-P0-004",
+      "category": "core",
+      "description": "Read dimensions, OCR and supported detections through a typed result. Mark unavailable analysis without blocking ordinary import.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/analysis/analysis_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/outside_callers_test.go",
+          "phase": "integration",
+          "status": "implemented"
+        }
+      ],
+      "criticality": "P0"
+    }
+  ]
+}

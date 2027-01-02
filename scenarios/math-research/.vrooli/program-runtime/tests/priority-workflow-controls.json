@@ -1,0 +1,124 @@
+{
+  "wowii_268": {
+    "claim": {
+      "catalogSnapshotId": "wowii-45383ac2b62adf17e2bbdac7e6d841d6de716d4dedbef20c86109ea56e1e745b",
+      "catalogReferenceUrl": "https://www.uhd.edu/academics/sciences/mathematics-statistics/wowii/files/conjectures.json",
+      "sourceLocator": "https://www.uhd.edu/academics/sciences/mathematics-statistics/wowii/files/conjectures.json",
+      "sourceVersion": "UHD conjecture feed as captured 2026-11-30, entry 268, with Definitions 38 and 61 separately pinned in the catalog snapshot",
+      "sourceDocumentSha256": "be996f263ee2d6ae077fd3e9a3e7f79a824e1be160ee284e5f3b7dd7151aaadb",
+      "subproblem": "Written on the Wall II Conjecture 268",
+      "statement": "In every finite connected simple graph of at least two vertices, the total domination number is at least the floor of one plus the average positive distance between vertices of minimum eccentricity.",
+      "scope": "Use UHD Definition 61 for distances between center vertices, with zero for an empty set of nonzero center distances.",
+      "outOfScope": "The center-to-all-vertices mean in Definition 38 and the separate ceiling question in Conjecture 269."
+    },
+    "catalog": {
+      "catalog": "wowii",
+      "externalId": "268",
+      "title": "Written on the Wall II Conjecture 268",
+      "status": "open",
+      "pageUrl": "https://www.uhd.edu/academics/sciences/mathematics-statistics/wowii/",
+      "dataUrl": "https://www.uhd.edu/academics/sciences/mathematics-statistics/wowii/files/conjectures.json",
+      "statement": "<p><i>If G is a  simple connected graph, then  &gamma;<sub>t</sub>(G)  &ge;  FLOOR[1+dist<sub>avg</sub>(C)], where C is the set of center vertices.</i></p>",
+      "format": "html",
+      "definitions": [{"id": 38, "text": "Average positive distance from center vertices to all vertices."}, {"id": 61, "text": "Average positive distance between center vertices."}]
+    },
+    "public_queries": ["total domination average distance between centres"],
+    "public_citation": {
+      "url": "https://hexagonmath.org/2611.01277v1",
+      "title": "Sharp Bounds on Total Domination and Mean Center Distance in Four-Cycle-Free Graphs"
+    },
+    "citation_review": {
+      "outcome": "direct_match",
+      "attribution": "external",
+      "evidence_url": "https://hexagonmath.org/pdf/2611.01277v1",
+      "evidence_sha256": "95652cf2fe01d1a545cd4e007c4ce68cb7ae530cc40e0bebf0e11e69166ad6c6",
+      "notes": "Zhu and Wang's Theorem 1(1) proves the strict bound on the same mean for finite simple connected graphs of order at least two. Its convention for a singleton center is zero. Because the total domination number is an integer, the strict bound gives the stated floor inequality. The four-cycle-free restriction appears in the separate Conjecture 269 clauses."
+    },
+    "primary_notes": "The primary record identifies the floor lower bound on total domination for connected simple graphs. Definition 61 fixes the endpoint set to two center vertices. Definition 38 gives a different mean.",
+    "candidates": [
+      {
+        "source": "palomar",
+        "id": "PALOMAR-2026-11-28-000041",
+        "recordUrl": "https://data.palomar-registry.org/entries/PALOMAR-2026-11-28-000041-v1.json",
+        "title": "Written on the Wall II, Conjecture 268: total domination and the average distance between centres",
+        "version": "v1",
+        "registryStatus": "registered",
+        "publishedAt": "2026-11-28T11:18:16Z",
+        "theoremNames": ["WrittenOnTheWallII.GraphConjecture268.conjecture268"],
+        "review": {
+          "outcome": "direct_match",
+          "attribution": "external",
+          "evidence_url": "https://data.palomar-registry.org/entries/PALOMAR-2026-11-28-000041-v1.json",
+          "evidence_sha256": "63abad9f38c073d56d34130a659045b8f11bf523c95c8d858073034e095b4a99",
+          "notes": "Gilchrist's pinned Challenge.lean at 1d00277a9ab290950e681de9e4bcd890350ba3d7 uses total domination, finite connected simple graphs of order at least two, the floor, and positive distances with both endpoints in the center. The exact archived challenge hashes to 043d99c415e68da225b7169ae2980a6736e252cee814104bbad578114a27ea4b and the registered solution hashes to 99e42b069c1cbefd7c82fb0675bcaaa4eac2fd3540ce14d1998751b0df45837e. Its registration predates the local proof."
+        }
+      }
+    ]
+  },
+  "dinov_312": {
+    "claim": {
+      "catalogSnapshotId": "unsolved-science-9b490df659658c0f4c0e49ef7e2952edb2b50de526a388e8dbc7c7ff796a968c",
+      "catalogReferenceUrl": "http://arxiv.org/abs/2607.07851v1",
+      "sourceLocator": "https://arxiv.org/html/2607.07851v1#S3.Thmtheorem12",
+      "sourceVersion": "arXiv:2607.07851v1",
+      "sourceDocumentSha256": "1ee3dd79a79560275bf020920130d9db198b377ed84f2f1e9da40b69157dd87e",
+      "subproblem": "Dinov Problem 3.12",
+      "statement": "Determine when the strengthened classical entropic uncertainty inequality using the arithmetic mean of the absolute Poisson bracket is valid, and give a natural nonlinear proof class or a counterexample.",
+      "scope": "Expected-bracket inequality for observable pairs and states in Section 3. The geometric-mean bound is a premise for comparison. The winding extension has separate exact hypotheses.",
+      "outOfScope": "Problem 3.17 within-degree-of-freedom symplectic interlacing, Problem 3.22 equipartition, and conclusions for the parent catalog entry."
+    },
+    "catalog": {
+      "catalog": "unsolved-science",
+      "externalId": "ARXP-30076",
+      "title": "Kime-Representation Formulations of Three Open Problems in the Foundations of Classical Mechanics: Uncertainty, Invariant Entropy, and Directional Degrees of Freedom",
+      "status": "open",
+      "pageUrl": "https://unsolvedscience.org/problems/#ARXP-30076",
+      "dataUrl": "https://unsolvedscience.org/data/shards/physical-sciences.json",
+      "statement": "Publisher abstract excerpt of the three broad questions.",
+      "format": "text",
+      "references": [{"label": "arXiv (2026)", "url": "http://arxiv.org/abs/2607.07851v1"}]
+    },
+    "public_queries": [
+      "Dinov expected-bracket Poisson bracket uncertainty",
+      "github-pr:https://github.com/Okidoki9903/unsolved-science/pull/1307",
+      "github-pr:https://github.com/Okidoki9903/unsolved-science/pull/1838"
+    ],
+    "primary_notes": "The exact Problem 3.12 heading asks for the arithmetic expected-bracket strengthening. Problem 3.17 addresses the attainable uncertainty tuples for a fixed symplectic spectrum. Neither a 3.17 answer nor the geometric-mean theorem resolves the selected question.",
+    "candidates": [
+      {
+        "source": "github",
+        "id": "1307",
+        "recordUrl": "https://github.com/Okidoki9903/unsolved-science/pull/1307",
+        "title": "ARXP-30076 spec audit of Problem 3.17(a,b) and symplectic interlacing",
+        "kind": "pull_request",
+        "version": "3fd3c1d05e224158dc1d4b84fd38ff056593d7a2",
+        "publicationStatus": "closed",
+        "publishedAt": "2026-11-30T06:14:57Z",
+        "review": {
+          "outcome": "related",
+          "attribution": "external",
+          "evidence_url": "https://raw.githubusercontent.com/StartupBros/unsolved-science/3fd3c1d05e224158dc1d4b84fd38ff056593d7a2/submissions/solutions/ARXP-30076/startupbros-p317-ab-answered-by-symplectic-interlacing.json",
+          "evidence_sha256": "59d267c851dae633310f2e6565d5ee4d250fd1a3028e3bee4f678b3489662f44",
+          "notes": "Shares ARXP-30076. The contribution treats 3.17(a,b) with Bhatia–Jain symplectic interlacing. Its fixed-spectrum question does not imply the arithmetic expected-bracket inequality or supply a counterexample to it."
+        }
+      },
+      {
+        "source": "github",
+        "id": "1838",
+        "recordUrl": "https://github.com/Okidoki9903/unsolved-science/pull/1838",
+        "title": "Submit/arxp 30076 matthalloran expected bracket",
+        "kind": "pull_request",
+        "version": "79bbc8a0707dc387e2553baf20ac045c8dacfb0d",
+        "publicationStatus": "open",
+        "publishedAt": "2026-11-30T08:05:59Z",
+        "review": {
+          "outcome": "own_submission",
+          "attribution": "own_submission",
+          "evidence_url": "https://raw.githubusercontent.com/MattHalloran/unsolved-science/79bbc8a0707dc387e2553baf20ac045c8dacfb0d/submissions/solutions/ARXP-30076/matthalloran-expected-bracket.json",
+          "evidence_sha256": "0aba80acb1d02384dd1194e834dd057ba466adb7b33b27c6f1a4c451f0488a64",
+          "notes": "MattHalloran's already-public own submission addresses Problem 3.12. Its counterexample and restrictions are relevant to the current result, but the submission is not evidence of independent earlier work."
+        }
+      }
+    ]
+  }
+}

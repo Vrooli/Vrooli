@@ -1,7 +1,7 @@
 import { render, screen, fireEvent } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import "@testing-library/jest-dom/vitest";
-import { ErrorBoundary } from "./ErrorBoundary";
+import { ErrorBoundary } from "./AppErrorBoundary";
 
 // A component that throws during render
 function Thrower({ shouldThrow }: { shouldThrow: boolean }) {

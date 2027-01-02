@@ -1,0 +1,131 @@
+{
+  "_metadata": {
+    "description": "Trace P1 requirements",
+    "last_validated_at": "2026-12-31T18:34:29-05:00",
+    "module": "p1",
+    "prd_ref": "PRD.md",
+    "priority": "P1",
+    "schema_version": "1.0.0"
+  },
+  "requirements": [
+    {
+      "id": "SEO-MEASUREMENT",
+      "title": "Measurement",
+      "status": "in_progress",
+      "prd_ref": "OT-P1-001",
+      "category": "seo.measurement",
+      "criticality": "P1",
+      "description": "Attribute daily observations to sources and exact properties. Support imports, scoped Search Console collection, chart drilldown and missing data.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/results/report_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/results_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/results.test.js",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "manual",
+          "ref": "requirements/README.md",
+          "phase": "business",
+          "status": "planned",
+          "notes": "Confirm live owner authorization and resulting evidence."
+        }
+      ]
+    },
+    {
+      "id": "SEO-EDITORIAL",
+      "title": "Editorial planning",
+      "status": "in_progress",
+      "prd_ref": "OT-P1-002",
+      "category": "seo.editorial",
+      "criticality": "P1",
+      "description": "Schedule dependency-aware work within review capacity. Keep editorial handoffs, time reservations, publication and subsequent checks distinct.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/planning/planning_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/planning.test.js",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "manual",
+          "ref": "requirements/README.md",
+          "phase": "business",
+          "status": "planned",
+          "notes": "Confirm live owner authorization and resulting evidence."
+        }
+      ]
+    },
+    {
+      "id": "SEO-DISCOVERY",
+      "title": "Discovery",
+      "status": "in_progress",
+      "prd_ref": "OT-P1-003",
+      "category": "seo.discovery",
+      "criticality": "P1",
+      "description": "Track alternative offers, audience questions, referrals, duplicate opportunities, AI citations and risks with evidence and stop criteria.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "ui/src/strategy.test.js",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "manual",
+          "ref": "requirements/README.md",
+          "phase": "business",
+          "status": "planned",
+          "notes": "Confirm live owner authorization and resulting evidence."
+        }
+      ]
+    },
+    {
+      "id": "SEO-CONTROLS",
+      "title": "Controls",
+      "status": "complete",
+      "prd_ref": "OT-P1-004",
+      "category": "seo.controls",
+      "criticality": "P1",
+      "description": "Manage profile, integrations, release rules, notifications and permissions. Enforce policy at the write boundary.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "ui/src/settings.test.js",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/settings/settings_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/settings_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    }
+  ]
+}

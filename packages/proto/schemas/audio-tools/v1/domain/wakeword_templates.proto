@@ -1,0 +1,12 @@
+syntax = "proto3";
+
+package audio_tools.v1.domain;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/domain;domain_v1";
+
+// WakewordTemplate identifies a persisted wakeword entry without exposing its
+// phrase or embedding payload.
+message WakewordTemplate {
+  string id = 1;
+  string created_at = 2;
+}

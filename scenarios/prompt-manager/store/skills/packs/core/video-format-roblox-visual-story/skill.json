@@ -1,0 +1,34 @@
+{
+  "createdAt": "2026-12-16T00:00:00Z",
+  "description": "Direct a wordless Roblox Studio film with original characters, a shared prop and a musical payoff.",
+  "entry": "SKILL.md",
+  "icon": "gamepad",
+  "id": "video-format-roblox-visual-story",
+  "kind": "skill",
+  "license": "CC-BY-4.0",
+  "modes": [
+    "practice"
+  ],
+  "name": "video-format-roblox-visual-story",
+  "origin": {
+    "kind": "authored"
+  },
+  "requires": {
+    "commands": [
+      "prompt-manager skill read",
+      "python3 tools/media-production/video_registry.py"
+    ],
+    "scenarios": [
+      "prompt-manager"
+    ]
+  },
+  "revision": 1,
+  "schemaVersion": 1,
+  "status": "active",
+  "tags": [
+    "video",
+    "format",
+    "game-world"
+  ],
+  "updatedAt": "2026-12-16T00:00:00Z"
+}

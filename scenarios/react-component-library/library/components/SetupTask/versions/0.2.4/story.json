@@ -1,0 +1,156 @@
+{
+  "args": {
+    "fields": []
+  },
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "account": "mail",
+        "purpose": "Sends sign-in mail",
+        "status": "needs_attention",
+        "statusLabel": "Needs attention",
+        "target": "local",
+        "title": "Connect mail provider"
+      },
+      "expect": [
+        {
+          "kind": "visible",
+          "selector": "[data-rcl-setup-task]"
+        },
+        {
+          "kind": "attribute",
+          "name": "aria-label",
+          "selector": "[data-rcl-setup-task]",
+          "value": "Connect mail provider"
+        }
+      ],
+      "id": "default",
+      "name": "Needs attention",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "account": "mail",
+        "purpose": "Verified provider connection",
+        "status": "ready",
+        "statusLabel": "Ready",
+        "target": "local",
+        "title": "Mail provider"
+      },
+      "expect": [
+        {
+          "kind": "visible",
+          "selector": "[data-rcl-setup-task]"
+        },
+        {
+          "kind": "attribute",
+          "name": "aria-label",
+          "selector": "[data-rcl-setup-task]",
+          "value": "Mail provider"
+        }
+      ],
+      "id": "ready",
+      "mode": "pinned",
+      "name": "Ready",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "account": "provider-account-with-a-long-identifier",
+        "purpose": "A deliberately long explanation that must remain readable and preserve the action surface on narrow screens.",
+        "status": "checking",
+        "statusLabel": "Checking provider availability",
+        "target": "remote-production-node-with-a-long-identifier",
+        "title": "A deliberately long credential task title that must wrap without widening the surface"
+      },
+      "expect": [
+        {
+          "kind": "visible",
+          "selector": "[data-rcl-setup-task]"
+        }
+      ],
+      "id": "overflow",
+      "mode": "pinned",
+      "name": "Long task metadata",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "account": "mail",
+        "purpose": "Mail sign-in is not required to finish setup.",
+        "status": "optional",
+        "statusLabel": "Optional",
+        "target": "local",
+        "title": "Mail provider"
+      },
+      "expect": [
+        {
+          "kind": "visible",
+          "selector": "[data-rcl-setup-task]"
+        },
+        {
+          "kind": "text",
+          "value": "Optional"
+        }
+      ],
+      "id": "optional",
+      "mode": "pinned",
+      "name": "Optional",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "account": "mail",
+        "purpose": "The provider cannot be reached from this node.",
+        "status": "unavailable",
+        "statusLabel": "Unavailable",
+        "target": "local",
+        "title": "Mail provider"
+      },
+      "expect": [
+        {
+          "kind": "visible",
+          "selector": "[data-rcl-setup-task]"
+        },
+        {
+          "kind": "text",
+          "value": "Unavailable"
+        }
+      ],
+      "id": "unavailable",
+      "mode": "pinned",
+      "name": "Unavailable",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "account": "mail",
+        "purpose": "Nothing has checked this provider yet.",
+        "status": "unknown",
+        "statusLabel": "Unknown",
+        "target": "local",
+        "title": "Mail provider"
+      },
+      "expect": [
+        {
+          "kind": "visible",
+          "selector": "[data-rcl-setup-task]"
+        },
+        {
+          "kind": "text",
+          "value": "Unknown"
+        }
+      ],
+      "id": "unknown",
+      "mode": "pinned",
+      "name": "Unknown",
+      "role": "boundary"
+    }
+  ],
+  "title": "SetupTask"
+}

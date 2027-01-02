@@ -1,0 +1,447 @@
+syntax = "proto3";
+
+package vrooli.personal_planner.v1.review;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/review;review_v1";
+
+message GetDailySummaryRequest { string local_date = 1; }
+message DailySummary {
+  string local_date = 1;
+  int64 planned_minutes = 2;
+  int64 recorded_active_minutes = 3;
+  int64 focus_session_count = 4;
+  int64 active_goal_count = 5;
+  int64 unrecorded_minutes = 6;
+  // Legacy English summary for clients that do not render coverage locally.
+  string coverage_note = 7;
+  DailyCoverage coverage = 8;
+  // recorded_active_minutes split by how the time was recorded: confirmed
+  // focus-session time and time the owner logged by hand.
+  int64 focus_minutes = 9;
+  int64 logged_minutes = 10;
+  // Recorded time beyond planned_minutes; 0 when within plan.
+  int64 over_plan_minutes = 11;
+  // RFC 3339 time the owner closed the day; '' while open.
+  string closed_at = 12;
+  // past, today, or future relative to the workspace's current date.
+  string day_state = 13;
+}
+message DailyCoverage {
+  // Unconfirmed timer activity that took place on the reviewed local day.
+  int64 unconfirmed_seconds_on_day = 1;
+  // Total unconfirmed timer activity for sessions that started on this day,
+  // including activity on other days.
+  int64 unconfirmed_seconds_from_sessions_started_on_day = 2;
+}
+message GetDailySummaryResponse { DailySummary summary = 1; }
+
+message GetWeeklySummaryRequest { string week_start_local_date = 1; }
+message WeeklySummary {
+  string week_start_local_date = 1;
+  repeated DailySummary days = 2;
+  int64 planned_minutes = 3;
+  int64 recorded_active_minutes = 4;
+  int64 focus_session_count = 5;
+  int64 active_goal_count = 6;
+  // Legacy English summary for clients that do not render coverage locally.
+  string coverage_note = 7;
+  int64 focus_minutes = 8;
+  int64 logged_minutes = 9;
+  // Recorded minutes against planned minutes for days up to today, capped at 100% per day.
+  int64 plan_done_basis_points = 10;
+  // Average recorded minutes a day over the week's days up to today.
+  int64 average_recorded_minutes_per_day = 11;
+  int64 over_plan_day_count = 12;
+  // Where the recorded time went, by goal (largest first).
+  repeated GoalTime goal_time = 13;
+  // Recorded time on work with no goal, by task kind (largest first).
+  repeated KindTime unlinked_time = 14;
+  // Recorded time not attached to any work item.
+  int64 unattributed_minutes = 15;
+}
+
+message GoalTime {
+  string goal_id = 1;
+  string title = 2;
+  string color_token = 3;
+  int64 minutes = 4;
+  int64 finished_count = 5;
+  int64 pace_minutes_per_week = 6;
+  // The goal's outlook state (on_track, at_risk, ...) and days early.
+  string outlook_state = 7;
+  int64 days_early = 8;
+}
+
+message KindTime {
+  string kind = 1;
+  int64 minutes = 2;
+}
+message GetWeeklySummaryResponse { WeeklySummary summary = 1; }
+
+service ReviewService {
+  rpc GetLearningReview(GetLearningReviewRequest) returns (LearningReview);
+  rpc RecordLearningEvidence(RecordLearningEvidenceRequest) returns (LearningEvidence);
+  rpc DecideLearningAdjustment(DecideLearningAdjustmentRequest) returns (LearningDecision);
+  rpc GetDailySummary(GetDailySummaryRequest) returns (GetDailySummaryResponse);
+  rpc GetWeeklySummary(GetWeeklySummaryRequest) returns (GetWeeklySummaryResponse);
+  rpc GetReflection(GetReflectionRequest) returns (GetReflectionResponse);
+  rpc SaveReflection(SaveReflectionRequest) returns (SaveReflectionResponse);
+  rpc CloseDay(CloseDayRequest) returns (CloseDayResponse);
+  rpc ListEstimateRatios(ListEstimateRatiosRequest) returns (ListEstimateRatiosResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc GetEstimatePadding(GetEstimatePaddingRequest) returns (GetEstimatePaddingResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc SetEstimatePadding(SetEstimatePaddingRequest) returns (SetEstimatePaddingResponse);
+  rpc GetWeeklyPriorities(GetWeeklyPrioritiesRequest) returns (GetWeeklyPrioritiesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc SetWeeklyPriorities(SetWeeklyPrioritiesRequest) returns (SetWeeklyPrioritiesResponse);
+  rpc GetReminderSettings(GetReminderSettingsRequest) returns (GetReminderSettingsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc SetReminderSettings(SetReminderSettingsRequest) returns (SetReminderSettingsResponse);
+  rpc ListDueReminders(ListDueRemindersRequest) returns (ListDueRemindersResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+// Reminders. One server-owned category table decides what the Planner
+// reminds the owner about; the same keys are the Notification Hub categories
+// declared in the scenario's .vrooli/notifications.json.
+enum ReminderGroup {
+  REMINDER_GROUP_UNSPECIFIED = 0;
+  REMINDER_GROUP_CALENDAR = 1;
+  REMINDER_GROUP_WORK = 2;
+  REMINDER_GROUP_APPS = 3;
+  REMINDER_GROUP_GOALS = 4;
+  REMINDER_GROUP_REVIEWS = 5;
+  REMINDER_GROUP_FOCUS = 6;
+  REMINDER_GROUP_MACHINE = 7;
+}
+// How a category's moment is chosen.
+enum ReminderTiming {
+  REMINDER_TIMING_UNSPECIFIED = 0;
+  // Fires when the fact happens (a timer boundary, a finished job).
+  REMINDER_TIMING_EVENT = 1;
+  // Minutes before something starts (lead_minutes).
+  REMINDER_TIMING_LEAD = 2;
+  // Once on the day it is due, inside working hours.
+  REMINDER_TIMING_DAY = 3;
+  // Every day at a chosen time (minute).
+  REMINDER_TIMING_DAILY = 4;
+  // Once a week on a chosen ISO weekday and time (weekday, minute).
+  REMINDER_TIMING_WEEKLY = 5;
+}
+// Whether reminders can reach the owner's phone through Notification Hub.
+enum ReminderDeliveryState {
+  REMINDER_DELIVERY_STATE_UNSPECIFIED = 0;
+  // The sender is set up; the Hub accepted the latest reminder or none was due yet.
+  REMINDER_DELIVERY_STATE_READY = 1;
+  // The latest reminders were not accepted by the Hub; the Planner keeps retrying.
+  REMINDER_DELIVERY_STATE_FAILING = 2;
+  // The Planner has no permission (service principal and credential) to send through the Hub.
+  REMINDER_DELIVERY_STATE_SENDER_NOT_AUTHORIZED = 3;
+  // This deployment has no Planner link for notices, so the sender is off.
+  REMINDER_DELIVERY_STATE_NOT_CONFIGURED = 4;
+  // The workspace is not linked to a verified owner, so there is no recipient.
+  REMINDER_DELIVERY_STATE_NOT_LINKED = 5;
+  // The credential store cannot be read right now.
+  REMINDER_DELIVERY_STATE_AUTHORITY_UNAVAILABLE = 6;
+}
+// One row of the category table (read-only).
+message ReminderCategory {
+  string key = 1;
+  ReminderGroup group = 2;
+  ReminderTiming timing = 3;
+  // English catalog copy, as declared to Notification Hub. Clients localize by key.
+  string display_name = 4;
+  string description = 5;
+  // Work reminders wait for working hours.
+  bool working_hours = 6;
+  // Offered lead times, for REMINDER_TIMING_LEAD.
+  repeated int32 lead_choices = 7;
+}
+// The owner's choice for one category. Unused timing fields are 0.
+message ReminderChoice {
+  string category = 1;
+  bool on = 2;
+  // Also send it to the owner's phone through Notification Hub.
+  bool phone = 3;
+  int32 lead_minutes = 4;
+  // Minutes after local midnight, for daily and weekly timing.
+  int32 minute = 5;
+  // ISO weekday (1 = Monday .. 7 = Sunday), for weekly timing.
+  int32 weekday = 6;
+}
+message ReminderSettings {
+  // False pauses every reminder.
+  bool enabled = 1;
+  int32 quiet_start_minute = 2;
+  int32 quiet_end_minute = 3;
+  // One choice per category; omitted categories keep their current choice.
+  repeated ReminderChoice choices = 4;
+  // Apps whose requested time the owner does not want reminders for.
+  repeated string muted_app_ids = 5;
+}
+message ReminderApp {
+  string app_id = 1;
+  string display_name = 2;
+  bool on = 3;
+}
+message ReminderDelivery {
+  ReminderDeliveryState state = 1;
+  // Set once the Hub has accepted a reminder.
+  string last_accepted_at = 2;
+  // Phone choices can be saved (the workspace has a linked owner).
+  bool phone_allowed = 3;
+}
+message ReminderSettingsView {
+  // Effective settings: every category has a choice.
+  ReminderSettings settings = 1;
+  repeated ReminderCategory categories = 2;
+  repeated ReminderApp apps = 3;
+  ReminderDelivery delivery = 4;
+  // 0 until first saved.
+  int64 revision = 5;
+}
+message GetReminderSettingsRequest {}
+message GetReminderSettingsResponse { ReminderSettingsView view = 1; }
+message SetReminderSettingsRequest {
+  ReminderSettings settings = 1;
+  int64 expected_revision = 2;
+}
+message SetReminderSettingsResponse { ReminderSettingsView view = 1; }
+// A reminder that is due now, for the open app to show.
+message DueReminder {
+  string id = 1;
+  string category = 2;
+  string title = 3;
+  string body = 4;
+  // Planner path a tap opens, such as "/goals/<id>".
+  string open_path = 5;
+  string expires_at = 6;
+}
+message ListDueRemindersRequest {}
+message ListDueRemindersResponse { repeated DueReminder reminders = 1; }
+
+// CloseDay records that the owner reviewed the day; the optional line is
+// saved as that day's reflection in the same step.
+message CloseDayRequest {
+  string local_date = 1;
+  string reflection_text = 2;
+}
+message CloseDayResponse {
+  DailySummary summary = 1;
+  ReviewReflection reflection = 2;
+}
+
+message ListEstimateRatiosRequest {
+  // Whole workspace weeks ending with the current week; unset uses 6.
+  int32 weeks = 1;
+}
+message EstimateRatio {
+  string work_item_id = 1;
+  string title = 2;
+  string kind = 3;
+  string local_date = 4;
+  int64 estimate_minutes = 5;
+  int64 actual_minutes = 6;
+  double ratio = 7;
+}
+message EstimateKindSummary {
+  string kind = 1;
+  int32 count = 2;
+  double median_ratio = 3;
+  double lower_quartile_ratio = 4;
+  double upper_quartile_ratio = 5;
+  int64 within_basis_points = 6;
+  bool enough_evidence = 7;
+}
+message EstimateWeek {
+  string week_start_local_date = 1;
+  int32 sample_count = 2;
+  int64 within_basis_points = 3;
+}
+message ListEstimateRatiosResponse {
+  string start_date = 1;
+  string end_date = 2;
+  // The "close enough" band, in basis points either side of 1x.
+  int64 tolerance_basis_points = 3;
+  repeated EstimateRatio ratios = 4;
+  repeated EstimateKindSummary kinds = 5;
+  repeated EstimateWeek weeks = 6;
+  int32 sample_count = 7;
+  int64 within_basis_points = 8;
+  // The strongest padding history supports that is not switched on yet and
+  // was not dismissed with "Not now" since its newest evidence.
+  EstimatePaddingKind offer = 9;
+}
+
+message EstimatePaddingKind {
+  string kind = 1;
+  bool enabled = 2;
+  // History-derived multiplier for new estimates (10000 = 1x).
+  int64 multiplier_basis_points = 3;
+  int32 sample_count = 4;
+  bool enough_evidence = 5;
+  // The owner said "Not now" to padding this kind and no task of the kind has
+  // finished on a later day since, so it is not offered.
+  bool offer_dismissed = 6;
+}
+message EstimatePadding {
+  repeated EstimatePaddingKind kinds = 1;
+  int64 revision = 2;
+}
+message GetEstimatePaddingRequest {}
+message GetEstimatePaddingResponse { EstimatePadding padding = 1; }
+message EstimatePaddingChoice {
+  string kind = 1;
+  // Turning padding on also clears a "Not now".
+  bool enabled = 2;
+  // "Not now": hide this kind's offer until a task of the kind finishes on a
+  // later day than the newest one already counted. Requires enabled = false.
+  bool dismiss_offer = 3;
+}
+message SetEstimatePaddingRequest {
+  repeated EstimatePaddingChoice choices = 1;
+  int64 expected_revision = 2;
+}
+message SetEstimatePaddingResponse { EstimatePadding padding = 1; }
+
+message WeeklyPriority {
+  // work or goal.
+  string kind = 1;
+  string id = 2;
+  // Current title of the work item or goal (read only).
+  string title = 3;
+}
+message WeeklyPriorities {
+  string week_start_local_date = 1;
+  repeated WeeklyPriority items = 2;
+  int64 revision = 3;
+}
+message GetWeeklyPrioritiesRequest {
+  // Any date in the week; unset uses the current week.
+  string local_date = 1;
+}
+message GetWeeklyPrioritiesResponse { WeeklyPriorities priorities = 1; }
+message SetWeeklyPrioritiesRequest {
+  // Any date in the week.
+  string local_date = 1;
+  // At most three distinct items, in priority order.
+  repeated WeeklyPriority items = 2;
+  int64 expected_revision = 3;
+}
+message SetWeeklyPrioritiesResponse { WeeklyPriorities priorities = 1; }
+
+message ReviewReflection {
+  string local_date = 1;
+  string text = 2;
+  string updated_at = 3;
+}
+message SaveReflectionRequest {
+  string local_date = 1;
+  string text = 2;
+}
+message SaveReflectionResponse { ReviewReflection reflection = 1; }
+message GetReflectionRequest { string local_date = 1; }
+message GetReflectionResponse { ReviewReflection reflection = 1; }
+
+message GetLearningReviewRequest {
+  // Choose 30 or 90 days. Unset uses 30.
+  int32 window_days = 1;
+}
+
+message RecordLearningEvidenceRequest {
+  string work_item_id = 1;
+  // The owner confirms this effective actual represents the complete work.
+  string actual_id = 2;
+  int64 expected_actual_revision = 3;
+  string cohort = 4;
+  int64 expected_evidence_revision = 5;
+  bool changed_scope = 6;
+}
+
+message LearningEvidence {
+  string work_item_id = 1;
+  string actual_id = 2;
+  string title = 3;
+  string cohort = 4;
+  string local_date = 5;
+  int64 original_minutes = 6;
+  int64 actual_minutes = 7;
+  int64 actual_revision = 8;
+  int64 revision = 9;
+  bool changed_scope = 10;
+}
+
+message LearningGroup {
+  string name = 1;
+  repeated LearningEvidence evidence = 2;
+  int32 distinct_days = 3;
+  double median_ratio = 4;
+  bool enough_evidence = 5;
+}
+
+message LearningReserveOffer {
+  string id = 1;
+  string cohort = 2;
+  int32 previous_reserve = 3;
+  int32 offered_reserve = 4;
+  int64 profile_revision = 5;
+  int32 sample_count = 6;
+  repeated string covered_dates = 7;
+}
+
+message LearningReview {
+  string start_date = 1;
+  string end_date = 2;
+  string rule_version = 3;
+  int32 window_days = 4;
+  int64 completed = 5;
+  int64 missing_coverage = 6;
+  int64 changed_scope = 7;
+  int64 no_estimate = 8;
+  int64 unfinished = 9;
+  repeated LearningGroup groups = 10;
+  LearningReserveOffer offer = 11;
+  LearningDecision last_decision = 12;
+  repeated LearningCandidate candidates = 13;
+}
+
+message LearningCandidateActual {
+  string id = 1;
+  int64 revision = 2;
+  int64 reported_minutes = 3;
+  string local_date = 4;
+}
+
+message LearningCandidate {
+  string work_item_id = 1;
+  string title = 2;
+  string local_date = 3;
+  int64 evidence_revision = 4;
+  string cohort = 5;
+  string selected_actual_id = 6;
+  repeated LearningCandidateActual actuals = 7;
+}
+
+message DecideLearningAdjustmentRequest {
+  string offer_id = 1;
+  string choice = 2;
+  int32 window_days = 3;
+  int64 expected_profile_revision = 4;
+  string idempotency_key = 5;
+}
+
+message LearningDecision {
+  string offer_id = 1;
+  string choice = 2;
+  string cohort = 3;
+  int32 previous_reserve = 4;
+  int32 offered_reserve = 5;
+  int64 profile_revision = 6;
+  int64 decided_at = 7;
+}

@@ -1,0 +1,43 @@
+{
+  "schema_version": "1",
+  "kind": "profile",
+  "key": "prose-studio/in-this-town-script",
+  "created_by": "prose-studio",
+  "record": {
+    "style_refs": [
+      "prose-studio/in-this-town"
+    ],
+    "sampler": {
+      "kind": "direct",
+      "k": 1,
+      "temperature_stance": "role_default",
+      "max_output_tokens": 1400
+    },
+    "selection_policy": "take_first",
+    "gateway_role": "write.default",
+    "locality": "quality_first",
+    "privacy_class": "INTERNAL",
+    "budget": {
+      "max_output_tokens": 1400,
+      "max_session_cost_micros": 2000000
+    },
+    "context_policy": {
+      "full_text_token_budget": 4096,
+      "summarize_beyond": 4096
+    },
+    "constraints": {
+      "min_words": 240,
+      "max_words": 620,
+      "banned_lexicon": [
+        "cornerstone",
+        "game-changer",
+        "delve",
+        "tapestry",
+        "testament",
+        "unlock",
+        "revolutionary",
+        "dive in"
+      ]
+    }
+  }
+}

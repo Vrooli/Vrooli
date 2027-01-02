@@ -1,0 +1,80 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "schedules",
+    "title": "Schedules",
+    "routes": [
+      "/schedules"
+    ],
+    "purpose": "Review recurring checks and create a schedule for an eligible saved browser workflow.",
+    "prd_refs": [
+      "OT-P1-008"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "Keep the workflow, timing, eligibility and activation decision together."
+    },
+    {
+      "statement": "A visit to a schedule must have no effect on future execution."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "description": "Current recurring checks or the first schedule prompt.",
+      "setup": {
+        "route": "/schedules"
+      }
+    },
+    {
+      "id": "new",
+      "description": "Open schedule setup without saving or activating anything.",
+      "setup": {
+        "route": "/schedules",
+        "query": {
+          "new": "1"
+        }
+      }
+    }
+  ],
+  "elements": [
+    {
+      "id": "schedules",
+      "name": "Schedules",
+      "description": "The Schedules route opens recurring checks and their current availability.",
+      "role": "generic"
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "schedules": {
+        "testid": "page-schedules"
+      }
+    }
+  },
+  "claims": [
+    {
+      "id": "schedules-visible",
+      "type": "element-present",
+      "statement": "The Schedules route opens recurring checks and their current availability.",
+      "elements": [
+        "schedules"
+      ],
+      "states": [
+        "default"
+      ],
+      "tier": "machine",
+      "rationale": "Opening this route cannot activate a check."
+    },
+    {
+      "id": "activation",
+      "type": "custom",
+      "tier": "manual",
+      "statement": "Review an eligible isolated workflow. Check timing, workflow revision policy and activation before saving a paused schedule. Confirm the paused state survives refresh.",
+      "rationale": "Recurring work needs an explicit operator decision."
+    }
+  ]
+}

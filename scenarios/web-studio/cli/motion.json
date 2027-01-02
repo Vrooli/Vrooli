@@ -1,0 +1,11 @@
+{
+  "id":"motionPolicy","label":"Motion direction","sample":false,"default":"auto",
+  "guidance":"Use the least movement that serves each moment. Record the trigger, intended benefit, duration, interruption behavior and static equivalent. Respect reduced motion at runtime, keep focus and state intact, and test rapid reversal on touch and keyboard. Do not make anyone wait for an effect.",
+  "options":[
+    {"id":"auto","label":"Agent choice","value":"Choose per task and medium. Start with a strong still frame. Use immediate feedback for frequent actions, spatial continuity for navigation and more expressive choreography for a rare reveal when it improves the experience. Choose stillness for print, sustained reading or where movement distracts. Explain the choice and compare with a no-motion baseline."},
+    {"id":"still","label":"Still","value":"Use static compositions and immediate, legible changes of state. No decorative animation, animated transitions or autoplay."},
+    {"id":"quiet","label":"Quiet","value":"Use brief, subtle feedback at the point of action. Keep layouts and reading positions stable. Avoid travel, loops and decorative motion."},
+    {"id":"expressive","label":"Expressive","value":"Give meaningful navigation and milestones a distinct rhythm. Coordinate layers, focus and typography. Keep frequent controls fast and provide a static equivalent."},
+    {"id":"immersive","label":"Immersive","value":"Explore art-directed sequences, spatial depth and direct manipulation where appropriate. Give people control over timing and a way to skip. Preserve a complete still version and avoid scroll capture."}
+  ]
+}

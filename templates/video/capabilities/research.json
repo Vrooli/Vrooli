@@ -1,0 +1,295 @@
+{
+  "schema": "vrooli.video.capability/v1",
+  "updated_at": "2026-12-16",
+  "input_kind": "vrooli.video.capability/v1",
+  "id": "research",
+  "name": "Evidence and Offer Research",
+  "skill": "video-research",
+  "description": "Decide what the film should claim and prove from current sources and the real product; produce a source-bound claims ledger, product brief and approved truth before story or capture work.",
+  "concern": "research what should be in the video",
+  "purpose": "A film says only what current evidence supports and proves the most useful eligible benefit, not the easiest feature to capture.",
+  "when_to_use": [
+    "Before choosing a promise, format or scene plan.",
+    "When the product, offer, target, price, availability or brand changed.",
+    "When a claim, screenshot result, benchmark or implicit on-screen implication is disputed.",
+    "When existing marketing copy omits useful capabilities or conflicts with the product."
+  ],
+  "inputs": [
+    "brief/objective",
+    "scenario or product reference",
+    "offer/audience",
+    "current product surfaces and docs",
+    "existing marketing/claims"
+  ],
+  "outputs": [
+    "product brief",
+    "approved truth / claims ledger",
+    "source map with read time and hashes",
+    "evidence gaps and eligibility decisions"
+  ],
+  "selection": {
+    "mode": "all"
+  },
+  "requires": {
+    "scenarios": [
+      "prompt-manager",
+      "offer-desk",
+      "content-desk",
+      "brand-manager",
+      "landing-page-business-suite",
+      "search-hub"
+    ],
+    "commands": [
+      "prompt-manager skill read offer-desk",
+      "brand-manager assignments status",
+      "search-hub query",
+      "python3 tools/media-production/launch/product_brief.py --help"
+    ]
+  },
+  "routes": [
+    {
+      "id": "live-product-inspection",
+      "name": "Live product and repository inspection",
+      "owner": "target product (scenario repo + presentation instance)",
+      "when": "Always for a product film: map real user-facing workflows, labels, limits and current behavior.",
+      "strengths": [
+        "Ground truth for behavior and implicit claims",
+        "Finds valuable workflows missing from marketing",
+        "Separates presentation-owned fixtures from real backend behavior"
+      ],
+      "limits": [
+        "Inspection is evidence, not proof by itself; record the exact revision, build, route and demo data",
+        "Do not seed or mutate live operator data for a video"
+      ],
+      "source_paths": [
+        "scenarios/<scenario>/PRD.md",
+        "scenarios/<scenario>/README.md",
+        "scenarios/<scenario>/ui/src"
+      ],
+      "provenance": "current build/data"
+    },
+    {
+      "id": "landing-page-config",
+      "name": "Landing page config (LPBS)",
+      "owner": "landing-page-business-suite",
+      "when": "For approved product meaning, availability qualifiers, exact-copy limits, theme and shipped assets.",
+      "strengths": [
+        "Approved customer-facing meaning and copy constraints",
+        "Structured route/theme/asset data"
+      ],
+      "limits": [
+        "Read through the API, not seed files",
+        "Empty presentation means not listed; continue from claims/docs and record the gap"
+      ],
+      "scenarios": [
+        "landing-page-business-suite"
+      ],
+      "commands": [
+        "vrooli scenario port landing-page-business-suite API_PORT",
+        "curl -s -X POST -H 'Content-Type: application/json' -d '{\"route\":\"<route>\"}' http://127.0.0.1:$(vrooli scenario port landing-page-business-suite API_PORT)/landing_page_business_suite.v1.LandingConfigService/GetLandingConfig"
+      ],
+      "skill": "video-research",
+      "provenance": "landing_page_business_suite.v1.LandingConfigService/GetLandingConfig"
+    },
+    {
+      "id": "content-desk-claims",
+      "name": "Content Desk verified claims",
+      "owner": "content-desk",
+      "when": "When campaign claims exist and approved wording/qualifiers must be reused or checked.",
+      "strengths": [
+        "Durable editorial ledger with cited claims and review state",
+        "Re-runnable checks for quantitative/existence/status claims"
+      ],
+      "limits": [
+        "Stopped/unavailable is recorded as a gap, not invented",
+        "Content Desk does not write copy or grant publication authority"
+      ],
+      "scenarios": [
+        "content-desk"
+      ],
+      "skill": "content-desk",
+      "commands": [
+        "content-desk claims list"
+      ],
+      "source_paths": [
+        "scenarios/content-desk/skills/content-desk/SKILL.md"
+      ]
+    },
+    {
+      "id": "offer-desk",
+      "name": "Offer Desk offer board",
+      "owner": "offer-desk",
+      "when": "Before choosing the audience/offer: read current offer state, promotion gates and posture.",
+      "strengths": [
+        "Single address for offer graph and monetization state",
+        "Keeps offer eligibility visible"
+      ],
+      "limits": [
+        "A board does not answer whether an offer is worth making; combine with product/audience fit",
+        "Do not infer reliability from commercial intent"
+      ],
+      "scenarios": [
+        "offer-desk"
+      ],
+      "skill": "offer-desk",
+      "commands": [
+        "offer-desk offers help"
+      ],
+      "source_paths": [
+        "scenarios/offer-desk/skills/offer-desk/SKILL.md"
+      ]
+    },
+    {
+      "id": "brand-manager",
+      "name": "Brand Manager assignment and assets",
+      "owner": "brand-manager",
+      "when": "For shipped logo/font/asset bytes and brand history; compare against the scenario's canonical design tokens.",
+      "strengths": [
+        "Brand record and asset upload/fetch",
+        "Scenario assignment status"
+      ],
+      "limits": [
+        "Projection can lag newer scenario design tokens; report drift, never silently override canonical tokens",
+        "Brand assets can have rights/usage constraints"
+      ],
+      "scenarios": [
+        "brand-manager"
+      ],
+      "skill": "brand-manager",
+      "commands": [
+        "brand-manager assignments status <scenario> --json",
+        "brand-manager brands get <brand-id> --json"
+      ]
+    },
+    {
+      "id": "marketing-strategy-docs",
+      "name": "Campaign, channel and business docs",
+      "owner": "repository docs",
+      "when": "For audience, angle, channel, date, pricing, voice, length, caption and disclosure constraints.",
+      "strengths": [
+        "Existing approved strategy and channel rules",
+        "Searchable across go-to-market and post-type catalogs"
+      ],
+      "limits": [
+        "May be stale relative to live pages/claims; record conflict and winner",
+        "Never widen scope or certainty when paraphrasing"
+      ],
+      "source_paths": [
+        "docs/marketing/strategy/CAMPAIGNS.md",
+        "docs/marketing/strategy/PRODUCT-LINE.md",
+        "docs/marketing/strategy/STRATEGY.md",
+        "docs/marketing/strategy/CHANNELS.md",
+        "docs/marketing/catalogs/post-types/video/",
+        "scenarios/<scenario>/docs/business/GO-TO-MARKET.md"
+      ]
+    },
+    {
+      "id": "search-hub",
+      "name": "Prior research and reusable knowledge",
+      "owner": "search-hub",
+      "when": "When an earlier teardown, reference film, skill or workflow could change the plan.",
+      "strengths": [
+        "Finds prior Vrooli research, skills and programs instead of rediscovering them",
+        "Local-first query surface"
+      ],
+      "limits": [
+        "Retrieved notes are reference inputs; re-check currency before treating as truth"
+      ],
+      "commands": [
+        "search-hub query \"<question or task>\""
+      ]
+    },
+    {
+      "id": "archival-and-scholarly-sources",
+      "name": "Archival, scholarly and public-domain sources",
+      "owner": "research desk + search-hub + clip-harvest",
+      "when": "For documentary, science, history or engineering films: gather primary and secondary sources, cite them, and locate rights-cleared footage and stills.",
+      "strengths": [
+        "Citable evidence for factual claims",
+        "Public-domain archives reduce rights risk",
+        "Provenance captured with the asset"
+      ],
+      "limits": [
+        "Availability varies; record gaps honestly",
+        "'Downloadable' is not 'cleared'; the operator confirms rights",
+        "Live sources change; capture a read time and hash"
+      ],
+      "adapter": "clip-harvest",
+      "commands": [
+        "search-hub query \"<claim or topic>\"",
+        "video-studio register-location <version> --uri file://<path> --rights <rights>"
+      ],
+      "source_paths": [
+        "templates/video/capabilities/sourcing.json"
+      ],
+      "provenance": "adapter registry"
+    }
+  ],
+  "methods": [
+    {
+      "id": "source-priority",
+      "name": "Source precedence and conflicts",
+      "guidance": "Read rows in order: live landing page, verified Content Desk claims, campaign/business/voice docs. A higher row wins. Record each conflict with both values and the winner in the source map; never launder stale marketing into current truth."
+    },
+    {
+      "id": "discover-workflows-before-ranking",
+      "name": "Discover workflows before choosing a promise",
+      "guidance": "Map the major user-facing workflows (starting, monitoring, reading outputs, coordinating, recovering context). For each candidate, name the user job, current workaround, friction, outcome, value basis (observed/operator/inferred), reliability, setup and dependencies. A feature inventory is not a promise."
+    },
+    {
+      "id": "claim-ledger",
+      "name": "Source-bound claim ledger",
+      "guidance": "Give every claim an ID, source revision or read timestamp, approved meaning, required qualifiers, availability, verification and exact-copy status. If no source supports a claim, withhold it. Keep availability qualifications rather than quietly dropping them."
+    },
+    {
+      "id": "offer-eligibility",
+      "name": "Eligibility is not marketing aspiration",
+      "guidance": "Qualify each selected benefit for the actual target, reliability and setup path. Supported or explicitly qualified conditional benefits may be selected; excluded/unknown benefits remain visible research. A declaration preserves provenance but does not make it true."
+    },
+    {
+      "id": "promise-before-convenience",
+      "name": "Choose the promise before capture convenience",
+      "guidance": "Select the promise from customer value and eligible evidence, not from what is easiest to record. Plan the action/result that would prove it; if capture cannot prove it, report the gap and reconsider the story explicitly."
+    },
+    {
+      "id": "brief-truth",
+      "name": "Write the brief and product truth",
+      "guidance": "Store product name, brand slug/record, landing route (confirmed live), audience, offer, decision, success metric, selected benefits, setup, viewing context, evidence gaps and review status. Story benefits must match selected benefits; a changed value proposition requires a rebrief."
+    }
+  ],
+  "quality_signals": [
+    "Every on-screen claim and number traces to a source row or approved truth record.",
+    "Selected promise matches the product brief, offer and actual target/setup.",
+    "Source conflicts, gaps, fixtures and read times are recorded honestly.",
+    "The film's category, setup and benefit are understandable to the named audience without hidden context."
+  ],
+  "pitfalls": [
+    "Using old marketing copy as if it describes the current build.",
+    "Widening scope, certainty, availability or performance when paraphrasing.",
+    "Letting screenshot convenience pick the promise.",
+    "Promoting a search query, fixture name, benchmark-like number or sample result into a claim.",
+    "Treating another product's offer or the last film's look as the default brief.",
+    "Silently overriding newer scenario design tokens with a stale Brand Manager record."
+  ],
+  "related_skills": [
+    "video-production",
+    "video-prose",
+    "video-story",
+    "video-capture",
+    "video-review"
+  ],
+  "sources": [
+    "tools/media-production/launch/product_brief.py",
+    "docs/research/video/external-skills-2026-12-16.md",
+    "tools/media-production/launch_director.py scenario-style",
+    "scenarios/offer-desk/skills/offer-desk/SKILL.md",
+    "scenarios/content-desk/skills/content-desk/SKILL.md"
+  ],
+  "extension": {
+    "how": "Add or edit a route/capability JSON record under templates/video/capabilities/, keep the source and limits honest, then run `python3 tools/media-production/video_registry.py validate` and `python3 tools/media-production/video_registry.py sync-skills`. A new tool also needs an adapter record under templates/video/adapters/ when it is a reusable technology.",
+    "paths": [
+      "templates/video/capabilities/research.json"
+    ],
+    "validate": "python3 tools/media-production/video_registry.py validate && python3 tools/media-production/video_registry.py sync-skills"
+  }
+}

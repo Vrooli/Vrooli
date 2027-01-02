@@ -1,0 +1,12 @@
+{
+  "id": "outreach-scryr-fence-south-jersey-sj-glo-002-v1",
+  "accountId": "__BOUND_ACCOUNT_ID__",
+  "content": {
+    "sender": "__APPROVED_SENDING_ADDRESS__",
+    "to": [
+      "__RECIPIENT_EMAIL_FROM_PRIVATE_STORE__"
+    ],
+    "subject": "A proposed fence pilot for __COMPANY_FROM_PRIVATE_STORE__?",
+    "textBody": "Hi __VERIFY_PUBLIC_CONTACT_NAME__ — Would it be useful to review a proposed bounded test for __COMPANY_FROM_PRIVATE_STORE__: one service, one area, one defined print batch, a proposed response page and inquiry handoff? Price and payment terms are not set. If a pilot is later approved, the contractor would pay the printer directly; quantity, format, route and estimate remain unresolved. The proposed scope is not approved or built. I do not promise leads or revenue. I can share the one-page draft scope if useful.\n\n__OPERATOR_SENDER_NAME__\n\n__APPROVED_FOOTER_SENDER_IDENTITY_AND_OPT_OUT__"
+  }
+}

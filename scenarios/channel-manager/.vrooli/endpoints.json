@@ -1,0 +1,664 @@
+{
+  "$schema": "../../test-genie/schemas/endpoints.schema.json",
+  "version": "1.0.0",
+  "endpoints": [
+    {
+      "id": "health",
+      "path": "/health",
+      "method": "GET",
+      "summary": "Service health check",
+      "description": "Returns API readiness plus dependency status (also mounted at /api/v1/health for client callers).",
+      "category": "system",
+      "response": {
+        "type": "Response",
+        "properties": {
+          "dependencies": "object",
+          "readiness": "boolean",
+          "status": "string"
+        }
+      },
+      "examples": [
+        {
+          "name": "Check health",
+          "curl": "curl http://localhost:${API_PORT}/health"
+        }
+      ],
+      "rest_exception": {
+        "reason": "ops_probe",
+        "note": "Plain GET /health for lifecycle systems, load balancers, and curl probes that cannot use a generated Connect client.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "proto_full_name": "vrooli.channel_manager.v1.shared.Response",
+            "transport": "json",
+            "conformance": "protojson"
+          },
+          "error": {
+            "proto_full_name": "vrooli.channel_manager.v1.shared.ErrorEnvelope",
+            "transport": "json",
+            "conformance": "protojson"
+          }
+        }
+      }
+    },
+    {
+      "id": "channel_manager_activate_identity",
+      "path": "/vrooli.channel_manager.v1.channelmanager.ChannelManagerService/ActivateIdentity",
+      "method": "POST",
+      "summary": "Attest or disconnect a manual publisher as the owner",
+      "description": "",
+      "category": "channel-manager"
+    },
+    {
+      "id": "channel_manager_submit_release_v2",
+      "path": "/vrooli.channel_manager.v1.channelmanager.ChannelManagerService/SubmitReleaseV2",
+      "method": "POST",
+      "summary": "Reserve an exact approved Content Desk release",
+      "description": "",
+      "category": "channel-manager"
+    },
+    {
+      "id": "channel_manager_get_release",
+      "path": "/vrooli.channel_manager.v1.channelmanager.ChannelManagerService/GetRelease",
+      "method": "POST",
+      "summary": "Inspect the original release, attempt and next safe action",
+      "description": "",
+      "category": "channel-manager"
+    },
+    {
+      "id": "channel_manager_prepare_workspace_release",
+      "path": "/vrooli.channel_manager.v1.channelmanager.ChannelManagerService/PrepareWorkspaceRelease",
+      "method": "POST",
+      "summary": "Preview the exact workspace release",
+      "description": "",
+      "category": "channel-manager"
+    },
+    {
+      "id": "channel_manager_admit_workspace_release",
+      "path": "/vrooli.channel_manager.v1.channelmanager.ChannelManagerService/AdmitWorkspaceRelease",
+      "method": "POST",
+      "summary": "Approve and reserve the exact preview as the owner",
+      "description": "",
+      "category": "channel-manager"
+    },
+    {
+      "id": "channel_manager_begin_release",
+      "path": "/vrooli.channel_manager.v1.channelmanager.ChannelManagerService/BeginRelease",
+      "method": "POST",
+      "summary": "Commit the one authorized handoff",
+      "description": "",
+      "category": "channel-manager"
+    },
+    {
+      "id": "channel_manager_cancel_release",
+      "path": "/vrooli.channel_manager.v1.channelmanager.ChannelManagerService/CancelRelease",
+      "method": "POST",
+      "summary": "Cancel an unstarted local reservation",
+      "description": "",
+      "category": "channel-manager"
+    },
+    {
+      "id": "channel_manager_reconcile_release",
+      "path": "/vrooli.channel_manager.v1.channelmanager.ChannelManagerService/ReconcileRelease",
+      "method": "POST",
+      "summary": "Verify the original attempt by read-only lookup",
+      "description": "",
+      "category": "channel-manager"
+    },
+    {
+      "id": "channel_manager_report_publication",
+      "path": "/vrooli.channel_manager.v1.channelmanager.ChannelManagerService/ReportPublication",
+      "method": "POST",
+      "summary": "Record an owner report without claiming independent verification",
+      "description": "",
+      "category": "channel-manager"
+    },
+    {
+      "id": "channel_manager_provider_release_snapshot",
+      "path": "/api/v1/channel-manager/provider-releases",
+      "method": "GET",
+      "summary": "Read approved release lifecycle metadata",
+      "description": "Requires a verified principal with channel-manager:read. Projects the approved internal_project_metadata allowlist; provider references remain in owner state and are omitted. Evidence references are opaque local locators.",
+      "category": "channel-manager",
+      "response": {
+        "type": "object"
+      },
+      "rest_exception": {
+        "reason": "ops_probe",
+        "note": "The authenticated release lifecycle report exposes an allowlisted JSON snapshot to operators without disclosing provider references.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "channel_manager_overview",
+      "path": "/vrooli.channel_manager.v1.channelmanager.ChannelManagerService/GetOverview",
+      "method": "POST",
+      "summary": "Get channel manager overview",
+      "description": "Returns identity and queued-action references without credential values.",
+      "category": "channel-manager",
+      "response": {
+        "type": "object",
+        "properties": {
+          "actions": "array<Action>",
+          "identities": "array<Identity>"
+        }
+      }
+    },
+    {
+      "id": "channel_manager_manual_handoff_records",
+      "path": "/vrooli.channel_manager.v1.channelmanager.ChannelManagerService/GetManualHandoffRecords",
+      "method": "POST",
+      "summary": "Read release and metric records for explicit draft IDs only; excludes account identities",
+      "description": "",
+      "category": "channel-manager"
+    },
+    {
+      "id": "channel_manager_eligibility",
+      "path": "/vrooli.channel_manager.v1.channelmanager.ChannelManagerService/GetEligibility",
+      "method": "POST",
+      "summary": "Get identity lane eligibility",
+      "description": "",
+      "category": "channel-manager"
+    },
+    {
+      "id": "channel_manager_submit_release",
+      "path": "/vrooli.channel_manager.v1.channelmanager.ChannelManagerService/SubmitRelease",
+      "method": "POST",
+      "summary": "Submit idempotent release",
+      "description": "",
+      "category": "channel-manager"
+    },
+    {
+      "id": "channel_manager_deliver_release",
+      "path": "/vrooli.channel_manager.v1.channelmanager.ChannelManagerService/DeliverReleaseOutcome",
+      "method": "POST",
+      "summary": "Deliver completed release outcome to Content Desk",
+      "description": "",
+      "category": "channel-manager"
+    },
+    {
+      "id": "channel_manager_deliver_metric",
+      "path": "/vrooli.channel_manager.v1.channelmanager.ChannelManagerService/DeliverMetricSample",
+      "method": "POST",
+      "summary": "Deliver metric sample to Content Desk",
+      "description": "",
+      "category": "channel-manager"
+    },
+    {
+      "id": "channel_manager_assign_automation",
+      "path": "/vrooli.channel_manager.v1.channelmanager.ChannelManagerService/AssignAutomation",
+      "method": "POST",
+      "summary": "Assign an operator-approved browser profile reference",
+      "description": "",
+      "category": "channel-manager"
+    },
+    {
+      "id": "channel_manager_dispatch_browser",
+      "path": "/vrooli.channel_manager.v1.channelmanager.ChannelManagerService/DispatchBrowserAction",
+      "method": "POST",
+      "summary": "Dispatch a durable queued action to Device Control",
+      "description": "",
+      "category": "channel-manager"
+    },
+    {
+      "id": "channel_manager_recover_browser_action",
+      "path": "/vrooli.channel_manager.v1.channelmanager.ChannelManagerService/RecoverBrowserAction",
+      "method": "POST",
+      "summary": "Recover the original browser execution by key without dispatch",
+      "description": "",
+      "category": "channel-manager"
+    },
+    {
+      "id": "channel_manager_browser_execution_review",
+      "path": "/vrooli.channel_manager.v1.channelmanager.ChannelManagerService/GetBrowserExecutionReview",
+      "method": "POST",
+      "summary": "Review bounded browser execution status and artifact references",
+      "description": "",
+      "category": "channel-manager"
+    },
+    {
+      "id": "channel_manager_planner_preview",
+      "path": "/api/v1/workspace/planner",
+      "method": "GET",
+      "summary": "Preview publishing reminders for Personal Planner",
+      "description": "",
+      "category": "channel-manager",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Preview the saved campaign schedule before sharing it.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "channel_manager_planner_sync",
+      "path": "/api/v1/workspace/planner",
+      "method": "POST",
+      "summary": "Copy publishing reminders to Personal Planner",
+      "description": "",
+      "category": "channel-manager",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Use the reviewed campaign revision to update private reminders.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "channel_manager_workspace_read",
+      "path": "/api/v1/workspace",
+      "method": "GET",
+      "summary": "Read the current campaign, preferences and revision",
+      "description": "",
+      "category": "channel-manager",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Loads the browser workspace document for onboarding and subsequent visits.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "channel_manager_workspace_save",
+      "path": "/api/v1/workspace",
+      "method": "PUT",
+      "summary": "Validate and save a campaign against its current revision",
+      "description": "",
+      "category": "channel-manager",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Persists the browser workspace document with conditional replacement.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "channel_manager_results",
+      "path": "/api/v1/results",
+      "method": "GET",
+      "summary": "Read seven days of attributed campaign activity",
+      "description": "",
+      "category": "channel-manager",
+      "response": {
+        "type": "object"
+      },
+      "rest_exception": {
+        "reason": "ops_probe",
+        "note": "Operator dashboard report grouped by published post and UTC day.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "channel_manager_record_result",
+      "path": "/api/v1/results",
+      "method": "POST",
+      "summary": "Record a source receipt for a campaign event",
+      "description": "",
+      "category": "channel-manager",
+      "response": {
+        "type": "object"
+      },
+      "rest_exception": {
+        "reason": "ops_probe",
+        "note": "Operator import of dated analytics and checkout evidence.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "channel_manager_released_asset",
+      "path": "/api/v1/released-asset",
+      "method": "GET",
+      "summary": "Search released media or verify one Asset Studio reference",
+      "description": "",
+      "category": "channel-manager",
+      "response": {
+        "type": "object"
+      },
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "The composer reads released metadata from Asset Studio without transferring artifact bytes.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "channel_manager_content_drafts",
+      "path": "/api/v1/content-drafts",
+      "method": "GET",
+      "summary": "Browse Content Desk captions or read a saved revision by draft ID",
+      "description": "",
+      "category": "channel-manager",
+      "response": {
+        "type": "object"
+      },
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "The composer reads draft previews and the selected current revision without granting approval.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "settings-get-integration",
+      "path": "/api/v1/settings/integration",
+      "method": "GET",
+      "summary": "Check a supported app and resolve its owner UI",
+      "description": "",
+      "category": "settings",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Same-origin browser facade for scenario discovery, Notification Hub and Landing Page Business Suite.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "settings-get-alerts",
+      "path": "/api/v1/settings/alerts",
+      "method": "GET",
+      "summary": "Read Channel Manager notification preferences",
+      "description": "",
+      "category": "settings",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Same-origin browser facade for scenario discovery, Notification Hub and Landing Page Business Suite.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "settings-put-alerts",
+      "path": "/api/v1/settings/alerts",
+      "method": "PUT",
+      "summary": "Change one Channel Manager category for the verified recipient",
+      "description": "",
+      "category": "settings",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Same-origin browser facade for scenario discovery, Notification Hub and Landing Page Business Suite.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "settings-get-billing",
+      "path": "/api/v1/settings/billing",
+      "method": "GET",
+      "summary": "Read business accounts and the selected account's credit usage",
+      "description": "",
+      "category": "settings",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Same-origin browser facade for scenario discovery, Notification Hub and Landing Page Business Suite.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "settings-post-analysis",
+      "path": "/api/v1/settings/analysis",
+      "method": "POST",
+      "summary": "Preview, approve or recover one Device Control diagnosis",
+      "description": "",
+      "category": "settings",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Same-origin browser facade for scenario discovery, Notification Hub and Landing Page Business Suite.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "settings-post-signin",
+      "path": "/api/v1/settings/signin",
+      "method": "POST",
+      "summary": "Start or check a Vrooli device sign-in",
+      "description": "",
+      "category": "settings",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Same-origin browser facade for scenario discovery, Notification Hub and Landing Page Business Suite.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "assistance_task",
+      "path": "/api/v1/assistance/task",
+      "method": "POST",
+      "summary": "Save a draft task",
+      "description": "Save a reviewable Agent Manager task without starting a run.",
+      "category": "assistance",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "An operator reviews the public inputs in the channel workspace.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "assistance_reading",
+      "path": "/api/v1/assistance/reading",
+      "method": "POST",
+      "summary": "Preview a Device Control reading",
+      "description": "Verify the operator-selected run and post before returning public comments and views.",
+      "category": "assistance",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "The inbox previews a bounded reading before the operator chooses to save it.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    }
+  ]
+}

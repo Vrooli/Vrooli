@@ -1,0 +1,44 @@
+{
+  "kind": "experience-journey",
+  "schemaVersion": "1.0.0",
+  "journey": {
+    "id": "change-a-reader",
+    "title": "Evaluate a shared reply change",
+    "purpose": "Identify the proposed dependency and preserve the unassessed operations.",
+    "prd_refs": [
+      "OT-P0-003",
+      "OT-P1-003"
+    ]
+  },
+  "steps": [
+    {
+      "page": "ontology",
+      "state": "default",
+      "intent": "Open Seat handoff through global search."
+    },
+    {
+      "page": "connect",
+      "state": "default",
+      "intent": "Inspect Agent Manager. Compare the reference reply and handoff_id."
+    },
+    {
+      "page": "connect",
+      "state": "default",
+      "intent": "Determine whether Web Console and Device Control agree. Check the wrong-target result and the revised reader."
+    },
+    {
+      "page": "graph",
+      "state": "default",
+      "intent": "Identify the proposed dependency and preserve the unassessed operations."
+    }
+  ],
+  "claims": [
+    {
+      "id": "change-a-reader-outcome",
+      "type": "custom",
+      "tier": "aspirational",
+      "statement": "Identify the proposed dependency and preserve the unassessed operations.",
+      "rationale": "Evaluate the decision independently of loading, rendering or transport success."
+    }
+  ]
+}

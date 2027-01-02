@@ -1,0 +1,108 @@
+{
+  "metadata": {
+    "name": "experience-settings-spec-smoke",
+    "description": "Check Settings at /settings without editing records.",
+    "requirement": "PS-P0-043",
+    "version": "2",
+    "labels": {
+      "reset": "none",
+      "spec_entry_id": "settings",
+      "surface": "experience-settings"
+    },
+    "execution_mode": "observer"
+  },
+  "settings": {
+    "viewport_width": 1280,
+    "viewport_height": 800
+  },
+  "nodes": [
+    {
+      "id": "open-settings-1",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "prose-studio",
+          "scenario_path": "/settings",
+          "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE",
+          "timeout_ms": 30000
+        },
+        "metadata": {
+          "label": "Open /settings"
+        }
+      }
+    },
+    {
+      "id": "wait-settings-1-1",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/studio.settings",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "See studio.settings"
+        }
+      }
+    },
+    {
+      "id": "wait-settings-1-2",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/studio.newPiece",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "See studio.newPiece"
+        }
+      }
+    },
+    {
+      "id": "open-settings-2",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "prose-studio",
+          "scenario_path": "/settings/backup",
+          "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE",
+          "timeout_ms": 30000
+        },
+        "metadata": {
+          "label": "Open /settings/backup"
+        }
+      }
+    },
+    {
+      "id": "wait-settings-2-1",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/studio.settings",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "See studio.settings"
+        }
+      }
+    },
+    {
+      "id": "wait-settings-2-2",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/studio.newPiece",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "See studio.newPiece"
+        }
+      }
+    }
+  ]
+}

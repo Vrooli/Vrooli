@@ -1,11 +1,22 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { RefreshCw, Plus } from 'lucide-react';
+import { Alert } from '@vrooli/react-component-library/Alert/1';
+import { EmptyState } from '@vrooli/react-component-library/EmptyState/1';
 import type { InvestigationScript } from '../../../types';
 import { LoadingSkeleton } from '../../../shared/components/LoadingSkeleton';
-import { extractErrorMessage, protoFetch } from '../../../shared/api/apiFetch';
-import { useToast } from '../../../shared/components/ToastProvider';
-import { parseListScriptsResponse, parseGetScriptResponse } from '../../../shared/api/proto-contracts';
+import { protoFetch } from '../../../shared/api/apiFetch';
+import { isAbortError } from '../../../shared/utils/errors';
+import { useApiErrorNotification } from '../../../shared/notifications/useApiErrorNotification';
+import { parseListRunsResponse } from '../../../shared/api/proto-contracts/scripts';
 import { ScriptListItem } from './ScriptListItem';
+import { ActionButton } from '../../../shared/components/ActionButton';
+import { SurfaceCard } from '../../../shared/components/SurfaceCard';
+import { Button as RclButton } from '@vrooli/react-component-library/Button/2';
+import { requestValueWithDeadline } from '../../../shared/asyncRequest';
+import { filterScripts, useScriptCatalog } from '../hooks/useScriptCatalog';
+import { useRemoteReadOnly } from '../../machines/subjectContext';
+import './InvestigationScriptsPanel.css';
+
 
 interface InvestigationScriptsPanelProps {
   onOpenScriptEditor: (script?: InvestigationScript, content?: string, mode?: 'create' | 'edit' | 'view') => void;
@@ -22,106 +33,64 @@ export const InvestigationScriptsPanel = ({
   maxVisible,
   onShowAll
 }: InvestigationScriptsPanelProps) => {
-  const { showApiError } = useToast();
-  const [scripts, setScripts] = useState<InvestigationScript[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const showApiError = useApiErrorNotification();
+  const readOnly = useRemoteReadOnly();
+  const { scripts, pending, inventoryError, openingScriptId, refresh, open } = useScriptCatalog();
+  const loading = pending && scripts === null;
+  const refreshing = pending && scripts !== null;
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [recentRuns, setRecentRuns] = useState<Array<{ id: string; entryId: string; status: string; durationSeconds: number }>>([]);
+  const historyRequest = useRef<AbortController | null>(null);
 
-  const visibleScripts = scripts.filter(script => script.enabled !== false);
-
-  // Filter scripts based on search
-  const filteredScripts = visibleScripts.filter(script => {
-    if (!searchFilter) return true;
-    const searchLower = searchFilter.toLowerCase();
-    return script.name.toLowerCase().includes(searchLower) ||
-           script.description.toLowerCase().includes(searchLower) ||
-           script.category.toLowerCase().includes(searchLower) ||
-           script.id.toLowerCase().includes(searchLower);
-  });
+  const visibleScripts = (scripts ?? []).filter(script => script.enabled);
+  const filteredScripts = filterScripts(visibleScripts, searchFilter);
 
   const scriptsToDisplay = typeof maxVisible === 'number' && maxVisible >= 0
     ? filteredScripts.slice(0, maxVisible)
     : filteredScripts;
   const hasMoreScripts = typeof maxVisible === 'number' && filteredScripts.length > maxVisible;
 
-  const loadScripts = async () => {
-    setLoading(true);
-    setErrorMessage(null);
+  const loadRuns = async () => {
+    historyRequest.current?.abort();
+    const controller = new AbortController();
+    historyRequest.current = controller;
+    setHistoryLoading(true);
     try {
-      const data = await protoFetch('/investigations/scripts', parseListScriptsResponse);
-      const loadedScripts: InvestigationScript[] = Array.isArray(data.scripts) ? [...data.scripts] : [];
-      setScripts(loadedScripts);
+      const runData = await requestValueWithDeadline(controller, signal => protoFetch('/investigations/runs?limit=5', parseListRunsResponse, { signal }));
+      setRecentRuns(runData.runs.map(run => ({ id: run.id, entryId: run.entryId, status: run.status, durationSeconds: run.durationSeconds })));
     } catch (error) {
-      console.error('Failed to load scripts:', error);
-      setScripts([]);
-      setErrorMessage(extractErrorMessage(error, 'Unknown error'));
+      if (!isAbortError(error) && historyRequest.current === controller) showApiError(error);
     } finally {
-      setLoading(false);
+      if (historyRequest.current === controller) setHistoryLoading(false);
     }
   };
 
-  useEffect(() => {
-    loadScripts();
-  }, []);
-
-  const showNewScriptDialog = () => {
-    onOpenScriptEditor(undefined, '', 'create');
-  };
+  useEffect(() => () => { historyRequest.current?.abort(); }, []);
 
   const openScript = async (script: InvestigationScript) => {
-    try {
-      const data = await protoFetch(
-        `/investigations/scripts/${encodeURIComponent(script.id)}`,
-        parseGetScriptResponse,
-      );
-      const scriptContent = data.content ?? '';
-      const scriptMetadata: InvestigationScript = data.script ?? script;
-
-      onOpenScriptEditor(scriptMetadata, scriptContent, 'view');
-    } catch (error) {
-      showApiError(error);
-    }
+    const error = await open(script, onOpenScriptEditor);
+    if (error) showApiError(error);
   };
 
-  const showMoreAlign = embedded ? 'center' : 'flex-end';
 
   const renderScriptsList = () => {
     if (loading) {
       return <LoadingSkeleton variant="list" count={3} />;
     }
 
-    if (errorMessage) {
+    if (inventoryError && scripts === null) {
       return (
-        <div style={{
-          textAlign: 'center',
-          color: 'var(--color-warning)',
-          padding: 'var(--spacing-lg)',
-          fontSize: 'var(--text-sm)'
-        }}>
-          FAILED TO LOAD SCRIPTS
-          <br />
-          <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-secondary)' }}>{errorMessage}</span>
-          <br />
-          <button type="button" className="btn btn-action"
-            onClick={loadScripts}
-            style={{ marginTop: 'var(--spacing-sm)' }}>
-            <RefreshCw size={14} /> RETRY
-          </button>
-        </div>
+        <Alert
+          tone="danger"
+          title="Failed to load scripts"
+          description={inventoryError}
+          actions={<ActionButton type="button" onClick={() => { void refresh(); }}>Retry</ActionButton>}
+        />
       );
     }
 
     if (visibleScripts.length === 0) {
-      return (
-        <div style={{
-          textAlign: 'center',
-          color: 'var(--color-text-secondary)',
-          padding: 'var(--spacing-lg)',
-          fontSize: 'var(--text-lg)'
-        }}>
-          NO SCRIPTS AVAILABLE
-        </div>
-      );
+      return <EmptyState density="compact" title="No scripts available" />;
     }
 
     return (
@@ -131,25 +100,26 @@ export const InvestigationScriptsPanel = ({
             key={script.id}
             script={script}
             isSelected={false}
-            onSelect={openScript}
+            loading={openingScriptId === script.id}
+            onSelect={(script) => { void openScript(script); }}
           />
         ))}
         {hasMoreScripts && onShowAll && (
-          <div style={{
-            padding: 'var(--spacing-md)',
-            display: 'flex',
-            justifyContent: showMoreAlign
-          }}>
-            <button
+          <div className={`investigation-scripts__footer ${embedded ? 'is-embedded' : ''}`}>
+            <RclButton
               type="button"
-              className="btn btn-secondary"
+
               onClick={onShowAll}
-              style={{ textTransform: 'uppercase', letterSpacing: '0.08em' }}
+              className="investigation-scripts__more" variant="secondary" size="sm" shape="square"
             >
               Show More Scripts
-            </button>
+            </RclButton>
           </div>
         )}
+        {inventoryError && <Alert tone="warning" title="Refresh failed" description={inventoryError} />}
+        {recentRuns.length > 0 && <div className="text-dim-xs" >
+          Recent runs: {recentRuns.map(run => `${run.entryId} ${run.status} (${run.durationSeconds.toFixed(2)}s)`).join(' · ')}
+        </div>}
       </div>
     );
   };
@@ -163,43 +133,42 @@ export const InvestigationScriptsPanel = ({
   }
 
   return (
-    <section className="investigation-scripts-panel card">
-      <div className="panel-header" style={{
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        marginBottom: 'var(--spacing-md)'
-      }}>
-        <h2 style={{ margin: 0, color: 'var(--color-text-heading)' }}>
+    <SurfaceCard className="investigation-scripts-panel" role="region" aria-labelledby="investigation-scripts-title">
+      <div className="panel-header flex-row-between mb-md">
+        <h2 id="investigation-scripts-title" className="section-heading">
           INVESTIGATION SCRIPTS
         </h2>
 
-        <div className="investigation-script-controls" style={{
-          display: 'flex',
-          gap: 'var(--spacing-sm)'
-        }}>
-          <button
-            className="btn btn-action"
-            onClick={showNewScriptDialog}
+        <div className="investigation-script-controls flex gap-sm">
+          <ActionButton
+            variant="primary"
+            disabled={readOnly}
+            title={readOnly ? 'Read-only access: new scripts are disabled for this machine' : undefined}
+            onClick={() => { onOpenScriptEditor(undefined, '', 'create'); }}
           >
             <Plus size={16} />
-            NEW SCRIPT
-          </button>
-          <button
-            className="btn btn-action"
-            onClick={loadScripts}
+            New script
+          </ActionButton>
+          <ActionButton
+
+            disabled={refreshing}
+            aria-busy={refreshing}
+            onClick={() => { void refresh(); }}
           >
             <RefreshCw size={16} />
-            REFRESH
-          </button>
+            Refresh
+          </ActionButton>
+          <ActionButton disabled={historyLoading} aria-busy={historyLoading} onClick={() => { void loadRuns(); }}>
+            {historyLoading ? 'Loading history' : 'History'}
+          </ActionButton>
           {hasMoreScripts && onShowAll && (
-            <button
+            <ActionButton
               type="button"
-              className="btn btn-action"
+
               onClick={onShowAll}
             >
               SHOW ALL
-            </button>
+            </ActionButton>
           )}
         </div>
       </div>
@@ -207,6 +176,6 @@ export const InvestigationScriptsPanel = ({
       <div className="investigation-scripts-list">
         {renderScriptsList()}
       </div>
-    </section>
+    </SurfaceCard>
   );
 };

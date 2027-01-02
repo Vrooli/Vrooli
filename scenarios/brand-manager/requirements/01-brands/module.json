@@ -1,0 +1,108 @@
+{
+  "_metadata": {
+    "description": "The managed brand library and its Connect compatibility index.",
+    "module": "brands",
+    "prd_ref": "PRD.md",
+    "priority": "P0",
+    "schema_version": "1.0.0"
+  },
+  "requirements": [
+    {
+      "id": "BRAND-001",
+      "title": "Create, read, update, and delete brands with full identity payload",
+      "status": "complete",
+      "prd_ref": "OT-P0-001",
+      "category": "brands",
+      "criticality": "P0",
+      "description": "The API supports create/read/update/delete of a brand carrying identity (display name, slug, notes), visuals (logo/favicon/icon refs), colors, typography, and voice, exposed over Connect-RPC and surfaced through the CLI.",
+      "tags": [
+        "crud",
+        "brands",
+        "connect-rpc"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "phase": "unit",
+          "ref": "api/internal/brands/service_test.go",
+          "status": "passing",
+          "notes": "Create, read, update, and delete brands with full identity payload."
+        }
+      ]
+    },
+    {
+      "id": "BRAND-002",
+      "title": "Preserve brand versions",
+      "status": "complete",
+      "prd_ref": "OT-P0-001",
+      "category": "brands",
+      "criticality": "P0",
+      "description": "Keep numbered snapshots for Connect consumers. In the editor, drafts stay editable and approvals create immutable versions.",
+      "tags": [
+        "versioning",
+        "history"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "phase": "unit",
+          "ref": "api/internal/brands/sqlite_test.go",
+          "status": "passing",
+          "notes": "Preserve brand versions."
+        }
+      ]
+    },
+    {
+      "id": "BRAND-003",
+      "title": "Protect concurrent edits and repeated deletes",
+      "status": "complete",
+      "prd_ref": "OT-P0-001",
+      "category": "brands",
+      "criticality": "P0",
+      "description": "Reject stale updates, support conditional draft writes and make repeated deletes idempotent.",
+      "tags": [
+        "concurrency",
+        "idempotency"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "phase": "unit",
+          "ref": "api/internal/brands/service_test.go",
+          "status": "passing",
+          "notes": "Protect concurrent edits and repeated deletes."
+        },
+        {
+          "type": "test",
+          "phase": "unit",
+          "ref": "api/internal/workspace/revisions_test.go",
+          "status": "passing",
+          "notes": "Concurrent draft edits."
+        }
+      ]
+    },
+    {
+      "id": "BRAND-004",
+      "title": "Persist brand folders and recover approvals",
+      "status": "complete",
+      "prd_ref": "OT-P0-002",
+      "category": "storage",
+      "criticality": "P0",
+      "description": "Store editable documents, directions, layers and immutable approvals under the managed brands directory. Recover interrupted approvals and retain the SQLite index for Connect consumers.",
+      "tags": [
+        "sqlite",
+        "storage",
+        "persistence"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/workspace/store_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestBrandDraftApprovalAndArchive and TestRecoverApprovalAndDetach exercise on-disk snapshots and recovery."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,83 @@
+{
+  "schema": "vrooli.video.craft.reference-sources/v1",
+  "note": "Distilled craft priors adapted into project data from public skill kits inspected on 2026-12-16. Numbers and grammar are starting priors, not mandates: a production may override them and record the departure. No third-party assets, code, scripts or brand identities were copied. Evidence snapshots live under ~/.vrooli/evidence/video-launch-maturity-2026-12-16/upstream/.",
+  "sources": [
+    {
+      "id": "motionmaxxing",
+      "repo": "Tejashmakwana/motionmaxxing",
+      "commit": "8c8ec0f",
+      "license": "Apache-2.0",
+      "url": "https://github.com/Tejashmakwana/motionmaxxing",
+      "retrieved": "2026-12-16",
+      "contributes": [
+        "measured motion duration and easing priors",
+        "layout zones, ink budget and type scale",
+        "page-chrome ban list and never-ship review checks"
+      ]
+    },
+    {
+      "id": "unparalleled-motion-design",
+      "repo": "Phantom-Con-Artist/unparalleled-motion-design",
+      "commit": "d1755a3",
+      "license": "MIT",
+      "url": "https://github.com/Phantom-Con-Artist/unparalleled-motion-design",
+      "retrieved": "2026-12-16",
+      "contributes": [
+        "join and transition library",
+        "physics, sound palette and direction libraries",
+        "2D/3D route reasoning and prototype-first method"
+      ]
+    },
+    {
+      "id": "ui-perspective-shots",
+      "repo": "pritamux/ui-perspective-shots",
+      "commit": "907a4b5",
+      "license": "MIT",
+      "url": "https://github.com/pritamux/ui-perspective-shots",
+      "retrieved": "2026-12-16",
+      "contributes": [
+        "real-UI capture and perspective camera families",
+        "UI interaction timing table",
+        "camera language and first-frame rules"
+      ]
+    },
+    {
+      "id": "video-shotcraft",
+      "repo": "Vincentwei1021/video-shotcraft",
+      "retrieved": "2026-12-16",
+      "license": "Apache-2.0",
+      "url": "https://github.com/Vincentwei1021/video-shotcraft",
+      "contributes": [
+        "real-page capture before custom UI",
+        "design tokens grown from product computed styles",
+        "shot-card thinking and final-review discipline"
+      ]
+    },
+    {
+      "id": "motion-skills",
+      "repo": "iart-ai/motion-skills",
+      "commit": "eaa7341",
+      "license": "MIT",
+      "url": "https://github.com/iart-ai/motion-skills",
+      "retrieved": "2026-12-16",
+      "contributes": [
+        "facts-ledger honesty",
+        "one-continuous-stage composition",
+        "stage/contact-sheet checks"
+      ]
+    },
+    {
+      "id": "motion-graphics-skills",
+      "repo": "charlie947/motion-graphics-skills",
+      "commit": "229022e",
+      "license": "MIT",
+      "url": "https://github.com/charlie947/motion-graphics-skills",
+      "retrieved": "2026-12-16",
+      "contributes": [
+        "brand intake before motion",
+        "rejection log as a hillclimb artifact",
+        "first-10-seconds direction prototyping"
+      ]
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import ResponsiveDialog from '@/components/dialog/ResponsiveDialog';
-import ErrorBoundary, { SectionErrorFallback } from '@/components/ErrorBoundary';
+import ErrorBoundary, { SectionErrorFallback } from '@/components/AppErrorBoundary';
 import type { App, AppProxyMetadata, AppProxyPortInfo, CompleteDiagnostics, CompletenessScore, LighthouseHistory } from '@/types';
 import { buildPreviewUrl } from '@/utils/appPreview';
 import AppModalHeader from './app-modal/AppModalHeader';

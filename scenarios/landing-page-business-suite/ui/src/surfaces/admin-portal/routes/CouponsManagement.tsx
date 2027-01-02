@@ -2,7 +2,7 @@ import { useState, useCallback } from 'react';
 import { Tag, Plus, RefreshCcw, CheckCircle, AlertTriangle, Settings, Download } from 'lucide-react';
 import { AdminLayout } from '../components/AdminLayout';
 import { PageHeader } from '../components/PageHeader';
-import { Callout } from '../components/Callout';
+import { AdminCallout } from '../components/AdminCallout';
 import { Card, CardContent } from '../../../shared/ui/card';
 import { Button } from '../../../shared/ui/button';
 import { LAYOUT } from '../config/layout.constants';
@@ -84,7 +84,7 @@ export function CouponsManagement() {
     return (
       <AdminLayout>
         <div className="flex items-center justify-center min-h-[400px]">
-          <p className="text-slate-400">Loading coupons...</p>
+          <p className="text-app-muted-foreground">Loading coupons...</p>
         </div>
       </AdminLayout>
     );
@@ -95,14 +95,14 @@ export function CouponsManagement() {
     return (
       <AdminLayout>
         <div className="space-y-4">
-          <div className="rounded-xl border border-red-500/20 bg-red-500/10 p-4">
-            <p className="text-red-400">Error: {error}</p>
-            <Button onClick={loadCoupons} variant="outline" className="mt-4">
+          <div className="rounded-xl border border-app-danger/20 bg-app-danger/10 p-4">
+            <p className="text-app-danger">Error: {error}</p>
+            <Button onClick={() => { void loadCoupons(); }} variant="outline" className="mt-4">
               Retry
             </Button>
           </div>
           {isAuthError && (
-            <Callout
+            <AdminCallout
               type="info"
               title="Using a Restricted Stripe Key?"
               message="If you're using a restricted API key, ensure it has Coupons permissions enabled in the Stripe dashboard: Developers → API keys → Edit key → Coupons → Read and Write."
@@ -118,12 +118,11 @@ export function CouponsManagement() {
       <div className={LAYOUT.pageSpacing}>
         <div className="flex items-start justify-between gap-4">
           <PageHeader
-            variant="icon-title"
             title="Coupon Management"
             description="Create, view, and manage Stripe coupons for discounts and intro pricing."
             icon={Tag}
-            iconBgClass="bg-emerald-500/10"
-            iconColorClass="text-emerald-400"
+            iconBgClass="bg-app-success/10"
+            iconColorClass="text-app-success"
             testId="coupons-management-header"
           />
           <div className="flex items-center gap-2 flex-shrink-0">
@@ -138,7 +137,7 @@ export function CouponsManagement() {
             <Button
               variant="outline"
               size="sm"
-              onClick={couponImport.openModal}
+              onClick={() => { void couponImport.openModal(); }}
               className="gap-2"
             >
               <Download className="h-4 w-4" />
@@ -147,7 +146,7 @@ export function CouponsManagement() {
             <Button
               variant="outline"
               size="sm"
-              onClick={loadCoupons}
+              onClick={() => { void loadCoupons(); }}
               className="gap-2"
             >
               <RefreshCcw className="h-4 w-4" />
@@ -162,48 +161,48 @@ export function CouponsManagement() {
             label="Total Coupons"
             value={totalCount}
             icon={Tag}
-            iconColor="text-emerald-300"
-            iconBg="bg-emerald-500/20"
+            iconColor="text-app-success"
+            iconBg="bg-app-success/20"
           />
           <StatCard
             label="Active"
             value={activeCount}
             icon={CheckCircle}
-            iconColor={activeCount > 0 ? 'text-green-300' : 'text-slate-400'}
-            iconBg={activeCount > 0 ? 'bg-green-500/20' : 'bg-slate-500/20'}
+            iconColor={activeCount > 0 ? 'text-app-success' : 'text-app-muted-foreground'}
+            iconBg={activeCount > 0 ? 'bg-app-success/20' : 'bg-app-surface/20'}
           />
           <StatCard
             label="Intro Configured"
             value={introConfiguredCount}
             icon={Settings}
-            iconColor={introConfiguredCount > 0 ? 'text-cyan-300' : 'text-slate-400'}
-            iconBg={introConfiguredCount > 0 ? 'bg-cyan-500/20' : 'bg-slate-500/20'}
+            iconColor={introConfiguredCount > 0 ? 'text-app-info' : 'text-app-muted-foreground'}
+            iconBg={introConfiguredCount > 0 ? 'bg-app-info/20' : 'bg-app-surface/20'}
           />
         </div>
 
         {/* Intro pricing callout */}
         {introCouponMap && Object.keys(introCouponMap).length > 0 && (
-          <Callout
+          <AdminCallout
             type="info"
             title="Intro Pricing Configured"
-            message={`Environment variables are set for ${Object.keys(introCouponMap).length} tier(s): ${Object.entries(introCouponMap)
+            message={`Environment variables are set for ${String(Object.keys(introCouponMap).length)} tier(s): ${Object.entries(introCouponMap)
               .map(([tier, couponId]) => `${tier} = ${couponId}`)
               .join(', ')}`}
           />
         )}
 
         {/* Filter tabs */}
-        <Card className={`${LAYOUT.card.base}`}>
+        <Card className={LAYOUT.card.base}>
           <CardContent className="py-3">
             <div className="flex items-center gap-2">
               {filterOptions.map((option) => (
                 <button
                   key={option.value}
-                  onClick={() => setFilter(option.value)}
+                  onClick={() => { setFilter(option.value); }}
                   className={`px-3 py-1.5 text-sm rounded-lg transition-colors ${
                     filter === option.value
-                      ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                      : 'text-slate-400 hover:text-white hover:bg-white/5'
+                      ? 'bg-app-success/20 text-app-success border border-app-success/30'
+                      : 'text-app-muted-foreground hover:text-app-foreground hover:bg-app-foreground/5'
                   }`}
                 >
                   {option.label}
@@ -217,9 +216,9 @@ export function CouponsManagement() {
         {filteredCoupons.length === 0 ? (
           <Card className={LAYOUT.card.base}>
             <CardContent className="py-12 text-center">
-              <Tag className="h-12 w-12 mx-auto text-slate-500 mb-4" />
-              <p className="text-slate-400">No coupons found</p>
-              <p className="text-sm text-slate-500 mt-1">
+              <Tag className="h-12 w-12 mx-auto text-app-muted-foreground mb-4" />
+              <p className="text-app-muted-foreground">No coupons found</p>
+              <p className="text-sm text-app-muted-foreground mt-1">
                 {filter !== 'all'
                   ? 'Try adjusting your filter'
                   : 'Create a coupon to get started'}
@@ -253,7 +252,7 @@ export function CouponsManagement() {
             {Object.entries(introCouponMap)
               .filter(([, couponId]) => !filteredCoupons.some((c) => c.id === couponId))
               .map(([tier, couponId]) => (
-                <Callout
+                <AdminCallout
                   key={tier}
                   type="warning"
                   title="Missing Intro Coupon"
@@ -305,14 +304,14 @@ function StatCard({
   iconBg,
 }: StatCardProps) {
   return (
-    <div className="rounded-xl border border-white/10 bg-slate-900/40 p-4">
+    <div className="rounded-xl border border-app-foreground/10 bg-app-surface/40 p-4">
       <div className="flex items-center gap-3 mb-3">
         <div className={`p-2 rounded-lg ${iconBg}`}>
           <Icon className={`h-5 w-5 ${iconColor}`} />
         </div>
-        <p className="text-xs uppercase tracking-[0.3em] text-slate-500">{label}</p>
+        <p className="text-xs uppercase tracking-[0.3em] text-app-muted-foreground">{label}</p>
       </div>
-      <p className="text-3xl font-semibold text-white">{value}</p>
+      <p className="text-3xl font-semibold text-app-foreground">{value}</p>
     </div>
   );
 }

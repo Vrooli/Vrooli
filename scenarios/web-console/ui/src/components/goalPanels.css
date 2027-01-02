@@ -1,0 +1,96 @@
+.goal-panel {
+  color-scheme: dark;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.goal-panel fieldset {
+  min-width: 0;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.goal-panel fieldset:disabled {
+  opacity: 0.65;
+}
+.goal-panel section {
+  padding: 12px 0;
+  border-bottom: 1px solid #354861;
+}
+.goal-panel h3 {
+  font-size: 15px;
+  font-weight: 650;
+}
+.goal-panel hr {
+  border-color: #354861;
+  margin: 18px 0;
+}
+.goal-panel label {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0 4px;
+  font-size: 13px;
+  font-weight: 550;
+}
+.goal-panel :is(input:not([type="checkbox"]), textarea, select) {
+  display: block;
+  min-width: 0;
+  width: 100%;
+  border: 1px solid #425975;
+  background: #0a192c;
+  color: #edf3fd;
+  border-radius: 8px;
+  padding: 9px;
+  font: inherit;
+  font-weight: 400;
+  line-height: 1.5;
+}
+.goal-panel textarea {
+  resize: vertical;
+  min-height: 82px;
+}
+.goal-panel input[type="number"] {
+  width: 84px;
+  margin-left: auto;
+}
+.goal-panel input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  accent-color: #d9ff56;
+  flex-shrink: 0;
+}
+.goal-panel .gp-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 9px 0;
+}
+.goal-panel .gp-actions {
+  justify-content: flex-end;
+  margin-top: 14px;
+}
+.goal-panel button.gp-save {
+  background: #d9ff56;
+  color: #172100;
+}
+.goal-panel button.gp-save:hover {
+  background: #e4ff8a;
+}
+.goal-panel button:disabled {
+  opacity: 0.45;
+}
+.goal-panel [role="alert"] {
+  color: #ffbf78;
+  font-size: 13px;
+}
+.goal-panel :is(input, textarea, select):focus-visible {
+  outline: 2px solid #d9ff56;
+  outline-offset: 1px;
+}
+@media (max-width: 600px) {
+  .goal-panel :is(input:not([type="checkbox"]), textarea, select) {
+    font-size: 16px;
+  }
+  .wc-goal .goal-panel button:not(.markdown-content *) {
+    min-height: 44px;
+  }
+}

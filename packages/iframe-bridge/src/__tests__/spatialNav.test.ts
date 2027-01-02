@@ -154,9 +154,9 @@ describe('SpatialNavManager', () => {
       mgr.dispose();
     });
 
-    it('prefers aligned elements over closer unaligned ones', () => {
-      // A is at (100, 100). B is close but far off vertically.
-      // C is farther along the axis but perfectly aligned.
+    it('prefers the geometrically nearer diagonal action over a distant aligned element', () => {
+      // A is at (100, 100). B is nearby but down and to the right.
+      // C is much farther away despite being perfectly aligned.
       const a = makeButton('a', { top: 100, left: 100, width: 80, height: 40 });
       const b = makeButton('b', { top: 300, left: 200, width: 80, height: 40 }); // close horizontally but far vertically
       const c = makeButton('c', { top: 100, left: 400, width: 80, height: 40 }); // aligned vertically
@@ -172,8 +172,37 @@ describe('SpatialNavManager', () => {
       mgr.enterSpatialMode();
       const moved = mgr.moveFocus('right');
       expect(moved).toBe(true);
-      // C should win because cross-axis distance is weighted 2x
-      expect(document.activeElement).toBe(c);
+      expect(document.activeElement).toBe(b);
+
+      mgr.dispose();
+    });
+
+    it('routes the TV Capture task header Left to Resume focus instead of the distant Plan link', () => {
+      // Measured from the 1920x1080 Planner TV surface. The 2x cross-axis
+      // penalty ranked Plan first (about 1244 vs 1376); straight-line distance
+      // correctly ranks Resume focus first (about 637 vs 1200).
+      const captureTask = makeButton('capture-task-header', {
+        top: 258, left: 1530, width: 315, height: 87,
+      });
+      const plan = makeButton('plan-sidebar', {
+        top: 222, left: 20, width: 310, height: 112,
+      });
+      const resume = makeButton('resume-focus', {
+        top: 720, left: 484, width: 624, height: 114,
+      });
+      root = setupDOM(captureTask, plan, resume);
+
+      const mgr = new SpatialNavManager({
+        rootElement: root,
+        getBoundingClientRect: mockGetRect,
+        injectDefaultFocusStyle: false,
+        isVisible: () => true,
+      });
+
+      mgr.enterSpatialMode();
+      expect(document.activeElement).toBe(captureTask);
+      expect(mgr.moveFocus('left')).toBe(true);
+      expect(document.activeElement).toBe(resume);
 
       mgr.dispose();
     });
@@ -248,6 +277,95 @@ describe('SpatialNavManager', () => {
 
       mgr.enterSpatialMode();
       expect(mgr.moveFocus('right')).toBe(false);
+
+      mgr.dispose();
+    });
+  });
+
+  describe('navigation skip contract', () => {
+    function positioned(
+      id: string,
+      rect: { top: number; left: number; width: number; height: number },
+    ): HTMLElement {
+      const el = document.createElement('div');
+      el.id = id;
+      el.dataset.mockTop = String(rect.top);
+      el.dataset.mockLeft = String(rect.left);
+      el.dataset.mockWidth = String(rect.width);
+      el.dataset.mockHeight = String(rect.height);
+      return el;
+    }
+
+    function build(children: HTMLElement[]): HTMLDivElement {
+      const container = document.createElement('div');
+      container.dataset.mockTop = '0';
+      container.dataset.mockLeft = '0';
+      container.dataset.mockWidth = '1000';
+      container.dataset.mockHeight = '1000';
+      for (const child of children) container.appendChild(child);
+      document.body.appendChild(container);
+      return container;
+    }
+
+    function manager(root: HTMLElement): SpatialNavManager {
+      return new SpatialNavManager({
+        rootElement: root,
+        getBoundingClientRect: mockGetRect,
+        injectDefaultFocusStyle: false,
+        isVisible: () => true,
+      });
+    }
+
+    it('skips a keyboard-focusable role="separator" resize handle', () => {
+      const a = makeButton('a', { top: 100, left: 100, width: 80, height: 40 });
+      const sep = positioned('resize', { top: 0, left: 200, width: 8, height: 1000 });
+      sep.setAttribute('role', 'separator');
+      sep.tabIndex = 0; // keyboard reachable, so it matches FOCUSABLE_SELECTOR
+      const b = makeButton('b', { top: 100, left: 300, width: 80, height: 40 });
+      root = build([a, sep, b]);
+
+      const mgr = manager(root);
+      mgr.enterSpatialMode();
+      expect(document.activeElement).toBe(a);
+
+      // Moving right skips the resize handle and lands on b.
+      expect(mgr.moveFocus('right')).toBe(true);
+      expect(document.activeElement).toBe(b);
+
+      mgr.dispose();
+    });
+
+    it('skips every descendant of a data-spatial-skip subtree', () => {
+      const a = makeButton('a', { top: 100, left: 100, width: 80, height: 40 });
+      const rail = document.createElement('div');
+      rail.setAttribute('data-spatial-skip', '');
+      const hidden = makeButton('hidden', { top: 100, left: 300, width: 80, height: 40 });
+      rail.appendChild(hidden);
+      const b = makeButton('b', { top: 100, left: 500, width: 80, height: 40 });
+      root = build([a, rail, b]);
+
+      const mgr = manager(root);
+      mgr.enterSpatialMode();
+      expect(document.activeElement).toBe(a);
+
+      expect(mgr.moveFocus('right')).toBe(true);
+      expect(document.activeElement).toBe(b);
+
+      mgr.dispose();
+    });
+
+    it('lets a skipped role opt back in with data-spatial-focusable', () => {
+      const a = makeButton('a', { top: 100, left: 100, width: 80, height: 40 });
+      const sep = positioned('resize', { top: 100, left: 300, width: 8, height: 40 });
+      sep.setAttribute('role', 'separator');
+      sep.setAttribute('data-spatial-focusable', '');
+      sep.tabIndex = 0;
+      root = build([a, sep]);
+
+      const mgr = manager(root);
+      mgr.enterSpatialMode();
+      expect(mgr.moveFocus('right')).toBe(true);
+      expect(document.activeElement).toBe(sep);
 
       mgr.dispose();
     });

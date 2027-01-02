@@ -146,11 +146,11 @@ describe('Pricing Updates Integration', () => {
         display_dollars: '50',
       };
 
-      const payload = buildCreateLimitPayload(form, 'browser-automation-studio');
+      const payload = buildCreateLimitPayload(form, 'device-control');
 
       expect(payload.tier_id).toBe('solo');
       expect(payload.limit_key).toBe('workflow_exports');
-      expect(payload.app_bundle_key).toBe('browser-automation-studio');
+      expect(payload.app_bundle_key).toBe('device-control');
       // 50 dollars * 100 cents * 1000000 cost_multiplier
       expect(payload.limit_value).toBe(5000000000);
     });

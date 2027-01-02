@@ -1,0 +1,69 @@
+{
+  "book_key": "a-place-out-of-the-rain",
+  "title": "A Place Out of the Rain",
+  "version": "0.6.0",
+  "store_version": "0.6.0-generated-proof",
+  "template_id": "picture-book",
+  "book_type": "picture-book",
+  "source": "../../source/a-place-out-of-the-rain-collage.json",
+  "package_root": "/tmp/vrooli-book-proof-packages",
+  "work_dir": "/tmp/opencode/vrooli-book-proof-work/a-place-out-of-the-rain-ai-v060",
+  "covers": [
+    {
+      "name": "v1-gouache-storybook-cover",
+      "spec": "specs/rain-v1-gouache-storybook-cover.json"
+    },
+    {
+      "name": "v2-risograph-zine-cover",
+      "spec": "specs/rain-v2-risograph-zine-cover.json"
+    },
+    {
+      "name": "v3-paper-cut-childrens-cover",
+      "spec": "specs/rain-v3-paper-cut-childrens-cover.json"
+    },
+    {
+      "name": "v4-woodcut-folk-cover",
+      "spec": "specs/rain-v4-woodcut-folk-cover.json"
+    },
+    {
+      "name": "v5-cut-paper-collage-cover",
+      "spec": "specs/rain-v5-cut-paper-collage-cover.json"
+    },
+    {
+      "name": "v6-midcentury-modern-cover",
+      "spec": "specs/rain-v6-midcentury-modern-cover.json"
+    }
+  ],
+  "art_directions": [],
+  "cover_directions": [],
+  "require_unique_art": true,
+  "ocr": true,
+  "cover_legibility": false,
+  "epubcheck": "~/.vrooli/data/vrooli/book-studio/toolchain/epubcheck-5.4.0/epubcheck.jar",
+  "catalog_output": "../../../../../../docs/library/catalog.json",
+  "notes": "Generated picture-book proof v0.6.0: twelve original local image-tools cut-paper collage scenes matching the operator-preferred collage cover direction (replacing the rejected vector interior), arch-window spot illustrations on text pages, storybook paper typography and clean book front/back matter, project author Matt Halloran; six cover directions retained; PDF+EPUB/EPUBCheck and audit retained.",
+  "guidance": {
+    "posture": "adaptive",
+    "skills": [
+      "book-studio-book-design",
+      "book-studio-cover-design",
+      "book-studio-illustration-design"
+    ],
+    "deviations": [
+      {
+        "note": "Replaced the rejected vector interior with local cut-paper collage scenes matching the operator-preferred collage cover direction.",
+        "owner": "book-studio illustration route",
+        "why": "Operator rejected the vector interior and preferred the cut-paper collage direction."
+      },
+      {
+        "note": "Used arch-window spot illustrations on text pages.",
+        "owner": "book-studio layout"
+      },
+      {
+        "note": "Retained six cover directions for comparison.",
+        "owner": "book-studio cover composer"
+      }
+    ],
+    "note": "Explicit proof-config guidance recorded for reproducible builds; deviations reflect decisions recorded in the edition notes."
+  }
+}

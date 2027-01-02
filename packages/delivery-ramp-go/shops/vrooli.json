@@ -1,0 +1,26 @@
+{
+  "id": "vrooli",
+  "name": "Vrooli",
+  "building": "round",
+  "reviewer": "You",
+  "accepts": [
+    "scenario"
+  ],
+  "papers": [],
+  "limits": {},
+  "required": [
+    "name",
+    "short",
+    "help",
+    "privacy"
+  ],
+  "questions": {},
+  "small_start": "Verify the package and review its signed list",
+  "stop": "Withdraw the app in a new signed list",
+  "back": "Review and publish a corrected offer",
+  "review_time": "After the owner approves the list",
+  "fee": "No library submission charge",
+  "fee_source": "",
+  "checked_on": "2026-12-25",
+  "human_jobs": ["Confirm the package and the app list separately"]
+}

@@ -1,0 +1,97 @@
+syntax = "proto3";
+
+package vrooli.source_ledger.v1.publications;
+
+import "google/protobuf/timestamp.proto";
+import "source-ledger/v1/shared/provenance.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/publications;publications_v1";
+
+service PublicationsService {
+  // Opt in to sharing one exact journal body with authenticated recipients.
+  // This operation requires authority to publish and read the source corpus.
+  rpc Publish(PublishRequest) returns (PublishResponse) {}
+
+  // Resolve a previously shared publication ID. Compare the returned version
+  // and digest with any retained copy before using it. A withdrawn response
+  // contains no artifact payload.
+  rpc GetCurrent(GetCurrentRequest) returns (GetCurrentResponse) {}
+
+  // Permanently withdraw the publication from future delivery.
+  rpc Withdraw(WithdrawRequest) returns (WithdrawResponse) {}
+}
+
+message PublishRequest {
+  string scope = 1;
+  string entry_id = 2;
+  // Empty to create a publication. Set to publish a replacement version.
+  string publication_id = 3;
+  // Zero for creation, or the current publication revision for a replacement.
+  int64 expected_revision = 4;
+  // Unique within the corpus. Repeat the same command with this key on retry.
+  string request_key = 5;
+  // SHA-256 of the selected UTF-8 journal body as lowercase hexadecimal.
+  string expected_body_sha256 = 6;
+  // Terms governing redistribution and reuse, supplied by the rights holder.
+  string reuse_terms = 7;
+  // The publisher's declaration of their authority to share under these terms.
+  string rights_basis = 8;
+  // Include the source reference in the selection only if its fields are
+  // cleared for sharing. The original source is unknown to recipients otherwise.
+  bool include_source_reference = 9;
+}
+
+message PublishResponse {
+  PublicationReceipt receipt = 1;
+}
+
+message GetCurrentRequest {
+  string publication_id = 1;
+}
+
+message GetCurrentResponse {
+  PublicationReceipt receipt = 1;
+  // Present only for a currently available artifact.
+  PublishedArtifact artifact = 2;
+}
+
+message WithdrawRequest {
+  string scope = 1;
+  string publication_id = 2;
+  int64 expected_revision = 3;
+  string request_key = 4;
+  // Retained in the publisher's private history.
+  string reason = 5;
+}
+
+message WithdrawResponse {
+  PublicationReceipt receipt = 1;
+}
+
+enum PublicationState {
+  PUBLICATION_STATE_UNSPECIFIED = 0;
+  PUBLICATION_STATE_AVAILABLE = 1;
+  PUBLICATION_STATE_WITHDRAWN = 2;
+  PUBLICATION_STATE_UNAVAILABLE = 3;
+}
+
+message PublicationReceipt {
+  string publication_id = 1;
+  int64 revision = 2;
+  int64 artifact_version = 3;
+  PublicationState state = 4;
+  google.protobuf.Timestamp changed_at = 5;
+}
+
+message PublishedArtifact {
+  string body = 1;
+  string body_sha256 = 2;
+  string reuse_terms = 3;
+  string rights_basis = 4;
+  // Authenticated by the publishing installation, independent of the
+  // original attribution below. A local publisher is the installation owner.
+  vrooli.source_ledger.v1.shared.Submitter publisher = 5;
+  // A statement of original attribution. The publishing installation's trust
+  // decisions are not exported and do not transfer to the recipient.
+  vrooli.source_ledger.v1.shared.SourceReference source = 6;
+}

@@ -1,0 +1,41 @@
+{
+  "schema": "vrooli.video.variant-axes/v1",
+  "description": "Cheap A/B variant axes for marketing video. Change one axis at a time and record outcomes honestly; never fabricate performance claims.",
+  "axes": [
+    {
+      "id": "hook",
+      "name": "Hook archetype / mechanism",
+      "values": ["fortune-teller", "experimenter", "teacher", "magician-stun-gun", "investigator", "contrarian", "problem-first", "result-first"]
+    },
+    {
+      "id": "opening_frame",
+      "name": "First frame",
+      "values": ["face", "visible-result", "product-ui", "text-hook", "motion-pattern-interrupt", "before-state"]
+    },
+    {
+      "id": "proof_order",
+      "name": "Proof order",
+      "values": ["demo-first", "problem-first", "testimonial-first", "data-first", "behind-the-scenes-first"]
+    },
+    {
+      "id": "caption_family",
+      "name": "Caption family",
+      "values": ["fast-chunk-pop", "blur-slide-chunk", "big-small-minimal", "broadcast-subtitle", "speaker-colour-subtitle", "word-rise-fade"]
+    },
+    {
+      "id": "cover",
+      "name": "Poster/cover concept",
+      "values": ["subject-result", "before-after-split", "single-object", "one-big-number", "question-text", "three-element-proof"]
+    },
+    {
+      "id": "length",
+      "name": "Length band",
+      "values": ["6s", "15s", "30s", "45s", "60s"]
+    },
+    {
+      "id": "cta",
+      "name": "Next action",
+      "values": ["none-offer-is-the-call", "try-it", "learn-more", "comment-prompt", "follow-series", "install-now"]
+    }
+  ]
+}

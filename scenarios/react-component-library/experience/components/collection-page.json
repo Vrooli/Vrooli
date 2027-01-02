@@ -1,0 +1,70 @@
+{
+  "$schema": "../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-component",
+  "schemaVersion": "1.1.0",
+  "component": {
+    "id": "collection-page",
+    "title": "CollectionPage",
+    "purpose": "Browse a collection and act on its selected detail without losing navigation context.",
+    "storyRef": "../../library/components/CollectionPage/versions/1.7.9/story.json"
+  },
+  "states": [
+    {
+      "id": "default",
+      "example": "default",
+      "description": "Collection workspace with header, filters, results and a selected-record inspector."
+    }
+  ],
+  "elements": [
+    {
+      "id": "surface",
+      "role": "generic",
+      "description": "The component surface and its semantic descendants."
+    }
+  ],
+  "claims": [
+    {
+      "id": "composition-preserves-behavior",
+      "type": "manual-review",
+      "statement": "Collection-scoped filters stay with their results, while selected-detail actions remain with the inspector during responsive navigation.",
+      "tier": "manual",
+      "states": [
+        "default"
+      ]
+    },
+    {
+      "id": "collection-reachable",
+      "type": "manual-review",
+      "statement": "At phone and desktop sizes the collection and its controls are easy to find, and persistent actions leave results unobscured.",
+      "tier": "manual",
+      "params": {
+        "minimumVisiblePixels": 40,
+        "narrowViewportMaximumWidth": 600,
+        "maximumInitialViewportFraction": 0.6
+      },
+      "states": [
+        "default"
+      ]
+    },
+    {
+      "id": "collection-continuation",
+      "type": "manual-review",
+      "statement": "Continuation controls follow the results; separate tasks remain independently discoverable without depending on the length of the collection.",
+      "tier": "manual",
+      "params": {
+        "reviewTrailingForms": true,
+        "reviewTrailingActionSections": true
+      },
+      "states": [
+        "default"
+      ]
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "surface": {
+        "selector": "[data-rcl-collection-page]"
+      }
+    }
+  }
+}

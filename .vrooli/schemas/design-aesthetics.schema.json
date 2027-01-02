@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "design-aesthetics/v1",
+  "title": "Design aesthetic table",
+  "type": "object",
+  "required": ["id", "source", "section", "records"],
+  "properties": {
+    "$schema": {"type": "string"},
+    "id": {"type": "string", "pattern": "^[a-z][a-z0-9-]*$"},
+    "source": {"type": "string", "minLength": 1},
+    "section": {"type": "string", "minLength": 1},
+    "records": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "kind", "fields", "distinctFrom", "failureModes", "sources"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-z][a-z0-9-]*$"},
+          "name": {"type": "string", "minLength": 1},
+          "kind": {"enum": ["aesthetic", "surface", "fusion", "comparison", "reference", "timeline"]},
+          "look": {
+            "type": "object",
+            "required": ["picture", "ground", "headlineFace", "colors", "repeatingDevice"],
+            "properties": {
+              "picture": {"type": "string"},
+              "ground": {"type": "string"},
+              "headlineFace": {"type": "string"},
+              "colors": {"type": "string"},
+              "repeatingDevice": {"type": "string"}
+            },
+            "additionalProperties": false
+          },
+          "fields": {"type": "object", "additionalProperties": {"type": "string"}},
+          "distinctFrom": {"type": "array", "uniqueItems": true, "items": {"type": "string", "pattern": "^[a-z][a-z0-9-]*$"}},
+          "failureModes": {"type": "array", "items": {"type": "string"}},
+          "sources": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}}
+        },
+        "allOf": [{"if": {"properties": {"kind": {"const": "aesthetic"}}, "required": ["kind"]}, "then": {"required": ["look"]}}],
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

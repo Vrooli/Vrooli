@@ -15,11 +15,12 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from '@dnd-kit/core'
+import { useSearchParams } from 'react-router-dom'
 import { Plus, X, Check, Loader2, ListTodo } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { TeamMember } from '@/types/team'
 import type { Agent } from '@/types/agent'
-import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
+import { AlertDialog as ConfirmDialog } from '@vrooli/react-component-library/AlertDialog/2'
 import * as heartbeatService from '@/services/heartbeatService'
 import type { TeamTask } from '@/services/heartbeatService'
 import { TaskKanbanColumn } from './TaskKanbanColumn'
@@ -94,6 +95,15 @@ export function TaskKanbanBoard({ teamId, members, allAgents }: TaskKanbanBoardP
     const interval = setInterval(() => void loadTasks(), 30_000)
     return () => clearInterval(interval)
   }, [loadTasks])
+
+  const [params] = useSearchParams()
+  const target = params.get('task')
+  useEffect(() => {
+    if (!target || loading || error || !boardRef.current) return
+    const card = Array.from(boardRef.current.querySelectorAll<HTMLElement>('[data-task-id]'))
+      .find(node => node.dataset.taskId === target)
+    card?.focus()
+  }, [target, loading, error, teamId])
 
   // Focus add form input when opened
   useEffect(() => {
@@ -225,7 +235,7 @@ export function TaskKanbanBoard({ teamId, members, allAgents }: TaskKanbanBoardP
     setTimeout(() => setMutationError(null), 5000)
   }
 
-  const handleUpdateTask = async (taskId: string, update: Parameters<typeof heartbeatService.updateTask>[2]) => {
+  async function handleUpdateTask(taskId: string, update: Parameters<typeof heartbeatService.updateTask>[2]) {
     try {
       setMutationError(null)
       await heartbeatService.updateTask(teamId, taskId, update)
@@ -439,16 +449,16 @@ export function TaskKanbanBoard({ teamId, members, allAgents }: TaskKanbanBoardP
       )}
 
       {/* Delete confirmation dialog */}
-      <ConfirmDialog
-        isOpen={!!deleteTarget}
-        onClose={() => setDeleteTarget(null)}
+      <ConfirmDialog testId="confirm-dialog" busyLabel="Processing..." closeLabel="Confirmation dialog"
+        open={!!deleteTarget}
+        onCancel={() => setDeleteTarget(null)}
         onConfirm={() => void handleDeleteTask()}
         title="Delete Task"
-        message={`Are you sure you want to delete "${deleteTarget?.title ?? ''}"? This action cannot be undone.`}
+        description={`Are you sure you want to delete "${deleteTarget?.title ?? ''}"? This action cannot be undone.`}
         confirmLabel="Delete"
         cancelLabel="Cancel"
-        variant="danger"
-        isLoading={deleteLoading}
+        destructive={true}
+        busy={deleteLoading}
       />
     </div>
   )

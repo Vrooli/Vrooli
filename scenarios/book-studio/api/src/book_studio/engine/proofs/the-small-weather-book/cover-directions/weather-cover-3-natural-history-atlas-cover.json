@@ -1,0 +1,148 @@
+{
+  "variant": 1,
+  "role": "cover",
+  "title": "The Small Weather Book",
+  "subject": "a cutaway field-guide study of a towering rain cloud over a teal sea, with transparent layers of mist, rain bands and tiny green hills below",
+  "style_id": "natural-history-atlas-cover",
+  "style_name": "Natural History Atlas Cover",
+  "summary": "Modern museum-atlas cover combining a richly observed specimen or terrain plate with cartographic order.",
+  "medium": "raster",
+  "aesthetic_refs": [
+    "poster-looks-tested-recipes#botanical",
+    "style-fusions#style-fusions-vintage-type-botanical-prints",
+    "surfaces-materials-finishes#surfaces-materials-finishes-contour-lines"
+  ],
+  "form": {
+    "palette": {
+      "option": "moss-copper-cream",
+      "prompt": "deep moss green, copper and cream",
+      "source": "random"
+    },
+    "composition": {
+      "option": "archival-vignette",
+      "prompt": "a compact archival plate vignette with generous empty margins and fine leader-line geometry",
+      "source": "random"
+    },
+    "surface": {
+      "option": "clean-museum-plate",
+      "prompt": "clean museum-plate paper with crisp ink and minimal texture",
+      "source": "random"
+    }
+  },
+  "form_axis_sources": {
+    "palette": "random",
+    "composition": "random",
+    "surface": "random"
+  },
+  "prompt": "Standalone illustration artwork only: one visual scene, never a poster, mockup or typographic layout. Do not draw any writing, lettering, signage, labels, banners or letter-like marks anywhere. Wordless illustration of a cutaway field-guide study of a towering rain cloud over a teal sea, with transparent layers of mist, rain bands and tiny green hills below. Modern natural-history atlas plate: one richly observed specimen, landscape or map fragment painted with museum-plate precision, fine contour and contour-line cartography, layered translucent washes, restrained scientific colour and elegant negative space. deep moss green, copper and cream a compact archival plate vignette with generous empty margins and fine leader-line geometry clean museum-plate paper with crisp ink and minimal texture Keep a clean calm field and a single clear focal subject; no letters, labels or numerals. Compose like a contemporary museum atlas plate: one large focal specimen/landscape fully inside the trim, fine secondary contour lines, generous calm paper field for open calm space. Avoid crowded field-guide grids. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type.",
+  "negative": "cluttered field-guide grid, tiny unreadable labels, modern clipart, plastic 3d render, neon colour, dense all-over pattern, typography, letters, numbers, logo, watermark, signature, border, words, letters, title text, author name, typography",
+  "route": {
+    "id": "image-tools-ai",
+    "name": "Image Tools (local AI image generation)",
+    "why": "One command; hardware-aware selection picks the best installed fitting model; durable recipe generates, upscales and print_preps in one route; provenance and prompt/seed are retained.",
+    "owner": "scenarios/image-tools",
+    "model_policy": {
+      "operation": "text_to_image",
+      "selection": "installed_best_fit",
+      "rationale": "image-tools selector ranks GPU-fit quality-tier models above CPU fallbacks; query the live selector rather than hardcoding a checkpoint. Presets use model:auto so they inherit this choice.",
+      "reference_defaults": [
+        {
+          "when": "16GB NVIDIA GPU + installed quality tier",
+          "expected": "flux-2-klein-4b",
+          "why": "Apache-2.0, installed, recommended verdict, 4-step generation"
+        },
+        {
+          "when": "no GPU / CPU fallback",
+          "expected": "sd-1.5",
+          "why": "CPU-capable seeded default"
+        }
+      ],
+      "verify_command": "image-tools models select text_to_image --json"
+    },
+    "fallback_route": "programmatic-vector"
+  },
+  "post_routes": [
+    "live-type-composition",
+    "deterministic-ops"
+  ],
+  "image_tools": {
+    "preset_id": "book_art_cover",
+    "command": [
+      "image-tools",
+      "ai",
+      "book-art-cover",
+      "--prompt",
+      "Standalone illustration artwork only: one visual scene, never a poster, mockup or typographic layout. Do not draw any writing, lettering, signage, labels, banners or letter-like marks anywhere. Wordless illustration of a cutaway field-guide study of a towering rain cloud over a teal sea, with transparent layers of mist, rain bands and tiny green hills below. Modern natural-history atlas plate: one richly observed specimen, landscape or map fragment painted with museum-plate precision, fine contour and contour-line cartography, layered translucent washes, restrained scientific colour and elegant negative space. deep moss green, copper and cream a compact archival plate vignette with generous empty margins and fine leader-line geometry clean museum-plate paper with crisp ink and minimal texture Keep a clean calm field and a single clear focal subject; no letters, labels or numerals. Compose like a contemporary museum atlas plate: one large focal specimen/landscape fully inside the trim, fine secondary contour lines, generous calm paper field for open calm space. Avoid crowded field-guide grids. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type.",
+      "--negative",
+      "cluttered field-guide grid, tiny unreadable labels, modern clipart, plastic 3d render, neon colour, dense all-over pattern, typography, letters, numbers, logo, watermark, signature, border, words, letters, title text, author name, typography",
+      "--width",
+      "1184",
+      "--height",
+      "1536",
+      "--seed",
+      "1313585410",
+      "--width-in",
+      "8.5",
+      "--height-in",
+      "11",
+      "--wait",
+      "--out",
+      "out/natural-history-atlas-cover-v1.png"
+    ],
+    "shell_preview": "image-tools ai book-art-cover --prompt \"Standalone illustration artwork only: one visual scene, never a poster, mockup or typographic layout. Do not draw any writing, lettering, signage, labels, banners or letter-like marks anywhere. Wordless illustration of a cutaway field-guide study of a towering rain cloud over a teal sea, with transparent layers of mist, rain bands and tiny green hills below. Modern natural-history atlas plate: one richly observed specimen, landscape or map fragment painted with museum-plate precision, fine contour and contour-line cartography, layered translucent washes, restrained scientific colour and elegant negative space. deep moss green, copper and cream a compact archival plate vignette with generous empty margins and fine leader-line geometry clean museum-plate paper with crisp ink and minimal texture Keep a clean calm field and a single clear focal subject; no letters, labels or numerals. Compose like a contemporary museum atlas plate: one large focal specimen/landscape fully inside the trim, fine secondary contour lines, generous calm paper field for open calm space. Avoid crowded field-guide grids. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type.\" --negative \"cluttered field-guide grid, tiny unreadable labels, modern clipart, plastic 3d render, neon colour, dense all-over pattern, typography, letters, numbers, logo, watermark, signature, border, words, letters, title text, author name, typography\" --width 1184 --height 1536 --seed 1313585410 --width-in 8.5 --height-in 11 --wait --out out/natural-history-atlas-cover-v1.png",
+    "model_selection": "auto (resolved by image-tools models select text_to_image)"
+  },
+  "output": {
+    "width_px": 1184,
+    "height_px": 1536,
+    "dpi": 300,
+    "print_box_in": {
+      "width": 8.5,
+      "height": 11
+    },
+    "placement": "cover",
+    "live_type": "compose separately with book-studio live-type-composition using packages/design-fonts"
+  },
+  "provenance": {
+    "style_source": "packages/asset-generation/styles",
+    "prompt_sha256": "e7b100e91d30c82f79eea124491e2a5c25faeb7264df83d43e087f9878a312f8",
+    "negative_sha256": "367736e8d5c12c6f8a736620e50025b924fa08acdbce930cfcd7eeff7d55ed79",
+    "seed": 1313585410,
+    "aesthetic_refs": [
+      "poster-looks-tested-recipes#botanical",
+      "style-fusions#style-fusions-vintage-type-botanical-prints",
+      "surfaces-materials-finishes#surfaces-materials-finishes-contour-lines"
+    ],
+    "retain": [
+      "prompt",
+      "negative",
+      "model",
+      "seed",
+      "width_px",
+      "height_px",
+      "output_sha256",
+      "rights"
+    ]
+  },
+  "checks": [
+    "thumbnail-title-legibility",
+    "live-type-field-clear",
+    "single-focal-point",
+    "no-lettering-in-art"
+  ],
+  "evidence": [
+    "design-intelligence L14 cover craft",
+    "book-interiors 08/illustrated-nonfiction-cover",
+    "design-intelligence L12 poster-looks-tested-recipes#botanical"
+  ],
+  "defaults_why": "Generate multiple complete cover directions by default using distinct styles; art route follows the style medium and tool availability, and live type is always composed separately.",
+  "kind": "cover",
+  "group": "weather",
+  "job_name": "weather-cover-3-natural-history-atlas-cover",
+  "dest": "assets/covers/weather/natural-history-atlas-cover.png",
+  "print_box_in": {
+    "width": 8.5,
+    "height": 11.0
+  },
+  "upscale_scale": 3
+}

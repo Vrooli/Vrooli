@@ -3,17 +3,25 @@ package pipeline
 import (
 	"context"
 	"fmt"
+	"sort"
+	"strings"
 
 	"scenario-to-desktop-api/generation"
 	"scenario-to-desktop-api/preflight"
 	"scenario-to-desktop-api/shared/errors"
 
-	runtimeapi "scenario-to-desktop-runtime/api"
+	runtimeapi "github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/api"
 )
 
 // BundleabilityChecker checks if a scenario can run in bundled mode.
 type BundleabilityChecker interface {
 	CheckBundleability(scenarioName string) (*generation.BundleabilityResult, error)
+}
+
+// TargetBundleabilityChecker is implemented by analyzers that can evaluate
+// every requested desktop OS instead of silently using the packager host.
+type TargetBundleabilityChecker interface {
+	CheckBundleabilityForPlatforms(scenarioName string, platforms []string, arch string) (*generation.BundleabilityResult, error)
 }
 
 // PreflightStage implements the preflight validation stage of the pipeline.
@@ -91,8 +99,21 @@ func (s *PreflightStage) Execute(ctx context.Context, input *StageInput) *StageR
 		return result
 	}
 
+	// Report license provenance before packaging. Public/signing/delivery
+	// paths require matched explicit terms; private unsigned previews remain
+	// possible with a truthful warning.
+	if failed := s.checkLicenseProvenance(input, result); failed {
+		return result
+	}
+
 	// FAIL-FAST: Check if scenario can run in bundled mode BEFORE doing expensive work.
 	if failed := s.checkBundleability(input, result); failed {
+		return result
+	}
+	s.appendResourceEligibilityWarnings(input, result)
+
+	if ShouldDeferPreflightForTarget(input.Config) {
+		skipStage(result, s.timeProvider, PreflightDeferralReason(input.Config))
 		return result
 	}
 
@@ -111,6 +132,14 @@ func (s *PreflightStage) Execute(ctx context.Context, input *StageInput) *StageR
 	if err != nil {
 		failStage(result, s.timeProvider, errors.ErrPreflightValidationFailed(err, nil))
 		return result
+	}
+	// Pipeline preflight is an evidence gate, not a long-lived runtime session.
+	// Always release the temporary runtime so a subsequent bundle can replace
+	// its staged executables without colliding with a running service.
+	if response != nil && response.SessionID != "" {
+		if _, stopErr := s.service.RunBundlePreflight(preflight.Request{BundleManifestPath: input.BundleResult.ManifestPath, SessionID: response.SessionID, SessionStop: true}); stopErr != nil {
+			appendWarn(result, "Could not stop temporary preflight runtime: %v", stopErr)
+		}
 	}
 
 	// Validate response status and contents
@@ -131,6 +160,82 @@ func (s *PreflightStage) Execute(ctx context.Context, input *StageInput) *StageR
 	return result
 }
 
+// appendResourceEligibilityWarnings exposes the resource-level contract that
+// was resolved before packaging. It intentionally warns instead of rejecting
+// an artifact: a target-specific limitation must be inspectable in the plan
+// and artifact even when its runtime will correctly refuse an unavailable
+// required service.
+func (s *PreflightStage) appendResourceEligibilityWarnings(input *StageInput, result *StageResult) {
+	if input.ResourceDeploymentPlan == nil {
+		return
+	}
+	for _, item := range input.ResourceDeploymentPlan.Resources {
+		if item.Eligibility == "ineligible" || item.Support == "unsupported" {
+			reason := item.EligibilityReason
+			if reason == "" {
+				reason = strings.Join(item.Limitations, "; ")
+			}
+			result.Logs = append(result.Logs, fmt.Sprintf("Warning: resource %s is ineligible for %s-%s; %s", item.Resource, item.OS, item.Architecture, reason))
+			continue
+		}
+		switch item.Bundling {
+		case "prohibited":
+			result.Logs = append(result.Logs, fmt.Sprintf("Warning: resource %s is prohibited from desktop bundles; %s", item.Resource, strings.Join(item.Limitations, "; ")))
+		case "host-required":
+			result.Logs = append(result.Logs, fmt.Sprintf("Warning: resource %s requires target-host provisioning (%s)", item.Resource, strings.Join(item.Requires, ", ")))
+		}
+	}
+	for _, item := range input.ResourceDeploymentPlan.HostRequirements {
+		if item.Verdict == "ineligible" || item.Verdict == "degraded" {
+			result.Logs = append(result.Logs, fmt.Sprintf("Warning: %s %s is %s for %s; %s", item.Kind, item.Name, item.Verdict, item.OS, item.Reason))
+		}
+	}
+	for _, deferred := range input.ResourceDeploymentPlan.DeferredTargets {
+		facts := make([]string, 0, len(deferred.When))
+		for name := range deferred.When {
+			facts = append(facts, name)
+		}
+		sort.Strings(facts)
+		result.Logs = append(result.Logs, fmt.Sprintf("Deferred resource target: %s for %s-%s (runtime facts: %s)", deferred.Resource, deferred.OS, deferred.Architecture, strings.Join(facts, ", ")))
+	}
+}
+
+// checkLicenseProvenance consults the analyzer's existing license owner. It
+// never selects or interprets license terms. Returns true when the stage must
+// stop because this flow requires matched publisher evidence.
+func (s *PreflightStage) checkLicenseProvenance(input *StageInput, result *StageResult) bool {
+	checker, ok := s.bundleabilityChecker.(LicenseProvenanceChecker)
+	if !ok {
+		return false
+	}
+	provenance, err := checker.LicenseProvenanceForScenario(input.Config.ScenarioName)
+	if err != nil {
+		if licenseTermsRequired(input.Config) {
+			failStage(result, s.timeProvider, errors.ErrScenarioAnalysisFailed(err, input.Config.ScenarioName))
+			return true
+		}
+		appendWarn(result, "Private unsigned preview license provenance unavailable: %v", err)
+		return false
+	}
+	if provenance.Matched() {
+		appendInfo(result, "License provenance matched: %s", expectedOrigin(provenance))
+		return false
+	}
+	if err := requireMatchedLicenseTerms(input.Config, provenance); err != nil {
+		failStage(result, s.timeProvider, err)
+		return true
+	}
+	appendWarn(result, "Private unsigned preview license provenance is %s: %s", provenance.Status, provenance.Reason)
+	return false
+}
+
+func expectedOrigin(provenance *generation.LicenseProvenance) string {
+	if provenance == nil || provenance.Notice == nil {
+		return "no notice"
+	}
+	return provenance.Notice.Origin
+}
+
 // checkBundleability checks if the scenario can run in bundled mode.
 // Returns true if the stage should exit early (failure).
 func (s *PreflightStage) checkBundleability(input *StageInput, result *StageResult) bool {
@@ -138,12 +243,20 @@ func (s *PreflightStage) checkBundleability(input *StageInput, result *StageResu
 		return false
 	}
 
-	bundleability, err := s.bundleabilityChecker.CheckBundleability(input.Config.ScenarioName)
+	var bundleability *generation.BundleabilityResult
+	var err error
+	if targetChecker, ok := s.bundleabilityChecker.(TargetBundleabilityChecker); ok {
+		bundleability, err = targetChecker.CheckBundleabilityForPlatforms(input.Config.ScenarioName, input.Config.Platforms, "")
+	} else {
+		bundleability, err = s.bundleabilityChecker.CheckBundleability(input.Config.ScenarioName)
+	}
 	switch {
 	case err != nil:
-		result.Logs = append(result.Logs,
-			fmt.Sprintf("Warning: bundleability check failed: %v", err))
-		// Continue anyway - the check is best-effort
+		// Resolution is already a required earlier stage. Keep this independent
+		// analyzer as defense in depth, but never downgrade an admission error to
+		// a warning after a bundle has been created.
+		failStage(result, s.timeProvider, errors.ErrScenarioUnbundleable(input.Config.ScenarioName, "deployment-resolution", err.Error(), nil))
+		return true
 	case !bundleability.Bundleable:
 		failStage(result, s.timeProvider, errors.ErrScenarioUnbundleable(
 			input.Config.ScenarioName,
@@ -182,10 +295,15 @@ func (s *PreflightStage) runPreflight(input *StageInput, result *StageResult) (*
 	)
 
 	request := preflight.Request{
+		CriticalOnly:       privateStage(input.Config) && input.Config.OptimizationProfile != nil && input.Config.OptimizationProfile.SharedRuntimeReadiness,
 		BundleManifestPath: manifestPath,
 		BundleRoot:         bundleRoot,
 		Secrets:            input.Config.PreflightSecrets,
 		StartServices:      true,
+		// Preserve bounded service logs in the durable preflight result. This is
+		// especially important when a bundled service never reaches readiness
+		// and the temporary runtime is stopped after the gate.
+		LogTailLines: 80,
 	}
 
 	if input.Config.PreflightTimeoutSeconds > 0 {
@@ -201,6 +319,10 @@ func (s *PreflightStage) runPreflight(input *StageInput, result *StageResult) (*
 // fingerprint errors, and critical check failures.
 // Returns true if the stage should exit early (failure).
 func (s *PreflightStage) validateResponse(response *preflight.Response, result *StageResult) bool {
+	if response == nil {
+		failStage(result, s.timeProvider, errors.ErrPreflightValidationFailed(fmt.Errorf("missing runtime response"), nil))
+		return true
+	}
 	// Check validation result
 	if response.Status == "error" || response.Status == "failed" {
 		failStage(result, s.timeProvider, errors.ErrPreflightValidationFailed(
@@ -226,7 +348,31 @@ func (s *PreflightStage) validateResponse(response *preflight.Response, result *
 		return true
 	}
 
-	return s.validateCriticalChecks(response, result)
+	if s.validateCriticalChecks(response, result) {
+		return true
+	}
+	// This stage requested a running bundle. A successful diagnostics request
+	// alone cannot authorize a build when a required service missed readiness.
+	if response.Ready == nil || !response.Ready.Ready {
+		var unavailable []string
+		if response.Ready != nil {
+			for id, service := range response.Ready.Details {
+				if !service.Ready && !service.Skipped {
+					unavailable = append(unavailable, id)
+				}
+			}
+		}
+		sort.Strings(unavailable)
+		err := "required bundle services did not reach readiness"
+		if len(unavailable) != 0 {
+			err += ": " + strings.Join(unavailable, ", ")
+		}
+		failStage(result, s.timeProvider, errors.ErrPreflightValidationFailed(fmt.Errorf("%s", err), response.Errors).
+			WithRecovery(errors.RecoveryFixInput, "Review runtime readiness and service log tails in the preflight result before rebuilding."))
+		result.Details = response
+		return true
+	}
+	return false
 }
 
 // validateFingerprints checks for service fingerprint errors (missing binaries, etc.).

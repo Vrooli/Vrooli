@@ -1,0 +1,10 @@
+{
+  "name": "@vrooli/string-registry",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": "./index.mjs",
+  "scripts": {
+    "test": "node --test registry.test.mjs"
+  }
+}

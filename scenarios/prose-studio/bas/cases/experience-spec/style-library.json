@@ -1,0 +1,50 @@
+{
+  "metadata": {
+    "name": "experience-style-library-spec-smoke",
+    "description": "Check Style library at /styles without editing records.",
+    "requirement": "PS-P0-029",
+    "version": "2",
+    "labels": {
+      "reset": "none",
+      "spec_entry_id": "style-library",
+      "surface": "experience-style-library"
+    },
+    "execution_mode": "observer"
+  },
+  "settings": {
+    "viewport_width": 1280,
+    "viewport_height": 800
+  },
+  "nodes": [
+    {
+      "id": "open-style-library-1",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "prose-studio",
+          "scenario_path": "/styles",
+          "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE",
+          "timeout_ms": 30000
+        },
+        "metadata": {
+          "label": "Open /styles"
+        }
+      }
+    },
+    {
+      "id": "wait-style-library-1-1",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/pages.styles",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "See pages.styles"
+        }
+      }
+    }
+  ]
+}

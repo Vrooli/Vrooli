@@ -1,0 +1,20 @@
+[
+  {
+    "id": "generic-language",
+    "label": "Generic phrasing",
+    "phrases": ["leverage", "innovative", "passionate", "results-driven", "detail-oriented", "proven track record", "go-getter", "game-changer"],
+    "detail": "Show the action you took and the outcome you can support."
+  },
+  {
+    "id": "preamble",
+    "label": "Slow opening",
+    "phrases": ["in today's fast-paced", "it is important to note", "it's important to note", "needless to say", "i am writing to", "i hope this email finds you well"],
+    "detail": "Try opening with the specific point or request. Keep the greeting if it suits the relationship."
+  },
+  {
+    "id": "template",
+    "label": "Possible template text",
+    "phrases": ["[company name]", "[your name]", "[hiring manager]", "[insert name]", "[client name]", "as an ai language model"],
+    "detail": "Check whether this belongs in the version you intend to share."
+  }
+]

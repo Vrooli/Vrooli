@@ -1,3 +1,5 @@
+import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   AlertTriangle,
@@ -8,7 +10,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { apiService } from '../services/api'
-import { Card } from './common/Card'
+import { Card } from "@vrooli/react-component-library/Card/1"
 
 export default function SettingsPanel() {
 
@@ -129,7 +131,7 @@ export default function SettingsPanel() {
             <p className="text-sm text-dark-500">Tune enforcement coverage and automation defaults.</p>
           </div>
           {hasPreferenceChanges && (
-            <button
+            <RclButton
               onClick={handleSavePreferences}
               disabled={updateMutation.isPending}
               className="flex items-center gap-2 rounded-lg bg-primary-500 px-4 py-2 text-sm font-medium text-white hover:bg-primary-600 disabled:opacity-60"
@@ -146,7 +148,7 @@ export default function SettingsPanel() {
                   Save Rule Preferences
                 </>
               )}
-            </button>
+            </RclButton>
           )}
         </div>
         {preferencesError && (
@@ -155,7 +157,7 @@ export default function SettingsPanel() {
         {isPreferenceLoading ? (
           <div className="grid gap-6 lg:grid-cols-2">
             {[0, 1, 2].map((index) => (
-              <Card
+              <Card padding="spacious"
                 key={`preferences-skeleton-${index}`}
                 className={index === 2 ? 'lg:col-span-2' : ''}
               >
@@ -172,7 +174,7 @@ export default function SettingsPanel() {
           </div>
         ) : (
           <div className="grid gap-6 lg:grid-cols-2">
-            <Card data-testid="categories-section">
+            <Card padding="spacious" data-testid="categories-section">
               <div className="flex items-center gap-2 mb-4">
                 <Sliders className="h-5 w-5 text-primary-500" />
                 <h3 className="text-lg font-semibold text-dark-900">Rule Categories</h3>
@@ -198,8 +200,7 @@ export default function SettingsPanel() {
                           </div>
                         </div>
                         <label className="relative inline-flex items-center cursor-pointer">
-                          <input
-                            type="checkbox"
+                          <RclCheckbox
                             checked={isEnabled}
                             onChange={(e) => handleCategoryToggle(categoryId, e.target.checked)}
                             className="sr-only peer"
@@ -216,7 +217,7 @@ export default function SettingsPanel() {
                 )}
               </div>
             </Card>
-            <Card data-testid="severities-section">
+            <Card padding="spacious" data-testid="severities-section">
               <div className="flex items-center gap-2 mb-4">
                 <AlertTriangle className="h-5 w-5 text-primary-500" />
                 <h3 className="text-lg font-semibold text-dark-900">Severity Filters</h3>
@@ -228,9 +229,8 @@ export default function SettingsPanel() {
                   const isEnabled = preferencesState?.severities?.[label] !== false
                   return (
                     <div key={label} className="flex items-center">
-                      <input
+                      <RclCheckbox
                         id={`severity-${label}`}
-                        type="checkbox"
                         checked={isEnabled}
                         onChange={(e) => handleSeverityToggle(label, e.target.checked)}
                         className="h-4 w-4 text-primary-500 focus:ring-primary-500 border-dark-300 rounded"
@@ -248,7 +248,7 @@ export default function SettingsPanel() {
                 })}
               </div>
             </Card>
-            <Card className="lg:col-span-2" data-testid="general-settings">
+            <Card padding="spacious" className="lg:col-span-2" data-testid="general-settings">
               <div className="flex items-center gap-2 mb-4">
                 <Clock className="h-5 w-5 text-primary-500" />
                 <h3 className="text-lg font-semibold text-dark-900">Rule Automation</h3>
@@ -260,8 +260,7 @@ export default function SettingsPanel() {
                     <div className="text-sm text-dark-500">Automatically apply fixes for violations when possible.</div>
                   </div>
                   <label className="relative inline-flex items-center cursor-pointer">
-                    <input
-                      type="checkbox"
+                    <RclCheckbox
                       checked={Boolean(preferencesState?.auto_fix)}
                       onChange={(e) => handlePreferenceToggle('auto_fix', e.target.checked)}
                       className="sr-only peer"
@@ -278,8 +277,7 @@ export default function SettingsPanel() {
                     <div className="text-sm text-dark-500">Receive alerts about scan results and violations.</div>
                   </div>
                   <label className="relative inline-flex items-center cursor-pointer">
-                    <input
-                      type="checkbox"
+                    <RclCheckbox
                       checked={preferencesState?.notifications !== false}
                       onChange={(e) => handlePreferenceToggle('notifications', e.target.checked)}
                       className="sr-only peer"

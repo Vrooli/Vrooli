@@ -1,0 +1,19 @@
+{
+  "$schema": "../../../.vrooli/schemas/monetization.schema.json",
+  "version": 2,
+  "bundle_key": "business_suite",
+  "app_key": "prompt-manager",
+  "product_shape": "meter_only",
+  "requires_entitlement": false,
+  "account_surface_paths": [
+    "ui/src/components/account/LocalAccount.tsx",
+    "ui/src/components/account/PlanAccess.tsx",
+    "api/hosted_account.go",
+    "ui/src/worlds/world/SupportDialog.tsx",
+    "ui/src/worlds/pages/WorldPage.tsx",
+    "ui/src/worlds/pages/AccountPage.tsx",
+    "ui/src/worlds/pages/SettingsPage.tsx"
+  ],
+  "features": [],
+  "meters": []
+}

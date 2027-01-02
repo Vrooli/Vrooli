@@ -1,0 +1,127 @@
+{
+  "graph": {
+    "sha256": "2033f151eed8bbcd65202f0b96d32136917c8d98eb0844813e3ecb209c1bdb95",
+    "computedAt": "2026-12-30T06:56:12.413089157Z",
+    "nodes": 34,
+    "edges": 100,
+    "directAmongOwners": [],
+    "multiModuleErrorsAmongOwners": [
+      "agent-manager",
+      "device-control",
+      "web-console"
+    ],
+    "allErrors": 4
+  },
+  "sources_sha256": {
+    "scenarios/agent-manager/api/internal/handlers/device_target_authority.go": "96b363bfeef83afa4a15c08dbb20de7000c54fdfa3a198cb2e4f2de983d706a1",
+    "scenarios/agent-manager/api/internal/handlers/device_target_authority_test.go": "40494db2df5dd0e33926cae31609e7bd6c871e7079181452667b8c92602631f6",
+    "scenarios/agent-manager/api/internal/orchestration/device_target_authority.go": "56ba456efbc71ec486773e67d78f65df60ef5ff7cf8d7c8fb5681a9d7afa5fe1",
+    "scenarios/web-console/api/device_target_handoff.go": "eda8c4f1124166a208f8225888fc58782b341ca2c3e4c44a40b5c91832296a15",
+    "scenarios/web-console/api/browser_target_handoff.go": "6ea837fc69b503642ca3cf227ca3e502259abfe797160e587610c65c6d27a196",
+    "scenarios/web-console/api/device_targets_proxy.go": "4451fba64716e38dd239e7c00b01e32311b3fbe74f03bb6ad036ae946e24e1ac",
+    "scenarios/web-console/api/browser_stream_proxy_test.go": "684e6471ac9834c33ae1e56d8931feac95b1ee91bf390be34144e9baf3945b05",
+    "scenarios/device-control/api/handlers/deviceworkspace/agent_authority.go": "0ed8600ce9e5b821e394e764df14b4729f04dbb1e88b67ba0249834ed66b36f2",
+    "scenarios/device-control/api/handlers/deviceworkspace/agent.go": "203c206d72f6e56d5d86c4c6bff152221784d780714787e6a6a6bb1e1c942080",
+    "scenarios/device-control/api/handlers/deviceworkspace/agent_test.go": "49a97d1c636e61ce78ece6c9515b1cc5a3c319420b1522aa822efb1736fec28b",
+    "scenarios/device-control/api/handlers/deviceworkspace/handoff.go": "213b96501f9fdfcf335449cbc22319b5a5d8fc3d143e2324c24a7031b78f0f4e",
+    "scenarios/device-control/api/handlers/deviceworkspace/handoff_test.go": "56563cf30863fede519d691c56d6852dfb3b4725ad050d0066bcc81f5d9db050",
+    "scenarios/device-control/api/handlers/deviceworkspace/module.go": "7b287dee3e41ff2bd54dff897f030a43a69387b232a8da3aed979ecb20fa4c74"
+  },
+  "reply_fields": [
+    "expires_at",
+    "grant_receipt",
+    "owner_key",
+    "run_id",
+    "target_id"
+  ],
+  "runs": {
+    "current": {
+      "reply_changes": {},
+      "web_console_share": {
+        "relays": [
+          "original five fields"
+        ],
+        "status": 200
+      },
+      "device_control_attach": {
+        "error": "",
+        "if_relay_copied_all_fields": 200,
+        "initial_share": 200,
+        "status": 200
+      },
+      "experimental_device_control_attach": {
+        "error": "",
+        "if_relay_copied_all_fields": 200,
+        "initial_share": 200,
+        "status": 200
+      }
+    },
+    "proposed": {
+      "reply_changes": {
+        "handoff_id": "fixture-14"
+      },
+      "web_console_share": {
+        "relays": [
+          "original five fields"
+        ],
+        "status": 200
+      },
+      "device_control_attach": {
+        "error": "agent_authority_unavailable",
+        "if_relay_copied_all_fields": 400,
+        "initial_share": 200,
+        "status": 503
+      },
+      "experimental_device_control_attach": {
+        "error": "",
+        "if_relay_copied_all_fields": 400,
+        "initial_share": 200,
+        "status": 200
+      }
+    },
+    "wrong_target": {
+      "reply_changes": {
+        "target_id": "android-device-2"
+      },
+      "web_console_share": {
+        "relays": null,
+        "status": 403
+      },
+      "device_control_attach": {
+        "error": "agent_turn_refused",
+        "if_relay_copied_all_fields": 400,
+        "initial_share": 200,
+        "status": 403
+      },
+      "experimental_device_control_attach": {
+        "error": "agent_turn_refused",
+        "if_relay_copied_all_fields": 400,
+        "initial_share": 200,
+        "status": 403
+      }
+    },
+    "unrelated": {
+      "reply_changes": {
+        "unrelated_key": "fixture-14"
+      },
+      "web_console_share": {
+        "relays": [
+          "original five fields"
+        ],
+        "status": 200
+      },
+      "device_control_attach": {
+        "error": "agent_authority_unavailable",
+        "if_relay_copied_all_fields": 400,
+        "initial_share": 200,
+        "status": 503
+      },
+      "experimental_device_control_attach": {
+        "error": "agent_authority_unavailable",
+        "if_relay_copied_all_fields": 400,
+        "initial_share": 200,
+        "status": 503
+      }
+    }
+  }
+}

@@ -39,13 +39,13 @@ export function TagList({ tags, maxTags = 3, className = "" }: TagListProps) {
       {visibleTags.map((tag) => (
         <span
           key={tag}
-          className="rounded-full bg-slate-700/50 px-2 py-0.5 text-xs text-slate-400"
+          className="rounded-full bg-slate-700/50 px-2 py-0.5 text-xs text-app-muted-foreground"
         >
           {tag}
         </span>
       ))}
       {hiddenCount > 0 && (
-        <span className="text-xs text-slate-400">+{hiddenCount}</span>
+        <span className="text-xs text-app-muted-foreground">+{hiddenCount}</span>
       )}
     </div>
   );

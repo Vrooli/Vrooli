@@ -1,0 +1,173 @@
+syntax = "proto3";
+
+package vrooli.tech_tree_designer.v1.review;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/tech-tree-designer/v1/review;review_v1";
+
+// @stability beta
+// Repository drafts are inert. A review pins a selection and grants no authority.
+// Resolve exact historical references with GetProposal and ReadContent.
+service ReviewService {
+  rpc ListProposals(ListProposalsRequest) returns (ListProposalsResponse);
+  rpc GetProposal(GetProposalRequest) returns (Proposal);
+  rpc ReadContent(ReadContentRequest) returns (ReadContentResponse);
+  rpc ReviseProposal(ReviseProposalRequest) returns (Proposal);
+  rpc ReviewSelection(ReviewSelectionRequest) returns (Proposal);
+  rpc ApplySelection(ApplySelectionRequest) returns (Proposal);
+}
+
+message ListProposalsRequest {
+  string world_id = 1;
+  string cursor = 2;
+}
+
+message ListProposalsResponse {
+  repeated ProposalSummary proposals = 1;
+  string next_cursor = 2;
+}
+
+message ProposalSummary {
+  string id = 1;
+  uint32 revision = 2;
+  string title = 3;
+  string world_id = 4;
+  uint32 world_revision = 5;
+  string created_at = 6;
+  string state = 7;
+  uint32 entry_count = 8;
+  string manifest_digest = 9;
+}
+
+message GetProposalRequest {
+  string id = 1;
+  // Zero resolves the head for browsing only.
+  uint32 revision = 2;
+}
+
+// The path is repository-relative, or atlas/<kind>/<id> for authored documents.
+// A missing proposal ID reads the current repository base for a new draft.
+// Pinned reads always require the exact revision. Offsets are UTF-8 byte offsets.
+message ReadContentRequest {
+  string id = 1;
+  uint32 revision = 2;
+  string path = 3;
+  bool base = 4;
+  uint32 offset = 5;
+  string expected_digest = 6;
+}
+
+message ReadContentResponse {
+  string text = 1;
+  string digest = 2;
+  string mode = 3;
+  uint32 next_offset = 4;
+  uint32 size = 5;
+  bool absent = 6;
+}
+
+message EntryInput {
+  string path = 1;
+  // Omit to retain the parent's exact proposed bytes.
+  optional string text = 2;
+  // Only authored Atlas documents may be removed.
+  bool remove = 3;
+  // Empty means expected absence for a new repository file.
+  string base_digest = 4;
+  string base_mode = 5;
+  repeated string requires = 6;
+}
+
+message ReviseProposalRequest {
+  string request_id = 1;
+  string id = 2;
+  uint32 expected_revision = 3;
+  string world_id = 4;
+  uint32 world_revision = 5;
+  string title = 6;
+  string rationale = 7;
+  // Optional immutable Plan Manager reference, never interpreted as a grant.
+  string plan_ref = 8;
+  // Complete ordered scope. Pruning a draft entry never deletes an artifact.
+  repeated EntryInput entries = 9;
+  string acceptance = 10;
+}
+
+message Entry {
+  string path = 1;
+  string owner = 2;
+  string kind = 3;
+  string operation = 4;
+  string base_digest = 5;
+  string base_mode = 6;
+  uint32 base_size = 7;
+  string digest = 8;
+  uint32 size = 9;
+  repeated string requires = 10;
+  repeated Finding findings = 11;
+}
+
+message Finding {
+  string severity = 1;
+  string code = 2;
+  string message = 3;
+}
+
+message Proposal {
+  ProposalSummary summary = 1;
+  string repository = 2;
+  uint32 parent_revision = 3;
+  string rationale = 4;
+  string plan_ref = 5;
+  repeated Entry entries = 6;
+  Selection selection = 7;
+  repeated EntryReceipt receipts = 8;
+  uint32 head_revision = 9;
+  string acceptance = 10;
+  string author = 11;
+  repeated Finding limitations = 12;
+}
+
+message ReviewSelectionRequest {
+  string request_id = 1;
+  string id = 2;
+  uint32 revision = 3;
+  string manifest_digest = 4;
+  repeated string paths = 5;
+  string note = 6;
+}
+
+message Selection {
+  string digest = 1;
+  repeated string paths = 2;
+  string reviewed_at = 3;
+  string note = 4;
+  string reviewer = 5;
+}
+
+enum ApplicationAction {
+  APPLICATION_ACTION_UNSPECIFIED = 0;
+  // Explicit local Atlas edit. Never delegates repository work.
+  APPLICATION_ACTION_ACCEPT_MAPPING = 1;
+  // Requires qualified owner capabilities plus a separately resolved grant.
+  APPLICATION_ACTION_DISPATCH = 2;
+  APPLICATION_ACTION_RECONCILE = 3;
+  APPLICATION_ACTION_CANCEL = 4;
+}
+
+message ApplySelectionRequest {
+  string request_id = 1;
+  string id = 2;
+  uint32 revision = 3;
+  string selection_digest = 4;
+  ApplicationAction action = 5;
+  string grant_ref = 6;
+}
+
+message EntryReceipt {
+  string path = 1;
+  string operation_id = 2;
+  string state = 3;
+  string receipt_ref = 4;
+  string detail = 5;
+  string updated_at = 6;
+}

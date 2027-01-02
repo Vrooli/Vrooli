@@ -1,0 +1,42 @@
+syntax = "proto3";
+
+package vrooli.react_component_library.v1.experience;
+
+import "react-component-library/v1/sketch/sketch.proto";
+import "react-component-library/v1/workspace/workspace.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/react-component-library/v1/experience;experience_v1";
+
+
+// ExperienceService owns file-backed scenario intent and page-sketch compatibility operations.
+service ExperienceService {
+  rpc ListDesignPages(sketch.ListDesignPagesRequest) returns (sketch.ListDesignPagesResponse);
+  rpc GetHistory(sketch.GetHistoryRequest) returns (sketch.GetHistoryResponse);
+  rpc RecoverSketch(sketch.RecoverSketchRequest) returns (sketch.PutSketchResponse);
+  rpc GetSketch(sketch.GetSketchRequest) returns (sketch.GetSketchResponse);
+  rpc PutSketch(sketch.PutSketchRequest) returns (sketch.PutSketchResponse);
+  rpc VerifySketch(sketch.VerifySketchRequest) returns (sketch.VerifySketchResponse);
+  rpc ImportPage(sketch.ImportPageRequest) returns (sketch.ImportPageResponse);
+  rpc AdoptExperiencePage(AdoptExperiencePageRequest) returns (AdoptExperiencePageResponse);
+  rpc Place(sketch.PlaceRequest) returns (sketch.PutSketchResponse);
+  rpc Placeholder(sketch.PlaceholderRequest) returns (sketch.PutSketchResponse);
+  rpc AddNote(sketch.AddNoteRequest) returns (sketch.PutSketchResponse);
+  rpc Unplace(sketch.UnplaceRequest) returns (sketch.PutSketchResponse);
+  rpc SetTemplate(sketch.SetTemplateRequest) returns (sketch.SetTemplateResponse);
+  rpc BuildBrief(sketch.BuildBriefRequest) returns (sketch.BuildBriefResponse);
+}
+
+message AdoptExperiencePageRequest {
+  string scenario = 1;
+  string page = 2;
+}
+
+message AdoptExperiencePageResponse {
+  vrooli.react_component_library.v1.workspace.Workspace workspace = 1;
+  string receipt_id = 2;
+  string source_hash = 3;
+  string target_hash = 4;
+  bool already_adopted = 5;
+  // Serialized receipt permits lossless recovery and independent inspection.
+  string receipt_json = 6;
+}

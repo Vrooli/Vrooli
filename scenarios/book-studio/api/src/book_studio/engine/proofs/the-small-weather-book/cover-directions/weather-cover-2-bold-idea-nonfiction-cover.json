@@ -1,0 +1,148 @@
+{
+  "variant": 1,
+  "role": "cover",
+  "title": "The Small Weather Book",
+  "subject": "a single clear glass jar holding a miniature soft white cloud, standing on a calm studio table with a few tiny blue water droplets",
+  "style_id": "bold-idea-nonfiction-cover",
+  "style_name": "Bold Idea Nonfiction Cover",
+  "summary": "Big-idea nonfiction cover built around one surprising conceptual still life or sculptural object with confident colour and open space for type.",
+  "medium": "raster",
+  "aesthetic_refs": [
+    "historic-movements#historic-movements-swiss-international-typographic-style-1945-1985",
+    "surfaces-materials-finishes#surfaces-materials-finishes-blueprint-grid",
+    "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+  ],
+  "form": {
+    "palette": {
+      "option": "black-lime-paper",
+      "prompt": "clean black, acidic lime and paper neutral",
+      "source": "random"
+    },
+    "composition": {
+      "option": "table-arrangement",
+      "prompt": "a precise tabletop still life of two or three objects with a quiet field above",
+      "source": "random"
+    },
+    "surface": {
+      "option": "halftone-editorial",
+      "prompt": "crisp editorial halftone with restrained overprint",
+      "source": "random"
+    }
+  },
+  "form_axis_sources": {
+    "palette": "random",
+    "composition": "random",
+    "surface": "random"
+  },
+  "prompt": "Standalone illustration artwork only: one visual scene, never a poster, mockup or typographic layout. Do not draw any writing, lettering, signage, labels, banners or letter-like marks anywhere. Wordless illustration of a single clear glass jar holding a miniature soft white cloud, standing on a calm studio table with a few tiny blue water droplets. One surprising, sculptural conceptual object or still life that makes the idea instantly visible, photographed with soft studio authority or painted with crisp editorial clarity, single idea and strong silhouette, generous uncluttered field for a large calm open space. clean black, acidic lime and paper neutral a precise tabletop still life of two or three objects with a quiet field above crisp editorial halftone with restrained overprint Render no words, letters, numerals, diagrams with text, or logo-like marks. Make the idea legible in one glance: one bold object/metaphor, uncluttered composition, strong contrast where live type will sit, no montage of many small ideas, no stock business clichés, no fake lettering. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type.",
+  "negative": "busy infographic, many small objects, handshake cliché, laptop stock photo, fake diagram text, typography, letters, numbers, logo, watermark, signature, border, words, letters, title text, author name, typography",
+  "route": {
+    "id": "image-tools-ai",
+    "name": "Image Tools (local AI image generation)",
+    "why": "One command; hardware-aware selection picks the best installed fitting model; durable recipe generates, upscales and print_preps in one route; provenance and prompt/seed are retained.",
+    "owner": "scenarios/image-tools",
+    "model_policy": {
+      "operation": "text_to_image",
+      "selection": "installed_best_fit",
+      "rationale": "image-tools selector ranks GPU-fit quality-tier models above CPU fallbacks; query the live selector rather than hardcoding a checkpoint. Presets use model:auto so they inherit this choice.",
+      "reference_defaults": [
+        {
+          "when": "16GB NVIDIA GPU + installed quality tier",
+          "expected": "flux-2-klein-4b",
+          "why": "Apache-2.0, installed, recommended verdict, 4-step generation"
+        },
+        {
+          "when": "no GPU / CPU fallback",
+          "expected": "sd-1.5",
+          "why": "CPU-capable seeded default"
+        }
+      ],
+      "verify_command": "image-tools models select text_to_image --json"
+    },
+    "fallback_route": "programmatic-vector"
+  },
+  "post_routes": [
+    "live-type-composition",
+    "deterministic-ops"
+  ],
+  "image_tools": {
+    "preset_id": "book_art_cover",
+    "command": [
+      "image-tools",
+      "ai",
+      "book-art-cover",
+      "--prompt",
+      "Standalone illustration artwork only: one visual scene, never a poster, mockup or typographic layout. Do not draw any writing, lettering, signage, labels, banners or letter-like marks anywhere. Wordless illustration of a single clear glass jar holding a miniature soft white cloud, standing on a calm studio table with a few tiny blue water droplets. One surprising, sculptural conceptual object or still life that makes the idea instantly visible, photographed with soft studio authority or painted with crisp editorial clarity, single idea and strong silhouette, generous uncluttered field for a large calm open space. clean black, acidic lime and paper neutral a precise tabletop still life of two or three objects with a quiet field above crisp editorial halftone with restrained overprint Render no words, letters, numerals, diagrams with text, or logo-like marks. Make the idea legible in one glance: one bold object/metaphor, uncluttered composition, strong contrast where live type will sit, no montage of many small ideas, no stock business clichés, no fake lettering. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type.",
+      "--negative",
+      "busy infographic, many small objects, handshake cliché, laptop stock photo, fake diagram text, typography, letters, numbers, logo, watermark, signature, border, words, letters, title text, author name, typography",
+      "--width",
+      "1184",
+      "--height",
+      "1536",
+      "--seed",
+      "24114345",
+      "--width-in",
+      "8.5",
+      "--height-in",
+      "11",
+      "--wait",
+      "--out",
+      "out/bold-idea-nonfiction-cover-v1.png"
+    ],
+    "shell_preview": "image-tools ai book-art-cover --prompt \"Standalone illustration artwork only: one visual scene, never a poster, mockup or typographic layout. Do not draw any writing, lettering, signage, labels, banners or letter-like marks anywhere. Wordless illustration of a single clear glass jar holding a miniature soft white cloud, standing on a calm studio table with a few tiny blue water droplets. One surprising, sculptural conceptual object or still life that makes the idea instantly visible, photographed with soft studio authority or painted with crisp editorial clarity, single idea and strong silhouette, generous uncluttered field for a large calm open space. clean black, acidic lime and paper neutral a precise tabletop still life of two or three objects with a quiet field above crisp editorial halftone with restrained overprint Render no words, letters, numerals, diagrams with text, or logo-like marks. Make the idea legible in one glance: one bold object/metaphor, uncluttered composition, strong contrast where live type will sit, no montage of many small ideas, no stock business clichés, no fake lettering. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type.\" --negative \"busy infographic, many small objects, handshake cliché, laptop stock photo, fake diagram text, typography, letters, numbers, logo, watermark, signature, border, words, letters, title text, author name, typography\" --width 1184 --height 1536 --seed 24114345 --width-in 8.5 --height-in 11 --wait --out out/bold-idea-nonfiction-cover-v1.png",
+    "model_selection": "auto (resolved by image-tools models select text_to_image)"
+  },
+  "output": {
+    "width_px": 1184,
+    "height_px": 1536,
+    "dpi": 300,
+    "print_box_in": {
+      "width": 8.5,
+      "height": 11
+    },
+    "placement": "cover",
+    "live_type": "compose separately with book-studio live-type-composition using packages/design-fonts"
+  },
+  "provenance": {
+    "style_source": "packages/asset-generation/styles",
+    "prompt_sha256": "3cb2e3d9b16a55dbcbff36a469fca46a70a96332361effbb181ef79b0f221d85",
+    "negative_sha256": "b70845791edcfb7687d4906ffdac9591e4e0b24a649d5af860f107fa3e6fa452",
+    "seed": 24114345,
+    "aesthetic_refs": [
+      "historic-movements#historic-movements-swiss-international-typographic-style-1945-1985",
+      "surfaces-materials-finishes#surfaces-materials-finishes-blueprint-grid",
+      "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+    ],
+    "retain": [
+      "prompt",
+      "negative",
+      "model",
+      "seed",
+      "width_px",
+      "height_px",
+      "output_sha256",
+      "rights"
+    ]
+  },
+  "checks": [
+    "thumbnail-title-legibility",
+    "single-focal-point",
+    "no-lettering-in-art",
+    "title-contrast-on-art"
+  ],
+  "evidence": [
+    "book-interiors 08/hero-image-budget",
+    "design-intelligence L12 poster-looks-tested-recipes#neo-swiss",
+    "design-intelligence L14 calm-zone cover design"
+  ],
+  "defaults_why": "Generate multiple complete cover directions by default using distinct styles; art route follows the style medium and tool availability, and live type is always composed separately.",
+  "kind": "cover",
+  "group": "weather",
+  "job_name": "weather-cover-2-bold-idea-nonfiction-cover",
+  "dest": "assets/covers/weather/bold-idea-nonfiction-cover.png",
+  "print_box_in": {
+    "width": 8.5,
+    "height": 11.0
+  },
+  "upscale_scale": 3
+}

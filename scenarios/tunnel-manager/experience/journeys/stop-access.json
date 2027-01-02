@@ -1,0 +1,30 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-journey",
+  "schemaVersion": "1.0.0",
+  "journey": {
+    "id": "stop-access",
+    "title": "Stop remote access",
+    "purpose": "End access while keeping the app available locally."
+  },
+  "steps": [
+    {
+      "page": "overview",
+      "state": "ready",
+      "intent": "Select the app and confirm the stop action."
+    },
+    {
+      "page": "apps",
+      "state": "ready",
+      "intent": "Find the saved app and check the resulting state."
+    }
+  ],
+  "claims": [
+    {
+      "id": "stop-access",
+      "type": "custom",
+      "tier": "manual",
+      "statement": "If the change fails, the UI must not confirm that the address is closed."
+    }
+  ]
+}

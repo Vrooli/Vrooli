@@ -1,0 +1,21 @@
+{
+  "rule": "context",
+  "broken": {
+    "input": {
+      "measurement": {
+        "outsideText": 1,
+        "outsideBoxes": 0
+      }
+    },
+    "expected": "fail"
+  },
+  "clean": {
+    "input": {
+      "measurement": {
+        "outsideText": 0,
+        "outsideBoxes": 0
+      }
+    },
+    "expected": "pass"
+  }
+}

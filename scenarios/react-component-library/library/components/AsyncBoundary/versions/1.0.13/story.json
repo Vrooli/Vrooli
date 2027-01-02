@@ -1,0 +1,466 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "aria-label": "Scenario list",
+        "children": "Twelve scenarios are ready.",
+        "presentation": "framed",
+        "status": "success"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Retryable",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "With data the boundary is invisible: it renders its children.",
+      "expect": [
+        {
+          "attribute": "data-rcl-async-status",
+          "kind": "attribute",
+          "selector": "[data-rcl-async-boundary]",
+          "value": "success"
+        },
+        {
+          "kind": "text",
+          "value": "Twelve scenarios are ready."
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Content ready",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "aria-label": "Scenario list",
+        "presentation": "framed",
+        "status": "idle"
+      },
+      "axis": "status",
+      "composition": {
+        "specimen": {
+          "export": "Retryable",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "idle"
+        ]
+      },
+      "description": "Before any request there are no children and the boundary says so.",
+      "expect": [
+        {
+          "attribute": "data-rcl-async-status",
+          "kind": "attribute",
+          "selector": "[data-rcl-async-boundary]",
+          "value": "idle"
+        },
+        {
+          "kind": "text",
+          "value": "No content is available yet."
+        }
+      ],
+      "id": "empty",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Nothing requested yet",
+      "role": "axis",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "aria-label": "Scenario list",
+        "children": "Twelve scenarios are ready.",
+        "loadingDetail": "This may take a moment.",
+        "loadingLabel": "Loading scenarios",
+        "presentation": "framed",
+        "status": "pending"
+      },
+      "axis": "status",
+      "composition": {
+        "specimen": {
+          "export": "Retryable",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "pending"
+        ]
+      },
+      "description": "While the first load runs the boundary is busy and shows its own loading copy.",
+      "expect": [
+        {
+          "attribute": "data-rcl-async-status",
+          "kind": "attribute",
+          "selector": "[data-rcl-async-boundary]",
+          "value": "pending"
+        },
+        {
+          "attribute": "aria-busy",
+          "kind": "attribute",
+          "selector": "[data-rcl-async-boundary]",
+          "value": "true"
+        },
+        {
+          "kind": "text",
+          "value": "Loading scenarios"
+        }
+      ],
+      "id": "loading",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Loading",
+      "role": "axis",
+      "states": [
+        "loading"
+      ]
+    },
+    {
+      "args": {
+        "aria-label": "Scenario list",
+        "children": "Twelve scenarios are ready.",
+        "presentation": "framed",
+        "status": "refreshing"
+      },
+      "axis": "status",
+      "composition": {
+        "specimen": {
+          "export": "Retryable",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "refreshing"
+        ]
+      },
+      "description": "A refresh keeps the content visible while it works.",
+      "expect": [
+        {
+          "attribute": "data-rcl-async-status",
+          "kind": "attribute",
+          "selector": "[data-rcl-async-boundary]",
+          "value": "refreshing"
+        },
+        {
+          "kind": "text",
+          "value": "Twelve scenarios are ready."
+        },
+        {
+          "attribute": "aria-busy",
+          "kind": "attribute",
+          "selector": "[data-rcl-async-boundary]",
+          "value": "true"
+        }
+      ],
+      "id": "refreshing",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Refreshing",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "aria-label": "Scenario list",
+        "children": "Twelve scenarios are ready.",
+        "presentation": "framed",
+        "status": "stale"
+      },
+      "axis": "status",
+      "composition": {
+        "specimen": {
+          "export": "Retryable",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "stale"
+        ]
+      },
+      "description": "Stale content stays visible beside a retry.",
+      "expect": [
+        {
+          "attribute": "data-rcl-async-status",
+          "kind": "attribute",
+          "selector": "[data-rcl-async-boundary]",
+          "value": "stale"
+        },
+        {
+          "kind": "text",
+          "value": "Twelve scenarios are ready."
+        },
+        {
+          "kind": "role",
+          "name": "Retry",
+          "role": "button"
+        }
+      ],
+      "id": "stale",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Stale",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "aria-label": "Scenario list",
+        "children": "Twelve scenarios are ready.",
+        "presentation": "framed",
+        "status": "partial-error"
+      },
+      "axis": "status",
+      "composition": {
+        "specimen": {
+          "export": "Retryable",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "partial-error"
+        ]
+      },
+      "description": "Content that partly failed stays visible beside a retry.",
+      "expect": [
+        {
+          "attribute": "data-rcl-async-status",
+          "kind": "attribute",
+          "selector": "[data-rcl-async-boundary]",
+          "value": "partial-error"
+        },
+        {
+          "kind": "role",
+          "name": "Retry",
+          "role": "button"
+        }
+      ],
+      "id": "partial-error",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Partial failure",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "aria-label": "Scenario list",
+        "children": "Twelve scenarios are ready.",
+        "error": "The catalog service did not answer.",
+        "errorTitle": "Scenarios did not load",
+        "presentation": "framed",
+        "status": "error"
+      },
+      "axis": "status",
+      "composition": {
+        "specimen": {
+          "export": "Retryable",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "error"
+        ]
+      },
+      "description": "A failure replaces the content with an explanation and a way to try again.",
+      "expect": [
+        {
+          "attribute": "data-rcl-async-status",
+          "kind": "attribute",
+          "selector": "[data-rcl-async-boundary]",
+          "value": "error"
+        },
+        {
+          "kind": "role",
+          "role": "alert"
+        },
+        {
+          "kind": "text",
+          "value": "Scenarios did not load"
+        },
+        {
+          "kind": "role",
+          "name": "Try again",
+          "role": "button"
+        }
+      ],
+      "id": "error",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Failed to load",
+      "role": "axis",
+      "states": [
+        "error"
+      ]
+    },
+    {
+      "args": {
+        "aria-label": "Scenario list",
+        "children": "Twelve scenarios are ready.",
+        "presentation": "framed",
+        "status": "offline"
+      },
+      "axis": "status",
+      "composition": {
+        "specimen": {
+          "export": "Retryable",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "offline"
+        ]
+      },
+      "description": "With no connection the boundary says so and offers a retry.",
+      "expect": [
+        {
+          "attribute": "data-rcl-async-status",
+          "kind": "attribute",
+          "selector": "[data-rcl-async-boundary]",
+          "value": "offline"
+        },
+        {
+          "kind": "role",
+          "name": "Try again",
+          "role": "button"
+        }
+      ],
+      "id": "offline",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Offline",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "aria-label": "Scenario list",
+        "children": "Twelve scenarios are ready.",
+        "error": "The catalog service did not answer.",
+        "errorTitle": "Scenarios did not load",
+        "presentation": "inline",
+        "status": "error"
+      },
+      "axis": "presentation",
+      "composition": {
+        "specimen": {
+          "export": "Retryable",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "presentation": [
+          "inline"
+        ]
+      },
+      "description": "Nested inside page content the state is a compact notice, not a framed panel.",
+      "expect": [
+        {
+          "attribute": "data-rcl-async-status",
+          "kind": "attribute",
+          "selector": "[data-rcl-async-boundary]",
+          "value": "error"
+        },
+        {
+          "kind": "text",
+          "value": "Scenarios did not load"
+        }
+      ],
+      "id": "inline",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Inline presentation",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "aria-label": "Scenario list",
+        "children": "Twelve scenarios are ready.",
+        "error": "The catalog service did not answer within the allowed time, and every retry in the last several minutes also failed, so the list below cannot be trusted until the connection is restored. Request req_7f3a9c1e5b2d4a60918e3c7d5f2b8a14c6e0d9f3a7b1c5e2d8f4a60b9c3e7d15",
+        "errorTitle": "The scenario catalog could not be loaded for this workspace",
+        "presentation": "framed",
+        "status": "error"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Retryable",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A long title, explanation and unbroken request id wrap inside the boundary instead of widening it.",
+      "expect": [
+        {
+          "attribute": "data-rcl-async-status",
+          "kind": "attribute",
+          "selector": "[data-rcl-async-boundary]",
+          "value": "error"
+        },
+        {
+          "kind": "text",
+          "value": "req_7f3a9c1e5b2d4a60918e3c7d5f2b8a14c6e0d9f3a7b1c5e2d8f4a60b9c3e7d15"
+        },
+        {
+          "kind": "role",
+          "name": "Try again",
+          "role": "button"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-async-boundary]"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long failure text",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "AsyncBoundary"
+}

@@ -1,0 +1,64 @@
+{
+  "$schema": "../../../program-runtime/schemas/program-contract.schema.json",
+  "name": "math-research.peer-review",
+  "version": "1",
+  "purpose": "Develop or inspect a draft against an exact math or physics claim, retain a fresh independent review, and allow one evidence-bound revision and re-review.",
+  "owner_skill": "math-research-peer-review",
+  "helpers": {"program": "1"},
+  "inputs": {
+    "claim_id": {"type": "string", "required": true, "description": "Immutable reviewed claim ID from Math Research."},
+    "cycle_id": {"type": "string", "required": true, "description": "Stable caller-selected review cycle ID. Preserve all inputs when reattaching."},
+    "draft": {"type": "string", "default": "", "description": "Exact UTF-8 draft, up to 16000 bytes. If omitted, delegate the initial draft."},
+    "author": {"type": "string", "default": "", "description": "Attribution for a supplied draft. Program-authored drafts use the author execution ID."},
+    "package_sources": {"type": "object", "default": {}, "description": "For a frozen publication draft inventory, exact text source and evidence files keyed by their archive-relative path."},
+    "target": {"type": "string", "default": "", "description": "Exact formal or computational target text, up to 32768 bytes. If omitted for a manuscript, use the registered statement."},
+    "evidence_kind": {"type": "string", "default": "manuscript", "enum": ["manuscript", "formal_proof", "exact_computation", "simulation"], "description": "Peer-review evidence kind."},
+    "replay_id": {"type": "string", "default": "", "description": "Exact same-claim replay ID. Required for formal proof, exact computation, and simulation review."},
+    "after_replay_id": {"type": "string", "default": "", "description": "Optional owner cursor just before the page containing the selected replay."},
+    "revise": {"type": "boolean", "default": false, "description": "Allow one author revision in response to a changes-required review."},
+    "wait_seconds": {"type": "integer", "default": 180, "description": "One bounded wait per execution, 1 through 210 seconds."}
+  },
+  "assumptions": [
+    "Math Research owns versioned claims, replay observations and peer-review records.",
+    "Agent Manager owns independently launched, protected author and reviewer executions."
+  ],
+  "invariants": [
+    "Reviewers receive the exact claim, target, draft and explicitly selected replay. A re-review also receives unresolved findings with no prior verdict or author notes.",
+    "A revised draft must change bytes, preserve the target and create a new review record. Every preceding open finding receives an explicit re-review disposition.",
+    "Frozen publication inventories include the exact text source of every manuscript file. Each supplied file must match a pinned hash, and a change requires a new package inventory.",
+    "Frozen reviews retain specific method-attribution and novelty-scope assessments. Typed evidence reviews also retain source-anchored assessments of central replay coverage and portability.",
+    "An accepted peer review is a scoped reviewer disposition. Checker verdicts and external acceptance have their own records.",
+    "A pending execution is returned without polling. Reusing the same cycle and inputs recovers the existing execution stages under the same verified Agent Manager caller.",
+    "The report lists digest and execution identities and omits manuscript, target, and finding bodies."
+  ],
+  "bindings": [
+    {"id": "math-research/claim/get", "effect": "read"},
+    {"id": "math-research/claim/record-peer-review", "effect": "write"}
+  ],
+  "verbs": ["agent.start", "agent.collect"],
+  "outputs": {
+    "status": {"enum": ["ok", "partial", "failed", "refused", "unavailable"], "note": "ok is an owner-recorded accepted peer review for the last exact draft. partial preserves pending work or a review with unresolved concerns."},
+    "phase": {"enum": ["validate", "collect", "delegate", "act", "report"]},
+    "signals": {
+      "target_sha256": "SHA-256 of exact reviewed target bytes.",
+      "replay_id": "Exact Math Research replay observation selected for context, if supplied.",
+      "drafts": "Draft digests, scoped verdicts and receipt identities in order.",
+      "executions": "Observed Agent Manager stage names, IDs and statuses in order."
+    },
+    "errors": {"classes": ["invalid_input", "invalid_response", "workflow_failed", "unchanged_draft", "replay_precondition", "scenario_unreachable", "no_grant", "not_run_eligible", "inference_spend_exceeded", "delegated_run_spend_exceeded", "ambiguous_response", "deadline_exceeded", "binding_error", "kernel_runtime", "remote_error", "no_governed_binding"]},
+    "evidence": "Exact claim, replay, author and reviewer execution, and peer-review record IDs."
+  },
+  "budget": {
+    "wall_ms": 900000,
+    "inference_calls": 0,
+    "delegated_runs": 4,
+    "materialize_limit": 20,
+    "async": true,
+    "async_reason": "Up to four independent author and reviewer executions may each need one bounded wait."
+  },
+  "fixtures": [
+    {"id": "draft-without-author", "inputs": {"claim_id": "claim-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "cycle_id": "fixture", "draft": "A draft."}, "expect": {"status": ["failed"], "signals": {"drafts": [], "executions": []}}},
+    {"id": "typed-review-without-replay", "inputs": {"claim_id": "claim-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "cycle_id": "fixture", "evidence_kind": "formal_proof"}, "expect": {"status": ["failed"], "signals": {"drafts": [], "executions": []}}}
+  ],
+  "rung": "S3"
+}

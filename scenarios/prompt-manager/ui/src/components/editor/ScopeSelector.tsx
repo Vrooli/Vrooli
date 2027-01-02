@@ -5,10 +5,12 @@
  * Used in SkillEditorPanel to set the defaultScope for steer skills.
  */
 
-import { useState, useMemo, useRef, useEffect, useCallback, useLayoutEffect } from 'react'
+import { useState, useMemo, useRef, useEffect, useCallback, useLayoutEffect, type CSSProperties } from 'react'
 import { ChevronDown, Shield, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { Skill } from '@/types'
+
+const menuPositionStyle = (position: { top: number; left: number; width: number }): CSSProperties => ({ '--menu-top': `${position.top}px`, '--menu-left': `${position.left}px`, '--menu-width': `${position.width}px` } as CSSProperties)
 
 interface ScopeSelectorProps {
   /** Currently selected scope skill ID */
@@ -118,35 +120,28 @@ export function ScopeSelector({
           'flex items-center gap-1 sm:gap-2 px-1.5 sm:px-3 py-0.5 sm:py-1.5 rounded text-xs sm:text-sm',
           'text-foreground hover:bg-muted transition-colors',
           'border border-transparent sm:border-white/10 hover:border-border sm:hover:border-white/10',
-          'sm:bg-slate-800 sm:hover:bg-slate-700',
+          'sm:bg-app-surface sm:hover:bg-app-surface',
           disabled && 'opacity-50 cursor-not-allowed',
-          selectedScope && 'sm:border-indigo-500/30'
+          selectedScope && 'sm:border-app-primary/30'
         )}
         title="Select default scope"
         aria-label={`Select default scope${selectedScope ? `, currently ${selectedScope.name}` : ''}`}
       >
-        <Shield className="h-4 w-4 text-slate-400" />
-        <span className="hidden sm:inline text-slate-300">
+        <Shield className="h-4 w-4 text-app-muted-foreground" />
+        <span className="hidden sm:inline text-app-muted-foreground">
           {selectedScope ? selectedScope.name : 'No scope'}
         </span>
-        <ChevronDown className="hidden sm:inline h-3 w-3 text-slate-500" />
+        <ChevronDown className="hidden sm:inline h-3 w-3 text-app-muted-foreground" />
       </button>
 
       {/* Dropdown */}
       {isOpen && (
         <div
           ref={dropdownRef}
-          style={{
-            position: 'fixed',
-            top: position.top,
-            left: position.left,
-            width: position.width,
-            maxWidth: 'calc(100vw - 16px)',
-            maxHeight: 'calc(100vh - 16px)',
-          }}
+          style={menuPositionStyle(position)}
           className={cn(
-            'z-50 py-1 overflow-y-auto',
-            'bg-slate-900 border border-white/10 rounded-lg shadow-xl',
+            'fixed top-[var(--menu-top)] left-[var(--menu-left)] w-[var(--menu-width)] max-w-[calc(100vw-16px)] max-h-[calc(100vh-16px)] z-50 py-1 overflow-y-auto',
+            'bg-app-surface border border-white/10 rounded-lg shadow-xl',
             'animate-in fade-in-0 zoom-in-95 duration-100'
           )}
         >
@@ -160,10 +155,10 @@ export function ScopeSelector({
             className={cn(
               'w-full px-3 py-2 text-left text-sm flex items-center gap-2',
               'hover:bg-white/5 transition-colors',
-              !value && 'bg-indigo-600/20 text-indigo-300'
+              !value && 'bg-app-primary/20 text-app-primary'
             )}
           >
-            <X className="h-4 w-4 text-slate-500" />
+            <X className="h-4 w-4 text-app-muted-foreground" />
             <span>No default scope</span>
           </button>
 
@@ -181,12 +176,12 @@ export function ScopeSelector({
               className={cn(
                 'w-full px-3 py-2 text-left text-sm flex flex-col gap-0.5',
                 'hover:bg-white/5 transition-colors',
-                value === scope.id && 'bg-indigo-600/20 text-indigo-300'
+                value === scope.id && 'bg-app-primary/20 text-app-primary'
               )}
             >
               <span className="font-medium">{scope.name}</span>
               {scope.description && (
-                <span className="text-xs text-slate-500 line-clamp-1">
+                <span className="text-xs text-app-muted-foreground line-clamp-1">
                   {scope.description}
                 </span>
               )}

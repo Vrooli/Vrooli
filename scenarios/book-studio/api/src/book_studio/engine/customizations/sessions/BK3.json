@@ -1,0 +1,109 @@
+{
+  "active": {
+    "cover": {
+      "art_asset": null,
+      "composition": "unassigned",
+      "family": "unassigned",
+      "grid": {},
+      "palette": {
+        "accent": "#167c80",
+        "ink": "#17212b",
+        "paper": "#ffffff"
+      },
+      "type_pairing": {
+        "body": "Arial",
+        "display": "Arial"
+      },
+      "variants": {
+        "decorated": true,
+        "low_ink": true,
+        "monochrome": true,
+        "plain": true
+      }
+    },
+    "id": "bk3-identity",
+    "revision": 2,
+    "schema_version": 1,
+    "style": {
+      "accent": "#167c80",
+      "design_id": "BK3-workplace-dialogue",
+      "font_family": "Arial",
+      "ink_mode": "low_ink",
+      "ornament": "plain",
+      "paper": "#ffffff"
+    }
+  },
+  "saved": {
+    "low-ink": {
+      "cover": {
+        "art_asset": null,
+        "composition": "unassigned",
+        "family": "unassigned",
+        "grid": {},
+        "palette": {
+          "accent": "#167c80",
+          "ink": "#17212b",
+          "paper": "#ffffff"
+        },
+        "type_pairing": {
+          "body": "Arial",
+          "display": "Arial"
+        },
+        "variants": {
+          "decorated": true,
+          "low_ink": true,
+          "monochrome": true,
+          "plain": true
+        }
+      },
+      "id": "bk3-identity",
+      "revision": 2,
+      "schema_version": 1,
+      "style": {
+        "accent": "#167c80",
+        "design_id": "BK3-workplace-dialogue",
+        "font_family": "Arial",
+        "ink_mode": "low_ink",
+        "ornament": "plain",
+        "paper": "#ffffff"
+      }
+    }
+  },
+  "schema_version": 1,
+  "undo": [
+    {
+      "cover": {
+        "art_asset": null,
+        "composition": "unassigned",
+        "family": "unassigned",
+        "grid": {},
+        "palette": {
+          "accent": "#167c80",
+          "ink": "#17212b",
+          "paper": "#ffffff"
+        },
+        "type_pairing": {
+          "body": "Arial",
+          "display": "Arial"
+        },
+        "variants": {
+          "decorated": true,
+          "low_ink": true,
+          "monochrome": true,
+          "plain": true
+        }
+      },
+      "id": "bk3-identity",
+      "revision": 1,
+      "schema_version": 1,
+      "style": {
+        "accent": "#167c80",
+        "design_id": "BK3-workplace-dialogue",
+        "font_family": "Arial",
+        "ink_mode": "standard",
+        "ornament": "decorated",
+        "paper": "#ffffff"
+      }
+    }
+  ]
+}

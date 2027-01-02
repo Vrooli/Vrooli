@@ -16,17 +16,17 @@ const TAB_LABELS: Record<IntervalTab, string> = {
 
 export function IntervalTabs({ activeTab, onTabChange, className }: IntervalTabsProps) {
   return (
-    <div className={cn('flex overflow-hidden rounded-lg border border-white/10', className)}>
+    <div className={cn('flex overflow-hidden rounded-lg border border-app-foreground/10', className)}>
       {(['month', 'year', 'other'] as const).map((tab) => (
         <button
           key={tab}
           className={cn(
             'px-3 py-1 text-sm transition-colors',
             activeTab === tab
-              ? 'bg-white/10 text-white'
-              : 'bg-transparent text-slate-300 hover:bg-white/5'
+              ? 'bg-app-foreground/10 text-app-foreground'
+              : 'bg-transparent text-app-muted-foreground hover:bg-app-foreground/5'
           )}
-          onClick={() => onTabChange(tab)}
+          onClick={() => { onTabChange(tab); }}
         >
           {TAB_LABELS[tab]}
         </button>

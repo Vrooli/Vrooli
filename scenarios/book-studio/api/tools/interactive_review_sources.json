@@ -1,0 +1,140 @@
+{
+  "schema_version": 1,
+  "note": "Recovered earlier interactive/web proofs (provenance) plus operator feedback that shaped the generalized interactive strategy. New retained interactive editions are discovered from the project edition store.",
+  "operator_feedback": [
+    {
+      "date": "2026-12-12",
+      "source": "web-console review feedback; operator message on deliverables",
+      "quote": "I would like to see 2 versions of everything probably. Like whenever I see some proposal or video or book or anything at all, one is not enough because it means we’re only going off of my ratings and feeback. But proper experimentation to explore different options would help I think."
+    },
+    {
+      "date": "2026-12-13",
+      "source": "portfolio review item 'English practice · Running late' (source: output/portfolio-2026-12-08/books/shift/EXPERIMENT.md)",
+      "choice": "Prefer B",
+      "quote": "These both look a lot better than one I’ve seen, but here I do prefer option B the design style here looks a bit more unique and I’m just a fan of what’s going on here... moving forward any type of like a video or book or anything ... where the code isn’t the result ... we should generally be explaining how it was created... we’re going to need to be able to create high-quality things with the low powered Luna agents and not yourself... the book can’t just jump into these exercises. There needs to be like an introduction and you know whatever like proper format of a book... if this was a book form it would actually be sellable... you definitely need to figure out how you did this and make sure that it’s repeatable... There’s a lot of different book types. This is more like one sort of style and direction we can take textbooks in... multiple different styles and skills and temps... keep experimenting... make sure it becomes something that we can repeat."
+    },
+    {
+      "date": "2026-12-13",
+      "source": "same portfolio review item",
+      "quote": "what you showed here it looks like interactive or like web sort of educational things which is great... if there was a programmatic way to convert this into book form... you starting with this sort of Web version is actually pretty smart... if we can convert it into book form, then you know we can still sell the book obviously but you know it does open up the possibility if we want to have like a digital version of the book or like an online or interactive thing or exercises... [hosting] would be a whole different consideration... probably don’t want to do it for these first books, but in general, having the option to do it if we want is great."
+    },
+    {
+      "date": "2026-12-15",
+      "source": "portfolio review feedback on all book deliverables",
+      "quote": "The Small Weather Book covers are great (second preferred) but typography/subtext need work and all books should show project-wide configurable Matt Halloran; interiors are too spare/basic and text-only pages look unacceptable. Clear Notes first cover is best, but covers 2/3 hide content behind the title and the interior is unacceptable; try the interactive approach for Clear Notes too. Say It Clearly interactive produced the most promising results and should be matured in a general, flexible, low-powered-agent-friendly way. Keeper of Small Rooms needs better cover text/design variety and effects (older vibe for the second) and a real literary interior that fills pages with proper chapters. A Place Out of the Rain collage cover is best; add more interior variations and ensure children’s text pages still carry an illustration; group earlier versions under the main book. Patterns One Rule at a Time is a math learning-playground experiment, not a standalone book, and partial/earlier results should be cleaned up and organized out of the main deliverables."
+    },
+    {
+      "date": "2026-12-15",
+      "source": "operator review of round-2 deliverables",
+      "quote": "A Place Out of the Rain interior regressed: vector/SVG illustrations are a really bad approach, stick with generating images from image-tools with a proper image-generation model; improve text pages/native book feel. Clear Notes improved a lot; text-focused pages still need more work; Swiss editorial cover could be sellable if the red abstract AI-hallucinated object is improved, taking inspiration from the improved marketing poster capabilities. Keeper: cover 1 production-ready; cover 2 could be better with more intentional aligned text; rest looks great. Weather: middle cover washed out/regressed; cover 3 production-ready if its design style enters the interior; interior needs real technical information and processes to avoid misinformation. Web editions: go much further; stop copying print pages; remove the slop first rows; separate quiz answers into an answer key and build a proper curriculum/workbook; mature workbook/textbook capabilities."
+    }
+  ],
+  "recovered": [
+    {
+      "id": "recovered-running-late",
+      "title": "English practice · Running late (A/B)",
+      "subtitle": "Staged writing workbook A vs café role-play B",
+      "kind": "recovered",
+      "source": "output/portfolio-2026-12-08/books/shift",
+      "status": "Recovered operator-rated proof (operator preferred B)",
+      "preview": "output/portfolio-2026-12-08/books/shift/phone-start-b.png",
+      "preview_secondary": "output/portfolio-2026-12-08/books/shift/phone-answer-b.png",
+      "links": [
+        {
+          "label": "Open Running late B (playable HTML)",
+          "path": "output/portfolio-2026-12-08/books/shift/index-b.html"
+        },
+        {
+          "label": "Open Running late A (playable HTML)",
+          "path": "output/portfolio-2026-12-08/books/shift/index.html"
+        },
+        {
+          "label": "Running late B PDF",
+          "path": "output/portfolio-2026-12-08/books/shift/running-late-b.pdf"
+        },
+        {
+          "label": "Running late A PDF",
+          "path": "output/portfolio-2026-12-08/books/shift/running-late.pdf"
+        },
+        {
+          "label": "Experiment notes",
+          "path": "output/portfolio-2026-12-08/books/shift/EXPERIMENT.md"
+        }
+      ],
+      "notes": "Two teaching approaches from the same content: A starts with time diagrams and independent writing; B starts with the spare café key, two texts and a role switch. Both were self-contained HTML + print PDF verified at 320/390/430/1024 px with 13 internal links. The operator preferred B’s distinctive design. The earlier proof was not yet project-owned or data-driven; this round brings that pattern into the shared engine and store.",
+      "limits": "No learner trial ran; the original artifact is provenance only and remains outside the Book Studio store until rebuilt through the interactive builder."
+    },
+    {
+      "id": "recovered-six-for-the-road",
+      "title": "Six for the road (call-first / rule-first)",
+      "subtitle": "JSON-driven café order-checking lesson",
+      "kind": "recovered",
+      "source": "output/portfolio-2026-12-08/books/next",
+      "status": "Recovered follow-up proof; operator design + call-first preference applied in new retained edition",
+      "preview": "output/portfolio-2026-12-08/books/next/call-proof.png",
+      "preview_secondary": "output/portfolio-2026-12-08/books/next/call-phone.png",
+      "links": [
+        {
+          "label": "Open call-first edition (playable HTML)",
+          "path": "output/portfolio-2026-12-08/books/next/call.html"
+        },
+        {
+          "label": "Open rule-first edition (playable HTML)",
+          "path": "output/portfolio-2026-12-08/books/next/rule.html"
+        },
+        {
+          "label": "Call-first PDF",
+          "path": "output/portfolio-2026-12-08/books/next/call.pdf"
+        },
+        {
+          "label": "Rule-first PDF",
+          "path": "output/portfolio-2026-12-08/books/next/rule.pdf"
+        },
+        {
+          "label": "README and generation notes",
+          "path": "output/portfolio-2026-12-08/books/next/README.md"
+        },
+        {
+          "label": "Original lesson JSON",
+          "path": "output/portfolio-2026-12-08/books/next/lesson.json"
+        }
+      ],
+      "notes": "Follow-up adapted from Running late B with lesson.json, template, café/ticket SVGs, a Playwright/Chromium build and HTML+PDF pairs. Call-first was recommended because Mina’s “make that six” makes the cost of a mistake concrete. The operator feedback said to make the method repeatable with lower-powered agents and two versions; this round turns it into the shared structured lesson schema, style data and project-owned interactive builder, and retains new call-first and rule-first editions in the Book Studio store.",
+      "limits": "Original artifact is a chapter proof; no Luna authoring run or learner test occurred. New retained editions are unrated until the operator reviews them."
+    },
+    {
+      "id": "recovered-rule-30-reader",
+      "title": "Patterns, One Rule at a Time (math learning-playground experiment)",
+      "subtitle": "Six-chapter interactive Rule 30 reader proof",
+      "kind": "recovered",
+      "source": "output/portfolio-2026-12-08/books",
+      "status": "Recovered proof of concept — an interactive learning playground, not a standalone book",
+      "preview": "output/portfolio-2026-12-08/books/desktop-reader-proof.png",
+      "preview_secondary": "output/portfolio-2026-12-08/books/phone-reader-proof.png",
+      "links": [
+        {
+          "label": "Open six-chapter reader (playable HTML)",
+          "path": "output/portfolio-2026-12-08/books/patterns-one-rule-at-a-time.html"
+        },
+        {
+          "label": "Open original standalone chapter",
+          "path": "output/portfolio-2026-12-08/books/rule-30-sample-chapter.html"
+        },
+        {
+          "label": "Reader-proof guide",
+          "path": "output/portfolio-2026-12-08/books/REVIEW-GUIDE.md"
+        },
+        {
+          "label": "Release and reader test record",
+          "path": "output/portfolio-2026-12-08/books/RELEASE-READER-TEST.md"
+        },
+        {
+          "label": "Structural preflight report",
+          "path": "output/portfolio-2026-12-08/books/preflight-report.json"
+        }
+      ],
+      "notes": "Six connected chapters with original inline SVG diagrams, direct exercise-to-worked-key links and return links, an interactive Rule 30 simulator with seed selection/step/play/reset, responsive phone/desktop layouts, reduced-motion handling, print CSS and explicit source/limits. It directly applied the earlier Say It Clearly at Work v0.2.5 navigation lesson (readers had to search for the answer key; navigation scored 1/2). The new interactive style field-guide-reader and chapters layout generalize this pattern. Operator direction 2026-12-15: this is not a book itself; in book form it would belong inside a larger math book and require substantial restructuring beyond moving multiple-choice options into print. It is retained as provenance/proof of concept rather than a book deliverable.",
+      "limits": "Structural/browser preflight only; no cold human reader, print pagination, screen-reader conformance or market validation. It is preserved as provenance; the reusable pattern is in the shared chapters renderer."
+    }
+  ]
+}

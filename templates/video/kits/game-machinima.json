@@ -1,0 +1,69 @@
+{
+  "schema": "vrooli.video.production-kit/v1",
+  "id": "game-machinima",
+  "name": "Game Machinima Kit",
+  "kind": "game",
+  "description": "The existing Minecraft and Roblox production kits as one documented bundle: a real game world, a staged cast and a captured take.",
+  "promise": "Produce an original game-world story, experiment or fact short with readable state and a reviewed take.",
+  "audience": "Game-audience viewers who expect native capture and readable world state.",
+  "objective": "A 20 s-2 min native game film with an editable world, camera directions and take IDs.",
+  "runtime": {
+    "min": 20,
+    "max": 120,
+    "default": 60
+  },
+  "adapters": [
+    "minecraft-production",
+    "roblox-production",
+    "ffmpeg",
+    "video-studio"
+  ],
+  "formats": [
+    "minecraft-story",
+    "in-this-town-roblox",
+    "roblox-visual-story"
+  ],
+  "styles": [
+    "pixel-rpg",
+    "lowpoly-island"
+  ],
+  "capabilities": [
+    "research",
+    "prose",
+    "capture",
+    "voice",
+    "music",
+    "edit",
+    "review",
+    "delivery"
+  ],
+  "tools": [
+    "python3 tools/minecraft-production/board_rehearsal.py EXPERIMENT.json",
+    "python3 tools/media-production/game_rehearsal.py cadence take.mp4",
+    "python3 tools/media-production/kit_delivery.py --help"
+  ],
+  "prerequisites": [
+    "A licensed game session and matching client; an editable world/place; a recorder; the game skills video-studio-minecraft and video-studio-roblox."
+  ],
+  "research": [
+    "templates/video/channels/mrbeast.json",
+    "templates/video/formats/minecraft-story.json",
+    "templates/video/formats/in-this-town-roblox.json"
+  ],
+  "evidence": [
+    "A rehearsed take where the first action and last reaction survive the trim",
+    "An operator rating >= 9.5 publishable for the first master"
+  ],
+  "failure_modes": [
+    "Teleport spam instead of locomotion",
+    "Four stills passed off as motion",
+    "An unreadable world state"
+  ],
+  "status": "active",
+  "sources": [
+    "templates/video/formats/minecraft-story.json",
+    "templates/video/formats/roblox-visual-story.json",
+    "scenarios/video-studio/skills/video-studio-minecraft/SKILL.md",
+    "scenarios/video-studio/skills/video-studio-roblox/SKILL.md"
+  ]
+}

@@ -1,15 +1,41 @@
-import { ChevronDown, ChevronRight, GitCommit, Loader2, SlidersHorizontal, Eye, FileText, X, StepForward, Filter, MoreVertical } from "lucide-react";
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Card, CardHeader, CardTitle, CardContent } from "./ui/card";
+import { HistorySafetyBadge } from "./PushSafetyIndicators";
+import { GitCommit, Loader2, SlidersHorizontal, Eye, FileText, X, StepForward, Filter, MoreVertical } from "lucide-react";
+import { Profiler, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useVirtualizer } from "@tanstack/react-virtual";
+import { onProfilerRender } from "../lib/profiler";
+import { Card, CardTitle, CardContent } from "@vrooli/react-component-library/Card/1";
 import { ScrollArea } from "./ui/scroll-area";
-import { Button } from "./ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { BottomSheet, BottomSheetAction } from "./ui/bottom-sheet";
 import type { RepoHistoryEntry } from "../lib/api";
 import type { GroupingRule } from "./FileList";
 import { HistoryFiltersModal } from "./HistoryFiltersModal";
 import { parseCommitGroup, buildContinueMessage } from "../lib/commitGroup";
-import { useIsMobile } from "../hooks";
+import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
+import { WorkspacePaneHeader, WorkspacePaneCollapseButton } from "./WorkspacePaneHeader";
 
+function commitCheckBadgeClass(status: string) {
+  switch (status) {
+    case "passed":
+      return "border-emerald-500/35 bg-emerald-500/10 text-emerald-200";
+    case "failed":
+      return "border-red-500/35 bg-red-500/10 text-red-200";
+    case "timeout":
+      return "border-app-warning/35 bg-app-warning/10 text-amber-200";
+    default:
+      return "border-slate-600/60 bg-app-surface-muted/40 text-slate-300";
+  }
+}
+
+function formatCheckTitle(check: NonNullable<RepoHistoryEntry["checks"]>[number]) {
+  const parts = [
+    check.command,
+    `${check.duration_ms}ms`,
+    `exit ${check.exit_code}`,
+    check.timestamp ? new Date(check.timestamp).toLocaleString() : ""
+  ].filter(Boolean);
+  return parts.join(" | ");
+}
 
 interface GitHistoryProps {
   lines?: string[];
@@ -44,6 +70,7 @@ interface GitHistoryProps {
   onExitBlameMode?: () => void;
   // Continuation actions for pN-patterned commits
   onContinueCommit?: (message: string) => void;
+  onOpenProposal?: (id: string) => void;
   // Group filter for pN-patterned commits
   activeGroupFilter?: { prefix: string; count: number } | null;
   onFilterGroup?: (prefix: string) => void;
@@ -119,7 +146,7 @@ function normalizePrefix(prefix: string) {
   return trimmed.endsWith("/") ? trimmed : `${trimmed}/`;
 }
 
-export function GitHistory({
+function GitHistoryImpl({
   lines = [],
   entries = [],
   isLoading,
@@ -149,13 +176,13 @@ export function GitHistory({
   blameFileName,
   onExitBlameMode,
   onContinueCommit,
+  onOpenProposal,
   activeGroupFilter,
   onFilterGroup,
   onClearGroupFilter,
 }: GitHistoryProps) {
-  const isMobile = useIsMobile();
+  const isMobile = useMediaQuery("(max-width: 639px), (max-width: 939px) and (max-height: 480px)");
   const [mobileActionEntry, setMobileActionEntry] = useState<HistoryEntry | null>(null);
-  const handleToggleCollapse = onToggleCollapse ?? (() => {});
   const handleSearchChange = onSearchQueryChange ?? (() => {});
   const handleScopeChange = onScopeFilterChange ?? (() => {});
   const handleWorkingSetChange = onWorkingSetOnlyChange ?? (() => {});
@@ -353,21 +380,48 @@ export function GitHistory({
   const normalizedSearch = searchQuery.trim().toLowerCase();
   const hasActiveFilters = Boolean(normalizedSearch || scopeFilter || workingSetOnly);
   const filterNeedsDetails = Boolean(scopeFilter || workingSetOnly);
+  const historyDetailsIndex = useMemo(() => {
+    const byHash = new Map<string, RepoHistoryEntry>();
+    for (const entry of entries) {
+      if (!byHash.has(entry.hash)) byHash.set(entry.hash, entry);
+    }
+    return {
+      byHash,
+      byHashSorted: [...entries].sort((a, b) => a.hash < b.hash ? -1 : a.hash > b.hash ? 1 : 0),
+    };
+  }, [entries]);
   const resolveDetails = useCallback(
     (hash?: string) => {
       if (!hash) return undefined;
-      const exact = entries.find((entry) => entry.hash === hash);
+      const exact = historyDetailsIndex.byHash.get(hash);
       if (exact) return exact;
-      let match: RepoHistoryEntry | undefined;
-      for (const entry of entries) {
-        if (!entry.hash.startsWith(hash)) continue;
-        if (match) return undefined;
-        match = entry;
+
+      // Abbreviated hashes match the sorted range starting with that prefix.
+      // Binary search keeps filtering and row rendering from scanning all
+      // commit details once for every history line.
+      let low = 0;
+      let high = historyDetailsIndex.byHashSorted.length;
+      while (low < high) {
+        const middle = low + Math.floor((high - low) / 2);
+        const candidate = historyDetailsIndex.byHashSorted[middle];
+        if (candidate && candidate.hash < hash) low = middle + 1;
+        else high = middle;
       }
-      return match;
+      const match = historyDetailsIndex.byHashSorted[low];
+      if (!match?.hash.startsWith(hash)) return undefined;
+      const next = historyDetailsIndex.byHashSorted[low + 1];
+      return next?.hash.startsWith(hash) ? undefined : match;
     },
-    [entries]
+    [historyDetailsIndex]
   );
+  const continuationFor = (entry: HistoryEntry) => resolveDetails(entry.hash)?.continuation_message || (buildContinueMessage(entry.message) ? `${buildContinueMessage(entry.message)}\n\nVrooli-Continues: ${entry.hash}` : null);
+  const groupFor = (entry: HistoryEntry) => {
+    const trailer = resolveDetails(entry.hash)?.trailers?.find((value) => value.known && (value.kind === "effort" || value.key.toLowerCase() === "vrooli-work"));
+    if (trailer) return { prefix: `${trailer.key}: ${trailer.value.split("@")[0]}`, part: 0 };
+    return parseCommitGroup(entry.message);
+  };
+
+
   const visibleEntries = useMemo(() => {
     return historyEntries.filter((entry) => {
       const details = resolveDetails(entry.hash);
@@ -415,6 +469,17 @@ export function GitHistory({
     workingSetSet
   ]);
 
+  // Virtualize visibleEntries so a multi-thousand-commit history doesn't pay
+  // O(n) per render. Variable row heights (badges + multi-line messages)
+  // require measureElement; estimateSize ~80px is the median per the
+  // 2026-05-03 perf audit.
+  const rowVirtualizer = useVirtualizer({
+    count: visibleEntries.length,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => 80,
+    overscan: 8,
+  });
+
   const countLabel = hasActiveFilters
     ? `${visibleEntries.length}/${totalLines}`
     : `${totalLines}`;
@@ -425,28 +490,17 @@ export function GitHistory({
   return (
     <>
       <Card
-        className="flex flex-col min-w-0"
+        className="flex min-h-0 min-w-0 flex-col"
         style={{ height: collapsed ? "auto" : fillHeight ? "100%" : height }}
         data-testid="git-history-panel"
       >
-        <CardHeader className="flex-row items-center justify-between space-y-0 py-3 gap-2 min-w-0">
+        <WorkspacePaneHeader className="min-w-0">
           <CardTitle className="flex items-center gap-2 min-w-0">
-            <button
-              className="p-1 rounded hover:bg-slate-800/70 transition-colors"
-              onClick={handleToggleCollapse}
-              aria-label={collapsed ? "Expand history" : "Collapse history"}
-              type="button"
-            >
-              {collapsed ? (
-                <ChevronRight className="h-3 w-3 text-slate-400" />
-              ) : (
-                <ChevronDown className="h-3 w-3 text-slate-400" />
-              )}
-            </button>
-            <GitCommit className="h-3.5 w-3.5 text-slate-400" />
+            {!isMobile && <WorkspacePaneCollapseButton collapsed={collapsed} onToggle={onToggleCollapse} label="history" />}
+            <GitCommit className="h-3.5 w-3.5 text-app-muted-foreground" />
             <span className="truncate">History</span>
           </CardTitle>
-          <div className="flex items-center gap-2 ml-auto">
+          {!collapsed && <div className="flex items-center gap-2 ml-auto">
             {blameFileName && (
               <div className="flex items-center gap-1.5 px-2 py-1 rounded bg-blue-900/30 border border-blue-800/50">
                 <FileText className="h-3 w-3 text-blue-400" />
@@ -463,23 +517,20 @@ export function GitHistory({
               </div>
             )}
             <Button
-              variant="outline"
+              variant={hasActiveFilters ? "primary" : "secondary"}
               size="sm"
-              className={`h-7 px-2 text-[10px] ${
-                hasActiveFilters ? "bg-white/10 text-white" : ""
-              }`}
               onClick={handleOpenFilters}
+              icon={<SlidersHorizontal className="h-4 w-4" />}
               type="button"
             >
-              <SlidersHorizontal className="h-3 w-3 mr-1" />
               Filters
             </Button>
             <span className="text-xs text-slate-600">{countLabel}</span>
-          </div>
-        </CardHeader>
+          </div>}
+        </WorkspacePaneHeader>
 
         {!collapsed && (
-          <CardContent className="flex-1 min-w-0 p-0 overflow-hidden flex flex-col">
+          <CardContent className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden p-0">
             {activeGroupFilter && (
               <div className="flex items-center gap-1.5 px-3 py-2 rounded bg-violet-900/30 border border-violet-800/50 mx-2 mt-2 mb-1">
                 <Filter className="h-3 w-3 text-violet-400 flex-shrink-0" />
@@ -501,7 +552,7 @@ export function GitHistory({
               ref={scrollRef}
               onScroll={handleScroll}
             >
-              <div style={{ paddingBottom: 48 }}>
+              <div className="pb-12">
               {isLoading && (
                 <div className="flex items-center justify-center py-6 text-slate-500 text-sm">
                   <Loader2 className="h-4 w-4 animate-spin mr-2 text-slate-500" />
@@ -510,12 +561,12 @@ export function GitHistory({
               )}
               {!isLoading && error && (
                 <div className="flex flex-col items-center justify-center py-6 text-center">
-                  <p className="text-sm text-red-400">History unavailable</p>
+                  <p className="text-sm text-app-danger">History unavailable</p>
                   <p className="text-xs text-red-500/80 mt-1">{error.message}</p>
                 </div>
               )}
               {!isLoading && detailsPending && (
-                <div className="rounded-md border border-slate-800/70 bg-slate-950/50 px-3 py-2 text-xs text-slate-500 mb-2">
+                <div className="rounded-md border border-slate-800/70 bg-app-background/50 px-3 py-2 text-xs text-slate-500 mb-2">
                   Loading detailed history for filters...
                 </div>
               )}
@@ -536,8 +587,14 @@ export function GitHistory({
                 </div>
               )}
               {!isLoading && !error && hasLines && hasVisibleEntries && (
-                <div className="relative space-y-1 font-mono text-xs text-slate-200">
-                  {visibleEntries.map((entry, index) => {
+                <div
+                  className="relative font-mono text-xs text-slate-200"
+                  style={{ height: `${rowVirtualizer.getTotalSize()}px` }}
+                >
+                  {rowVirtualizer.getVirtualItems().map((virtualRow) => {
+                    const index = virtualRow.index;
+                    const entry = visibleEntries[index];
+                    if (!entry) return null;
                     const isUnpushed = entry.hash && !entry.isPushed;
                     const isSelected = entry.hash && (
                       selectedCommitHash === entry.hash ||
@@ -545,23 +602,35 @@ export function GitHistory({
                       (selectedCommitHash && selectedCommitHash.startsWith(entry.hash))
                     );
                     const nodeTone = isUnpushed ? "bg-amber-400" : "bg-emerald-400";
-                    const lineTone = isUnpushed ? "bg-amber-500/30" : "bg-emerald-500/30";
+                    const lineTone = isUnpushed ? "bg-app-warning/30" : "bg-emerald-500/30";
                     const chipTone = isUnpushed
-                      ? "border-amber-500/40 text-amber-200 bg-amber-500/10"
+                      ? "border-app-warning/40 text-amber-200 bg-app-warning/10"
                       : "border-emerald-500/40 text-emerald-200 bg-emerald-500/10";
                     const showHeadBadge = Boolean(
                       entry.headBranch && entry.isHead && entry.remoteBranches.length === 0
                     );
                     const showRemoteBadge = entry.isFirstRemote && entry.remoteBranches.length > 0;
                     const canSelect = Boolean(onSelectCommit && entry.hash && entries.length > 0);
+                    const details = resolveDetails(entry.hash);
+                    const precommitCheck = details?.checks?.find((check) => check.kind === "precommit");
 
                     return (
                       <div
                         key={`${entry.raw}-${index}`}
-                        className={`group relative rounded-lg border px-2 py-2 text-slate-200 transition-colors ${
+                        ref={rowVirtualizer.measureElement}
+                        data-index={index}
+                        style={{
+                          position: "absolute",
+                          top: 0,
+                          left: 0,
+                          right: 0,
+                          transform: `translateY(${virtualRow.start}px)`,
+                          paddingBottom: 4,
+                        }}
+                        className={`group rounded-lg border px-2 py-2 text-slate-200 transition-colors ${
                           isSelected
-                            ? "border-amber-500/60 bg-amber-950/40 ring-1 ring-amber-500/30"
-                            : "border-slate-800/70 bg-slate-950/30 hover:bg-slate-900/60"
+                            ? "border-app-warning/60 bg-amber-950/40 ring-1 ring-app-warning/30"
+                            : "border-slate-800/70 bg-app-background/30 hover:bg-app-surface/60"
                         } ${canSelect ? "cursor-pointer" : ""}`}
                         onClick={canSelect ? () => handleCommitClick(entry) : undefined}
                         role={canSelect ? "button" : undefined}
@@ -588,14 +657,15 @@ export function GitHistory({
                             />
                           </div>
                           <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-400">
+                            <div className="flex flex-wrap items-center gap-2 text-[11px] text-app-muted-foreground">
                               {entry.hash && (
-                                <span className="rounded border border-slate-800/80 bg-slate-950/70 px-1.5 py-0.5 text-[10px] text-slate-300">
+                                <span className="rounded border border-slate-800/80 bg-app-background/70 px-1.5 py-0.5 text-[10px] text-slate-300">
                                   {entry.hash}
                                 </span>
                               )}
+                              {entry.hash && <HistorySafetyBadge hash={entry.hash} unpushed={Boolean(isUnpushed)} />}
                               {isSelected && (
-                                <span className="rounded border border-amber-500/40 bg-amber-500/20 px-1.5 py-0.5 text-[10px] text-amber-200 flex items-center gap-1">
+                                <span className="rounded border border-app-warning/40 bg-app-warning/20 px-1.5 py-0.5 text-[10px] text-amber-200 flex items-center gap-1">
                                   <Eye className="h-2.5 w-2.5" />
                                   viewing
                                 </span>
@@ -614,12 +684,23 @@ export function GitHistory({
                                   {entry.remoteBranches[0]}
                                 </span>
                               )}
+                              {precommitCheck && (
+                                <span
+                                  className={`rounded border px-1.5 py-0.5 text-[10px] ${commitCheckBadgeClass(precommitCheck.status)}`}
+                                  title={formatCheckTitle(precommitCheck)}
+                                  data-testid="history-precommit-badge"
+                                >
+                                  precommit {precommitCheck.status}
+                                </span>
+                              )}
                             </div>
                             <div className="mt-1 text-xs text-slate-200 whitespace-pre-wrap break-words">
                               {entry.message}
                             </div>
+                            {isSelected && details && <details className="mt-2 text-xs text-app-muted-foreground" open onClick={(event) => event.stopPropagation()}><summary className="cursor-pointer">Commit context &amp; links</summary>{details.body && <p className="mt-2 whitespace-pre-wrap break-words">{details.body}</p>}<ul className="mt-2 space-y-1">{details.trailers?.map((trailer, index) => <li key={`${trailer.key}-${index}`} className="break-all" title={trailer.detail}>{trailer.kind === "proposal" && onOpenProposal ? <button className="min-h-8 text-cyan-300 hover:underline" onClick={() => onOpenProposal(trailer.value)}>View proposal · {trailer.value}</button> : <span>{trailer.key}: {trailer.value}</span>}<span className="ml-2 text-[10px] text-slate-500">{trailer.detail}</span></li>)}</ul></details>}
+
                           </div>
-                          {parseCommitGroup(entry.message) && (onContinueCommit || onFilterGroup) && (
+                          {((continuationFor(entry) && onContinueCommit) || (groupFor(entry) && onFilterGroup)) && (
                             isMobile ? (
                               <button
                                 className="p-1 rounded hover:bg-slate-700 transition-all flex-shrink-0 self-center"
@@ -630,7 +711,7 @@ export function GitHistory({
                                 aria-label="Commit group actions"
                                 data-testid="history-mobile-actions-btn"
                               >
-                                <MoreVertical className="h-4 w-4 text-slate-400" />
+                                <MoreVertical className="h-4 w-4 text-app-muted-foreground" />
                               </button>
                             ) : (
                               <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-all flex-shrink-0 self-center">
@@ -639,10 +720,10 @@ export function GitHistory({
                                     className="p-1 rounded hover:bg-slate-700 transition-all"
                                     onClick={(e) => {
                                       e.stopPropagation();
-                                      const next = buildContinueMessage(entry.message);
+                                      const next = continuationFor(entry);
                                       if (next) onContinueCommit(next);
                                     }}
-                                    title={`Continue as: ${buildContinueMessage(entry.message)}`}
+                                    title={`Continue as: ${continuationFor(entry)}`}
                                     data-testid="history-continue-btn"
                                   >
                                     <StepForward className="h-3 w-3 text-emerald-400" />
@@ -653,10 +734,10 @@ export function GitHistory({
                                     className="p-1 rounded hover:bg-slate-700 transition-all"
                                     onClick={(e) => {
                                       e.stopPropagation();
-                                      const group = parseCommitGroup(entry.message);
+                                      const group = groupFor(entry);
                                       if (group) onFilterGroup(group.prefix);
                                     }}
-                                    title={`Filter group: ${parseCommitGroup(entry.message)?.prefix}`}
+                                    title={`Filter group: ${groupFor(entry)?.prefix}`}
                                     data-testid="history-filter-group-btn"
                                   >
                                     <Filter className="h-3 w-3 text-violet-400" />
@@ -703,24 +784,24 @@ export function GitHistory({
           onClose={() => setMobileActionEntry(null)}
           title="Commit group actions"
         >
-          {mobileActionEntry && onContinueCommit && buildContinueMessage(mobileActionEntry.message) && (
+          {mobileActionEntry && onContinueCommit && continuationFor(mobileActionEntry) && (
             <BottomSheetAction
               icon={<StepForward className="h-5 w-5" />}
-              label={`Continue as: ${buildContinueMessage(mobileActionEntry.message)}`}
+              label={`Continue as: ${continuationFor(mobileActionEntry)}`}
               onClick={() => {
-                const next = buildContinueMessage(mobileActionEntry.message);
+                const next = continuationFor(mobileActionEntry);
                 if (next) onContinueCommit(next);
                 setMobileActionEntry(null);
               }}
               variant="success"
             />
           )}
-          {mobileActionEntry && onFilterGroup && parseCommitGroup(mobileActionEntry.message) && (
+          {mobileActionEntry && onFilterGroup && groupFor(mobileActionEntry) && (
             <BottomSheetAction
               icon={<Filter className="h-5 w-5" />}
-              label={`Filter group: ${parseCommitGroup(mobileActionEntry.message)?.prefix}`}
+              label={`Filter group: ${groupFor(mobileActionEntry)?.prefix}`}
               onClick={() => {
-                const group = parseCommitGroup(mobileActionEntry.message);
+                const group = groupFor(mobileActionEntry);
                 if (group) onFilterGroup(group.prefix);
                 setMobileActionEntry(null);
               }}
@@ -729,5 +810,13 @@ export function GitHistory({
         </BottomSheet>
       )}
     </>
+  );
+}
+
+export function GitHistory(props: GitHistoryProps) {
+  return (
+    <Profiler id="GitHistory" onRender={onProfilerRender}>
+      <GitHistoryImpl {...props} />
+    </Profiler>
   );
 }

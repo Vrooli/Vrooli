@@ -1,0 +1,79 @@
+{
+  "id": "reddit-restart-operation-id",
+  "group": "reddit-social",
+  "situation": "social-post",
+  "audience": "Vrooli operators who timed out waiting for a restart",
+  "mediumKind": "reddit",
+  "medium": "Reddit self-post with a short title line and body, at most 170 words, no links or hashtags",
+  "message": "Write one Reddit self-post for Vrooli operators who timed out waiting for a restart. Start with a short title line (you may prefix it with Title:) and then the body. Explain which ID to keep from the timeout response and include the exact command to check that original attempt even if a later restart succeeds. Stay under 170 words. No links, hashtags, invented outage or claims about the current deployment.",
+  "evidence": [
+    {
+      "path": "docs/configuration/scenarios.md",
+      "excerpt": "A waiter pins the admitted operation ID; a later successor cannot substitute its outcome for the original attempt. To reattach after a timeout, run `vrooli scenario wait <name> --operation-id <id> --json` with the ID from `operation.operation_id` in the timeout response."
+    }
+  ],
+  "requirements": [
+    {
+      "name": "Reddit title line and body",
+      "any": [
+        "(?s)\\A\\s*(?:\\*\\*)?(?:Title\\s*[:：\\-–—]\\s*)?[^\\n]{8,160}\\n\\s*\\n?\\s*\\S"
+      ]
+    },
+    {
+      "name": "operation.operation_id source",
+      "any": [
+        "(?i)operation\\.operation_id",
+        "(?i)operation[_ ]id"
+      ]
+    },
+    {
+      "name": "vrooli scenario wait command",
+      "any": [
+        "(?i)vrooli scenario wait"
+      ]
+    },
+    {
+      "name": "operation-id flag",
+      "any": [
+        "--operation-id"
+      ]
+    },
+    {
+      "name": "json flag",
+      "any": [
+        "--json"
+      ]
+    },
+    {
+      "name": "command includes name and id",
+      "any": [
+        "<name>",
+        "--operation-id <id>"
+      ]
+    },
+    {
+      "name": "original attempt preserved",
+      "any": [
+        "(?i)original attempt",
+        "(?i)original operation",
+        "(?i)admitted operation"
+      ]
+    },
+    {
+      "name": "later restart cannot substitute",
+      "any": [
+        "(?i)(?:later|newer|subsequent|successor|another|new)[^.\\n]{0,70}(?:restart|attempt|operation|success)[^.\\n]{0,70}(?:cannot|can't|can’t|won't|will not|not|never|substitute|replace)",
+        "(?i)(?:cannot|can't|can’t|won't|will not|not|never)[^.\\n]{0,40}(?:substitute|replace)[^.\\n]{0,50}(?:outcome|original|attempt)",
+        "(?i)later successor"
+      ]
+    }
+  ],
+  "forbidden": [
+    {
+      "name": "invented outage or deployment status",
+      "pattern": "(?i)\\boutage\\b|\\b(?:currently|right now|today) (?:down|failing|degraded|broken)\\b"
+    }
+  ],
+  "minChars": 131,
+  "maxWords": 170
+}

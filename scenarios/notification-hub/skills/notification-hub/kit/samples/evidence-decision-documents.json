@@ -1,0 +1,24 @@
+{
+  "comparison": {
+    "question": "Which version should become the onboarding guide?",
+    "context": "Read both drafts as finished documents. The attached Markdown files are the exact sources shown here.",
+    "noAnswer": "The current guide remains in use until this decision is made."
+  },
+  "record": {
+    "id": "onboarding-guide",
+    "title": "Onboarding guide",
+    "format": "markdown",
+    "decidedBy": "operator",
+    "sides": {
+      "a": { "label": "Current · v1", "src": "guides/guide-v1.md", "text": "# Getting started\n\nWelcome to the workspace. Begin with the project overview, then choose one small task.\n\n## Your first hour\n\n- Read the project overview\n- Open the starter task\n- Ask your teammate for context" },
+      "b": { "label": "Proposed · v2", "src": "guides/guide-v2.md", "text": "# Your first hour\n\nA **clear path** from a new account to your first useful contribution.\n\n## Start here\n\n1. Open the project overview.\n2. Choose a starter task marked ready.\n3. Share your first result with your teammate.\n\n> You do not need to understand the whole system before you begin." }
+    },
+    "verdict": { "text": "The proposed version puts the next action first and makes the first hour easier to follow.", "recommendation": "Proposed · v2" },
+    "method": ["Read both attached Markdown sources in their rendered document preview."],
+    "limits": ["The sample text is illustrative; replace it with the exact attached source content."]
+  },
+  "options": [
+    { "key": "current", "label": "Keep the current guide", "effect": "Leave version 1 in use." },
+    { "key": "proposed", "label": "Adopt the proposed guide", "effect": "Make version 2 the onboarding guide." }
+  ]
+}

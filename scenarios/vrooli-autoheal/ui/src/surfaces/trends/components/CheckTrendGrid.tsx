@@ -4,8 +4,9 @@ import { useMemo, useState, useCallback } from "react";
 import { TimelineEvent, HealthStatus, CheckTrend as APICheckTrend, normalizeHealthStatus } from "../../../lib/api";
 import { StatusIcon, StatusSparkline } from "../../../shared/components";
 import { useCheckMetadata } from "../../../shared/contexts/CheckMetadataContext";
-import { ChevronUp, ChevronDown } from "lucide-react";
 
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { DataTable, type DataTableColumn } from "@vrooli/react-component-library/DataTable/1";
 interface CheckTrendGridProps {
   /** Backend trends data (preferred) */
   trends?: APICheckTrend[];
@@ -26,62 +27,18 @@ interface LocalCheckTrend {
   recentStatuses: HealthStatus[];
 }
 
-// Sortable column keys
-type SortKey = "checkId" | "total" | "ok" | "warning" | "critical" | "uptimePercent";
-type SortDirection = "asc" | "desc";
+const EMPTY_STATUSES: HealthStatus[] = [];
+const TREND_VISIBLE_STEP = 100;
 
-// Sortable column header component
-function SortableHeader({
-  label,
-  sortKey,
-  currentSort,
-  currentDirection,
-  onSort,
-  align = "left",
-}: {
-  label: string;
-  sortKey: SortKey;
-  currentSort: SortKey;
-  currentDirection: SortDirection;
-  onSort: (key: SortKey) => void;
-  align?: "left" | "right" | "center";
-}) {
-  const isActive = currentSort === sortKey;
-  const alignClass = align === "right" ? "justify-end" : align === "center" ? "justify-center" : "justify-start";
-
-  return (
-    <button
-      onClick={() => onSort(sortKey)}
-      className={`flex items-center gap-1 text-xs font-medium uppercase tracking-wider transition-colors ${alignClass} ${
-        isActive ? "text-accent-primary" : "text-text-muted hover:text-text-primary"
-      }`}
-    >
-      {label}
-      <span className="w-3">
-        {isActive && (currentDirection === "asc" ? <ChevronUp size={12} /> : <ChevronDown size={12} />)}
-      </span>
-    </button>
-  );
+function getUptimeTextClass(uptimePercent: number) {
+  if (uptimePercent >= 99) return "text-accent-success";
+  if (uptimePercent >= 90) return "text-accent-warning";
+  return "text-accent-danger";
 }
 
 export function CheckTrendGrid({ trends: backendTrends, events = [], onCheckClick }: CheckTrendGridProps) {
   const { getTitle } = useCheckMetadata();
-  const [sortKey, setSortKey] = useState<SortKey>("uptimePercent");
-  const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
-
-  // Handle sort column click
-  const handleSort = useCallback((key: SortKey) => {
-    if (key === sortKey) {
-      // Toggle direction if same column
-      setSortDirection((prev) => (prev === "asc" ? "desc" : "asc"));
-    } else {
-      // New column - default direction based on column type
-      setSortKey(key);
-      // For uptime and ok, ascending means worst first (lower is worse)
-      // For warning/critical, descending means worst first (higher is worse)
-      setSortDirection(key === "warning" || key === "critical" ? "desc" : "asc");
-    }
-  }, [sortKey]);
+  const [visibleCount, setVisibleCount] = useState(TREND_VISIBLE_STEP);
 
   // Use backend trends if available, otherwise fall back to client-side aggregation
   const baseTrends = useMemo<LocalCheckTrend[]>(() => {
@@ -97,7 +54,7 @@ export function CheckTrendGrid({ trends: backendTrends, events = [], onCheckClic
         currentStatus: normalizeHealthStatus(t.currentStatus, "ok"),
         recentStatuses: Array.isArray(t.recentStatuses)
           ? t.recentStatuses.map((status) => normalizeHealthStatus(status, "ok"))
-          : [],
+          : EMPTY_STATUSES,
       }));
     }
 
@@ -117,10 +74,16 @@ export function CheckTrendGrid({ trends: backendTrends, events = [], onCheckClic
         (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
       );
 
-      const ok = sorted.filter((e) => e.status === "ok").length;
-      const warning = sorted.filter((e) => e.status === "warning").length;
-      const critical = sorted.filter((e) => e.status === "critical").length;
-      const total = sorted.length;
+      let ok = 0;
+      let warning = 0;
+      let critical = 0;
+      const applicable = sorted.filter((event) => event.status !== "not-applicable");
+      for (const event of applicable) {
+        if (event.status === "ok") ok += 1;
+        else if (event.status === "warning") warning += 1;
+        else if (event.status === "critical") critical += 1;
+      }
+      const total = applicable.length;
 
       checkTrends.push({
         checkId,
@@ -129,45 +92,24 @@ export function CheckTrendGrid({ trends: backendTrends, events = [], onCheckClic
         warning,
         critical,
         uptimePercent: total > 0 ? (ok / total) * 100 : 100,
-        currentStatus: normalizeHealthStatus(sorted[0]?.status, "ok"),
-        recentStatuses: sorted.slice(0, 12).map((e) => normalizeHealthStatus(e.status, "ok")),
+        currentStatus: normalizeHealthStatus(sorted[0]?.status, "not-applicable"),
+        recentStatuses: sorted.length > 0
+          ? sorted.slice(0, 12).map((e) => normalizeHealthStatus(e.status, "ok"))
+          : EMPTY_STATUSES,
       });
     });
 
     return checkTrends;
   }, [backendTrends, events]);
 
-  // Sort trends based on current sort settings
-  const trends = useMemo(() => {
-    return [...baseTrends].sort((a, b) => {
-      let comparison = 0;
+  const visibleTrends = useMemo(() => baseTrends.slice(0, visibleCount), [baseTrends, visibleCount]);
+  const hiddenTrendCount = Math.max(0, baseTrends.length - visibleTrends.length);
 
-      switch (sortKey) {
-        case "checkId":
-          comparison = a.checkId.localeCompare(b.checkId);
-          break;
-        case "total":
-          comparison = a.total - b.total;
-          break;
-        case "ok":
-          comparison = a.ok - b.ok;
-          break;
-        case "warning":
-          comparison = a.warning - b.warning;
-          break;
-        case "critical":
-          comparison = a.critical - b.critical;
-          break;
-        case "uptimePercent":
-          comparison = a.uptimePercent - b.uptimePercent;
-          break;
-      }
+  const showMore = useCallback(() => {
+    setVisibleCount((count) => Math.min(count + TREND_VISIBLE_STEP, baseTrends.length));
+  }, [baseTrends.length]);
 
-      return sortDirection === "asc" ? comparison : -comparison;
-    });
-  }, [baseTrends, sortKey, sortDirection]);
-
-  if (trends.length === 0) {
+  if (baseTrends.length === 0) {
     return (
       <div className="py-8 text-center text-text-muted">
         <p>No check data available yet</p>
@@ -178,152 +120,51 @@ export function CheckTrendGrid({ trends: backendTrends, events = [], onCheckClic
 
   return (
     <div className="overflow-x-auto" data-testid="autoheal-trends-check-grid">
-      <table className="w-full">
-        <thead>
-          <tr className="border-b border-border-default/60">
-            <th className="pb-2 pr-4 text-left">
-              <SortableHeader
-                label="Check"
-                sortKey="checkId"
-                currentSort={sortKey}
-                currentDirection={sortDirection}
-                onSort={handleSort}
-              />
-            </th>
-            <th className="pb-2 px-2 text-center w-16">
-              <span className="text-xs font-medium uppercase tracking-wider text-text-muted">Trend</span>
-            </th>
-            <th className="pb-2 px-2 text-right w-16">
-              <SortableHeader
-                label="Uptime"
-                sortKey="uptimePercent"
-                currentSort={sortKey}
-                currentDirection={sortDirection}
-                onSort={handleSort}
-                align="right"
-              />
-            </th>
-            <th className="pb-2 px-2 text-right w-14">
-              <SortableHeader
-                label="OK"
-                sortKey="ok"
-                currentSort={sortKey}
-                currentDirection={sortDirection}
-                onSort={handleSort}
-                align="right"
-              />
-            </th>
-            <th className="pb-2 px-2 text-right w-14">
-              <SortableHeader
-                label="Warn"
-                sortKey="warning"
-                currentSort={sortKey}
-                currentDirection={sortDirection}
-                onSort={handleSort}
-                align="right"
-              />
-            </th>
-            <th className="pb-2 px-2 text-right w-14">
-              <SortableHeader
-                label="Crit"
-                sortKey="critical"
-                currentSort={sortKey}
-                currentDirection={sortDirection}
-                onSort={handleSort}
-                align="right"
-              />
-            </th>
-            <th className="pb-2 pl-2 text-right w-14">
-              <SortableHeader
-                label="Total"
-                sortKey="total"
-                currentSort={sortKey}
-                currentDirection={sortDirection}
-                onSort={handleSort}
-                align="right"
-              />
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {trends.map((trend) => (
-            <tr
-              key={trend.checkId}
-              onClick={() => onCheckClick?.(trend.checkId)}
-              className={`border-b border-border-default/30 transition-colors hover:bg-surface-overlay/30 ${
-                onCheckClick ? "cursor-pointer" : ""
-              }`}
-              role={onCheckClick ? "button" : undefined}
-              tabIndex={onCheckClick ? 0 : undefined}
-              onKeyDown={(e) => {
-                if (onCheckClick && (e.key === "Enter" || e.key === " ")) {
-                  e.preventDefault();
-                  onCheckClick(trend.checkId);
-                }
-              }}
-            >
-              {/* Check name with status icon */}
-              <td className="py-2 pr-4">
-                <div className="flex items-center gap-2">
-                  <StatusIcon status={trend.currentStatus} size={14} />
-                  <div className="min-w-0">
-                    <div className="truncate text-sm font-medium text-text-primary" title={trend.checkId}>
-                      {getTitle(trend.checkId)}
-                    </div>
-                    {getTitle(trend.checkId) !== trend.checkId && (
-                      <div className="truncate font-mono text-xs text-text-muted/80">{trend.checkId}</div>
-                    )}
-                  </div>
-                </div>
-              </td>
-
-              {/* Sparkline */}
-              <td className="py-2 px-2">
-                <StatusSparkline statuses={trend.recentStatuses} />
-              </td>
-
-              {/* Uptime percentage */}
-              <td className="py-2 px-2 text-right">
-                <span
-                  className={`text-sm font-medium ${
-                    trend.uptimePercent >= 99
-                      ? "text-emerald-400"
-                      : trend.uptimePercent >= 90
-                      ? "text-amber-400"
-                      : "text-red-400"
-                  }`}
-                >
-                  {trend.uptimePercent.toFixed(0)}%
-                </span>
-              </td>
-
-              {/* OK count */}
-              <td className="py-2 px-2 text-right">
-                <span className="text-sm text-emerald-400">{trend.ok}</span>
-              </td>
-
-              {/* Warning count */}
-              <td className="py-2 px-2 text-right">
-                <span className={`text-sm ${trend.warning > 0 ? "text-amber-400" : "text-text-muted/60"}`}>
-                  {trend.warning}
-                </span>
-              </td>
-
-              {/* Critical count */}
-              <td className="py-2 px-2 text-right">
-                <span className={`text-sm ${trend.critical > 0 ? "text-red-400" : "text-text-muted/60"}`}>
-                  {trend.critical}
-                </span>
-              </td>
-
-              {/* Total count */}
-              <td className="py-2 pl-2 text-right">
-                <span className="text-sm text-text-muted">{trend.total}</span>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <DataTable
+        rows={visibleTrends}
+        columns={[
+          {
+            id: "check",
+            header: "Check",
+          accessor: (trend) => {
+            const title = getTitle(trend.checkId);
+            const label = <>{title}{title !== trend.checkId && <span className="font-mono text-xs text-text-muted">{trend.checkId}</span>}</>;
+            return (
+              <div className="flex items-center gap-2">
+                <StatusIcon status={trend.currentStatus} size={14} />
+                {onCheckClick
+                  ? <Button type="button" variant="ghost" size="sm" shape="square" onClick={() => onCheckClick(trend.checkId)}><span title={trend.checkId}>{label}</span></Button>
+                  : <span title={trend.checkId}>{label}</span>}
+              </div>
+            );
+          },
+            searchValue: (trend) => `${getTitle(trend.checkId)} ${trend.checkId}`
+          },
+          { id: "trend", header: "Trend", accessor: (trend) => <StatusSparkline statuses={trend.recentStatuses} /> },
+          { id: "uptime", header: "Uptime", accessor: (trend) => <span className={getUptimeTextClass(trend.uptimePercent)}>{trend.uptimePercent.toFixed(0)}%</span>, sortValue: (trend) => trend.uptimePercent },
+          { id: "ok", header: "OK", accessor: (trend) => trend.ok, sortValue: (trend) => trend.ok },
+          { id: "warning", header: "Warn", accessor: (trend) => trend.warning, sortValue: (trend) => trend.warning },
+          { id: "critical", header: "Crit", accessor: (trend) => trend.critical, sortValue: (trend) => trend.critical },
+          { id: "total", header: "Total", accessor: (trend) => trend.total, sortValue: (trend) => trend.total }
+        ] satisfies DataTableColumn<LocalCheckTrend>[]}
+        getRowKey={(trend) => trend.checkId}
+        caption="Check health trends"
+        tableTestId="autoheal-trends-check-grid-table"
+        hideQueryControls
+        hideDensityControl
+        defaultDensity="compact"
+      />
+      {hiddenTrendCount > 0 && (
+        <div className="border-t border-border-default/40 pt-3 text-center">
+          <Button
+            type="button"
+            onClick={showMore}
+            className="rounded border border-border-default/70 px-3 py-1.5 text-sm text-text-secondary transition-colors hover:border-accent-primary/70 hover:text-text-primary"
+          >
+            Show more ({hiddenTrendCount} remaining)
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

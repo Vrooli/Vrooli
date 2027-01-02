@@ -1,0 +1,40 @@
+{
+  "createdAt": "2026-12-16T00:00:00Z",
+  "description": "Choose or author the creative approach, format and direction independently of design style; generate seeded materially distinct full-story directions and keep the catalog open, extensible and non-prescriptive.",
+  "entry": "SKILL.md",
+  "icon": "clapperboard",
+  "id": "video-approaches",
+  "kind": "skill",
+  "license": "CC-BY-4.0",
+  "modes": [
+    "practice"
+  ],
+  "name": "video-approaches",
+  "origin": {
+    "kind": "authored"
+  },
+  "requires": {
+    "scenarios": [
+      "prompt-manager",
+      "brand-manager"
+    ],
+    "commands": [
+      "python3 tools/media-production/video_registry.py validate",
+      "python3 tools/media-production/video_registry.py pick --help",
+      "python3 tools/media-production/launch_director.py scenario-style --help",
+      "python3 tools/media-production/launch_director.py directions --help",
+      "python3 tools/media-production/launch_director.py new-approach --help"
+    ]
+  },
+  "revision": 1,
+  "schemaVersion": 1,
+  "status": "active",
+  "tags": [
+    "video",
+    "capability",
+    "approaches",
+    "video-production",
+    "video-research"
+  ],
+  "updatedAt": "2026-12-16T00:00:00Z"
+}

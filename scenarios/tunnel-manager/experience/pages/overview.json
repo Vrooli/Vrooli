@@ -1,0 +1,98 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "overview",
+    "title": "Overview",
+    "routes": [
+      "/"
+    ],
+    "purpose": "See which apps have remote access and start or stop sharing."
+  },
+  "priorities": [
+    {
+      "statement": "Surface addresses at risk before encouraging a new connection."
+    }
+  ],
+  "states": [
+    {
+      "id": "loading",
+      "description": "Waiting for the first response."
+    },
+    {
+      "id": "ready",
+      "description": "See which apps have remote access and start or stop sharing."
+    },
+    {
+      "id": "partial",
+      "description": "Some checks are unavailable. Keep the remaining evidence visible."
+    },
+    {
+      "id": "request-error",
+      "description": "The request failed. Explain what could not be read."
+    },
+    {
+      "id": "empty",
+      "description": "There are no matching records."
+    }
+  ],
+  "regions": [
+    {
+      "id": "overview-results",
+      "purpose": "See which apps have remote access and start or stop sharing.",
+      "component": {
+        "library": {
+          "component": "experience-surface",
+          "version": "1.0.3"
+        }
+      },
+      "lifecycle": {
+        "kind": "async",
+        "states": [
+          "loading",
+          "ready",
+          "partial",
+          "error",
+          "empty"
+        ]
+      }
+    }
+  ],
+  "elements": [
+    {
+      "id": "page",
+      "role": "region",
+      "name": "Overview"
+    }
+  ],
+  "claims": [
+    {
+      "id": "page-present",
+      "type": "element-present",
+      "statement": "Overview has a dedicated page region.",
+      "tier": "machine",
+      "elements": [
+        "page"
+      ]
+    },
+    {
+      "id": "evidence",
+      "type": "custom",
+      "statement": "An enabled address alone cannot count as evidence that a phone has connected.",
+      "tier": "manual"
+    }
+  ],
+  "bindings": {
+    "regions": {
+      "overview-results": {
+        "selector": "[data-experience-surface=\"overview-results\"]"
+      }
+    },
+    "elements": {
+      "page": {
+        "testid": "page-overview"
+      }
+    }
+  }
+}

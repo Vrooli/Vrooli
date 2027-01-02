@@ -1,0 +1,32 @@
+.atlas-settings.wide{width:min(820px,96vw)}
+.preferences{display:grid;grid-template-columns:178px minmax(0,1fr);gap:28px;min-height:380px}
+.preferences nav{display:flex;flex-direction:column;gap:4px}
+.preferences nav button{justify-content:start;gap:10px;min-height:44px;padding:8px 13px;font-size:13px;white-space:nowrap;border-radius:9px;color:var(--muted)}
+.preferences nav button:hover{background:var(--hover)}
+.preferences nav button[aria-pressed=true]{background:var(--tint);color:var(--accent)}
+.preference-content{padding-block:8px;gap:14px}
+.preference-content code{font-size:12px}
+.pref-option{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding-top:12px;min-height:44px;font-weight:530}
+.pref-option small{font-size:12px;display:block;color:var(--muted);font-weight:420;margin-top:4px}
+.pref-option input[type=checkbox]{width:19px;height:19px;cursor:pointer;flex-shrink:0}
+.pref-option .row{flex-wrap:wrap;gap:4px}
+.pref-option .btn{padding-inline:10px}
+.choose-theme{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.choose-theme button{flex-direction:column;gap:8px;border:1px solid var(--line);padding:8px;border-radius:12px;font-size:13px}
+.choose-theme button[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+.theme-preview{display:grid;aspect-ratio:1.9;width:100%;grid-template-columns:2fr 1fr 1fr;grid-template-rows:1fr 1fr;border-radius:7px;background:#101216;padding:6px;gap:2px}
+.theme-preview.light{background:#f2f4fc}
+.theme-preview.system{background:linear-gradient(116deg,#101216 50%,#f2f4fc 50%)}
+.theme-preview i{background:#5074c4;border-radius:3px}
+.theme-preview i:first-child{background:#20a8aa;grid-row:1/3}
+.theme-preview i:nth-child(2){grid-column:2/4;background:#7366bf}
+.theme-preview i:last-child{background:#4381c6}
+.source-modal section{overflow:auto}
+@media(pointer:fine){body[data-density=compact] :is(.palette-hit,.menu-action){min-height:34px;padding-block:5px}}
+@media(max-width:690px){
+  .preferences{display:block}
+  .preferences nav{flex-direction:row;overflow:auto}
+  .preference-content{padding:18px 0}
+  .pref-option:has(.row){flex-wrap:wrap}
+  .pref-option kbd{white-space:nowrap}
+}

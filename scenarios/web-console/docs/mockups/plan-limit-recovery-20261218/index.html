@@ -1,0 +1,2262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aquila — plan limit recovery study</title>
+<style>
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  src: url("../../../ui/src/fonts/plus-jakarta-sans-latin.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: dark;
+  --bg: #07111f;
+  --bg-panel: #0c1828;
+  --bg-panel-2: #0f1e32;
+  --surface: #102039;
+  --surface-raised: #10253e;
+  --field: #1a304c;
+  --text: #edf3fd;
+  --text-2: #cbd9ec;
+  --muted: #b4c6de;
+  --faint: #8399b5;
+  --border: #354861;
+  --border-soft: #22364f;
+  --accent: #d9ff56;
+  --accent-fg: #172104;
+  --accent-soft: rgba(217, 255, 86, .10);
+  --accent-border: rgba(217, 255, 86, .40);
+  --success: #4ade80;
+  --success-soft: rgba(74, 222, 128, .12);
+  --warning: #f5b23f;
+  --warning-soft: rgba(245, 178, 63, .12);
+  --error: #fca5a5;
+  --error-detail: #f87171;
+  --error-border: rgba(239, 68, 68, .30);
+  --error-surface: rgba(69, 10, 10, .42);
+  --radius-control: 4px;
+  --radius-panel: 8px;
+  --radius-sheet: 8px;
+  --font: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  --scrim: rgb(3 11 23 / .77);
+}
+
+* { box-sizing: border-box; }
+html { background: var(--bg); }
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--text);
+  font: 400 14px/22px var(--font);
+  -webkit-font-smoothing: antialiased;
+}
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+a { color: var(--accent); }
+button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+svg { display: block; }
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+
+/* ── Review document chrome (kept quiet so the product surface carries the detail) ── */
+.review { width: min(1360px, 100%); margin: 0 auto; padding: 30px 24px 72px; }
+.review-head { max-width: 880px; margin-bottom: 24px; }
+.review-eyebrow {
+  margin: 0 0 8px; color: var(--accent);
+  font-size: 11px; line-height: 16px; font-weight: 700;
+  letter-spacing: .12em; text-transform: uppercase;
+}
+.review-head h1 {
+  margin: 0; font-size: clamp(26px, 3vw, 36px); line-height: 1.12;
+  letter-spacing: -.03em; font-weight: 700; text-wrap: balance;
+}
+.review-head p { margin: 10px 0 0; color: var(--muted); font-size: 14px; line-height: 22px; max-width: 76ch; }
+.review-head p strong { color: var(--text-2); font-weight: 600; }
+
+.study {
+  display: grid;
+  grid-template-columns: minmax(270px, 310px) 390px minmax(280px, 1fr);
+  gap: 22px 24px;
+  align-items: start;
+}
+.panel {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-panel);
+}
+.panel-head {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border-soft);
+}
+.panel-head h2 {
+  margin: 0; font-size: 12px; line-height: 16px; font-weight: 700;
+  letter-spacing: .08em; text-transform: uppercase; color: var(--text-2);
+}
+.panel-head span { color: var(--faint); font-size: 11px; line-height: 16px; }
+.panel-body { padding: 12px 14px 14px; display: grid; gap: 14px; }
+.section-label {
+  margin: 0 0 6px; color: var(--faint);
+  font-size: 11px; line-height: 16px; font-weight: 700;
+  letter-spacing: .08em; text-transform: uppercase;
+}
+.hint { margin: 0; color: var(--faint); font-size: 11px; line-height: 16px; }
+
+/* Controls */
+.segmented {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 2px;
+  padding: 2px; border: 1px solid var(--border); border-radius: var(--radius-control);
+  background: var(--bg);
+}
+.segmented button {
+  min-height: 32px; padding: 4px 8px; border: 0; border-radius: 2px;
+  background: transparent; color: var(--muted);
+  font-size: 12px; line-height: 16px; font-weight: 600;
+}
+.segmented button[aria-pressed="true"] { background: var(--field); color: var(--text); }
+.segmented button:hover { color: var(--text); }
+
+.presets { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.preset {
+  min-height: 54px; padding: 8px 9px; text-align: left;
+  border: 1px solid var(--border-soft); border-radius: var(--radius-control);
+  background: transparent; color: var(--text-2);
+  display: grid; gap: 2px; align-content: start;
+}
+.preset strong { font-size: 12px; line-height: 16px; font-weight: 650; color: var(--text); }
+.preset small { font-size: 10.5px; line-height: 14px; color: var(--faint); }
+.preset:hover { border-color: var(--border); background: rgba(255,255,255,.025); }
+.preset[aria-pressed="true"] {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+}
+.preset[aria-pressed="true"] strong { color: var(--text); }
+
+.field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.field { display: grid; gap: 4px; min-width: 0; }
+.field > span { color: var(--muted); font-size: 11px; line-height: 16px; font-weight: 600; }
+.field select {
+  width: 100%; min-height: 36px; padding: 5px 8px;
+  border: 1px solid var(--border); border-radius: var(--radius-control);
+  background: var(--field); color: var(--text); font-size: 12px; line-height: 16px;
+}
+.field select:disabled { opacity: .45; cursor: not-allowed; }
+
+.toggles { display: grid; gap: 8px; }
+.toggle {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  min-height: 36px; padding: 6px 8px;
+  border: 1px solid var(--border-soft); border-radius: var(--radius-control);
+  background: transparent; color: var(--text-2); font-size: 12px; line-height: 16px;
+}
+.toggle input { position: absolute; opacity: 0; pointer-events: none; }
+.toggle .switch-track {
+  width: 36px; height: 20px; flex: 0 0 auto; border-radius: 999px;
+  background: var(--border); position: relative; transition: background .15s ease;
+}
+.toggle .switch-track::after {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px;
+  border-radius: 50%; background: #cbd5e1; transition: transform .15s ease, background .15s ease;
+}
+.toggle input:checked + .switch-track { background: var(--accent); }
+.toggle input:checked + .switch-track::after { transform: translateX(16px); background: var(--accent-fg); }
+.toggle input:focus-visible + .switch-track { outline: 2px solid var(--accent); outline-offset: 2px; }
+.toggle.is-disabled { opacity: .42; }
+
+/* Preview column */
+.preview-column { display: grid; gap: 10px; }
+.preview-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 20px; }
+.preview-head strong { font-size: 12px; line-height: 16px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-2); }
+.preview-head span { color: var(--faint); font-size: 11px; line-height: 16px; }
+.device-wrap { display: flex; justify-content: center; }
+
+/* Phone / desktop frame */
+.phone {
+  position: relative; width: 390px; height: 844px;
+  display: flex; flex-direction: column; justify-content: flex-end;
+  border: 1px solid #24364c; border-radius: 26px;
+  background: #0b1a2e; overflow: hidden;
+  box-shadow: 0 22px 54px rgba(0, 0, 0, .34);
+}
+.app-bg { position: absolute; inset: 0; padding: 0 18px; color: #9cb1ca; background: #0b1a2e; user-select: none; }
+.app-statusbar {
+  display: flex; justify-content: space-between; align-items: center;
+  height: 34px; padding: 0 2px; color: #b4c6de; font-size: 10px; font-weight: 650;
+}
+.app-statusbar .icons { display: flex; gap: 4px; align-items: center; }
+.app-bar {
+  display: flex; align-items: center; gap: 8px; height: 34px;
+  border-bottom: 1px solid #1a2d45; color: #cbd9ec;
+  font-size: 12px; font-weight: 600;
+}
+.app-bar .dotmark { width: 6px; height: 6px; border-radius: 50%; background: #f5b23f; }
+.app-bar .spacer { flex: 1; }
+.app-bar .more { color: #6f86a1; letter-spacing: .1em; }
+.app-tabs {
+  display: flex; align-items: center; gap: 14px; height: 34px;
+  border-bottom: 1px solid #1a2d45; color: #6f86a1;
+  font-size: 11px; white-space: nowrap; overflow: hidden;
+}
+.app-tabs .active { color: #cbd9ec; border-bottom: 2px solid #d9ff56; height: 34px; display: flex; align-items: center; }
+.app-body {
+  padding-top: 12px;
+  font-family: var(--mono); font-size: 10.5px; line-height: 18px; color: #7890aa;
+}
+.app-body .prompt { color: #d9ff56; }
+.app-body .warn { color: #f5b23f; }
+.app-body .dim { color: #536b86; }
+
+.scrim { position: absolute; inset: 0; z-index: 1; background: var(--scrim); }
+
+/* Bottom sheet / desktop dialog — matches ResponsiveDialog tokens */
+.sheet {
+  position: relative; z-index: 2;
+  width: 100%; max-height: calc(100% - 44px);
+  display: flex; flex-direction: column;
+  background: var(--surface-raised);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-bottom: 0;
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  box-shadow: 0 4px 12px rgba(9, 18, 22, .10), 0 16px 48px rgba(9, 18, 22, .18);
+}
+.grabber {
+  position: absolute; z-index: 1; top: 0; left: 50%; transform: translateX(-50%);
+  width: min(60%, 192px); min-height: 44px; padding: 0; margin: 0; border: 0;
+  background: transparent; display: grid; justify-items: center; align-content: start; padding-top: 8px;
+}
+.grabber span { width: 36px; height: 4px; border-radius: 999px; background: #b4c6de; }
+.sheet-head {
+  flex: 0 0 auto; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px;
+  padding: 22px 24px 14px; border-bottom: 1px solid var(--border);
+}
+.sheet-head h2 { margin: 0; font-size: 18px; line-height: 24px; font-weight: 600; letter-spacing: -.01em; }
+.sheet-head .head-copy { min-width: 0; display: grid; gap: 2px; }
+.sheet-head .head-sub { margin: 0; color: var(--muted); font-size: 12px; line-height: 16px; }
+.close-btn {
+  display: none; width: 40px; height: 40px; flex: 0 0 auto; margin: -8px -8px 0 0;
+  align-items: center; justify-content: center;
+  border: 0; border-radius: var(--radius-control); background: transparent; color: var(--text-2);
+}
+.close-btn:hover { background: var(--field); color: var(--text); }
+.sheet-content {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  padding: 16px;
+  display: flex; flex-direction: column; gap: 14px;
+  scrollbar-width: thin; scrollbar-color: #3a506d transparent;
+}
+.sheet-content > * { flex: 0 0 auto; }
+.sheet-footer {
+  flex: 0 0 auto;
+  display: grid; gap: 8px;
+  padding: 12px 16px calc(14px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--border);
+  background: var(--surface-raised);
+}
+.sheet-footer .fineprint { text-align: center; }
+.secondary-row {
+  display: flex; align-items: center; justify-content: center; flex-wrap: wrap;
+  gap: 0 6px; min-height: 36px;
+}
+.secondary-row .sep { color: #526983; }
+.secondary-link {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 36px; padding: 0 2px; border: 0; background: transparent;
+  color: var(--text-2); font-size: 11.5px; line-height: 16px; font-weight: 550;
+  text-decoration: underline; text-decoration-color: rgba(203, 217, 236, .28);
+  text-underline-offset: 3px; text-align: center; white-space: nowrap;
+}
+.secondary-link:hover { color: var(--text); text-decoration-color: rgba(237, 243, 253, .55); }
+.secondary-link[aria-expanded="true"] svg { transform: rotate(180deg); }
+.secondary-link svg { width: 13px; height: 13px; margin-left: 3px; transition: transform .15s ease; }
+.options-panel {
+  display: grid; gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--border-soft); border-radius: var(--radius-panel);
+  background: rgba(11, 26, 46, .35);
+}
+.options-panel .group-label { padding: 0 2px 2px; }
+.options-panel .option-row { min-height: 50px; background: transparent; }
+.phone.desktop .sheet-footer { padding: 14px 24px 16px; }
+.sheet-content::-webkit-scrollbar { width: 5px; }
+.sheet-content::-webkit-scrollbar-thumb { background: #3a506d; border-radius: 99px; }
+
+/* Desktop presentation */
+.phone.desktop {
+  width: 840px; height: 900px; border-radius: 12px;
+  justify-content: center; align-items: center;
+}
+.phone.desktop .app-bg { padding: 0 26px; }
+.phone.desktop .app-body { font-size: 12px; line-height: 22px; }
+.phone.desktop .sheet {
+  width: 384px; max-height: calc(100% - 48px);
+  border-bottom: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+}
+.phone.desktop .grabber { display: none; }
+.phone.desktop .close-btn { display: inline-flex; }
+.phone.desktop .sheet-head { padding: 20px 24px 16px; }
+
+/* Sheet content typography and blocks */
+.sheet-title-copy { margin: 0; color: var(--text-2); font-size: 14px; line-height: 22px; }
+.sheet-title-copy strong { color: var(--text); font-weight: 600; }
+.meta-line {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
+  color: var(--muted); font-size: 12px; line-height: 16px;
+}
+.meta-line svg { width: 14px; height: 14px; flex: 0 0 auto; color: var(--warning); }
+.meta-line .sep { color: #526983; }
+.meta-line .relative { color: var(--faint); }
+.meta-stack { display: grid; gap: 6px; }
+.meta-stack .meta-line { margin: 0; }
+
+.state-visual {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: #0b1a2e;
+  overflow: hidden;
+}
+.state-visual svg { display: block; width: 100%; height: auto; aspect-ratio: 336 / 96; }
+.state-visual .visual-caption {
+  display: flex; align-items: center; gap: 7px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--border-soft);
+  color: var(--muted); font-size: 11px; line-height: 16px;
+}
+.state-visual .visual-caption .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); flex: 0 0 auto; }
+.state-visual .visual-caption .dot.warn { background: var(--warning); }
+.state-visual .visual-caption .dot.err { background: var(--error); }
+.state-visual .visual-caption .dot.muted { background: var(--faint); }
+
+.card {
+  display: grid; gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-panel);
+  background: color-mix(in srgb, var(--field) 22%, var(--surface-raised));
+}
+.card.recommended { border-color: var(--border); }
+.card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.eyebrow {
+  display: inline-flex; align-items: center; gap: 6px;
+  color: var(--muted); font-size: 11px; line-height: 16px; font-weight: 700;
+  letter-spacing: .08em; text-transform: uppercase;
+}
+.eyebrow.neutral { color: var(--faint); }
+.eyebrow.warn { color: var(--warning); }
+.pill {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 2px 7px; border: 1px solid var(--border-soft); border-radius: 999px;
+  color: var(--muted); font-size: 10.5px; line-height: 14px; font-weight: 600; white-space: nowrap;
+}
+.pill.accent { border-color: var(--border); background: rgba(203, 217, 236, .06); color: var(--text-2); }
+.pill.success { border-color: var(--border-soft); background: rgba(203, 217, 236, .06); color: var(--text-2); }
+.pill.warn { border-color: rgba(245,178,63,.35); background: var(--warning-soft); color: var(--warning); }
+.card h3 { margin: 0; font-size: 15px; line-height: 20px; font-weight: 600; letter-spacing: -.01em; }
+.card .desc { margin: 0; color: var(--text-2); font-size: 13px; line-height: 20px; }
+.facts {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+  padding-top: 10px; border-top: 1px solid var(--border-soft);
+}
+.fact { display: grid; gap: 1px; min-width: 0; }
+.fact span { color: var(--faint); font-size: 11px; line-height: 14px; }
+.fact strong { color: var(--text); font-size: 13px; line-height: 18px; font-weight: 600; overflow-wrap: anywhere; }
+.fact strong.balance-ok { color: var(--text); }
+.fact strong.balance-low { color: var(--warning); }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  width: 100%; min-height: 44px; padding: 0 16px;
+  border: 1px solid transparent; border-radius: var(--radius-control);
+  font-size: 14px; line-height: 20px; font-weight: 650;
+  transition: filter .15s ease, background .15s ease, border-color .15s ease, transform .12s ease;
+}
+.btn svg { width: 18px; height: 18px; flex: 0 0 auto; }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.btn-primary:hover { filter: brightness(1.06) saturate(1.02); }
+.btn-primary:active { transform: scale(.99); filter: brightness(.98); }
+.btn-secondary { background: var(--surface); border-color: var(--border); color: var(--text); }
+.btn-secondary:hover { background: var(--field); border-color: #607895; }
+.btn-danger-quiet { background: transparent; border-color: var(--error-border); color: var(--error); }
+.btn-danger-quiet:hover { background: rgba(127, 29, 29, .18); }
+.btn:disabled { opacity: .55; cursor: not-allowed; }
+.btn .spinner {
+  width: 16px; height: 16px; border: 2px solid rgba(23,33,4,.28); border-top-color: var(--accent-fg);
+  border-radius: 50%; animation: spin .8s linear infinite;
+}
+.btn-secondary .spinner, .btn-danger-quiet .spinner { border-color: rgba(203,217,236,.25); border-top-color: var(--text); }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.fineprint { margin: 0; color: var(--muted); font-size: 12px; line-height: 16px; }
+.fineprint strong { color: var(--text-2); font-weight: 600; }
+.inline-link, .link-btn {
+  padding: 0; border: 0; background: none; color: var(--text-2);
+  font-size: inherit; line-height: inherit; font-weight: 600;
+  text-decoration: underline; text-underline-offset: 3px;
+  text-decoration-color: rgba(203, 217, 236, .28);
+}
+.link-btn:hover, .inline-link:hover { filter: brightness(1.08); }
+.text-link-row { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+.text-link-row .sep { color: #526983; }
+
+/* Switch row inside the primary card */
+.switch-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  min-height: 44px; padding: 8px 10px;
+  border: 1px solid var(--border-soft); border-radius: var(--radius-control);
+  background: rgba(11, 26, 46, .38); cursor: pointer;
+}
+.switch-row .switch-copy { display: grid; gap: 1px; }
+.switch-row strong { font-size: 12px; line-height: 16px; font-weight: 600; color: var(--text-2); }
+.switch-row small { font-size: 11px; line-height: 14px; color: var(--faint); }
+.switch-row input { position: absolute; opacity: 0; pointer-events: none; }
+.switch-row .switch-track {
+  width: 36px; height: 20px; border-radius: 999px; background: var(--border);
+  position: relative; flex: 0 0 auto; transition: background .15s ease;
+}
+.switch-row .switch-track::after {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px;
+  border-radius: 50%; background: #cbd5e1; transition: transform .15s ease, background .15s ease;
+}
+.switch-row input:checked + .switch-track { background: #8fa6c1; }
+.switch-row input:checked + .switch-track::after { transform: translateX(16px); background: var(--surface-raised); }
+.switch-row input:focus-visible + .switch-track { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Top-up composer */
+.topup-box {
+  display: grid; gap: 12px; padding: 12px;
+  border: 1px solid var(--border-soft); border-radius: var(--radius-panel);
+  background: rgba(11, 26, 46, .42);
+}
+.amount-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.amount-edit { display: flex; align-items: baseline; gap: 2px; min-width: 0; }
+.amount-edit .currency-symbol { color: var(--text-2); font-size: 22px; line-height: 26px; font-weight: 600; }
+.amount-input {
+  width: 4.6ch; min-width: 3.5ch; padding: 0; border: 0; border-bottom: 1px dashed rgba(203,217,236,.25);
+  background: transparent; color: var(--text);
+  font-size: 30px; line-height: 34px; font-weight: 700; letter-spacing: -.03em;
+  font-variant-numeric: tabular-nums; -moz-appearance: textfield; appearance: textfield;
+}
+.amount-input:focus { outline: none; border-bottom-color: var(--accent); }
+.amount-input::-webkit-outer-spin-button, .amount-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.amount-note { text-align: right; color: var(--faint); font-size: 11px; line-height: 15px; }
+.amount-note strong { display: block; color: var(--muted); font-size: 11px; font-weight: 600; }
+.currency-field {
+  display: inline-flex; align-items: center; gap: 4px;
+  min-height: 32px; padding: 0 6px;
+  border: 1px solid var(--border); border-radius: var(--radius-control);
+  background: var(--field); color: var(--text-2); font-size: 12px; line-height: 16px;
+}
+.currency-field select { border: 0; background: transparent; color: var(--text); font-size: 12px; line-height: 16px; padding: 0; }
+.range-wrap { display: grid; gap: 6px; }
+input[type="range"].range {
+  width: 100%; height: 24px; margin: 0; accent-color: #a9bed8; cursor: pointer;
+  background: transparent;
+}
+.range-labels { display: flex; justify-content: space-between; color: var(--faint); font-size: 10.5px; line-height: 14px; font-variant-numeric: tabular-nums; }
+.topup-meta { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; color: var(--muted); font-size: 11.5px; line-height: 16px; }
+.topup-meta strong { color: var(--text-2); font-weight: 600; }
+
+/* Plan row */
+.plan-row {
+  display: grid; grid-template-columns: 1fr auto; gap: 10px 12px; align-items: end;
+  padding-top: 10px; border-top: 1px solid var(--border-soft);
+}
+.plan-row .plan-name { display: grid; gap: 1px; }
+.plan-row .plan-name span { color: var(--faint); font-size: 11px; line-height: 14px; }
+.plan-row strong { font-size: 15px; line-height: 20px; font-weight: 650; }
+.plan-row .plan-price { text-align: right; display: grid; gap: 1px; justify-items: end; }
+.plan-row .plan-price strong { color: var(--text); font-size: 20px; line-height: 24px; letter-spacing: -.02em; white-space: nowrap; }
+.plan-row .plan-price strong small { font-size: 11px; line-height: 14px; font-weight: 500; color: var(--muted); letter-spacing: 0; }
+.plan-row .plan-price span { color: var(--faint); font-size: 10.5px; line-height: 14px; }
+
+/* Option rows */
+.group-label {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  color: var(--faint); font-size: 11px; line-height: 16px; font-weight: 700;
+  letter-spacing: .08em; text-transform: uppercase;
+}
+.options { display: grid; gap: 8px; }
+.option-row {
+  width: 100%; min-height: 56px; padding: 9px 10px;
+  display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 10px;
+  border: 1px solid var(--border-soft); border-radius: var(--radius-panel);
+  background: transparent; color: var(--text); text-align: left;
+  transition: border-color .15s ease, background .15s ease;
+}
+.option-row:hover { border-color: var(--border); background: rgba(255,255,255,.025); }
+.option-row .icon-plate {
+  width: 34px; height: 34px; display: grid; place-items: center;
+  border: 1px solid var(--border-soft); border-radius: var(--radius-panel);
+  background: rgba(26, 48, 76, .5); color: var(--muted);
+}
+.option-row .icon-plate svg { width: 17px; height: 17px; }
+.option-row .option-copy { min-width: 0; display: grid; gap: 1px; }
+.option-row strong { font-size: 13px; line-height: 18px; font-weight: 600; color: var(--text); }
+.option-row small { font-size: 11.5px; line-height: 14px; color: var(--faint); }
+.option-row .option-tail { display: flex; align-items: center; gap: 6px; color: var(--faint); font-size: 11px; line-height: 14px; white-space: nowrap; }
+.option-row .option-tail svg { width: 14px; height: 14px; }
+.option-row .option-tail .tail-label { color: var(--muted); font-size: 11px; }
+.option-row.handoff-row .icon-plate { background: rgba(203, 217, 236, .06); color: var(--text-2); border-color: var(--border-soft); }
+
+/* Agent mark */
+.agent-mark {
+  width: 34px; height: 34px; display: grid; place-items: center;
+  border: 1px solid rgba(53, 72, 97, .6); border-radius: var(--radius-panel);
+  background: rgba(217, 255, 86, .14); color: var(--accent);
+}
+.agent-mark svg { width: 18px; height: 18px; }
+.agent-mark.opencode { background: rgba(74, 222, 128, .14); color: var(--success); }
+.agent-mark.grok { background: rgba(252, 165, 165, .14); color: var(--error); }
+.agent-mark.agy { background: rgba(245, 178, 63, .14); color: var(--warning); }
+.agent-mark.neutral { background: rgba(180, 198, 222, .10); color: var(--muted); }
+
+/* Agent switch visual inside account card */
+.account-swap {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center; gap: 8px;
+  padding-top: 10px; border-top: 1px solid var(--border-soft);
+}
+.account-pill { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.account-pill .agent-mark { width: 28px; height: 28px; border-radius: 6px; }
+.account-pill .agent-mark svg { width: 15px; height: 15px; }
+.account-pill .copy { min-width: 0; display: grid; gap: 1px; }
+.account-pill .copy strong { font-size: 12px; line-height: 16px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.account-pill .copy small { font-size: 10.5px; line-height: 14px; color: var(--faint); }
+.account-swap > svg { width: 18px; height: 18px; color: var(--muted); }
+
+/* Inline alert */
+.inline-alert {
+  display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 10px; align-items: start;
+  padding: 12px;
+  border: 1px solid var(--error-border); border-radius: var(--radius-panel);
+  background: var(--error-surface);
+}
+.inline-alert .alert-icon { color: var(--error); padding-top: 1px; }
+.inline-alert .alert-icon svg { width: 18px; height: 18px; }
+.inline-alert strong { display: block; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--text); }
+.inline-alert p { margin: 2px 0 0; color: var(--text-2); font-size: 12px; line-height: 16px; }
+.inline-alert .btn { width: auto; min-height: 36px; padding: 0 10px; font-size: 12px; }
+
+/* Handoff flow */
+.back-row { display: flex; align-items: center; gap: 6px; }
+.back-btn {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 6px 0 0;
+  border: 0; background: transparent; color: var(--text-2); font-size: 12px; font-weight: 600;
+}
+.back-btn svg { width: 16px; height: 16px; }
+.radio-group { display: grid; gap: 8px; }
+.radio-row {
+  width: 100%; min-height: 56px; padding: 9px 10px;
+  display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 10px; align-items: start;
+  border: 1px solid var(--border-soft); border-radius: var(--radius-panel);
+  background: transparent; text-align: left; color: var(--text);
+}
+.radio-row:hover { border-color: var(--border); background: rgba(255,255,255,.025); }
+.radio-row[aria-checked="true"] { border-color: #607895; background: rgba(203, 217, 236, .06); }
+.radio-dot {
+  width: 16px; height: 16px; margin-top: 2px; border: 1.5px solid var(--border); border-radius: 50%;
+  display: grid; place-items: center;
+}
+.radio-row[aria-checked="true"] .radio-dot { border-color: var(--text-2); }
+.radio-row[aria-checked="true"] .radio-dot::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--text-2); }
+.radio-copy { min-width: 0; display: grid; gap: 1px; }
+.radio-copy strong { font-size: 13px; line-height: 18px; font-weight: 600; }
+.radio-copy small { font-size: 11.5px; line-height: 15px; color: var(--faint); }
+.radio-row .tail-pill { align-self: start; }
+.message-pick {
+  display: grid; gap: 6px; margin-top: 8px; padding-left: 28px;
+}
+.message-check {
+  display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 8px; align-items: start;
+  padding: 7px 8px; border: 1px solid var(--border-soft); border-radius: var(--radius-control);
+  background: rgba(11,26,46,.3); color: var(--text-2); font-size: 12px; line-height: 16px; cursor: pointer;
+}
+.message-check input { margin: 1px 0 0; accent-color: var(--accent); }
+.message-check strong { color: var(--text); font-weight: 600; margin-right: 4px; }
+.message-check span { color: var(--muted); overflow-wrap: anywhere; }
+
+/* Progress meter */
+.meter-head { display: flex; justify-content: space-between; gap: 10px; color: var(--muted); font-size: 12px; line-height: 16px; }
+.meter-head strong { color: var(--text); font-weight: 600; }
+.meter {
+  height: 5px; border-radius: 999px; background: rgba(203,217,236,.14); overflow: hidden;
+}
+.meter > span { display: block; height: 100%; border-radius: 999px; background: #a9bed8; }
+.meter-meta { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; color: var(--faint); font-size: 11px; line-height: 15px; }
+
+/* Action status */
+.action-status {
+  display: flex; align-items: flex-start; gap: 8px;
+  padding: 10px 12px; border: 1px solid var(--border-soft); border-radius: var(--radius-panel);
+  background: rgba(11,26,46,.45); color: var(--text-2); font-size: 12px; line-height: 16px;
+}
+.action-status svg { width: 16px; height: 16px; flex: 0 0 auto; color: var(--accent); margin-top: 1px; }
+.action-status.error { border-color: var(--error-border); background: var(--error-surface); }
+.action-status.error svg { color: var(--error); }
+
+/* Decision panel */
+.decision-column { display: grid; gap: 14px; }
+.decision-primary { display: grid; gap: 8px; }
+.decision-primary .chosen {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 12px; border: 1px solid var(--accent-border); border-radius: var(--radius-panel);
+  background: var(--accent-soft);
+}
+.decision-primary .chosen .agent-mark { width: 32px; height: 32px; }
+.decision-primary .chosen .copy { min-width: 0; display: grid; gap: 1px; }
+.decision-primary .chosen strong { font-size: 13px; line-height: 18px; font-weight: 600; }
+.decision-primary .chosen small { font-size: 11.5px; line-height: 15px; color: var(--muted); }
+.why { margin: 0; color: var(--text-2); font-size: 13px; line-height: 20px; }
+
+.trace-list { display: grid; gap: 0; border: 1px solid var(--border-soft); border-radius: var(--radius-panel); overflow: hidden; }
+.trace-row {
+  display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; gap: 9px; align-items: start;
+  padding: 9px 10px; border-bottom: 1px solid var(--border-soft); background: rgba(11,26,46,.22);
+}
+.trace-row:last-child { border-bottom: 0; }
+.trace-dot { width: 6px; height: 6px; margin-top: 6px; border-radius: 50%; background: var(--faint); }
+.trace-row.primary .trace-dot { background: var(--accent); }
+.trace-row.eligible .trace-dot { background: var(--success); }
+.trace-row.unavailable .trace-dot { background: var(--warning); }
+.trace-row.not-offered .trace-dot { background: #405571; }
+.trace-row .trace-copy { min-width: 0; display: grid; gap: 1px; }
+.trace-row .trace-copy strong { font-size: 12px; line-height: 16px; font-weight: 600; color: var(--text-2); }
+.trace-row .trace-copy small { font-size: 11px; line-height: 15px; color: var(--faint); }
+.trace-row .trace-state { color: var(--faint); font-size: 10.5px; line-height: 14px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; padding-top: 1px; }
+.trace-row.primary .trace-state { color: var(--accent); }
+.trace-row.eligible .trace-state { color: var(--success); }
+.trace-row.unavailable .trace-state { color: var(--warning); }
+
+.steps { margin: 0; padding: 0; list-style: none; display: grid; gap: 7px; counter-reset: step; }
+.steps li {
+  display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 8px; align-items: start;
+  color: var(--text-2); font-size: 12px; line-height: 16px; counter-increment: step;
+}
+.steps li::before {
+  content: counter(step); width: 18px; height: 18px; border-radius: 50%;
+  display: grid; place-items: center; background: var(--field); border: 1px solid var(--border);
+  color: var(--muted); font-size: 10px; line-height: 1; font-weight: 700;
+}
+.sql-grid { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 10px; margin: 0; font-size: 11.5px; line-height: 15px; }
+.sql-grid dt { color: var(--faint); }
+.sql-grid dd { margin: 0; color: var(--text-2); overflow-wrap: anywhere; }
+.sql-grid dd.ok { color: var(--success); }
+.sql-grid dd.warn { color: var(--warning); }
+.sql-grid dd.off { color: var(--faint); }
+.policy-note {
+  padding: 9px 10px; border-left: 2px solid var(--border);
+  color: var(--faint); font-size: 11.5px; line-height: 16px;
+}
+.policy-note strong { color: var(--text-2); font-weight: 600; }
+
+/* Scenario matrix */
+.matrix { margin-top: 34px; }
+.matrix-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.matrix-head h2 { margin: 0; font-size: 18px; line-height: 24px; font-weight: 600; }
+.matrix-head p { margin: 0; color: var(--faint); font-size: 12px; line-height: 16px; }
+.table-wrap { overflow-x: auto; border: 1px solid var(--border-soft); border-radius: var(--radius-panel); background: var(--bg-panel); }
+table { width: 100%; border-collapse: collapse; min-width: 820px; }
+th, td { padding: 10px 12px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--border-soft); }
+tr:last-child td { border-bottom: 0; }
+th { color: var(--faint); font-size: 11px; line-height: 16px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; background: rgba(11,26,46,.45); }
+td { color: var(--text-2); font-size: 12px; line-height: 17px; }
+td strong { color: var(--text); font-weight: 600; }
+td code { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.tag { display: inline-flex; align-items: center; gap: 5px; padding: 1px 6px; border: 1px solid var(--border-soft); border-radius: 999px; color: var(--muted); font-size: 10.5px; line-height: 14px; white-space: nowrap; }
+.tag.accent { border-color: var(--accent-border); color: var(--accent); background: var(--accent-soft); }
+.footnote { margin: 22px 0 0; color: var(--faint); font-size: 12px; line-height: 18px; max-width: 100ch; }
+.footnote strong { color: var(--text-2); font-weight: 600; }
+
+/* Illustration motion — quiet, purposeful, disabled under reduced motion */
+.svg-flow { stroke-dasharray: 3 6; animation: svgFlow 1.6s linear infinite; }
+.svg-flow.slow { animation-duration: 2.4s; }
+.svg-flow.rev { animation-direction: reverse; }
+.svg-pulse { animation: svgPulse 2.6s ease-in-out infinite; }
+.svg-pulse.delay { animation-delay: .8s; }
+.svg-ping { transform-box: fill-box; transform-origin: center; animation: svgPing 2.8s ease-out infinite; }
+.svg-ping.delay { animation-delay: 1.2s; }
+.svg-tilt { transform-box: fill-box; transform-origin: center; animation: svgTilt 3.6s ease-in-out infinite; }
+.svg-glow { animation: svgGlow 2.8s ease-in-out infinite; }
+.svg-dot-bob { animation: svgBob 2.2s ease-in-out infinite; }
+.svg-dot-bob.delay { animation-delay: .5s; }
+.svg-dot-bob.delay2 { animation-delay: 1s; }
+@keyframes svgFlow { to { stroke-dashoffset: -18; } }
+@keyframes svgPulse { 0%, 100% { opacity: .45; } 50% { opacity: 1; } }
+@keyframes svgPing { 0% { transform: scale(.78); opacity: .75; } 72%, 100% { transform: scale(1.75); opacity: 0; } }
+@keyframes svgTilt { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+@keyframes svgGlow { 0%, 100% { stroke-opacity: .35; } 50% { stroke-opacity: .85; } }
+@keyframes svgBob { 0%, 100% { transform: translateY(0); opacity: .5; } 50% { transform: translateY(-3px); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
+
+/* Responsive review layout */
+.study.is-desktop { grid-template-columns: minmax(270px, 310px) minmax(0, 1fr); }
+.study.is-desktop .preview-column { grid-column: 2; }
+.study.is-desktop .device-wrap { justify-content: flex-start; overflow-x: auto; padding-bottom: 4px; }
+.study.is-desktop .decision-column { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; align-items: start; }
+.study.is-desktop .decision-column > .panel:first-child { grid-column: 1 / -1; }
+@media (max-width: 1180px) {
+  .study { grid-template-columns: minmax(270px, 310px) 390px; }
+  .decision-column { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; align-items: start; }
+  .decision-column > .panel:first-child { grid-column: 1 / -1; }
+}
+@media (max-width: 860px) {
+  .review { padding: 22px 14px 56px; }
+  .study { grid-template-columns: minmax(0, 1fr); }
+  .preview-column { order: -1; }
+  .device-wrap { overflow-x: auto; justify-content: flex-start; padding-bottom: 4px; }
+  .decision-column { grid-column: auto; grid-template-columns: 1fr; }
+  .decision-column > .panel:first-child { grid-column: auto; }
+  .presets { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 430px) {
+  .phone { width: 100%; max-width: 390px; }
+  .phone.desktop { width: 840px; }
+}
+</style>
+</head>
+<body>
+<main class="review">
+  <header class="review-head">
+    <p class="review-eyebrow">Aquila · Web Console · plan limit recovery study · 18 Dec 2026</p>
+    <h1>When an agent plan runs out, every eligible path is one decision.</h1>
+    <p>
+      This study renders the Web Console’s actual dark tokens and <strong>Plus Jakarta Sans</strong>,
+      using the ResponsiveDialog/BottomSheet geometry: 8px sheet radius, 4px controls, quiet marine surfaces,
+      chartreuse reserved for the one primary action. Switch presets or conditions to see what the sheet
+      should show. Every offer is derived from route policy, connected credentials, usage and LPBS eligibility;
+      nothing unavailable is advertised.
+    </p>
+  </header>
+
+  <section class="study" aria-label="Interactive plan limit recovery study">
+    <aside class="controls-column" aria-label="Scenario controls">
+      <section class="panel">
+        <div class="panel-head"><h2>Scenarios</h2><span>Switch the whole situation</span></div>
+        <div class="panel-body">
+          <div class="presets" id="preset-list" role="group" aria-label="Scenario presets"></div>
+          <p class="hint">Every preset is computed by the same rule function shown in the decision panel and matrix.</p>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><h2>Conditions</h2><span>Edit the inputs</span></div>
+        <div class="panel-body">
+          <div class="field-grid">
+            <label class="field"><span>Harness</span>
+              <select id="cond-harness">
+                <option value="codex">Codex</option>
+                <option value="claude">Claude Code</option>
+                <option value="opencode">OpenCode</option>
+                <option value="grok">Grok</option>
+              </select>
+            </label>
+            <label class="field"><span>Vrooli account</span>
+              <select id="cond-vrooli">
+                <option value="in">Signed in</option>
+                <option value="out">Signed out</option>
+                <option value="down">Service unavailable</option>
+              </select>
+            </label>
+            <label class="field"><span>Vrooli balance</span>
+              <select id="cond-credits">
+                <option value="enough">Enough · 6,420</option>
+                <option value="low">Low · 180</option>
+                <option value="empty">Empty · 0</option>
+              </select>
+            </label>
+            <label class="field"><span>Route preference</span>
+              <select id="cond-forced">
+                <option value="">Auto (policy)</option>
+                <option value="credits">Vrooli credits</option>
+                <option value="account">Other account</option>
+                <option value="local">Local model</option>
+                <option value="ownkey">OpenRouter key</option>
+                <option value="handoff">Handoff</option>
+                <option value="wait">Wait</option>
+              </select>
+            </label>
+          </div>
+          <div class="toggles">
+            <label class="toggle" id="toggle-other"><span>Another connected subscription account</span><input type="checkbox" data-condition="otherAccount"><span class="switch-track"></span></label>
+            <label class="toggle" id="toggle-local"><span>Local model available (OpenCode)</span><input type="checkbox" data-condition="local"><span class="switch-track"></span></label>
+            <label class="toggle" id="toggle-ownkey"><span>OpenRouter key connected (OpenCode)</span><input type="checkbox" data-condition="ownKey"><span class="switch-track"></span></label>
+            <label class="toggle" id="toggle-handoff"><span>Handoff target available</span><input type="checkbox" data-condition="handoff"><span class="switch-track"></span></label>
+          </div>
+          <p class="hint" id="capability-hint">Codex declares codex-subscription; Vrooli credits are eligible through the paid route.</p>
+        </div>
+      </section>
+    </aside>
+
+    <section class="preview-column" aria-label="Live component preview">
+      <div class="preview-head">
+        <strong>Live mock</strong>
+        <div class="segmented" id="viewport-switch" role="group" aria-label="Viewport">
+          <button type="button" data-viewport="phone" aria-pressed="true">Phone sheet</button>
+          <button type="button" data-viewport="desktop" aria-pressed="false">Desktop dialog</button>
+        </div>
+      </div>
+      <div class="device-wrap">
+        <div class="phone" id="phone" aria-label="Web Console device preview">
+          <div class="app-bg" aria-hidden="true">
+            <div class="app-statusbar"><span>11:26</span><span class="icons">▮▮▮ ◔ ▰</span></div>
+            <div class="app-bar"><span class="dotmark"></span><span id="app-harness">Codex</span><span class="spacer"></span><span class="more">•••</span></div>
+            <div class="app-tabs"><span class="active" id="app-tab">Codex · auth migration</span><span>Messages</span><span>Files</span></div>
+            <div class="app-body">
+              <div><span class="prompt">›</span> continue the migration and run the tests</div>
+              <div><span class="prompt">›</span> check existing changes before the restart</div>
+              <div class="dim">working in packages/auth …</div>
+              <div class="dim">last message 2 min ago</div>
+              <div class="warn" id="app-warn">plan limit reached. resets Dec 21.</div>
+              <div class="dim">original session remains available</div>
+            </div>
+          </div>
+          <div class="scrim" aria-hidden="true"></div>
+          <section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title"></section>
+        </div>
+      </div>
+      <p class="hint" id="viewport-hint">Phone · bottom sheet below 48rem · tap a secondary option to preview it as the primary path.</p>
+    </section>
+
+    <aside class="decision-column" aria-label="Decision explanation">
+      <section class="panel">
+        <div class="panel-head"><h2>Decision trace</h2><span>Single source of truth</span></div>
+        <div class="panel-body" id="decision-body"></div>
+      </section>
+      <section class="panel">
+        <div class="panel-head"><h2>Policy inputs</h2><span>Owner data, not UI guesses</span></div>
+        <div class="panel-body">
+          <dl class="sql-grid" id="inputs-body"></dl>
+          <div class="policy-note"><strong>Proposed order:</strong> explicit user preference → another connected account or local model → Vrooli credits when the route is eligible → own key → handoff → wait. Vrooli leads whenever no free/existing route can resolve the limit.</div>
+        </div>
+      </section>
+    </aside>
+  </section>
+
+  <section class="matrix" aria-labelledby="matrix-title">
+    <div class="matrix-head">
+      <h2 id="matrix-title">Condition → sheet behavior</h2>
+      <p>Generated from the same mock rule engine used above.</p>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Scenario</th><th>Conditions</th><th>Primary one-click</th><th>Other visible options</th><th>Why</th></tr>
+        </thead>
+        <tbody id="matrix-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <p class="footnote">
+    <strong>Illustrative values:</strong> balances, caps, model names, plan price/credits, credit conversion and
+    Stripe currencies above stand in for live data. Production must read route declarations from the resource
+    model policy, connected credentials and usage from their owners, and plans/top-ups/currency support from LPBS
+    and Stripe. The mockup uses the real Web Console fonts and tokens; no production component was changed.
+  </p>
+</main>
+<script>
+(() => {
+  "use strict";
+
+  /* ── Owners and data used by the mock rule engine ─────────────────────── */
+  const HARNESSES = {
+    codex: {
+      id: "codex", label: "Codex", mark: "codex", tab: "Codex · auth migration",
+      subscriptionSource: "codex-subscription",
+      routes: ["subscription"],
+      creditsRoute: true, creditsViaHandoff: null,
+      handoffTargets: ["opencode", "claude"],
+      reset: "Resets Mon, Dec 21 · 5:02 PM", resetRel: "in 3 days",
+      capLabel: "Codex plan reset",
+    },
+    claude: {
+      id: "claude", label: "Claude Code", mark: "claude", tab: "Claude Code · auth refactor",
+      subscriptionSource: "claude-subscription",
+      routes: ["subscription"],
+      creditsRoute: false, creditsViaHandoff: "opencode",
+      handoffTargets: ["opencode", "codex"],
+      reset: "Resets Mon, Dec 21 · 5:02 PM", resetRel: "in 3 days",
+      capLabel: "Claude plan reset",
+    },
+    opencode: {
+      id: "opencode", label: "OpenCode", mark: "opencode", tab: "OpenCode · auth migration",
+      subscriptionSource: "opencode-go",
+      routes: ["subscription", "openrouter", "ollama"],
+      creditsRoute: true, creditsViaHandoff: null,
+      handoffTargets: ["codex", "claude"],
+      reset: "Resets Mon, Dec 21 · 5:02 PM", resetRel: "in 3 days",
+      capLabel: "OpenCode plan reset",
+    },
+    grok: {
+      id: "grok", label: "Grok", mark: "grok", tab: "Grok · auth migration",
+      subscriptionSource: "grok-subscription",
+      routes: [],
+      creditsRoute: false, creditsViaHandoff: null,
+      handoffTargets: [],
+      reset: "Resets Mon, Dec 21 · 5:02 PM", resetRel: "in 3 days",
+      capLabel: "Grok plan reset",
+    },
+  };
+
+  const AGENT_MARKS = {
+    claude: '<path d="M8 1.6v12.8M2.5 4.8l11 6.4M13.5 4.8l-11 6.4"/>',
+    codex: '<circle cx="8" cy="8" r="2.1"/><path d="M8 1.9a6.1 6.1 0 0 1 5.28 9.15M8 14.1a6.1 6.1 0 0 1-5.28-9.15"/>',
+    opencode: '<path d="M5.6 3.4 1.8 8l3.8 4.6M10.4 3.4 14.2 8l-3.8 4.6"/>',
+    grok: '<path d="M2.4 13.6 13.6 2.4M9.4 2.4h4.2v4.2M2.4 6.2 6.1 2.5"/>',
+    agy: '<path d="M8 2.2 13 9.4H3zM4.4 12.9h7.2"/>',
+  };
+
+  const ICONS = {
+    "arrow-right": '<path d="M5 12h13M13 6.5l5.5 5.5-5.5 5.5"/>',
+    "arrow-left": '<path d="M19 12H6M11 6.5L5.5 12l5.5 5.5"/>',
+    "chevron-right": '<path d="M9 5.5l6.5 6.5L9 18.5"/>',
+    "chevron-down": '<path d="M5.5 9L12 15.5 18.5 9"/>',
+    "clock": '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+    "cpu": '<rect x="7" y="7" width="10" height="10" rx="1.5"/><rect x="10" y="10" width="4" height="4" rx=".5"/><path d="M9 3v4M12 3v4M15 3v4M9 17v4M12 17v4M15 17v4M3 9h4M3 12h4M3 15h4M17 9h4M17 12h4M17 15h4"/>',
+    "key": '<circle cx="8" cy="15" r="3.6"/><path d="M10.6 12.4 19 4M15 8l2.6 2.6M17.4 5.6 20 8.2"/>',
+    "swap": '<path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4"/>',
+    "zap": '<path d="M13 2.8 5.8 13h5.1l-.9 8.2L18.2 11h-5.2l.9-8.2z"/>',
+    "alert": '<path d="M12 4l8.5 15h-17L12 4z"/><path d="M12 9.5v4.3"/><circle cx="12" cy="16.4" r="1.05" fill="currentColor"/>',
+    "info": '<circle cx="12" cy="12" r="8.5"/><path d="M12 10.8v5.4"/><circle cx="12" cy="7.9" r="1.1" fill="currentColor"/>',
+    "shield": '<path d="M12 3.5l7 2.7v5.4c0 4.2-2.8 7.5-7 8.9-4.2-1.4-7-4.7-7-8.9V6.2l7-2.7z"/><path d="M9 12l2 2 4-4.2"/>',
+    "back": '<path d="M19 12H6M11 6.5L5.5 12l5.5 5.5"/>',
+    "power": '<path d="M12 4v7"/><path d="M7.2 7.2a7 7 0 1 0 9.6 0"/>',
+    "close": '<path d="M6 6l12 12M18 6L6 18"/>',
+    "check": '<path d="M5.5 12.5l4.2 4.2 8.8-9.4"/>',
+    "refresh": '<path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4"/>',
+  };
+
+  function icon(name, className = "") {
+    return `<svg class="${className}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ICONS.info}</svg>`;
+  }
+  function agentMark(id, extraClass = "") {
+    const glyph = AGENT_MARKS[id] || AGENT_MARKS.codex;
+    const klass = ["agent-mark", id, extraClass].filter(Boolean).join(" ");
+    const strokeWidth = id === "opencode" || id === "grok" ? 1.7 : 1.6;
+    return `<span class="${klass}" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="${id === "codex" || id === "claude" ? strokeWidth : 1.7}" stroke-linecap="round" stroke-linejoin="round">${glyph}</svg></span>`;
+  }
+
+  const CURRENCIES = {
+    USD: { symbol: "$", label: "USD" },
+    EUR: { symbol: "€", label: "EUR" },
+    GBP: { symbol: "£", label: "GBP" },
+  };
+  const CREDITS_PER_CURRENCY_UNIT = 1000; // illustrative display conversion; production reads LPBS rate
+  const BALANCES = { enough: 6420, low: 180, empty: 0 };
+
+  const DEFAULT_STATE = {
+    preset: "credits",
+    harness: "codex",
+    otherAccount: false,
+    local: false,
+    ownKey: false,
+    vrooli: "in",
+    credits: "enough",
+    handoff: true,
+    activeCredits: false,
+    forcedPrimary: "",
+    screen: "sheet",
+    showOptions: false,
+    fundingMode: "auto",
+    topupAmount: 25,
+    currency: "USD",
+    handoffContext: "summary",
+    handoffMessages: [true, true, false],
+    handoffRoute: "",
+    viewport: "phone",
+    busy: null,
+    notice: null,
+  };
+
+  const PRESETS = [
+    { id: "credits", label: "Vrooli credits", hint: "Codex · 6,420 balance", state: { harness: "codex", otherAccount: false, local: false, ownKey: false, vrooli: "in", credits: "enough", handoff: true, activeCredits: false, screen: "sheet" } },
+    { id: "topup", label: "Low balance → top up", hint: "Codex · 180 credits", state: { harness: "codex", otherAccount: false, local: false, ownKey: false, vrooli: "in", credits: "low", handoff: true, activeCredits: false, screen: "sheet" } },
+    { id: "signedout", label: "No Vrooli account", hint: "Codex · plan / top up", state: { harness: "codex", otherAccount: false, local: false, ownKey: false, vrooli: "out", credits: "empty", handoff: true, activeCredits: false, screen: "sheet" } },
+    { id: "account", label: "Switch account", hint: "Codex · Work plan connected", state: { harness: "codex", otherAccount: true, local: false, ownKey: false, vrooli: "in", credits: "enough", handoff: true, activeCredits: false, screen: "sheet" } },
+    { id: "local", label: "Local model", hint: "OpenCode · Ollama ready", state: { harness: "opencode", otherAccount: false, local: true, ownKey: false, vrooli: "in", credits: "enough", handoff: true, activeCredits: false, screen: "sheet" } },
+    { id: "ownkey", label: "OpenRouter key", hint: "OpenCode · connected key", state: { harness: "opencode", otherAccount: false, local: false, ownKey: true, vrooli: "in", credits: "enough", handoff: true, activeCredits: false, screen: "sheet", forcedPrimary: "ownkey" } },
+    { id: "claude", label: "Claude → OpenCode", hint: "Credits route needs handoff", state: { harness: "claude", otherAccount: false, local: false, ownKey: false, vrooli: "in", credits: "enough", handoff: true, activeCredits: false, screen: "sheet" } },
+    { id: "handoff", label: "Handoff flow", hint: "Choose context to carry", state: { harness: "claude", otherAccount: false, local: false, ownKey: false, vrooli: "in", credits: "enough", handoff: true, activeCredits: false, screen: "handoff" } },
+    { id: "active", label: "On credits", hint: "Usage, expiry, switch back", state: { harness: "codex", otherAccount: false, local: false, ownKey: false, vrooli: "in", credits: "enough", handoff: true, activeCredits: true, screen: "sheet" } },
+    { id: "down", label: "Service unavailable", hint: "LPBS down · fallback", state: { harness: "codex", otherAccount: false, local: false, ownKey: false, vrooli: "down", credits: "empty", handoff: false, activeCredits: false, screen: "sheet" } },
+    { id: "wait", label: "Wait only", hint: "Grok · no eligible route", state: { harness: "grok", otherAccount: false, local: false, ownKey: false, vrooli: "out", credits: "empty", handoff: false, activeCredits: false, screen: "sheet" } },
+  ];
+
+  let state = { ...DEFAULT_STATE };
+
+  /* ── Rule engine: returns the user-visible options and one primary path ── */
+  function money(amount, currency = state.currency) {
+    try {
+      return new Intl.NumberFormat("en-US", { style: "currency", currency, maximumFractionDigits: 0 }).format(amount);
+    } catch {
+      return `${CURRENCIES[currency]?.symbol || "$"}${amount}`;
+    }
+  }
+
+  function selectedMessageCount() {
+    return state.handoffMessages.filter(Boolean).length;
+  }
+
+  function buildDecision(s) {
+    const h = HARNESSES[s.harness];
+    const options = [];
+    const trace = [];
+    const balance = BALANCES[s.credits];
+    const creditsAvailable = s.vrooli !== "down";
+    const creditsRoute = h.creditsRoute || Boolean(h.creditsViaHandoff);
+    const creditsNeedsHandoff = Boolean(h.creditsViaHandoff);
+    const handoffReady = s.handoff && h.handoffTargets.length > 0;
+
+    // 1. Another connected subscription account for the same harness
+    const supportsSubscription = h.routes.includes("subscription");
+    if (s.otherAccount && supportsSubscription) {
+      options.push({
+        id: "account", kind: "account", priority: 1,
+        title: `Switch to Work ${h.label}`,
+        short: `Work ${h.label}`,
+        subtitle: `Continue on your connected Work plan · no new charge`,
+        badge: "No new charge",
+        icon: "account",
+      });
+      trace.push({ label: `Another ${h.label} account`, state: "eligible", why: "Work account is connected and reports available usage." });
+    } else {
+      trace.push({ label: `Another ${h.label} account`, state: supportsSubscription ? "not-offered" : "not-offered", why: supportsSubscription ? "No second connected account for this harness." : "This harness does not declare a subscription route." });
+    }
+
+    // 2. Local model (declared by the harness policy)
+    const supportsLocal = h.routes.includes("ollama");
+    if (s.local && supportsLocal) {
+      options.push({
+        id: "local", kind: "local", priority: 2,
+        title: "Continue with local model",
+        short: "Local model",
+        subtitle: "Ollama on this machine · no API charge",
+        badge: "No charge",
+        icon: "cpu",
+      });
+      trace.push({ label: "Local model", state: "eligible", why: "Ollama is declared by OpenCode and reports ready on this machine." });
+    } else {
+      trace.push({ label: "Local model", state: "not-offered", why: supportsLocal ? "Ollama is not installed or not ready." : `${h.label} does not declare a local model route.` });
+    }
+
+    // 3. Vrooli credits route (may require a harness handoff)
+    let creditsOption = null;
+    if (s.vrooli === "down") {
+      trace.push({ label: "Vrooli credits", state: "unavailable", why: "LPBS balance/eligibility check did not respond." });
+    } else if (!creditsRoute) {
+      trace.push({ label: "Vrooli credits", state: "not-offered", why: `${h.label} has no declared Vrooli credit route for this session.` });
+    } else if (creditsNeedsHandoff && !handoffReady) {
+      trace.push({ label: "Vrooli credits", state: "not-offered", why: "Claude Code can only reach credits through an available OpenCode handoff." });
+    } else {
+      const funding = s.fundingMode === "plan" ? "plan"
+        : s.fundingMode === "topup" ? "topup"
+        : s.vrooli === "out" ? "plan"
+        : s.credits === "enough" ? "balance" : "topup";
+      creditsOption = {
+        id: creditsNeedsHandoff ? "credits-handoff" : "credits",
+        kind: creditsNeedsHandoff ? "credits-handoff" : "credits",
+        priority: 3,
+        funding,
+        via: creditsNeedsHandoff ? "opencode" : h.id,
+        title: creditsNeedsHandoff ? "Continue in OpenCode with credits" : "Continue with Vrooli credits",
+        short: creditsNeedsHandoff ? "Vrooli credits · OpenCode" : "Vrooli credits",
+        subtitle: funding === "balance"
+          ? `${s.credits === "enough" ? balance.toLocaleString() : "0"} credits available · 24h backup`
+          : funding === "topup"
+            ? `${balance.toLocaleString()} credits · top up to continue`
+            : "Vrooli plan or one-time credits",
+        badge: funding === "balance" ? "1 tap" : funding === "topup" ? "Top up" : "Checkout",
+      };
+      options.push(creditsOption);
+      trace.push({
+        label: "Vrooli credits",
+        state: "eligible",
+        why: creditsNeedsHandoff
+          ? `OpenCode credit route is eligible for this handoff; ${funding === "balance" ? `${balance.toLocaleString()} credits available` : funding === "topup" ? "balance is low" : "sign-in required"}.`
+          : `Eligible LPBS credit route for ${h.label}; ${funding === "balance" ? `${balance.toLocaleString()} credits available` : funding === "topup" ? "balance is low" : "sign-in required"}.`,
+      });
+    }
+
+    // 4. Own API key route
+    const supportsOwnKey = h.routes.includes("openrouter");
+    if (s.ownKey && supportsOwnKey) {
+      options.push({
+        id: "ownkey", kind: "ownkey", priority: 4,
+        title: "Use your OpenRouter key",
+        short: "OpenRouter key",
+        subtitle: "Connected API key · provider billing applies",
+        badge: "Key connected",
+        icon: "key",
+      });
+      trace.push({ label: "OpenRouter key", state: "eligible", why: "Credential authority holds a connected OpenRouter key for this machine." });
+    } else {
+      trace.push({ label: "OpenRouter key", state: "not-offered", why: supportsOwnKey ? "No connected OpenRouter credential." : `${h.label} does not declare an OpenRouter route.` });
+    }
+
+    // 5. Generic handoff to another harness
+    let handoffDestinations = [];
+    if (handoffReady) {
+      if (s.local) handoffDestinations.push("Local model");
+      if (s.ownKey) handoffDestinations.push("OpenRouter key");
+      if (s.vrooli !== "down") handoffDestinations.push("Vrooli credits");
+    }
+    const handoffAvailable = h.id !== "opencode" && handoffReady && handoffDestinations.length > 0;
+    if (handoffAvailable) {
+      options.push({
+        id: "handoff", kind: "handoff", priority: 5,
+        title: h.id === "claude" && creditsNeedsHandoff ? "Handoff options · choose context" : `Move work to ${HARNESSES.opencode.label}`,
+        short: "Handoff",
+        subtitle: `OpenCode · ${handoffDestinations.join(" / ")}`,
+        badge: h.id === "claude" && creditsNeedsHandoff ? "Pick messages/route" : "Pick context/route",
+        icon: "handoff",
+      });
+      trace.push({ label: "Handoff to OpenCode", state: "eligible", why: `OpenCode is available with ${handoffDestinations.join(", ")}.` });
+    } else {
+      trace.push({ label: "Handoff to OpenCode", state: "not-offered", why: h.handoffTargets.length ? "No destination route is ready for a handoff." : `${h.label} does not support a harness handoff.` });
+    }
+
+    // 6. Wait is always present
+    options.push({
+      id: "wait", kind: "wait", priority: 99,
+      title: "Wait for your plan to reset",
+      short: "Wait",
+      subtitle: `${h.reset} · no charge`,
+      badge: "No charge",
+      icon: "clock",
+    });
+
+    // Selection policy: preference > free/existing route > Vrooli if eligible > own key > handoff > wait
+    const freeOption = options.find((o) => o.kind === "account") || options.find((o) => o.kind === "local");
+    const recommended = freeOption
+      || creditsOption
+      || options.find((o) => o.kind === "ownkey")
+      || options.find((o) => o.kind === "handoff")
+      || options.find((o) => o.kind === "wait");
+    const preferred = s.forcedPrimary ? options.find((o) => o.id === s.forcedPrimary || (s.forcedPrimary === "credits" && (o.kind === "credits" || o.kind === "credits-handoff")) || (s.forcedPrimary === "handoff" && o.kind === "credits-handoff")) : null;
+    const preferenceUnavailable = Boolean(s.forcedPrimary && !preferred);
+    const primary = preferred || recommended;
+    const isForced = Boolean(preferred && recommended && preferred.id !== recommended.id);
+
+    // Re-mark trace for primary
+    const matchTrace = (label) => trace.find((t) => t.label === label);
+    if (primary) {
+      const label = primary.kind === "account" ? `Another ${h.label} account`
+        : primary.kind === "local" ? "Local model"
+        : primary.kind === "credits" || primary.kind === "credits-handoff" ? "Vrooli credits"
+        : primary.kind === "ownkey" ? "OpenRouter key"
+        : primary.kind === "handoff" ? "Handoff to OpenCode"
+        : "Wait for plan reset";
+      const t = matchTrace(label);
+      if (t) { t.state = "primary"; t.why = (t.why ? t.why + " " : "") + "Chosen as the single primary action."; }
+      else if (primary.kind === "wait") trace.push({ label: "Wait for plan reset", state: "primary", why: "No eligible route can resolve the limit; waiting preserves the session." });
+    }
+
+    return { harness: h, options, primary, recommended, isForced, preferenceUnavailable, trace, balance, creditsRoute, creditsNeedsHandoff, handoffReady, handoffDestinations };
+  }
+
+  /* ── Animated SVG illustrations, one per kind ── */
+  function svgCreditsRoute() {
+    return `<svg viewBox="0 0 336 96" role="img" aria-label="Route switches from exhausted Codex plan to Vrooli credits and a new session">
+      <g opacity=".55"><path d="M12 18h312M12 48h312M12 78h312" stroke="#1a304c" stroke-width="1" stroke-dasharray="1 7"/></g>
+      <g transform="translate(16 26)">
+        <rect width="44" height="44" rx="8" fill="#102039" stroke="#354861"/>
+        <g transform="translate(12 12) scale(1.25)" fill="none" stroke="#a9bed8" stroke-width="1.8" stroke-linecap="round">${AGENT_MARKS.codex}</g>
+        <circle cx="22" cy="22" r="27" fill="none" stroke="#f5b23f" stroke-opacity=".55" stroke-width="1.2" stroke-dasharray="3 6" class="svg-flow slow"/>
+      </g>
+      <path d="M64 48h34" stroke="#f5b23f" stroke-opacity=".55" stroke-width="1.5"/>
+      <g transform="translate(102 42)"><rect width="26" height="12" rx="6" fill="#1a304c" stroke="#354861"/><path d="M8 6h10" stroke="#f5b23f" stroke-width="1.5" stroke-linecap="round"/></g>
+      <path d="M132 48h24" stroke="#354861" stroke-width="1.5" stroke-dasharray="2 5"/>
+      <path d="M64 48C94 48 102 48 132 48" fill="none" stroke="#a9bed8" stroke-width="1.6" class="svg-flow"/>
+      <g transform="translate(142 32)">
+        <circle cx="16" cy="16" r="16" fill="#102039" stroke="#a9bed8" stroke-opacity=".55"/>
+        <path d="M17 7l-6 10h5l-1 8 7-11h-5z" fill="#a9bed8"/>
+        <circle class="svg-ping" cx="16" cy="16" r="17" fill="none" stroke="#a9bed8" stroke-opacity=".25"/>
+      </g>
+      <path d="M174 48h94" fill="none" stroke="#a9bed8" stroke-width="1.6" class="svg-flow"/>
+      <g transform="translate(272 26)">
+        <rect width="44" height="44" rx="8" fill="#102039" stroke="#a9bed8" stroke-opacity=".55"/>
+        <path d="M12 16l7 6-7 6M22 28h10" fill="none" stroke="#a9bed8" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle class="svg-glow" cx="22" cy="22" r="26" fill="none" stroke="#a9bed8" stroke-opacity=".3"/>
+      </g>
+      <path d="M64 48C112 86 222 86 272 64" fill="none" stroke="#354861" stroke-width="1.4" stroke-dasharray="2 6"/>
+      <g transform="translate(168 78)"><circle cx="8" cy="8" r="8" fill="#102039" stroke="#354861"/><path d="M8 4.5v7M4.5 8h7" stroke="#8399b5" stroke-width="1.4" stroke-linecap="round"/></g>
+    </svg>`;
+  }
+
+  function svgAccountSwitch() {
+    return `<svg viewBox="0 0 336 96" role="img" aria-label="Switching from the exhausted Personal Codex plan to a connected Work Codex plan">
+      <g transform="translate(22 20)">
+        <rect width="106" height="56" rx="8" fill="#102039" stroke="#354861"/>
+        <g transform="translate(10 12) scale(1.1)" fill="none" stroke="#a9bed8" stroke-width="1.8" stroke-linecap="round">${AGENT_MARKS.codex}</g>
+        <path d="M36 18h46M36 26h32M36 34h38" stroke="#8399b5" stroke-opacity=".55" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="96" cy="14" r="4" fill="#f5b23f"/>
+      </g>
+      <g transform="translate(208 20)">
+        <rect width="106" height="56" rx="8" fill="#102039" stroke="#a9bed8" stroke-opacity=".55"/>
+        <g transform="translate(10 12) scale(1.1)" fill="none" stroke="#a9bed8" stroke-width="1.8" stroke-linecap="round">${AGENT_MARKS.codex}</g>
+        <path d="M36 18h46M36 26h32M36 34h30" stroke="#cbd9ec" stroke-opacity=".6" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="96" cy="14" r="4" fill="#a9bed8"/>
+        <circle class="svg-ping" cx="50" cy="28" r="24" fill="none" stroke="#a9bed8" stroke-opacity=".2"/>
+      </g>
+      <path d="M128 38C154 22 184 22 208 38" fill="none" stroke="#a9bed8" stroke-width="1.6" class="svg-flow"/>
+      <path d="M208 58C184 74 154 74 128 58" fill="none" stroke="#a9bed8" stroke-width="1.6" class="svg-flow rev"/>
+      <g transform="translate(156 34)">
+        <circle cx="12" cy="14" r="12" fill="#102039" stroke="#354861"/>
+        <path d="M8 12h8M13 8.5l3.5 3.5L13 15.5M16 16H8M11 19.5L7.5 16 11 12.5" fill="none" stroke="#a9bed8" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
+    </svg>`;
+  }
+
+  function svgLocal() {
+    return `<svg viewBox="0 0 336 96" role="img" aria-label="A local Ollama model on this machine carries the conversation without an API charge">
+      <g transform="translate(18 26)">
+        <rect width="44" height="44" rx="8" fill="#102039" stroke="#354861"/>
+        <path d="M12 16l7 6-7 6M22 28h10" fill="none" stroke="#a9bed8" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
+      <path d="M62 48h54" fill="none" stroke="#a9bed8" stroke-width="1.5" class="svg-flow"/>
+      <g transform="translate(126 16)">
+        <rect x="8" y="0" width="60" height="60" rx="8" fill="#102039" stroke="#a9bed8" stroke-opacity=".55"/>
+        <rect x="24" y="16" width="28" height="28" rx="4" fill="#0b1a2e" stroke="#a9bed8" stroke-opacity=".5"/>
+        <rect class="svg-glow" x="31" y="23" width="14" height="14" rx="2" fill="#a9bed8" fill-opacity=".18" stroke="#a9bed8" stroke-width="1.2"/>
+        <path d="M24 10v-7M32 10v-7M42 10v-7M50 10v-7" stroke="#8399b5" stroke-width="1.4" stroke-linecap="round"/>
+        <path d="M24 50v7M32 50v7M42 50v7M50 50v7" stroke="#8399b5" stroke-width="1.4" stroke-linecap="round"/>
+        <circle class="svg-ping" cx="38" cy="30" r="28" fill="none" stroke="#a9bed8" stroke-opacity=".16"/>
+      </g>
+      <path d="M194 48h78" fill="none" stroke="#a9bed8" stroke-width="1.5" class="svg-flow"/>
+      <g transform="translate(272 26)">
+        <rect width="44" height="44" rx="8" fill="#102039" stroke="#a9bed8" stroke-opacity=".55"/>
+        <path d="M12 16l7 6-7 6M22 28h10" fill="none" stroke="#a9bed8" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
+      <g transform="translate(126 76)"><path d="M8 0h60" stroke="#354861" stroke-width="2" stroke-linecap="round"/></g>
+    </svg>`;
+  }
+
+  function svgOwnKey() {
+    return `<svg viewBox="0 0 336 96" role="img" aria-label="Continuing through the connected OpenRouter API key">
+      <g transform="translate(18 26)">
+        <rect width="44" height="44" rx="8" fill="#102039" stroke="#354861"/>
+        <g transform="translate(12 12) scale(1.25)" fill="none" stroke="#a9bed8" stroke-width="1.8" stroke-linecap="round">${AGENT_MARKS.opencode}</g>
+      </g>
+      <path d="M62 48h60" fill="none" stroke="#a9bed8" stroke-width="1.5" class="svg-flow"/>
+      <g transform="translate(132 26)">
+        <rect width="72" height="44" rx="8" fill="#102039" stroke="#a9bed8" stroke-opacity=".55"/>
+        <g class="svg-tilt" transform="translate(14 13)">
+          <circle cx="8" cy="9" r="6.5" fill="none" stroke="#a9bed8" stroke-width="1.7"/>
+          <path d="M13 11l9 6M18 14.5l3 2M21 16.2l2.8-2" fill="none" stroke="#a9bed8" stroke-width="1.7" stroke-linecap="round"/>
+        </g>
+        <path d="M46 16h12M46 22h8M46 28h10" stroke="#8399b5" stroke-width="1.6" stroke-linecap="round" opacity=".55"/>
+      </g>
+      <path d="M204 48h68" fill="none" stroke="#a9bed8" stroke-width="1.5" class="svg-flow"/>
+      <g transform="translate(272 26)">
+        <rect width="44" height="44" rx="8" fill="#102039" stroke="#354861"/>
+        <path d="M22 9l11 6.4v12.2L22 34l-11-6.4V15.4L22 9z" fill="none" stroke="#a9bed8" stroke-opacity=".7" stroke-width="1.5"/>
+        <circle cx="22" cy="22" r="4" fill="none" stroke="#a9bed8" stroke-width="1.5"/>
+        <circle class="svg-ping" cx="22" cy="22" r="16" fill="none" stroke="#a9bed8" stroke-opacity=".18"/>
+      </g>
+    </svg>`;
+  }
+
+  function svgHandoff() {
+    const source = state.harness === "claude" ? "claude" : state.harness === "opencode" ? "opencode" : "codex";
+    return `<svg viewBox="0 0 336 96" role="img" aria-label="Conversation context moves from the original agent session into a new OpenCode session">
+      <g transform="translate(16 20)">
+        <rect width="96" height="56" rx="8" fill="#102039" stroke="#354861"/>
+        <g transform="translate(10 10) scale(1.1)" fill="none" stroke="#a9bed8" stroke-width="1.8" stroke-linecap="round">${AGENT_MARKS[source]}</g>
+        <path d="M36 16h44M36 24h30M36 32h38M36 40h22" stroke="#8399b5" stroke-opacity=".55" stroke-width="2" stroke-linecap="round"/>
+      </g>
+      <g transform="translate(224 20)">
+        <rect width="96" height="56" rx="8" fill="#102039" stroke="#a9bed8" stroke-opacity=".55"/>
+        <g transform="translate(10 10) scale(1.1)" fill="none" stroke="#a9bed8" stroke-width="1.8" stroke-linecap="round">${AGENT_MARKS.opencode}</g>
+        <path d="M36 16h44M36 24h30M36 32h38" stroke="#cbd9ec" stroke-opacity=".55" stroke-width="2" stroke-linecap="round"/>
+        <circle class="svg-ping" cx="48" cy="28" r="26" fill="none" stroke="#a9bed8" stroke-opacity=".18"/>
+      </g>
+      <path d="M112 34C154 10 182 10 224 34" fill="none" stroke="#a9bed8" stroke-width="1.5" class="svg-flow"/>
+      <path d="M112 48h112" fill="none" stroke="#a9bed8" stroke-width="1.5" class="svg-flow slow"/>
+      <path d="M112 62C154 86 182 86 224 62" fill="none" stroke="#354861" stroke-width="1.5" stroke-dasharray="2 6"/>
+      <g class="svg-dot-bob" transform="translate(146 29)"><rect width="18" height="5" rx="2.5" fill="#a9bed8"/></g>
+      <g class="svg-dot-bob delay" transform="translate(166 44)"><rect width="14" height="5" rx="2.5" fill="#a9bed8" opacity=".8"/></g>
+      <g class="svg-dot-bob delay2" transform="translate(184 30)"><rect width="11" height="5" rx="2.5" fill="#a9bed8" opacity=".65"/></g>
+    </svg>`;
+  }
+
+  function svgTopup(amount, balance) {
+    const width = Math.max(8, Math.min(156, (amount / 250) * 156)).toFixed(1);
+    return `<svg viewBox="0 0 336 96" role="img" aria-label="Adding credits fills the balance gauge and starts a new session">
+      <g transform="translate(18 26)">
+        <rect width="44" height="44" rx="8" fill="#102039" stroke="#f5b23f" stroke-opacity=".55"/>
+        <rect x="13" y="18" width="18" height="16" rx="2" fill="none" stroke="#f5b23f" stroke-width="1.5"/>
+        <rect x="16" y="24" width="5" height="7" rx="1" fill="#f5b23f"/>
+        <path d="M31 24h3v4h-3" fill="none" stroke="#f5b23f" stroke-width="1.5"/>
+      </g>
+      <path d="M62 48h24" fill="none" stroke="#f5b23f" stroke-opacity=".5" stroke-width="1.5" class="svg-flow"/>
+      <g transform="translate(90 38)">
+        <rect width="156" height="20" rx="10" fill="#1a304c" stroke="#354861"/>
+        <rect id="topup-gauge-fill" x="2" y="2" width="${width}" height="16" rx="8" fill="#a9bed8"/>
+        <circle class="svg-pulse" cx="${Math.min(154, Math.max(10, Number(width) + 2))}" cy="10" r="3" fill="#edf3fd"/>
+        <path d="M12 0v-5M78 0v-4M144 0v-5M12 20v5M78 20v4M144 20v5" stroke="#526983" stroke-width="1.2" stroke-linecap="round"/>
+      </g>
+      <path d="M246 48h26" fill="none" stroke="#a9bed8" stroke-width="1.5" class="svg-flow"/>
+      <g transform="translate(272 26)">
+        <rect width="44" height="44" rx="8" fill="#102039" stroke="#a9bed8" stroke-opacity=".55"/>
+        <path d="M12 16l7 6-7 6M22 28h10" fill="none" stroke="#a9bed8" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle class="svg-ping" cx="22" cy="22" r="25" fill="none" stroke="#a9bed8" stroke-opacity=".18"/>
+      </g>
+      <g transform="translate(102 74)">
+        <circle cx="8" cy="8" r="8" fill="#102039" stroke="#354861"/>
+        <path d="M8 4v8M4 8h8" stroke="#a9bed8" stroke-width="1.4" stroke-linecap="round"/>
+        <text x="22" y="11" fill="#8399b5" font-size="8" font-family="ui-monospace, monospace">${money(amount)} added · balance ${balance.toLocaleString()}</text>
+      </g>
+    </svg>`;
+  }
+
+  function svgActive() {
+    return `<svg viewBox="0 0 336 96" role="img" aria-label="Vrooli credits are active for the current backup window with a switch-back route available">
+      <g transform="translate(18 26)">
+        <rect width="44" height="44" rx="8" fill="#102039" stroke="#354861"/>
+        <g transform="translate(12 12) scale(1.25)" fill="none" stroke="#a9bed8" stroke-width="1.8" stroke-linecap="round">${AGENT_MARKS.codex}</g>
+      </g>
+      <path d="M62 48h72" fill="none" stroke="#a9bed8" stroke-width="1.6" class="svg-flow"/>
+      <g transform="translate(144 18)">
+        <circle cx="24" cy="30" r="24" fill="#102039" stroke="#354861"/>
+        <path d="M24 14a16 16 0 1 0 16 16" fill="none" stroke="#a9bed8" stroke-width="2" stroke-linecap="round"/>
+        <path d="M24 22v9l6 4" fill="none" stroke="#a9bed8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle class="svg-pulse" cx="24" cy="30" r="23" fill="none" stroke="#a9bed8" stroke-opacity=".2"/>
+      </g>
+      <path d="M192 48h64" fill="none" stroke="#a9bed8" stroke-width="1.6" class="svg-flow"/>
+      <g transform="translate(264 26)">
+        <rect width="44" height="44" rx="8" fill="#102039" stroke="#a9bed8" stroke-opacity=".55"/>
+        <path d="M12 16l7 6-7 6M22 28h10" fill="none" stroke="#a9bed8" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
+      <path d="M62 78h214" fill="none" stroke="#354861" stroke-width="1.4" stroke-dasharray="2 6"/>
+      <g transform="translate(144 74)"><circle cx="12" cy="8" r="8" fill="#102039" stroke="#354861"/><path d="M8 8h8M12 4l-4 4 4 4" fill="none" stroke="#8399b5" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></g>
+    </svg>`;
+  }
+
+  function svgError() {
+    return `<svg viewBox="0 0 336 96" role="img" aria-label="The route to check Vrooli credit balance is interrupted; retry and local alternatives remain available">
+      <g transform="translate(18 26)">
+        <rect width="44" height="44" rx="8" fill="#102039" stroke="#354861"/>
+        <g transform="translate(12 12) scale(1.25)" fill="none" stroke="#a9bed8" stroke-width="1.8" stroke-linecap="round">${AGENT_MARKS.codex}</g>
+      </g>
+      <path d="M62 48h54" fill="none" stroke="#fca5a5" stroke-opacity=".65" stroke-width="1.5" stroke-dasharray="4 5"/>
+      <path d="M130 42l10 12M140 42l-10 12" stroke="#fca5a5" stroke-width="1.8" stroke-linecap="round"/>
+      <g transform="translate(156 32)">
+        <circle cx="16" cy="16" r="16" fill="#102039" stroke="#fca5a5" stroke-opacity=".55"/>
+        <path d="M16 8v10M16 23v.5" stroke="#fca5a5" stroke-width="1.8" stroke-linecap="round"/>
+        <circle class="svg-ping" cx="16" cy="16" r="18" fill="none" stroke="#fca5a5" stroke-opacity=".2"/>
+      </g>
+      <path d="M188 48h40" fill="none" stroke="#fca5a5" stroke-opacity=".45" stroke-width="1.5" stroke-dasharray="4 5"/>
+      <path d="M228 48c11-13 30-13 42 0" fill="none" stroke="#a9bed8" stroke-width="1.6" class="svg-flow"/>
+      <path d="M270 48l-7-6M270 48l-8 4" fill="none" stroke="#a9bed8" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+      <g transform="translate(272 26)">
+        <rect width="44" height="44" rx="8" fill="#102039" stroke="#354861"/>
+        <path d="M12 16l7 6-7 6M22 28h10" fill="none" stroke="#8399b5" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
+    </svg>`;
+  }
+
+  function svgWait() {
+    return `<svg viewBox="0 0 336 96" role="img" aria-label="Session waits safely for the provider plan to reset">
+      <ellipse cx="168" cy="48" rx="132" ry="30" fill="none" stroke="#354861" stroke-width="1.4" stroke-dasharray="3 7" class="svg-flow slow"/>
+      <ellipse cx="168" cy="48" rx="92" ry="20" fill="none" stroke="#22364f" stroke-width="1.2"/>
+      <g transform="translate(144 24)">
+        <circle cx="24" cy="24" r="22" fill="#102039" stroke="#354861"/>
+        <path d="M24 11v13l8 5" fill="none" stroke="#a9bed8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle class="svg-pulse" cx="24" cy="24" r="27" fill="none" stroke="#a9bed8" stroke-opacity=".22"/>
+      </g>
+      <g class="svg-pulse"><circle cx="36" cy="48" r="4" fill="#a9bed8"/></g>
+      <g class="svg-pulse delay"><circle cx="300" cy="48" r="4" fill="#a9bed8"/></g>
+    </svg>`;
+  }
+
+  function visualize(decision) {
+    const p = decision.primary;
+    const s = state;
+    switch (p.kind) {
+      case "account":
+        return { svg: svgAccountSwitch(), dot: "", caption: `Personal and Work accounts connected · no new charge` };
+      case "local":
+        return { svg: svgLocal(), dot: "", caption: "Runs locally on this machine · no API charge" };
+      case "ownkey":
+        return { svg: svgOwnKey(), dot: "", caption: "Uses your connected OpenRouter key · billed by OpenRouter" };
+      case "handoff":
+        return { svg: svgHandoff(), dot: "", caption: `${decision.harness.label} → OpenCode · original conversation stays available` };
+      case "credits-handoff":
+        if (p.funding === "topup") return { svg: svgTopup(s.topupAmount, decision.balance), dot: "warn", caption: `${money(s.topupAmount)} top-up → OpenCode on Vrooli credits` };
+        return { svg: svgHandoff(), dot: "", caption: `Claude Code → OpenCode · original conversation stays available` };
+      case "credits":
+        if (p.funding === "topup") return { svg: svgTopup(s.topupAmount, decision.balance), dot: "warn", caption: `Add ${money(s.topupAmount)} → about ${(s.topupAmount * CREDITS_PER_CURRENCY_UNIT).toLocaleString()} credits` };
+        if (p.funding === "plan") return { svg: svgCreditsRoute(), dot: "", caption: "Checkout returns here and starts the new session automatically" };
+        return { svg: svgCreditsRoute(), dot: "", caption: `New ${decision.harness.label} session with summary · original stays available` };
+      case "wait":
+        return { svg: svgWait(), dot: "muted", caption: "Session stays open until reset" };
+      default:
+        return { svg: svgWait(), dot: "muted", caption: decision.harness.capLabel };
+    }
+  }
+
+  /* ── Sheet rendering ── */
+  function sheetHeader(title, subtitle = "") {
+    return `<button class="grabber" type="button" aria-label="Close and drag down"><span aria-hidden="true"></span></button>
+      <header class="sheet-head">
+        <div class="head-copy">
+          <h2 id="sheet-title">${title}</h2>
+          ${subtitle ? `<p class="head-sub">${subtitle}</p>` : ""}
+        </div>
+        <button class="close-btn" type="button" data-action="close" aria-label="Close">${icon("close")}</button>
+      </header>`;
+  }
+
+  function resetLine(h) {
+    return `<div class="meta-line">${icon("clock")}<span>${h.reset}</span><span class="sep">·</span><span class="relative">${h.resetRel}</span></div>`;
+  }
+
+  function optionRow(o, decision) {
+    let left = o.kind === "account" ? agentMark(decision.harness.mark)
+      : o.kind === "handoff" || o.kind === "credits-handoff" ? agentMark("opencode")
+      : `<span class="icon-plate">${icon(o.icon || (o.kind === "wait" ? "clock" : o.kind === "local" ? "cpu" : o.kind === "ownkey" ? "key" : "zap"))}</span>`;
+    const badge = o.badge ? `<span class="tail-label">${o.badge}</span>` : "";
+    const isHandoff = o.kind === "handoff";
+    return `<button type="button" class="option-row ${isHandoff ? "handoff-row" : ""}" data-option="${o.id}" aria-label="${o.title}">
+      ${left}
+      <span class="option-copy"><strong>${o.title}</strong><small>${o.subtitle}</small></span>
+      <span class="option-tail">${badge}${icon("chevron-right")}</span>
+    </button>`;
+  }
+
+  function primaryAction(decision) {
+    const p = decision.primary;
+    if (p.kind === "credits" || p.kind === "credits-handoff") {
+      if (p.funding === "topup") return { action: "topup", label: `Pay ${money(state.topupAmount)} & continue`, topup: true };
+      if (p.funding === "plan") return { action: "subscribe", label: p.kind === "credits-handoff" ? "Subscribe & continue in OpenCode" : "Subscribe & continue" };
+      return { action: "continue", label: p.kind === "credits-handoff" ? "Continue in OpenCode" : "Continue on credits" };
+    }
+    if (p.kind === "account") return { action: "account", label: "Switch account & continue" };
+    if (p.kind === "local") return { action: "local", label: "Use local model" };
+    if (p.kind === "ownkey") return { action: "ownkey", label: "Use OpenRouter key" };
+    if (p.kind === "handoff") return { action: "handoff-open", label: "Choose handoff" };
+    return { action: "wait", label: "Keep this session open", quiet: true };
+  }
+
+  function primaryFineprint(p, h) {
+    if (p.kind === "credits" || p.kind === "credits-handoff") {
+      if (p.funding === "topup") return "Secure Stripe checkout · credits apply automatically · the new session starts when you return.";
+      if (p.funding === "plan") return "Secure checkout on Vrooli · returns here and starts the new session automatically.";
+      if (p.kind === "credits-handoff") return "New OpenCode session with summary · original Claude session stays available · backup ends in 24h.";
+      return "Backup ends in 24h · only what you use is deducted.";
+    }
+    if (p.kind === "account") return `New ${h.label} session with a summary · your original conversation stays available.`;
+    if (p.kind === "local") return "New session with a summary · original conversation stays available.";
+    if (p.kind === "ownkey") return "OpenRouter bills your key directly · original conversation stays available.";
+    if (p.kind === "handoff") return "Summary by default · or pick exact messages on the next step.";
+    return "You can reopen these options anytime from the session status.";
+  }
+
+  function extraOptions(decision) {
+    const p = decision.primary;
+    return decision.options.filter((o) => o.id !== p.id && o.kind !== "wait");
+  }
+
+  function renderPrimaryCard(decision) {
+    const p = decision.primary;
+    const h = decision.harness;
+    const balance = decision.balance;
+
+    if (p.kind === "credits" || p.kind === "credits-handoff") {
+      const isHandoff = p.kind === "credits-handoff";
+      const funding = p.funding;
+      const title = isHandoff ? (funding === "topup" ? "Add credits & continue in OpenCode" : "Continue in OpenCode with credits") : (funding === "topup" ? "Add credits & continue" : "Continue with Vrooli credits");
+      const desc = isHandoff
+        ? "Claude Code can’t use Vrooli credits in place. OpenCode starts with a summary of this conversation; your Claude session stays intact."
+        : funding === "topup"
+          ? `Your balance is ${balance.toLocaleString()} credits, which is low for a coding session. Add credits once and ${h.label} restarts automatically.`
+          : `Use your Vrooli balance to start a new ${h.label} session with a summary of this conversation.`;
+
+      if (funding === "topup") {
+        const amount = state.topupAmount;
+        const estimate = amount * CREDITS_PER_CURRENCY_UNIT;
+        const after = balance + estimate;
+        return `<section class="card recommended" aria-label="Top-up amount">
+          <h3>${title}</h3>
+          <p class="desc">${desc}</p>
+          <div class="topup-box">
+            <div class="amount-row">
+              <div class="amount-edit">
+                <span class="currency-symbol" data-topup-symbol>${CURRENCIES[state.currency].symbol}</span>
+                <input class="amount-input" id="topup-amount" data-topup-amount-input type="number" min="5" max="500" step="5" value="${amount}" inputmode="decimal" aria-label="Top-up amount in ${state.currency}">
+              </div>
+              <label class="currency-field"><span class="sr-only">Currency</span>
+                <select id="topup-currency" aria-label="Currency">
+                  ${Object.entries(CURRENCIES).map(([code, c]) => `<option value="${code}" ${state.currency === code ? "selected" : ""}>${c.label}</option>`).join("")}
+                </select>
+              </label>
+            </div>
+            <div class="amount-note"><strong>Tap the number to edit</strong><span>or drag the slider</span></div>
+            <div class="range-wrap">
+              <input id="topup-range" class="range" type="range" min="5" max="250" step="5" value="${Math.min(250, amount)}" aria-label="Top-up amount slider">
+              <div class="range-labels"><span>$5</span><span>$25</span><span>$50</span><span>$100</span><span>$250</span></div>
+            </div>
+            <div class="topup-meta">
+              <span data-topup-estimate>≈ ${estimate.toLocaleString()} credits added</span>
+              <span data-topup-after>Balance after ≈ ${after.toLocaleString()}</span>
+            </div>
+          </div>
+        </section>`;
+      }
+
+      if (funding === "plan") {
+        const planCopy = state.vrooli === "out"
+          ? "You’re signed out. Add Vrooli credits as a backup and keep working when your own plan hits a limit."
+          : "Add a Vrooli plan for a monthly credit allowance. Your provider plan stays unchanged.";
+        return `<section class="card recommended" aria-label="Vrooli plan">
+          <h3>${isHandoff ? "Subscribe &amp; continue in OpenCode" : `Subscribe &amp; continue in ${h.label}`}</h3>
+          <p class="desc">${planCopy}</p>
+          <div class="plan-row">
+            <div class="plan-name"><span>Vrooli plan</span><strong>7,000 AI credits / month</strong></div>
+            <div class="plan-price"><strong>$10 <small>/ month</small></strong><span>Cancel anytime</span></div>
+          </div>
+        </section>`;
+      }
+
+      return `<section class="card recommended" aria-label="Vrooli credits">
+        <h3>${title}</h3>
+        <p class="desc">${desc}</p>
+        <div class="facts">
+          <div class="fact"><span>Vrooli balance</span><strong class="${balance >= 5000 ? "balance-ok" : "balance-low"}">${balance.toLocaleString()} credits</strong></div>
+          <div class="fact"><span>Backup cap</span><strong>5,000 credits total</strong></div>
+        </div>
+        <label class="switch-row">
+          <span class="switch-copy"><strong>Auto-continue new sessions for 24h</strong><small>Only when ${h.label} is confirmed exhausted.</small></span>
+          <input type="checkbox" checked aria-label="Auto-continue new sessions for 24 hours"><span class="switch-track" aria-hidden="true"></span>
+        </label>
+      </section>`;
+    }
+
+    if (p.kind === "account") {
+      return `<section class="card" aria-label="Switch account">
+        <h3>Switch to Work ${h.label}</h3>
+        <p class="desc">Continue in a new session on your connected Work plan, which reports available usage. No new charge.</p>
+        <div class="account-swap">
+          <span class="account-pill">${agentMark(h.mark)}<span class="copy"><strong>Personal</strong><small>limit reached</small></span></span>
+          ${icon("arrow-right")}
+          <span class="account-pill">${agentMark(h.mark)}<span class="copy"><strong>Work</strong><small>usage available</small></span></span>
+        </div>
+      </section>`;
+    }
+
+    if (p.kind === "local") {
+      return `<section class="card" aria-label="Local model">
+        <h3>Continue with local model</h3>
+        <p class="desc">Run the next session with Ollama on this machine. No provider API usage is billed.</p>
+        <div class="facts">
+          <div class="fact"><span>Runtime</span><strong>Ollama · ready</strong></div>
+          <div class="fact"><span>Model</span><strong>qwen3-coder:30b</strong></div>
+        </div>
+      </section>`;
+    }
+
+    if (p.kind === "ownkey") {
+      return `<section class="card" aria-label="OpenRouter key">
+        <h3>Use your OpenRouter key</h3>
+        <p class="desc">Continue with your connected API key. OpenRouter bills that key directly, separate from your subscription.</p>
+        <div class="facts">
+          <div class="fact"><span>Credential</span><strong>OpenRouter · connected</strong></div>
+          <div class="fact"><span>Route</span><strong>OpenCode · own key</strong></div>
+        </div>
+      </section>`;
+    }
+
+    if (p.kind === "handoff") {
+      return `<section class="card" aria-label="Handoff">
+        <h3>Move this work to OpenCode</h3>
+        <p class="desc">OpenCode is ready. Choose what context to carry, then continue in a new session. Your original conversation stays available.</p>
+        <div class="facts">
+          <div class="fact"><span>Destination</span><strong>OpenCode</strong></div>
+          <div class="fact"><span>Available route</span><strong>${decision.handoffDestinations.join(" / ") || "None"}</strong></div>
+        </div>
+      </section>`;
+    }
+
+    return `<section class="card" aria-label="Wait for reset">
+      <h3>Wait for your plan to reset</h3>
+      <p class="desc">${h.label} has no available switch route right now. Keep this session open; nothing is charged and your conversation stays safe.</p>
+    </section>`;
+  }
+
+  function renderOptionsPanel(decision) {
+    const extras = extraOptions(decision);
+    if (!state.showOptions || !extras.length) return "";
+    return `<div class="options-panel" id="other-options">
+      <div class="group-label"><span>Other options</span><span>${extras.length} available</span></div>
+      <div class="options" role="group" aria-label="Other options">
+        ${extras.map((o) => optionRow(o, decision)).join("")}
+      </div>
+    </div>`;
+  }
+
+  function renderFooterLinks(decision) {
+    const p = decision.primary;
+    const extras = extraOptions(decision);
+    const links = [];
+    if (p.kind !== "wait") links.push(`<button class="secondary-link" type="button" data-action="wait">Wait for reset</button>`);
+    if (p.kind === "credits" || p.kind === "credits-handoff") {
+      if (p.funding === "topup") links.push(`<button class="secondary-link" type="button" data-action="show-plan">Subscribe instead</button>`);
+      if (p.funding === "plan") links.push(`<button class="secondary-link" type="button" data-action="show-topup">One-time top-up</button>`);
+    }
+    if (extras.length) links.push(`<button class="secondary-link" type="button" data-action="toggle-options" aria-expanded="${state.showOptions}" aria-controls="other-options">${state.showOptions ? "Hide options" : "Other options"} (${extras.length})${icon("chevron-down")}</button>`);
+    if (!links.length) return "";
+    return `<div class="secondary-row">${links.join('<span class="sep" aria-hidden="true">·</span>')}</div>`;
+  }
+
+  function renderFooter(decision) {
+    const p = decision.primary;
+    const h = decision.harness;
+    const cta = primaryAction(decision);
+    const pending = state.busy ? `<span class="spinner" aria-hidden="true"></span>` : "";
+    const disabled = state.busy ? " disabled" : "";
+    const topupAttr = cta.topup ? " data-topup-cta" : "";
+    const inner = state.busy ? pending : (cta.topup ? `<span data-topup-cta-label>${cta.label}</span>${icon("arrow-right")}` : `${cta.label}${icon("arrow-right")}`);
+    const buttonClass = cta.quiet ? "btn btn-secondary" : "btn btn-primary";
+    return `<footer class="sheet-footer">
+      <p class="fineprint">${primaryFineprint(p, h)}</p>
+      ${renderFooterLinks(decision)}
+      <button class="${buttonClass}" type="button" data-action="${cta.action}"${topupAttr}${disabled}>${inner}</button>
+    </footer>`;
+  }
+
+  function renderSheet(decision) {
+    if (state.activeCredits) return renderActiveSheet(decision);
+    if (state.screen === "handoff") return renderHandoffSheet(decision);
+
+    const h = decision.harness;
+    const visual = visualize(decision);
+    const primary = decision.primary;
+
+    const errorNote = state.vrooli === "down" && primary.kind !== "credits" && primary.kind !== "credits-handoff"
+      ? `<div class="inline-alert" role="status">
+          <span class="alert-icon">${icon("alert")}</span>
+          <div><strong>Vrooli credits are temporarily unavailable</strong><p>We couldn’t check your credit balance or offers. Your session and conversation are unchanged.</p></div>
+          <button class="btn btn-secondary" type="button" data-action="retry">Retry</button>
+        </div>` : "";
+
+    const notice = state.notice ? `<div class="action-status" role="status">${icon(state.notice.icon || "info")}<span>${state.notice.text}</span></div>` : "";
+    const intro = primary.kind === "wait"
+      ? "Your work is safe. Choose what happens next."
+      : primary.kind === "credits" || primary.kind === "credits-handoff"
+        ? "Your work is safe. Continue in a fresh session with a summary of this conversation."
+        : "Your work is safe. Start a fresh session with a summary of this conversation.";
+
+    return `${sheetHeader(`${h.label} plan limit reached`)}
+      <div class="sheet-content">
+        <p class="sheet-title-copy">${intro}</p>
+        <div class="meta-stack">${resetLine(h)}${state.otherAccount && primary.kind !== "account" ? `<div class="meta-line">${icon("swap")}<span>2 ${h.label} accounts connected</span></div>` : ""}</div>
+        <div class="state-visual">
+          ${visual.svg}
+          <div class="visual-caption"><span class="dot ${visual.dot}"></span><span>${visual.caption}</span></div>
+        </div>
+        ${notice}
+        ${errorNote}
+        ${renderPrimaryCard(decision)}
+        ${renderOptionsPanel(decision)}
+      </div>
+      ${renderFooter(decision)}`;
+  }
+
+  function renderActiveSheet(decision) {
+    const h = decision.harness;
+    const used = 1760, cap = 5000;
+    const pct = Math.round((used / cap) * 100);
+    const notice = state.notice ? `<div class="action-status" role="status">${icon(state.notice.icon || "info")}<span>${state.notice.text}</span></div>` : "";
+    return `${sheetHeader("Continuing on Vrooli credits")}
+      <div class="sheet-content">
+        <p class="sheet-title-copy">This session is covered by your 24-hour <strong>Vrooli credit backup</strong>. Your ${h.label} plan is still connected and will be used again when you switch back.</p>
+        <div class="state-visual">
+          ${svgActive()}
+          <div class="visual-caption"><span class="dot"></span><span>Backup active · 1,760 of 5,000 credits used · ends in 18h 12m</span></div>
+        </div>
+        ${notice}
+        <section class="card" aria-label="Backup status">
+          <div class="meter-head"><span>Credits used</span><strong>${used.toLocaleString()} / ${cap.toLocaleString()}</strong></div>
+          <div class="meter" role="progressbar" aria-valuenow="${used}" aria-valuemin="0" aria-valuemax="${cap}" aria-label="Backup credits used"><span style="width:${pct}%"></span></div>
+          <div class="meter-meta"><span>Backup ends in 18h 12m</span><span>${h.label} resets in 3 days</span></div>
+        </section>
+      </div>
+      <footer class="sheet-footer">
+        <p class="fineprint">Credits stop when you switch back. The original transcript remains available.</p>
+        <div class="secondary-row">
+          <button class="secondary-link" type="button" data-action="keep-session">Keep session open</button>
+          <span class="sep" aria-hidden="true">·</span>
+          <button class="secondary-link" type="button" data-action="revoke" style="color:var(--error)">Turn off backup &amp; revoke</button>
+        </div>
+        <button class="btn btn-primary" type="button" data-action="switch-back">${icon("back")} Switch back to ${h.label} plan</button>
+      </footer>`;
+  }
+
+  function handoffRouteOptions(decision) {
+    const options = [];
+    if (state.vrooli !== "down" && (HARNESSES.opencode.creditsRoute)) {
+      const funding = state.fundingMode === "plan" ? "plan"
+        : state.fundingMode === "topup" ? "topup"
+        : state.vrooli === "out" ? "plan"
+        : state.credits === "enough" ? "balance" : "topup";
+      options.push({
+        id: "credits", label: "OpenCode · Vrooli credits",
+        sub: funding === "balance" ? `${decision.balance.toLocaleString()} credits available · 24h backup` : funding === "topup" ? `${decision.balance.toLocaleString()} credits · top up to continue` : "Sign in to Vrooli · plan or top-up",
+        badge: funding === "balance" ? "Ready" : funding === "topup" ? "Top up" : "Checkout",
+      });
+    }
+    if (state.local) options.push({ id: "local", label: "OpenCode · Local model", sub: "Ollama on this machine · no API charge", badge: "No charge" });
+    if (state.ownKey) options.push({ id: "ownkey", label: "OpenCode · OpenRouter key", sub: "Connected API key · provider billing applies", badge: "Key connected" });
+    return options;
+  }
+
+  function renderHandoffSheet(decision) {
+    const h = decision.harness;
+    const target = HARNESSES.opencode;
+    const source = h.label;
+    const routes = handoffRouteOptions(decision);
+    const chosenRoute = routes.find((r) => r.id === state.handoffRoute) || routes.find((r) => r.id === "credits") || routes.find((r) => r.id === "local") || routes.find((r) => r.id === "ownkey") || routes[0];
+    const msgCount = selectedMessageCount();
+    const notice = state.notice ? `<div class="action-status" role="status">${icon(state.notice.icon || "info")}<span>${state.notice.text}</span></div>` : "";
+    return `${sheetHeader(`Move work to ${target.label}`)}
+      <div class="sheet-content">
+        <div class="back-row"><button class="back-btn" type="button" data-action="back-to-sheet">${icon("arrow-left")} All options</button></div>
+        <p class="sheet-title-copy">Start a new <strong>${target.label}</strong> session with context you choose. Your ${source} conversation and transcript stay untouched.</p>
+        <div class="state-visual">
+          ${svgHandoff()}
+          <div class="visual-caption"><span class="dot"></span><span>${h.label} → OpenCode · ${state.handoffContext === "summary" ? "recent summary" : `${msgCount} selected messages`} carried forward</span></div>
+        </div>
+        ${notice}
+        <div>
+          <div class="section-label">What to carry</div>
+          <div class="radio-group" role="radiogroup" aria-label="What to carry">
+            <button type="button" class="radio-row" role="radio" aria-checked="${state.handoffContext === "summary"}" data-handoff-context="summary">
+              <span class="radio-dot" aria-hidden="true"></span>
+              <span class="radio-copy"><strong>Recent summary</strong><small>Last 8 messages, bounded to about 12k characters. Recommended.</small></span>
+              <span class="pill tail-pill">Default</span>
+            </button>
+            <button type="button" class="radio-row" role="radio" aria-checked="${state.handoffContext === "messages"}" data-handoff-context="messages">
+              <span class="radio-dot" aria-hidden="true"></span>
+              <span class="radio-copy"><strong>Choose messages</strong><small>Pick exact turns from this conversation to include.</small></span>
+            </button>
+          </div>
+          ${state.handoffContext === "messages" ? `<div class="message-pick" aria-label="Messages to carry">
+            ${[
+              ["User", "continue the migration and run the tests", 0],
+              ["Agent", "I found two failing auth tests; checking the middleware change…", 1],
+              ["User", "keep the original session available", 2],
+            ].map(([role, text, idx]) => `<label class="message-check"><input type="checkbox" data-handoff-message="${idx}" ${state.handoffMessages[idx] ? "checked" : ""}><span><strong>${role}</strong>${text}</span></label>`).join("")}
+            <p class="hint">${msgCount} of 3 messages selected</p>
+          </div>` : ""}
+        </div>
+        <div>
+          <div class="section-label">Route for OpenCode</div>
+          ${routes.length ? `<div class="radio-group" role="radiogroup" aria-label="Route for OpenCode">
+            ${routes.map((r) => `<button type="button" class="radio-row" role="radio" aria-checked="${chosenRoute && chosenRoute.id === r.id}" data-handoff-route="${r.id}">
+              <span class="radio-dot" aria-hidden="true"></span>
+              <span class="radio-copy"><strong>${r.label}</strong><small>${r.sub}</small></span>
+              <span class="pill tail-pill">${r.badge}</span>
+            </button>`).join("")}
+          </div>` : `<div class="inline-alert" role="status"><span class="alert-icon">${icon("alert")}</span><div><strong>No route is ready in OpenCode</strong><p>Go back to wait for reset or connect a provider route.</p></div></div>`}
+        </div>
+      </div>
+      <footer class="sheet-footer">
+        <p class="fineprint">A new session starts from the chosen context; it never rewrites or resumes the ${source} thread.</p>
+        <div class="secondary-row">
+          <button class="secondary-link" type="button" data-action="back-to-sheet">Back to options</button>
+          <span class="sep" aria-hidden="true">·</span>
+          <button class="secondary-link" type="button" data-action="wait-inline">Wait for reset</button>
+        </div>
+        <button class="btn btn-primary" type="button" data-action="start-handoff" ${!chosenRoute || state.busy ? "disabled" : ""}>${state.busy ? `<span class="spinner" aria-hidden="true"></span>` : `Start ${target.label} session${icon("arrow-right")}`}</button>
+      </footer>`;
+  }
+
+  /* ── Decision panel + matrix ── */
+  function flowSteps(decision) {
+    const p = decision.primary;
+    const h = decision.harness;
+    if (state.activeCredits) return [
+      "Approve switch-back to the provider plan.",
+      "Start a new session with the subscription source; no paid environment.",
+      "Credits stop being used; backup consent stays revocable or expires.",
+    ];
+    if (state.screen === "handoff") return [
+      "Choose summary or exact messages, then select an OpenCode route.",
+      "Create a new OpenCode session with the bounded context.",
+      `Leave the original ${h.label} session and transcript available.`,
+    ];
+    switch (p.kind) {
+      case "credits":
+      case "credits-handoff":
+        if (p.funding === "balance") return [
+          "Save 24-hour backup consent with the selected cap and eligible model.",
+          `Start a new ${p.via === "opencode" ? "OpenCode" : h.label} session with a bounded summary.`,
+          "Original conversation remains available; keys expire at the cap or 24h.",
+        ];
+        if (p.funding === "topup") return [
+          `Open Stripe Checkout for ${money(state.topupAmount)} ${state.currency}.`,
+          "Payment webhook adds credits to the balance.",
+          "Return URL resumes the pending continuation automatically.",
+          `New ${p.via === "opencode" ? "OpenCode" : h.label} session starts once credits are available.`,
+        ];
+        return [
+          "Open secure Vrooli checkout for the live plan or top-up offer.",
+          "Return to Web Console after payment or sign-in.",
+          p.via === "opencode" ? "OpenCode starts with a summary on Vrooli credits." : `${h.label} starts with a summary on Vrooli credits.`,
+        ];
+      case "account": return [
+        "Select the Work provider account in the launch settings.",
+        `Start a new ${h.label} session with a summary of this conversation.`,
+        "Keep the original session and transcript available.",
+      ];
+      case "local": return [
+        "Start a new session on the declared local Ollama source.",
+        "Carry the recent summary into the new session.",
+        "No API charge; original conversation remains.",
+      ];
+      case "ownkey": return [
+        "Start a new session using the credential-authority OpenRouter key.",
+        "Carry the recent summary into the new session.",
+        "Provider bills that key directly; original conversation remains.",
+      ];
+      case "handoff": return [
+        "Open handoff context picker (summary or selected messages).",
+        "Choose a ready route for OpenCode.",
+        "Start the new session; keep the original transcript.",
+      ];
+      default: return [
+        "Keep this session open; no charge and no key changes.",
+        "Reopen the sheet when the plan resets or a route becomes ready.",
+      ];
+    }
+  }
+
+  function renderDecision(decision) {
+    const p = decision.primary;
+    const h = decision.harness;
+    const primaryLabel = p.kind === "credits" || p.kind === "credits-handoff"
+      ? (p.funding === "balance" ? (p.kind === "credits-handoff" ? "Continue in OpenCode with credits" : "Continue with Vrooli credits") : p.funding === "topup" ? (p.kind === "credits-handoff" ? `Top up ${money(state.topupAmount)} & continue in OpenCode` : `Top up ${money(state.topupAmount)} & continue`) : (p.kind === "credits-handoff" ? "Subscribe & continue in OpenCode" : "Subscribe / sign in & continue"))
+      : p.kind === "account" ? `Switch to Work ${h.label}`
+      : p.kind === "local" ? "Use local model"
+      : p.kind === "ownkey" ? "Use OpenRouter key"
+      : p.kind === "handoff" ? "Choose handoff to OpenCode"
+      : "Wait for plan reset";
+
+    let why = "";
+    if (decision.preferenceUnavailable) {
+      why = `Your preferred route isn’t available for ${h.label} under the current conditions, so the policy recommendation (${decision.recommended ? decision.recommended.short : "Wait"}) is shown instead.`;
+    } else if (decision.isForced) {
+      why = `Following your route preference (${p.short}). Under Auto, ${decision.recommended ? decision.recommended.short : "Wait"} would lead${decision.recommended && (decision.recommended.kind === "credits" || decision.recommended.kind === "credits-handoff") ? " because no free or existing route resolves the limit" : ""}.`;
+    } else if (state.activeCredits) {
+      why = "Backup is already active for this session. The sheet becomes a calm status surface with usage, expiry, switch-back and revoke.";
+    } else if (p.kind === "wait") {
+      why = "No eligible route can resolve this limit. The sheet does not advertise an unavailable offer; waiting preserves the session.";
+    } else if (p.kind === "account") {
+      why = `A connected ${h.label} account with available usage resolves the limit without a new charge, so it leads. Vrooli credits stay visible as an alternative.`;
+    } else if (p.kind === "local") {
+      why = "Local Ollama is declared by OpenCode and ready. It resolves without new spend, so it leads while Vrooli credits stay visible.";
+    } else if (p.kind === "ownkey") {
+      why = state.isForced ? "Previewing the OpenRouter key path. Without a preference, Vrooli credits would lead because no free route is connected." : "The connected OpenRouter key is the next eligible path after the free route and Vrooli credit checks.";
+    } else if (p.kind === "handoff") {
+      why = `${h.label} can move this work to OpenCode with a chosen context. It is the cleanest eligible continuation after account, local and Vrooli routes.`;
+    } else if (p.kind === "credits" || p.kind === "credits-handoff") {
+      if (p.funding === "balance") why = `No free/existing route is available. ${h.label} has an eligible Vrooli credit route and the ${decision.balance.toLocaleString()} balance covers the 5,000-credit backup, so it is the one-tap primary.`;
+      else if (p.funding === "topup") why = `No free/existing route is available and the balance (${decision.balance.toLocaleString()}) is low. Vrooli credits remain primary: add ${money(state.topupAmount)} once, then continue automatically.`;
+      else why = "No free/existing route is available and you are signed out. The Vrooli plan/top-up path is primary; checkout returns to finish the switch automatically.";
+    }
+
+    const visibleTraces = decision.trace.slice();
+    if (!visibleTraces.some((t) => t.label.includes("Wait"))) visibleTraces.push({ label: "Wait for plan reset", state: "eligible", why: "Always available; no charge." });
+
+    const body = `<div class="decision-primary">
+        <div class="chosen">${agentMark(p.kind === "local" ? "opencode" : p.kind === "handoff" || p.kind === "credits-handoff" ? "opencode" : h.mark)}
+          <span class="copy"><strong>${primaryLabel}</strong><small>${state.activeCredits ? "Active backup status" : state.screen === "handoff" ? "Handoff configuration" : p.kind === "wait" ? "No eligible route" : "Single primary action"}</small></span>
+        </div>
+        <p class="why">${why}</p>
+        ${decision.isForced || decision.preferenceUnavailable ? `<button class="link-btn" type="button" data-action="clear-forced">Use Auto recommendation instead</button>` : ""}
+      </div>
+      <div>
+        <div class="section-label">Eligible paths</div>
+        <div class="trace-list">
+          ${visibleTraces.map((t) => `<div class="trace-row ${t.state}">
+            <span class="trace-dot" aria-hidden="true"></span>
+            <span class="trace-copy"><strong>${t.label}</strong><small>${t.why || ""}</small></span>
+            <span class="trace-state">${t.state.replace("-", " ")}</span>
+          </div>`).join("")}
+        </div>
+      </div>
+      <div>
+        <div class="section-label">After the click</div>
+        <ol class="steps">${flowSteps(decision).map((s) => `<li>${s}</li>`).join("")}</ol>
+      </div>`;
+    document.getElementById("decision-body").innerHTML = body;
+
+    const balanceText = state.vrooli === "out" ? "signed out" : state.vrooli === "down" ? "unavailable" : `${decision.balance.toLocaleString()} credits (${state.credits})`;
+    const routeText = state.vrooli === "down" ? "unavailable" : decision.creditsRoute ? (decision.creditsNeedsHandoff ? "eligible via OpenCode handoff" : "eligible in place") : "not declared";
+    const inputs = [
+      ["Harness", `${h.label} · ${h.routes.length ? h.routes.join(", ") : "no declared model source"}`, h.routes.length ? "" : "off"],
+      ["Vrooli credit route", routeText, state.vrooli === "down" ? "warn" : decision.creditsRoute ? "ok" : "off"],
+      ["Vrooli balance", balanceText, state.credits === "low" ? "warn" : state.vrooli === "in" ? "ok" : "off"],
+      ["Local model", h.routes.includes("ollama") ? (state.local ? "Ollama ready" : "not connected") : "not declared", state.local && h.routes.includes("ollama") ? "ok" : "off"],
+      ["OpenRouter key", h.routes.includes("openrouter") ? (state.ownKey ? "connected" : "not connected") : "not declared", state.ownKey && h.routes.includes("openrouter") ? "ok" : "off"],
+      ["Subscription accounts", state.otherAccount && h.routes.includes("subscription") ? "2 connected (Personal, Work)" : h.routes.includes("subscription") ? "1 connected (Personal)" : "subscription route not declared", state.otherAccount ? "ok" : "off"],
+      ["Handoff target", decision.handoffReady ? `OpenCode ready (${decision.handoffDestinations.join(", ") || "no route"})` : "not available", decision.handoffReady && decision.handoffDestinations.length ? "ok" : "off"],
+      ["Top-up / plan data", "LPBS catalog + Stripe presentment currencies", ""],
+    ];
+    document.getElementById("inputs-body").innerHTML = inputs.map(([k, v, cls]) => `<dt>${k}</dt><dd class="${cls}">${v}</dd>`).join("");
+  }
+
+  function renderMatrix() {
+    const rows = PRESETS.map((preset) => {
+      const s = { ...DEFAULT_STATE, ...preset.state, viewport: state.viewport };
+      const prevState = state;
+      state = s;
+      const d = buildDecision(s);
+      state = prevState;
+      const conditions = [
+        HARNESSES[s.harness].label,
+        s.vrooli === "in" ? `Vrooli in · ${s.credits}` : s.vrooli === "out" ? "Vrooli signed out" : "Vrooli unavailable",
+        s.otherAccount ? "2 accounts" : "",
+        s.local ? "local ready" : "",
+        s.ownKey ? "key connected" : "",
+        s.handoff ? "handoff ok" : "no handoff",
+      ].filter(Boolean).join(" · ");
+      const primary = d.primary;
+      let primaryText = primary.kind === "credits" || primary.kind === "credits-handoff"
+        ? `${primary.title}${primary.funding === "topup" ? ` · ${money(25)}` : primary.funding === "plan" ? " · plan/top-up" : " · 1 tap"}`
+        : primary.title;
+      let others = d.options.filter((o) => o.id !== primary.id).map((o) => o.short).join(", ") || "None";
+      let why = primary.kind === "account" ? "No new charge; existing account leads."
+        : primary.kind === "local" ? "No new charge; local route ready."
+        : primary.kind === "ownkey" ? "Preference applied; Auto would pick Vrooli credits."
+        : primary.kind === "wait" ? "No eligible route; wait only."
+        : primary.kind === "handoff" || primary.kind === "credits-handoff" ? "Claude reaches credits only through OpenCode handoff."
+        : primary.funding === "topup" ? "No free route; low balance triggers top-up composer."
+        : primary.funding === "plan" ? "No free route; signed out triggers plan/top-up."
+        : "No free route; credits eligible and balance is enough.";
+      if (s.activeCredits) {
+        primaryText = "Switch back to Codex plan";
+        others = "Keep session, revoke backup";
+        why = "Backup already active: show usage, expiry and switch-back instead of re-offering a switch.";
+      } else if (s.screen === "handoff") {
+        primaryText = "Start OpenCode session";
+        others = "Summary or chosen messages; route selection";
+        why = "Handoff config: user picks context and an eligible OpenCode route before starting.";
+      }
+      return `<tr>
+        <td><strong>${preset.label}</strong><br><code>${preset.state.harness}</code></td>
+        <td>${conditions}${s.activeCredits ? " · backup active" : s.screen === "handoff" ? " · handoff config" : ""}</td>
+        <td><span class="tag accent">${primaryText}</span></td>
+        <td>${others}</td>
+        <td>${why}</td>
+      </tr>`;
+    }).join("");
+    document.getElementById("matrix-body").innerHTML = rows;
+  }
+
+  /* ── Rendering and wiring ── */
+  function render() {
+    const decision = buildDecision(state);
+    const phone = document.getElementById("phone");
+    phone.classList.toggle("desktop", state.viewport === "desktop");
+    document.querySelector(".study").classList.toggle("is-desktop", state.viewport === "desktop");
+    const sheet = document.getElementById("sheet");
+    sheet.innerHTML = renderSheet(decision);
+    const h = decision.harness;
+    document.getElementById("app-harness").textContent = state.activeCredits ? `${h.label} · Vrooli credits` : h.label;
+    document.getElementById("app-tab").textContent = state.activeCredits ? `${h.label} · credit backup` : h.tab;
+    document.getElementById("app-warn").textContent = state.activeCredits ? "using Vrooli credit backup" : "plan limit reached. resets Dec 21.";
+    document.getElementById("app-warn").style.color = state.activeCredits ? "#d9ff56" : "#f5b23f";
+    document.getElementById("viewport-hint").textContent = state.viewport === "desktop"
+      ? "Desktop · centered dialog at 48rem and up · 24rem panel width"
+      : "Phone · bottom sheet below 48rem · tap a secondary option to preview it as the primary path.";
+    syncControls(decision);
+    renderDecision(decision);
+    renderMatrix();
+    wireSheet(decision);
+    if (state.showOptions) {
+      requestAnimationFrame(() => {
+        const content = document.querySelector("#sheet .sheet-content");
+        const panel = document.getElementById("other-options");
+        if (!content || !panel) return;
+        const overflow = panel.getBoundingClientRect().bottom - content.getBoundingClientRect().bottom + 12;
+        if (overflow > 0) content.scrollTo({ top: content.scrollTop + overflow, behavior: "smooth" });
+      });
+    }
+  }
+
+  function syncControls(decision) {
+    document.querySelectorAll("#preset-list .preset").forEach((btn) => {
+      btn.setAttribute("aria-pressed", btn.dataset.preset === state.preset ? "true" : "false");
+    });
+    document.querySelectorAll("#viewport-switch button").forEach((btn) => {
+      btn.setAttribute("aria-pressed", btn.dataset.viewport === state.viewport ? "true" : "false");
+    });
+    const harnessEl = document.getElementById("cond-harness");
+    harnessEl.value = state.harness;
+    document.getElementById("cond-vrooli").value = state.vrooli;
+    document.getElementById("cond-credits").value = state.credits;
+    document.querySelectorAll("[data-condition]").forEach((input) => {
+      input.checked = Boolean(state[input.dataset.condition]);
+    });
+    const h = HARNESSES[state.harness];
+    const supportsLocal = h.routes.includes("ollama");
+    const supportsOwn = h.routes.includes("openrouter");
+    const supportsSub = h.routes.includes("subscription");
+    document.getElementById("toggle-local").classList.toggle("is-disabled", !supportsLocal);
+    document.getElementById("toggle-local").querySelector("input").disabled = !supportsLocal;
+    document.getElementById("toggle-ownkey").classList.toggle("is-disabled", !supportsOwn);
+    document.getElementById("toggle-ownkey").querySelector("input").disabled = !supportsOwn;
+    document.getElementById("toggle-other").classList.toggle("is-disabled", !supportsSub);
+    document.getElementById("toggle-other").querySelector("input").disabled = !supportsSub;
+    const forcedSelect = document.getElementById("cond-forced");
+    const primary = decision.primary;
+    const optionMap = { credits: primary.kind === "credits" || primary.kind === "credits-handoff" ? primary.id : "credits", account: "account", local: "local", ownkey: "ownkey", handoff: "handoff", wait: "wait" };
+    if (!state.forcedPrimary) forcedSelect.value = "";
+    else {
+      const matched = Object.entries(optionMap).find(([, id]) => id === state.forcedPrimary);
+      forcedSelect.value = matched ? matched[0] : "";
+    }
+    document.getElementById("capability-hint").textContent = `${h.label} declares ${h.routes.length ? h.routes.join(", ") : "no model source"}${h.creditsRoute ? "; Vrooli credits are eligible through the paid route." : h.creditsViaHandoff ? "; Vrooli credits require an OpenCode handoff." : "; Vrooli credits route is not offered."}`;
+  }
+
+  function updateTopupDom() {
+    const amount = Math.max(5, Math.min(500, Number(state.topupAmount) || 5));
+    const symbol = CURRENCIES[state.currency].symbol;
+    const estimate = amount * CREDITS_PER_CURRENCY_UNIT;
+    const balance = BALANCES[state.credits] || 0;
+    const after = balance + estimate;
+    document.querySelectorAll("[data-topup-symbol]").forEach((el) => { el.textContent = symbol; });
+    const slider = document.getElementById("topup-range");
+    if (slider) slider.value = String(Math.min(250, amount));
+    const input = document.getElementById("topup-amount");
+    if (input && document.activeElement !== input) input.value = String(amount);
+    const gauge = document.getElementById("topup-gauge-fill");
+    if (gauge) {
+      const width = Math.max(8, Math.min(156, (amount / 250) * 156)).toFixed(1);
+      gauge.setAttribute("width", width);
+    }
+    document.querySelectorAll("[data-topup-estimate]").forEach((el) => { el.textContent = `≈ ${estimate.toLocaleString()} credits added`; });
+    document.querySelectorAll("[data-topup-after]").forEach((el) => { el.textContent = `Balance after ≈ ${after.toLocaleString()}`; });
+    document.querySelectorAll("[data-topup-cta-label]").forEach((el) => { el.textContent = `Pay ${money(amount, state.currency)} & continue`; });
+    const caption = document.querySelector(".state-visual .visual-caption span:last-child");
+    if (caption && document.querySelector(".state-visual svg[aria-label*='Adding credits']")) {
+      caption.textContent = `Add ${money(amount, state.currency)} → about ${estimate.toLocaleString()} credits · balance after ≈ ${after.toLocaleString()}`;
+    }
+  }
+
+  function wireSheet(decision) {
+    const sheet = document.getElementById("sheet");
+    // primary/secondary actions
+    sheet.querySelectorAll("[data-option]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.option;
+        state.notice = null;
+        state.showOptions = false;
+        if (id === "handoff") { state.screen = "handoff"; state.handoffRoute = ""; state.forcedPrimary = ""; render(); return; }
+        state.forcedPrimary = id === "wait" ? "wait" : id;
+        state.screen = "sheet";
+        render();
+      });
+    });
+    // buttons
+    sheet.querySelectorAll("[data-action]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const action = btn.dataset.action;
+        if (action === "toggle-options") { state.showOptions = !state.showOptions; render(); return; }
+        if (action === "clear-forced") { state.forcedPrimary = ""; state.notice = null; render(); return; }
+        if (action === "show-topup") { state.fundingMode = "topup"; state.forcedPrimary = "credits"; state.notice = null; state.showOptions = false; render(); return; }
+        if (action === "show-plan") { state.fundingMode = "plan"; state.forcedPrimary = "credits"; state.notice = null; state.showOptions = false; render(); return; }
+        if (action === "sign-in") { state.vrooli = "in"; state.credits = "enough"; state.fundingMode = "auto"; state.forcedPrimary = ""; state.notice = null; render(); return; }
+        if (action === "handoff-open") { state.screen = "handoff"; state.handoffRoute = ""; state.notice = null; state.showOptions = false; render(); return; }
+        if (action === "back-to-sheet") { state.screen = "sheet"; state.notice = null; render(); return; }
+        if (action === "wait" || action === "wait-inline") { state.screen = "sheet"; state.showOptions = false; state.forcedPrimary = "wait"; state.notice = { icon: "clock", text: "Waiting keeps this session open. Nothing is charged; reopen the sheet anytime." }; render(); return; }
+        if (action === "clear" || action === "close") { state.notice = null; state.busy = null; render(); return; }
+        if (action === "retry") { state.vrooli = "in"; state.credits = "enough"; state.notice = null; render(); return; }
+        if (action === "revoke") { state.notice = { icon: "shield", text: "Revocation is material: the UI would confirm, then revoke keys and clear the active backup." }; render(); return; }
+        if (action === "details") { state.notice = { icon: "info", text: "Details would expand the billing account, eligible model and 5,000-credit default cap behind this link." }; render(); return; }
+        if (action === "keep-session") { state.notice = { icon: "info", text: "This closes the sheet and returns to the conversation." }; render(); return; }
+        // simulate a primary action
+        const labels = {
+          continue: "Starting a new session with a summary…",
+          topup: "Opening secure Stripe Checkout…",
+          subscribe: "Opening secure Vrooli checkout…",
+          account: "Switching to Work account…",
+          local: "Starting local model session…",
+          ownkey: "Starting OpenRouter key session…",
+          "start-handoff": "Starting OpenCode session…",
+          "switch-back": "Starting a new session on your own plan…",
+        };
+        const notices = {
+          continue: "New session would start with the bounded summary; the original transcript stays available.",
+          topup: "Stripe Checkout opens; after payment the webhook adds credits and the return URL resumes this sheet automatically.",
+          subscribe: "Vrooli checkout opens; on return the pending continuation starts the new session automatically.",
+          account: "The Work account would be selected for the new session.",
+          local: "A new session would start on Ollama with the recent summary.",
+          ownkey: "A new session would start with the connected OpenRouter key.",
+          "start-handoff": "OpenCode would start from the chosen context; the original stays untouched.",
+          "switch-back": "A new session would start on your provider plan; credits stop being used.",
+        };
+        if (action === "topup") {
+          const amount = Math.max(5, Math.min(500, Number(state.topupAmount) || 5));
+          state.topupAmount = amount;
+          updateTopupDom();
+        }
+        state.busy = action;
+        state.notice = null;
+        render();
+        setTimeout(() => {
+          state.busy = null;
+          state.notice = { icon: "check", text: notices[action] || "Action preview complete." };
+          render();
+        }, 1100);
+      });
+    });
+    // topup controls
+    const amountInput = document.getElementById("topup-amount");
+    if (amountInput) {
+      amountInput.addEventListener("input", () => {
+        const value = Number(amountInput.value);
+        if (Number.isFinite(value) && value > 0) {
+          state.topupAmount = value;
+          updateTopupDom();
+        }
+      });
+      amountInput.addEventListener("change", () => {
+        const value = Math.max(5, Math.min(500, Math.round(Number(amountInput.value) || 25)));
+        state.topupAmount = value;
+        amountInput.value = String(value);
+        updateTopupDom();
+      });
+    }
+    const range = document.getElementById("topup-range");
+    if (range) {
+      range.addEventListener("input", () => {
+        state.topupAmount = Number(range.value);
+        updateTopupDom();
+      });
+    }
+    const currency = document.getElementById("topup-currency");
+    if (currency) {
+      currency.addEventListener("change", () => {
+        state.currency = currency.value;
+        render();
+      });
+    }
+    // handoff controls
+    sheet.querySelectorAll("[data-handoff-context]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.handoffContext = btn.dataset.handoffContext;
+        render();
+      });
+    });
+    sheet.querySelectorAll("[data-handoff-message]").forEach((input) => {
+      input.addEventListener("change", () => {
+        state.handoffMessages[Number(input.dataset.handoffMessage)] = input.checked;
+        render();
+      });
+    });
+    sheet.querySelectorAll("[data-handoff-route]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.handoffRoute = btn.dataset.handoffRoute;
+        render();
+      });
+    });
+  }
+
+  // Build preset buttons once
+  const presetList = document.getElementById("preset-list");
+  presetList.innerHTML = PRESETS.map((p) => `<button type="button" class="preset" data-preset="${p.id}" aria-pressed="false"><strong>${p.label}</strong><small>${p.hint}</small></button>`).join("");
+  presetList.querySelectorAll(".preset").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const preset = PRESETS.find((p) => p.id === btn.dataset.preset);
+      if (!preset) return;
+      const viewport = state.viewport;
+      state = { ...DEFAULT_STATE, ...preset.state, preset: preset.id, viewport, showOptions: false, topupAmount: 25, currency: "USD", handoffContext: "summary", handoffMessages: [true, true, false], handoffRoute: "" };
+      render();
+    });
+  });
+
+  document.getElementById("viewport-switch").querySelectorAll("button").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.viewport = btn.dataset.viewport;
+      render();
+    });
+  });
+
+  document.getElementById("cond-harness").addEventListener("change", (event) => {
+    const harness = event.target.value;
+    state.harness = harness;
+    state.preset = "custom";
+    state.screen = "sheet";
+    state.forcedPrimary = "";
+    state.showOptions = false;
+    state.notice = null;
+    const h = HARNESSES[harness];
+    if (!h.routes.includes("ollama")) state.local = false;
+    if (!h.routes.includes("openrouter")) state.ownKey = false;
+    if (!h.routes.includes("subscription")) state.otherAccount = false;
+    if (harness === "grok") state.handoff = false;
+    render();
+  });
+  document.getElementById("cond-vrooli").addEventListener("change", (event) => {
+    state.vrooli = event.target.value;
+    state.preset = "custom";
+    state.forcedPrimary = "";
+    state.fundingMode = "auto";
+    state.showOptions = false;
+    state.notice = null;
+    render();
+  });
+  document.getElementById("cond-credits").addEventListener("change", (event) => {
+    state.credits = event.target.value;
+    state.preset = "custom";
+    state.forcedPrimary = "";
+    state.fundingMode = "auto";
+    state.showOptions = false;
+    state.notice = null;
+    render();
+  });
+  document.getElementById("cond-forced").addEventListener("change", (event) => {
+    const value = event.target.value;
+    state.forcedPrimary = value;
+    state.screen = "sheet";
+    state.notice = null;
+    if (value === "handoff") { state.handoffRoute = ""; state.handoffContext = "summary"; render(); return; }
+    render();
+  });
+  document.querySelectorAll("[data-condition]").forEach((input) => {
+    input.addEventListener("change", () => {
+      state[input.dataset.condition] = input.checked;
+      state.preset = "custom";
+      state.forcedPrimary = "";
+      state.notice = null;
+      if (!state.handoff && state.screen === "handoff") state.screen = "sheet";
+      render();
+    });
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

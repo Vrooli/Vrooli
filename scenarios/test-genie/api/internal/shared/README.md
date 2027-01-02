@@ -1,6 +1,6 @@
 # Shared
 
-The shared package provides cross-cutting utilities used throughout the Test Genie API. Currently focused on validation error handling.
+The shared package provides cross-cutting utilities used throughout the Test Genie API. The root package owns validation error handling; narrowly scoped subpackages own utilities shared across multiple API domains.
 
 ## Architecture
 
@@ -100,8 +100,6 @@ sequenceDiagram
     participant S as Service
     participant V as Validation
 
-    C->>H: POST /suite-requests {scenario: ""}
-    H->>S: CreateSuiteRequest("")
     S->>V: NewValidationError("scenarioName is required")
     V-->>S: ValidationError
     S-->>H: error
@@ -114,7 +112,10 @@ sequenceDiagram
 ```
 shared/
 ├── validation.go       # ValidationError type and helpers
-└── validation_test.go  # Unit tests
+├── validation_test.go  # Unit tests
+└── stringmaps/
+    ├── clone.go        # Optional string-map copy contract
+    └── clone_test.go   # Nil/empty and mutation-isolation checks
 ```
 
 ## Where to Look
@@ -123,10 +124,11 @@ shared/
 |------|----------|
 | Create a user-facing error | `validation.go` → `NewValidationError()` |
 | Check error type in handler | `validation.go` → `IsValidationError()` |
-| Add new shared utilities | Create new file in `shared/` |
+| Copy an optional `map[string]string` across owners | `stringmaps.CloneNonEmpty()` (nil and empty become nil; non-empty maps are detached) |
+| Add a shared utility | Use a narrowly scoped subpackage under `shared/` when the behavior has its own contract |
 
 ## Related Documentation
 
-- [HTTP Server README](../app/httpserver/README.md) — Error response handling
+- [HTTP response helpers](../app/httpserver/response.go) — Error response handling
 - [Workspace README](../orchestrator/workspace/README.md) — Example validation usage
-- [Queue README](../queue/README.md) — Request validation
+- [Run lifecycle](../app/runs/lifecycle.go) — Queue capacity and run transitions

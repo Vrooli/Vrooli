@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Research attention index output",
+  "type": "object",
+  "required": ["program", "version", "status", "phase", "signals", "errors", "evidence"],
+  "properties": {
+    "program": {"const": "program-runtime.research-attention-index"},
+    "version": {"const": "1"},
+    "status": {"enum": ["ok", "unavailable", "failed"]},
+    "phase": {"enum": ["validate", "collect", "report"]},
+    "signals": {
+      "type": "object",
+      "properties": {
+        "coverage": {"enum": ["parsed_snapshot", "unknown"]},
+        "actionable_ids": {"type": "array", "maxItems": 64, "items": {"type": "string", "maxLength": 128}},
+        "proposal_coverage": {"enum": ["parsed_snapshot", "unknown"]},
+        "proposal_ids": {"type": "array", "maxItems": 64, "items": {"type": "string", "maxLength": 128}},
+        "sha256": {"type": "string", "minLength": 64, "maxLength": 64}
+      }
+    },
+    "errors": {"type": "array"},
+    "evidence": {"type": "array"}
+  }
+}

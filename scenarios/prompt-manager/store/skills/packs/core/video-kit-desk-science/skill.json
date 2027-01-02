@@ -1,0 +1,35 @@
+{
+  "createdAt": "2026-12-16T00:00:00Z",
+  "description": "Production kit: Desk Science Kit. Produce a desk demonstration film that a viewer trusts because a real person manipulated real things to show it.",
+  "entry": "SKILL.md",
+  "icon": "boxes",
+  "id": "video-kit-desk-science",
+  "kind": "skill",
+  "license": "CC-BY-4.0",
+  "modes": [
+    "practice"
+  ],
+  "name": "video-kit-desk-science",
+  "origin": {
+    "kind": "authored"
+  },
+  "requires": {
+    "commands": [
+      "python3 tools/media-production/video_registry.py kits show",
+      "python3 tools/media-production/video_capabilities.py plan"
+    ],
+    "scenarios": [
+      "prompt-manager",
+      "video-studio"
+    ]
+  },
+  "revision": 1,
+  "schemaVersion": 1,
+  "status": "active",
+  "tags": [
+    "video",
+    "kit",
+    "educational"
+  ],
+  "updatedAt": "2026-12-16T00:00:00Z"
+}

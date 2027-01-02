@@ -12,6 +12,7 @@ export type DeploymentTarget = {
 };
 
 export type DeploymentManifest = {
+  environment?: string;
   version: string;
   target: DeploymentTarget;
   scenario: {

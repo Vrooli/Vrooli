@@ -1,0 +1,11 @@
+html,body,#root{height:100%;width:100%;margin:0}
+html{font-family:system-ui,sans-serif;-webkit-text-size-adjust:100%}
+body{overscroll-behavior:none}
+#root{height:100dvh}
+button,input,textarea,select{font:inherit;color:inherit}
+button{background:transparent;padding:0;border:none;cursor:pointer}
+button:disabled{cursor:default}
+h1,h2,h3,h4,p,ol,ul,figure{margin:0}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.001ms!important;transition-duration:.001ms!important;scroll-behavior:auto!important}
+}

@@ -1,0 +1,5 @@
+{
+  "Replace": {
+    "/home/operator/Vrooli-native-lighting/internal/resources/native_f_review_test.go": "/home/operator/Vrooli-native-lighting/resources/openrgb/docs/review-native-f/native_f_recovery_counterexample_test.go"
+  }
+}

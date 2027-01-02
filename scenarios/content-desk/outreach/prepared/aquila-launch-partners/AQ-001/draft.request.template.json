@@ -1,0 +1,12 @@
+{
+  "id": "outreach-aquila-launch-partners-aq-001-v1",
+  "accountId": "__BOUND_ACCOUNT_ID__",
+  "content": {
+    "sender": "__APPROVED_SENDING_ADDRESS__",
+    "to": [
+      "hello@console.dev"
+    ],
+    "subject": "Aquila: a browser workspace for coding-agent work",
+    "textBody": "Hi __VERIFY_PUBLIC_CONTACT_NAME__ — I am building Aquila, a browser-based workspace for working with coding agents, with a pane-based terminal. I am looking for one honest first look from a developer audience, not a paid placement. The current repo targets reconnect-safe sessions; before you decide anything, I can send a 90-second demo and a short note on what is actually shipped in the build. Would that fit Console.dev?\n\n__APPROVED_FOOTER_SENDER_IDENTITY_AND_OPT_OUT__"
+  }
+}

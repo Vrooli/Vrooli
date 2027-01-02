@@ -1,0 +1,385 @@
+<Rive version="1" kind="fragment">
+  <!-- ===== View models ===== -->
+
+  <!-- Shelf: bound to the stage artboard. Lists plus theme tokens. -->
+  <ViewModel defaultInstanceId="4:50" name="Shelf" id="4:1">
+    <ViewModelPropertyList name="books" id="4:2"/>
+    <ViewModelPropertyList name="boards" id="4:3"/>
+    <ViewModelPropertyColor name="boardTop" id="4:10"/>
+    <ViewModelPropertyColor name="boardFront" id="4:11"/>
+    <ViewModelPropertyColor name="boardEdge" id="4:12"/>
+    <ViewModelPropertyColor name="shadow" id="4:13"/>
+    <ViewModelPropertyColor name="pageLine" id="4:14"/>
+    <ViewModelPropertyColor name="sideShade" id="4:15"/>
+    <ViewModelPropertyColor name="ink" id="4:16"/>
+    <ViewModelPropertyColor name="accent" id="4:17"/>
+    <ViewModelPropertyNumber name="motion" id="4:18"/>
+    <ViewModelPropertyColor name="proofInk" id="4:19"/>
+    <ViewModelInstance exports="true" name="Light" id="4:50">
+      <ViewModelInstanceList viewModelPropertyId="4:2"/>
+      <ViewModelInstanceList viewModelPropertyId="4:3"/>
+      <ViewModelInstanceColor propertyValue="FFE6E3DD" viewModelPropertyId="4:10"/>
+      <ViewModelInstanceColor propertyValue="FFD3D0C9" viewModelPropertyId="4:11"/>
+      <ViewModelInstanceColor propertyValue="59141414" viewModelPropertyId="4:12"/>
+      <ViewModelInstanceColor propertyValue="6B000000" viewModelPropertyId="4:13"/>
+      <ViewModelInstanceColor propertyValue="24000000" viewModelPropertyId="4:14"/>
+      <ViewModelInstanceColor propertyValue="2E000000" viewModelPropertyId="4:15"/>
+      <ViewModelInstanceColor propertyValue="FF141414" viewModelPropertyId="4:16"/>
+      <ViewModelInstanceColor propertyValue="FF141414" viewModelPropertyId="4:17"/>
+      <ViewModelInstanceNumber propertyValue="1" viewModelPropertyId="4:18"/>
+      <ViewModelInstanceColor propertyValue="FF141414" viewModelPropertyId="4:19"/>
+    </ViewModelInstance>
+    <ViewModelInstance exports="true" name="Dark" id="4:51">
+      <ViewModelInstanceList viewModelPropertyId="4:2"/>
+      <ViewModelInstanceList viewModelPropertyId="4:3"/>
+      <ViewModelInstanceColor propertyValue="FF2C2C2E" viewModelPropertyId="4:10"/>
+      <ViewModelInstanceColor propertyValue="FF1F1F21" viewModelPropertyId="4:11"/>
+      <ViewModelInstanceColor propertyValue="59F2F2F2" viewModelPropertyId="4:12"/>
+      <ViewModelInstanceColor propertyValue="A6000000" viewModelPropertyId="4:13"/>
+      <ViewModelInstanceColor propertyValue="2E000000" viewModelPropertyId="4:14"/>
+      <ViewModelInstanceColor propertyValue="47000000" viewModelPropertyId="4:15"/>
+      <ViewModelInstanceColor propertyValue="FFF2F2F2" viewModelPropertyId="4:16"/>
+      <ViewModelInstanceColor propertyValue="FFF2F2F2" viewModelPropertyId="4:17"/>
+      <ViewModelInstanceNumber propertyValue="1" viewModelPropertyId="4:18"/>
+      <ViewModelInstanceColor propertyValue="FF141414" viewModelPropertyId="4:19"/>
+    </ViewModelInstance>
+  </ViewModel>
+
+  <!-- Book: one list row. -->
+  <ViewModel defaultInstanceId="4:150" name="Book" id="4:100">
+    <ViewModelPropertyNumber name="x" id="4:101"/>
+    <ViewModelPropertyNumber name="y" id="4:102"/>
+    <ViewModelPropertyNumber name="w" id="4:103"/>
+    <ViewModelPropertyNumber name="h" id="4:104"/>
+    <ViewModelPropertyNumber name="depth" id="4:105"/>
+    <ViewModelPropertyColor name="spineColor" id="4:107"/>
+    <ViewModelPropertyColor name="paperColor" id="4:108"/>
+    <ViewModelPropertyBoolean name="hovered" id="4:109"/>
+    <ViewModelPropertyBoolean name="selected" id="4:110"/>
+    <ViewModelPropertyBoolean name="isProof" id="4:111"/>
+    <ViewModelPropertyAssetImage name="cover" id="4:113"/>
+    <ViewModelPropertyTrigger name="_fly" id="4:114"/>
+    <ViewModelInstance exports="true" name="Default" id="4:150">
+      <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="4:101"/>
+      <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="4:102"/>
+      <ViewModelInstanceNumber propertyValue="100" viewModelPropertyId="4:103"/>
+      <ViewModelInstanceNumber propertyValue="150" viewModelPropertyId="4:104"/>
+      <ViewModelInstanceNumber propertyValue="10" viewModelPropertyId="4:105"/>
+      <ViewModelInstanceColor propertyValue="FF6E6A62" viewModelPropertyId="4:107"/>
+      <ViewModelInstanceColor propertyValue="FFF4F1EA" viewModelPropertyId="4:108"/>
+      <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="4:109"/>
+      <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="4:110"/>
+      <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="4:111"/>
+      <ViewModelInstanceAssetImage viewModelPropertyId="4:113"/>
+      <ViewModelInstanceTrigger viewModelPropertyId="4:114"/>
+    </ViewModelInstance>
+  </ViewModel>
+
+  <!-- Board: one shelf ledge. -->
+  <ViewModel defaultInstanceId="4:250" name="Board" id="4:200">
+    <ViewModelPropertyNumber name="x" id="4:201"/>
+    <ViewModelPropertyNumber name="y" id="4:202"/>
+    <ViewModelPropertyNumber name="width" id="4:203"/>
+    <ViewModelPropertyBoolean name="retired" id="4:204"/>
+    <ViewModelInstance exports="true" name="Default" id="4:250">
+      <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="4:201"/>
+      <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="4:202"/>
+      <ViewModelInstanceNumber propertyValue="200" viewModelPropertyId="4:203"/>
+      <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="4:204"/>
+    </ViewModelInstance>
+  </ViewModel>
+
+  <!-- ===== Converters ===== -->
+
+  <!-- Flight timing: positions ease over 0.75 s; the lag copy (0.92 s) drives tilt and trails. -->
+  <DataConverterInterpolator interpolationType="cubic" duration="0.75" name="Fly" id="5:1">
+    <CubicEaseInterpolator x1="0.5" y1="0" x2="0.2" y2="1"/>
+    <DataBindContext sourcePathIds="4:1-4:18" propertyKey="756" converterId="5:61"/>
+  </DataConverterInterpolator>
+  <DataConverterInterpolator interpolationType="cubic" duration="0.92" name="Fly lag" id="5:2">
+    <CubicEaseInterpolator x1="0.5" y1="0" x2="0.2" y2="1"/>
+    <DataBindContext sourcePathIds="4:1-4:18" propertyKey="756" converterId="5:62"/>
+  </DataConverterInterpolator>
+
+  <!-- Simple scales. -->
+  <DataConverterOperationValue operationType="multiply" operationValue="0.5" name="Half" id="5:3"/>
+  <DataConverterOperationValue operationType="multiply" operationValue="-0.5" name="Minus half" id="5:4"/>
+  <DataConverterOperationValue operationType="multiply" operationValue="-0.42" name="Depth to dx" id="5:5"/>
+  <DataConverterOperationValue operationType="multiply" operationValue="-0.34" name="Depth to dy" id="5:6"/>
+
+  <!-- h - 0.34 * depth -->
+  <DataConverterFormula name="h minus dy" id="5:7">
+    <FormulaTokenInput/>
+    <FormulaTokenOperation operationType="subtract"/>
+    <FormulaTokenParenthesisOpen/>
+    <FormulaTokenValue><DataBindContext sourcePathIds="4:100-4:105" propertyKey="777"/></FormulaTokenValue>
+    <FormulaTokenOperation operationType="multiply"/>
+    <FormulaTokenValue operationValue="0.34"/>
+    <FormulaTokenParenthesisClose/>
+  </DataConverterFormula>
+  <!-- w - 0.42 * depth -->
+  <DataConverterFormula name="w minus dx" id="5:8">
+    <FormulaTokenInput/>
+    <FormulaTokenOperation operationType="subtract"/>
+    <FormulaTokenParenthesisOpen/>
+    <FormulaTokenValue><DataBindContext sourcePathIds="4:100-4:105" propertyKey="777"/></FormulaTokenValue>
+    <FormulaTokenOperation operationType="multiply"/>
+    <FormulaTokenValue operationValue="0.42"/>
+    <FormulaTokenParenthesisClose/>
+  </DataConverterFormula>
+
+  <!-- Tilt (radians) = clamp((fly(x) - lag(x)) * 0.0028, +-0.075). Zero at rest. -->
+  <DataConverterGroup name="Tilt" id="5:10">
+    <DataConverterGroupItem converterId="5:1"/>
+    <DataConverterGroupItem converterId="5:11"/>
+  </DataConverterGroup>
+  <DataConverterFormula name="Tilt from lead" id="5:11">
+    <FormulaTokenFunction functionType="max"/>
+    <FormulaTokenValue operationValue="-0.075"/>
+    <FormulaTokenArgumentSeparator/>
+    <FormulaTokenFunction functionType="min"/>
+    <FormulaTokenValue operationValue="0.075"/>
+    <FormulaTokenArgumentSeparator/>
+    <FormulaTokenParenthesisOpen/>
+    <FormulaTokenInput/>
+    <FormulaTokenOperation operationType="subtract"/>
+    <FormulaTokenValue><DataBindContext sourcePathIds="4:100-4:101" propertyKey="777" converterId="5:2"/></FormulaTokenValue>
+    <FormulaTokenParenthesisClose/>
+    <FormulaTokenOperation operationType="multiply"/>
+    <FormulaTokenValue operationValue="0.0028"/>
+    <FormulaTokenParenthesisClose/>
+    <FormulaTokenParenthesisClose/>
+  </DataConverterFormula>
+
+  <!-- Trails: offsets behind the direction of travel, from lead-minus-lag. -->
+  <DataConverterGroup name="Trail 1 x" id="5:12">
+    <DataConverterGroupItem converterId="5:1"/>
+    <DataConverterGroupItem converterId="5:13"/>
+  </DataConverterGroup>
+  <DataConverterFormula name="Trail 1 x from lead" id="5:13">
+    <FormulaTokenFunction functionType="max"/>
+    <FormulaTokenValue operationValue="-40"/>
+    <FormulaTokenArgumentSeparator/>
+    <FormulaTokenFunction functionType="min"/>
+    <FormulaTokenValue operationValue="40"/>
+    <FormulaTokenArgumentSeparator/>
+    <FormulaTokenParenthesisOpen/>
+    <FormulaTokenInput/>
+    <FormulaTokenOperation operationType="subtract"/>
+    <FormulaTokenValue><DataBindContext sourcePathIds="4:100-4:101" propertyKey="777" converterId="5:2"/></FormulaTokenValue>
+    <FormulaTokenParenthesisClose/>
+    <FormulaTokenOperation operationType="multiply"/>
+    <FormulaTokenValue operationValue="-0.38"/>
+    <FormulaTokenParenthesisClose/>
+    <FormulaTokenParenthesisClose/>
+  </DataConverterFormula>
+  <DataConverterGroup name="Trail 1 y" id="5:14">
+    <DataConverterGroupItem converterId="5:1"/>
+    <DataConverterGroupItem converterId="5:15"/>
+  </DataConverterGroup>
+  <DataConverterFormula name="Trail 1 y from lead" id="5:15">
+    <FormulaTokenFunction functionType="max"/>
+    <FormulaTokenValue operationValue="-40"/>
+    <FormulaTokenArgumentSeparator/>
+    <FormulaTokenFunction functionType="min"/>
+    <FormulaTokenValue operationValue="40"/>
+    <FormulaTokenArgumentSeparator/>
+    <FormulaTokenParenthesisOpen/>
+    <FormulaTokenInput/>
+    <FormulaTokenOperation operationType="subtract"/>
+    <FormulaTokenValue><DataBindContext sourcePathIds="4:100-4:102" propertyKey="777" converterId="5:2"/></FormulaTokenValue>
+    <FormulaTokenParenthesisClose/>
+    <FormulaTokenOperation operationType="multiply"/>
+    <FormulaTokenValue operationValue="-0.38"/>
+    <FormulaTokenParenthesisClose/>
+    <FormulaTokenParenthesisClose/>
+  </DataConverterFormula>
+  <DataConverterGroup name="Trail 2 x" id="5:16">
+    <DataConverterGroupItem converterId="5:1"/>
+    <DataConverterGroupItem converterId="5:17"/>
+  </DataConverterGroup>
+  <DataConverterFormula name="Trail 2 x from lead" id="5:17">
+    <FormulaTokenFunction functionType="max"/>
+    <FormulaTokenValue operationValue="-75"/>
+    <FormulaTokenArgumentSeparator/>
+    <FormulaTokenFunction functionType="min"/>
+    <FormulaTokenValue operationValue="75"/>
+    <FormulaTokenArgumentSeparator/>
+    <FormulaTokenParenthesisOpen/>
+    <FormulaTokenInput/>
+    <FormulaTokenOperation operationType="subtract"/>
+    <FormulaTokenValue><DataBindContext sourcePathIds="4:100-4:101" propertyKey="777" converterId="5:2"/></FormulaTokenValue>
+    <FormulaTokenParenthesisClose/>
+    <FormulaTokenOperation operationType="multiply"/>
+    <FormulaTokenValue operationValue="-0.75"/>
+    <FormulaTokenParenthesisClose/>
+    <FormulaTokenParenthesisClose/>
+  </DataConverterFormula>
+  <DataConverterGroup name="Trail 2 y" id="5:18">
+    <DataConverterGroupItem converterId="5:1"/>
+    <DataConverterGroupItem converterId="5:19"/>
+  </DataConverterGroup>
+  <DataConverterFormula name="Trail 2 y from lead" id="5:19">
+    <FormulaTokenFunction functionType="max"/>
+    <FormulaTokenValue operationValue="-75"/>
+    <FormulaTokenArgumentSeparator/>
+    <FormulaTokenFunction functionType="min"/>
+    <FormulaTokenValue operationValue="75"/>
+    <FormulaTokenArgumentSeparator/>
+    <FormulaTokenParenthesisOpen/>
+    <FormulaTokenInput/>
+    <FormulaTokenOperation operationType="subtract"/>
+    <FormulaTokenValue><DataBindContext sourcePathIds="4:100-4:102" propertyKey="777" converterId="5:2"/></FormulaTokenValue>
+    <FormulaTokenParenthesisClose/>
+    <FormulaTokenOperation operationType="multiply"/>
+    <FormulaTokenValue operationValue="-0.75"/>
+    <FormulaTokenParenthesisClose/>
+    <FormulaTokenParenthesisClose/>
+  </DataConverterFormula>
+
+  <!-- Hover and selection: booleans eased into offsets and scale. -->
+  <DataConverterToNumber name="Bool to number" id="5:21"/>
+  <DataConverterOperationValue operationType="multiply" operationValue="-5" name="Hover lift" id="5:22"/>
+  <DataConverterInterpolator interpolationType="cubic" duration="0.15" name="Ease out 150" id="5:23">
+    <CubicEaseInterpolator x1="0" y1="0" x2="0.58" y2="1"/>
+    <DataBindContext sourcePathIds="4:1-4:18" propertyKey="756" converterId="5:63"/>
+  </DataConverterInterpolator>
+  <DataConverterGroup name="Hover y" id="5:20">
+    <DataConverterGroupItem converterId="5:21"/>
+    <DataConverterGroupItem converterId="5:22"/>
+    <DataConverterGroupItem converterId="5:23"/>
+  </DataConverterGroup>
+  <DataConverterRangeMapper minInput="0" maxInput="1" minOutput="1" maxOutput="1.025" name="Hover grow" id="5:25"/>
+  <DataConverterGroup name="Hover scale" id="5:24">
+    <DataConverterGroupItem converterId="5:21"/>
+    <DataConverterGroupItem converterId="5:25"/>
+    <DataConverterGroupItem converterId="5:23"/>
+  </DataConverterGroup>
+  <DataConverterOperationValue operationType="multiply" operationValue="-7" name="Select lift" id="5:27"/>
+  <DataConverterInterpolator interpolationType="cubic" duration="0.18" name="Ease out 180" id="5:28">
+    <CubicEaseInterpolator x1="0" y1="0" x2="0.58" y2="1"/>
+    <DataBindContext sourcePathIds="4:1-4:18" propertyKey="756" converterId="5:64"/>
+  </DataConverterInterpolator>
+  <DataConverterGroup name="Select y" id="5:26">
+    <DataConverterGroupItem converterId="5:21"/>
+    <DataConverterGroupItem converterId="5:27"/>
+    <DataConverterGroupItem converterId="5:28"/>
+  </DataConverterGroup>
+  <DataConverterInterpolator interpolationType="cubic" duration="0.2" name="Ease 200" id="5:30">
+    <CubicEaseInterpolator x1="0.25" y1="0.1" x2="0.25" y2="1"/>
+    <DataBindContext sourcePathIds="4:1-4:18" propertyKey="756" converterId="5:65"/>
+  </DataConverterInterpolator>
+  <DataConverterGroup name="Bool fade" id="5:29">
+    <DataConverterGroupItem converterId="5:21"/>
+    <DataConverterGroupItem converterId="5:30"/>
+  </DataConverterGroup>
+
+  <!-- Flight offsets are authored for a 150 px tall book and scaled by h / 150. -->
+  <DataConverterOperationValue operationType="multiply" operationValue="0.0066666667" name="Per 150" id="5:31"/>
+  <DataConverterFormula name="150 over h" id="5:32">
+    <FormulaTokenValue operationValue="150"/>
+    <FormulaTokenOperation operationType="divide"/>
+    <FormulaTokenFunction functionType="max"/>
+    <FormulaTokenValue operationValue="1"/>
+    <FormulaTokenArgumentSeparator/>
+    <FormulaTokenInput/>
+    <FormulaTokenParenthesisClose/>
+  </DataConverterFormula>
+
+  <!-- Contact shadow: centred on the book's footprint. -->
+  <DataConverterRangeMapper minInput="0" maxInput="10" minOutput="2.5" maxOutput="0.8" name="Footprint dy" id="5:33"/>
+  <DataConverterOperationValue operationType="multiply" operationValue="-0.21" name="Footprint dx" id="5:34"/>
+  <DataConverterRangeMapper minInput="0" maxInput="10" minOutput="9" maxOutput="12.4" name="Footprint h" id="5:35"/>
+
+  <!-- Page lines at 1/3 and 2/3 of the depth. -->
+  <DataConverterOperationValue operationType="multiply" operationValue="-0.14" name="Line 1 dx" id="5:36"/>
+  <DataConverterOperationValue operationType="multiply" operationValue="-0.1133" name="Line 1 dy" id="5:37"/>
+  <DataConverterOperationValue operationType="multiply" operationValue="-0.28" name="Line 2 dx" id="5:38"/>
+  <DataConverterOperationValue operationType="multiply" operationValue="-0.2267" name="Line 2 dy" id="5:39"/>
+
+  <!-- Proof band and mark. -->
+  <!-- Proof belly band, from h: height max(12, 0.09 h); bottom edge at 0.94 h. -->
+  <DataConverterFormula name="Band top (0.94 h - band)" id="5:41">
+    <FormulaTokenValue operationValue="0.94"/>
+    <FormulaTokenOperation operationType="multiply"/>
+    <FormulaTokenInput/>
+    <FormulaTokenOperation operationType="subtract"/>
+    <FormulaTokenValue operationValue="1"/>
+    <FormulaTokenOperation operationType="multiply"/>
+    <FormulaTokenFunction functionType="max"/>
+    <FormulaTokenValue operationValue="12"/>
+    <FormulaTokenArgumentSeparator/>
+    <FormulaTokenValue operationValue="0.09"/>
+    <FormulaTokenOperation operationType="multiply"/>
+    <FormulaTokenInput/>
+    <FormulaTokenParenthesisClose/>
+  </DataConverterFormula>
+  <DataConverterFormula name="Band height" id="5:42">
+    <FormulaTokenValue operationValue="1"/>
+    <FormulaTokenOperation operationType="multiply"/>
+    <FormulaTokenFunction functionType="max"/>
+    <FormulaTokenValue operationValue="12"/>
+    <FormulaTokenArgumentSeparator/>
+    <FormulaTokenValue operationValue="0.09"/>
+    <FormulaTokenOperation operationType="multiply"/>
+    <FormulaTokenInput/>
+    <FormulaTokenParenthesisClose/>
+  </DataConverterFormula>
+  <DataConverterFormula name="Mark centre in band" id="5:43">
+    <FormulaTokenValue operationValue="0.5"/>
+    <FormulaTokenOperation operationType="multiply"/>
+    <FormulaTokenFunction functionType="max"/>
+    <FormulaTokenValue operationValue="12"/>
+    <FormulaTokenArgumentSeparator/>
+    <FormulaTokenValue operationValue="0.09"/>
+    <FormulaTokenOperation operationType="multiply"/>
+    <FormulaTokenInput/>
+    <FormulaTokenParenthesisClose/>
+  </DataConverterFormula>
+  <DataConverterFormula name="Mark cross size" id="5:45">
+    <FormulaTokenValue operationValue="0.6"/>
+    <FormulaTokenOperation operationType="multiply"/>
+    <FormulaTokenFunction functionType="max"/>
+    <FormulaTokenValue operationValue="12"/>
+    <FormulaTokenArgumentSeparator/>
+    <FormulaTokenValue operationValue="0.09"/>
+    <FormulaTokenOperation operationType="multiply"/>
+    <FormulaTokenInput/>
+    <FormulaTokenParenthesisClose/>
+  </DataConverterFormula>
+  <DataConverterFormula name="Mark ring size" id="5:46">
+    <FormulaTokenValue operationValue="0.37"/>
+    <FormulaTokenOperation operationType="multiply"/>
+    <FormulaTokenFunction functionType="max"/>
+    <FormulaTokenValue operationValue="12"/>
+    <FormulaTokenArgumentSeparator/>
+    <FormulaTokenValue operationValue="0.09"/>
+    <FormulaTokenOperation operationType="multiply"/>
+    <FormulaTokenInput/>
+    <FormulaTokenParenthesisClose/>
+  </DataConverterFormula>
+  <DataConverterOperationValue operationType="multiply" operationValue="0.5" name="Rule width" id="5:44"/>
+
+  <!-- Boards. -->
+  <DataConverterInterpolator interpolationType="cubic" duration="0.7" name="Board glide" id="5:50">
+    <CubicEaseInterpolator x1="0.45" y1="0" x2="0.2" y2="1"/>
+    <DataBindContext sourcePathIds="4:1-4:18" propertyKey="756" converterId="5:66"/>
+  </DataConverterInterpolator>
+  <DataConverterOperationValue operationType="add" operationValue="-15.12" name="Minus board dx" id="5:52"/>
+  <DataConverterGroup name="Retired fade" id="5:53">
+    <DataConverterGroupItem converterId="5:21"/>
+    <DataConverterGroupItem converterId="5:54"/>
+    <DataConverterGroupItem converterId="5:30"/>
+  </DataConverterGroup>
+  <DataConverterRangeMapper minInput="0" maxInput="1" minOutput="1" maxOutput="0" name="Invert unit" id="5:54"/>
+  <DataConverterGroup name="Board back right" id="5:51">
+    <DataConverterGroupItem converterId="5:50"/>
+    <DataConverterGroupItem converterId="5:52"/>
+  </DataConverterGroup>
+  <DataConverterOperationValue operationType="multiply" operationValue="0.75" name="Motion x 0.75 s" id="5:61"/>
+  <DataConverterOperationValue operationType="multiply" operationValue="0.92" name="Motion x 0.92 s" id="5:62"/>
+  <DataConverterOperationValue operationType="multiply" operationValue="0.15" name="Motion x 0.15 s" id="5:63"/>
+  <DataConverterOperationValue operationType="multiply" operationValue="0.18" name="Motion x 0.18 s" id="5:64"/>
+  <DataConverterOperationValue operationType="multiply" operationValue="0.2" name="Motion x 0.2 s" id="5:65"/>
+  <DataConverterOperationValue operationType="multiply" operationValue="0.7" name="Motion x 0.7 s" id="5:66"/>
+</Rive>

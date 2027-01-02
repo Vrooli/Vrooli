@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
+import { renderWithProviders } from "../../../test-utils";
 import { ScenarioList, type ScenarioListProps } from "./ScenarioList";
 
 const createProps = (overrides: Partial<ScenarioListProps> = {}): ScenarioListProps => ({
@@ -28,7 +29,7 @@ const createProps = (overrides: Partial<ScenarioListProps> = {}): ScenarioListPr
 
 describe("ScenarioList", () => {
   it("renders scenarios with health badge", () => {
-    render(<ScenarioList {...createProps()} />);
+    renderWithProviders(<ScenarioList {...createProps()} />);
 
     expect(screen.getByText("alpha")).toBeDefined();
     expect(screen.getByText("5 docs")).toBeDefined();
@@ -36,7 +37,7 @@ describe("ScenarioList", () => {
   });
 
   it("renders empty state when no scenarios", () => {
-    render(<ScenarioList {...createProps({ scenarios: [] })} />);
+    renderWithProviders(<ScenarioList {...createProps({ scenarios: [] })} />);
 
     expect(screen.getByText(/No scenarios found/i)).toBeDefined();
   });

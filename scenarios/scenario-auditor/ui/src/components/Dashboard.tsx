@@ -1,3 +1,7 @@
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { DataTable, type DataTableColumn } from "@vrooli/react-component-library/DataTable/1";
+import { LoadingState } from "@vrooli/react-component-library/LoadingState/1";
+import { StatCard } from "@vrooli/react-component-library/StatCard/1";
 import type { HealthAlert, SecurityScan } from '@/types/api'
 import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
@@ -5,21 +9,90 @@ import { format } from 'date-fns'
 import {
   Activity,
   AlertCircle,
+  AlertTriangle,
   ArrowUpRight,
   CheckCircle,
   GitBranch,
+  Info,
+  Minus,
   RefreshCw,
   Server,
   Shield,
+  TrendingDown,
+  TrendingUp,
   Zap
 } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { apiService } from '../services/api'
-import { Badge } from './common/Badge'
-import { Card } from './common/Card'
-import type { StatCardProps } from './common/StatCard'
-import { StatCard } from './common/StatCard'
-import Tooltip from './Tooltip'
+import { Badge } from './common/BadgeAdapter'
+import { Card } from "@vrooli/react-component-library/Card/1"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@vrooli/react-component-library/Tooltip/1";
+
+type DashboardMetric = {
+  title: string
+  value: number | string | null
+  unit?: string
+  icon: LucideIcon
+  trend?: 'up' | 'down' | 'stable'
+  detail?: string
+  color?: 'primary' | 'success' | 'warning' | 'danger'
+  loading?: boolean
+  warningMessage?: string
+  hasWarning?: boolean
+}
+
+const trendIcons = {
+  up: <TrendingUp className="h-4 w-4 text-success-500" aria-hidden="true" />,
+  down: <TrendingDown className="h-4 w-4 text-danger-500" aria-hidden="true" />,
+  stable: <Minus className="h-4 w-4 text-dark-400" aria-hidden="true" />,
+}
+
+export function DashboardMetricCard({ title, value, unit, icon: Icon, trend, detail, color = 'primary', loading, warningMessage, hasWarning }: DashboardMetric) {
+  if (loading) {
+    return <div className="rounded-xl border border-dark-200 bg-white p-6 shadow-sm" aria-label={`Loading ${title}`}><LoadingState label={`Loading ${title}`} /></div>
+  }
+
+  const warning = hasWarning || value === null
+  const tone = warning ? 'warning' : color === 'primary' ? 'info' : color
+  const indicators: ReactNode[] = [<Icon key="metric" className="h-5 w-5" aria-hidden="true" />]
+  if (!warning && trend) indicators.push(trendIcons[trend])
+  if (warning && warningMessage) {
+    indicators.push(
+      <Tooltip key="warning" placement="end">
+        <TooltipTrigger aria-label="Warning information"><AlertTriangle className="h-4 w-4 text-warning-500" aria-hidden="true" /></TooltipTrigger>
+        <TooltipContent>{warningMessage}</TooltipContent>
+      </Tooltip>,
+    )
+  }
+
+  return (
+    <StatCard
+      label={title}
+      value={value === null ? '—' : String(value)}
+      unit={value === null ? undefined : unit}
+      tone={tone}
+      trend={<span className="flex items-center justify-between gap-2">{detail && <span className="mr-auto text-xs font-normal text-dark-500">{detail}</span>}<span className="flex items-center gap-2">{indicators}</span></span>}
+    />
+  )
+}
+
+const recentScanColumns: DataTableColumn<SecurityScan>[] = [
+  { id: 'scenario', header: 'Scenario', accessor: scan => <span className="font-medium">{scan.scenario_name}</span>, sortValue: scan => scan.scenario_name ?? '' },
+  { id: 'type', header: 'Type', accessor: scan => scan.scan_type, sortValue: scan => scan.scan_type },
+  {
+    id: 'findings', header: 'Findings',
+    accessor: scan => <div className="flex items-center gap-2">
+      {scan.vulnerabilities?.critical > 0 && <Badge variant="danger" size="sm">{scan.vulnerabilities.critical} critical</Badge>}
+      {scan.vulnerabilities?.high > 0 && <Badge variant="warning" size="sm">{scan.vulnerabilities.high} high</Badge>}
+      {scan.vulnerabilities?.total === 0 && <Badge variant="success" size="sm">Clean</Badge>}
+    </div>,
+    sortValue: scan => scan.vulnerabilities?.total ?? 0,
+  },
+  { id: 'status', header: 'Status', accessor: scan => <Badge variant={scan.status === 'completed' ? 'success' : 'default'}>{scan.status}</Badge>, sortValue: scan => scan.status },
+  { id: 'time', header: 'Time', accessor: scan => scan.completed_at && !isNaN(new Date(scan.completed_at).getTime()) ? format(new Date(scan.completed_at), 'MMM d, HH:mm') : 'N/A', sortValue: scan => scan.completed_at ?? '' },
+];
 
 export default function Dashboard() {
   const { data: summary, isLoading: loadingSummary, refetch: refetchSummary } = useQuery({
@@ -61,7 +134,7 @@ export default function Dashboard() {
   const scenariosMetric = typeof summary?.scenarios === 'object' ? summary?.scenarios : undefined
   const vulnerabilitiesMetric = typeof summary?.vulnerabilities === 'object' ? summary?.vulnerabilities : undefined
 
-  const stats: StatCardProps[] = [
+  const stats: DashboardMetric[] = [
     {
       title: 'System Health',
       value: healthScore !== null && healthScore !== undefined ?
@@ -135,27 +208,27 @@ export default function Dashboard() {
           <h1 className="text-2xl font-bold text-dark-900">Standards Enforcement Dashboard</h1>
           <p className="text-dark-500 mt-1">Monitor standards compliance and quality assurance</p>
         </div>
-        <button
+        <RclButton
           onClick={() => refetchSummary()}
           className="flex items-center gap-2 rounded-lg bg-white px-4 py-2 text-sm font-medium text-dark-700 shadow-sm border border-dark-200 hover:bg-dark-50 transition-colors"
         >
           <RefreshCw className="h-4 w-4" />
           Refresh
-        </button>
+        </RclButton>
       </div>
 
 
       {/* Stats Grid */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         {stats.map((stat) => (
-          <StatCard key={stat.title} {...stat} loading={loadingSummary} />
+          <DashboardMetricCard key={stat.title} {...stat} loading={loadingSummary} />
         ))}
       </div>
 
       {/* Main Content Grid */}
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Scenarios List */}
-        <Card className="lg:col-span-2">
+        <Card padding="spacious" className="lg:col-span-2">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-semibold text-dark-900">Scenarios</h2>
             <Link
@@ -211,7 +284,7 @@ export default function Dashboard() {
         </Card>
 
         {/* Alerts Panel */}
-        <Card>
+        <Card padding="spacious">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-semibold text-dark-900">Active Alerts</h2>
             <span className="text-sm text-dark-500">{alerts?.count || 0} total</span>
@@ -250,18 +323,22 @@ export default function Dashboard() {
                       <div className="flex-1">
                         <div className="flex items-center gap-2">
                           <p className="text-sm font-medium text-dark-900">{alert.title}</p>
-                          <Tooltip
-                            content={
-                              alert.title.includes('Stale Scenarios')
+                          <Tooltip placement="end">
+                            <TooltipTrigger asChild>
+                              <button type="button" aria-label={`About ${alert.title}`} className="text-dark-400 hover:text-dark-600">
+                                <Info className="h-4 w-4" aria-hidden />
+                              </button>
+                            </TooltipTrigger>
+                            <TooltipContent className="max-w-xs">
+                              {alert.title.includes('Stale Scenarios')
                                 ? "Scenarios that haven't been scanned for security vulnerabilities in the last 48 hours. Regular scanning helps identify new vulnerabilities early."
                                 : alert.title.includes('Critical Vulnerabilities')
                                   ? "High-severity security issues that could be exploited by attackers. These should be addressed immediately."
                                   : alert.title.includes('Automated Fixes')
                                     ? "The system can automatically apply fixes for certain types of vulnerabilities when this feature is enabled."
-                                    : alert.message || alert.description
-                            }
-                            position="right"
-                          />
+                                    : alert.message || alert.description}
+                            </TooltipContent>
+                          </Tooltip>
                         </div>
                         <p className="text-xs text-dark-600 mt-0.5">{alert.message || alert.description}</p>
 
@@ -312,7 +389,7 @@ export default function Dashboard() {
 
       {/* Test Coverage Details */}
       {testCoverage && (
-        <Card className="lg:col-span-2">
+        <Card padding="spacious" className="lg:col-span-2">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-semibold text-dark-900">Test Coverage Details</h2>
             <Link
@@ -380,7 +457,7 @@ export default function Dashboard() {
       )}
 
       {/* Recent Scans */}
-      <Card>
+      <Card padding="spacious">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg font-semibold text-dark-900">Recent Security Scans</h2>
           <Link
@@ -394,78 +471,7 @@ export default function Dashboard() {
 
         {loadingScans ? (
           <div className="h-32 bg-dark-100 rounded-lg animate-pulse" />
-        ) : (recentScans?.length ?? 0) > 0 ? (
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead>
-                <tr className="border-b border-dark-200">
-                  <th className="text-left text-xs font-medium text-dark-500 uppercase tracking-wider pb-2">
-                    Scenario
-                  </th>
-                  <th className="text-left text-xs font-medium text-dark-500 uppercase tracking-wider pb-2">
-                    Type
-                  </th>
-                  <th className="text-left text-xs font-medium text-dark-500 uppercase tracking-wider pb-2">
-                    Findings
-                  </th>
-                  <th className="text-left text-xs font-medium text-dark-500 uppercase tracking-wider pb-2">
-                    Status
-                  </th>
-                  <th className="text-left text-xs font-medium text-dark-500 uppercase tracking-wider pb-2">
-                    Time
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-dark-100">
-                {(recentScans as SecurityScan[]).map((scan) => (
-                  <tr key={scan.id} className="hover:bg-dark-50">
-                    <td className="py-3 text-sm font-medium text-dark-900">
-                      {scan.scenario_name}
-                    </td>
-                    <td className="py-3 text-sm text-dark-600">
-                      {scan.scan_type}
-                    </td>
-                    <td className="py-3">
-                      <div className="flex items-center gap-2">
-                        {scan.vulnerabilities?.critical > 0 && (
-                          <Badge variant="danger" size="sm">
-                            {scan.vulnerabilities.critical} critical
-                          </Badge>
-                        )}
-                        {scan.vulnerabilities?.high > 0 && (
-                          <Badge variant="warning" size="sm">
-                            {scan.vulnerabilities.high} high
-                          </Badge>
-                        )}
-                        {scan.vulnerabilities?.total === 0 && (
-                          <Badge variant="success" size="sm">
-                            Clean
-                          </Badge>
-                        )}
-                      </div>
-                    </td>
-                    <td className="py-3">
-                      <Badge variant={scan.status === 'completed' ? 'success' : 'default'}>
-                        {scan.status}
-                      </Badge>
-                    </td>
-                    <td className="py-3 text-sm text-dark-500">
-                      {scan.completed_at && !isNaN(new Date(scan.completed_at).getTime())
-                        ? format(new Date(scan.completed_at), 'MMM d, HH:mm')
-                        : 'N/A'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <div className="text-center py-8">
-            <Shield className="h-12 w-12 text-dark-300 mx-auto mb-3" />
-            <p className="text-sm text-dark-600">No recent scans</p>
-            <p className="text-xs text-dark-500 mt-1">Run a security scan to get started</p>
-          </div>
-        )}
+        ) : <DataTable rows={(recentScans ?? []) as SecurityScan[]} columns={recentScanColumns} getRowKey={(scan, index) => scan.id ?? scan.scan_id ?? `${scan.started_at}:${index}`} caption="Recent security scans" emptyMessage="No recent scans" emptyDetail="Run a security scan to get started" hideQueryControls hideDensityControl />}
       </Card>
     </div>
   )

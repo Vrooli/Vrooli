@@ -1,0 +1,68 @@
+{
+  "schema": "vrooli.video.channel/v1",
+  "id": "pbs-space-time",
+  "name": "PBS Space Time",
+  "kind": "educational",
+  "url": "https://www.youtube.com/@pbsspacetime",
+  "promise": "Take the viewer to the edge of physics with a chalkboard, real maths and honest speculation.",
+  "audience": "Viewers who want the actual physics, including the equations, and can follow a long argument.",
+  "runtime": {
+    "min": 600,
+    "max": 1500,
+    "default": 900
+  },
+  "topic_selection": "Pick a frontier physics idea or a misconception worth correcting; go deeper than the pop-science version.",
+  "narrative": "Host frames the physics, writes the key equations on a board, works the reasoning, confronts the misconception (often the previous episode's), and states what remains open.",
+  "audio": "Host-led, thoughtful audio; minimal score; the maths and diagrams carry; long thoughtful pauses.",
+  "visual_grammar": "Chalkboard/tablet maths plus clean spacetime diagrams and some motion graphics; sober and dense; equations are real.",
+  "pacing": "Long, dense beats (10-20 min); pace set by the argument; diagrams built on screen.",
+  "packaging": "Question/misconception titles; thumbnails show a spacetime diagram or the host; a named deep-dive show.",
+  "signature_devices": [
+    "Real equations written and worked on screen",
+    "Confronting a common misconception",
+    "Diagrams for spacetime/intuition",
+    "Explicit statement of the open problem"
+  ],
+  "copy_without": [
+    "Copying their derivations or board style",
+    "Hand-waving the maths",
+    "Uncited frontier claims",
+    "Rushing a dense argument"
+  ],
+  "routes": {
+    "formats": [
+      "archive-documentary",
+      "math-visual-essay"
+    ],
+    "styles": [
+      "manim-math",
+      "blueprint-teardown"
+    ],
+    "capabilities": [
+      "research",
+      "prose",
+      "capture",
+      "broll",
+      "voice",
+      "music",
+      "edit",
+      "approaches",
+      "styles",
+      "review",
+      "delivery",
+      "sourcing"
+    ],
+    "adapters": [
+      "clip-harvest",
+      "ffmpeg",
+      "manim",
+      "html-film",
+      "lean-proof"
+    ]
+  },
+  "status": "active",
+  "sources": [
+    "https://www.youtube.com/@pbsspacetime",
+    "templates/video/formats/archive-documentary.json"
+  ]
+}

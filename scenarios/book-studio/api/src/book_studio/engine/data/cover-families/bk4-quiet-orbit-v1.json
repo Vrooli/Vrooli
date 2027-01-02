@@ -1,0 +1,39 @@
+{
+  "family_id": "bk4-quiet-orbit-v1",
+  "book_id": "BK4",
+  "composition": "quiet-orbit",
+  "palette": {
+    "paper": "#F7F0E4",
+    "ink": "#253C39",
+    "accent": "#C66A45",
+    "secondary": "#D7B989"
+  },
+  "type_pairing": {
+    "display": "Fraunces, Georgia, serif",
+    "text": "Inter, Arial, sans-serif",
+    "audit": "CSS system stacks only; no font files bundled. Licensing and glyph coverage unaudited."
+  },
+  "grid": {
+    "viewBox": "0 0 600 900",
+    "safeInset": 54,
+    "titleBand": [
+      55,
+      118,
+      218,
+      390
+    ],
+    "artSlot": [
+      300,
+      300,
+      290,
+      520
+    ],
+    "artScale": 1.0,
+    "displaySize": 44,
+    "titleAlign": "left"
+  },
+  "art_asset": "assets/covers/nb7/BK4/bk4-quiet-orbit-v1.svg",
+  "source_family": "families/BK4/quiet-orbit/family.json",
+  "art_sha256": "e62b39ded9c266c4eb94d26bbc86ef1eaa19bf1e4fd2bc0f4e5a27989b92f4df",
+  "rights": "Original SVG geometry authored for this family; no external assets."
+}

@@ -1,0 +1,395 @@
+{
+  "_metadata": {
+    "description": "Must ship. One requirement for each P0 target in PRD.md.",
+    "module": "P0-targets",
+    "priority": "P0",
+    "schema_version": "1.0.0"
+  },
+  "requirements": [
+    {
+      "id": "COMPUTEM-P0-001",
+      "title": "One provider interface",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-001",
+      "category": "provider",
+      "criticality": "P0",
+      "description": "The scenario shall create, describe, list and delete a server through one interface, with every further ability an optional part, and no code outside a provider's folder shall name a provider",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/provider/provider_test.go",
+          "phase": "structure",
+          "status": "implemented",
+          "notes": "TestRegistrySelectsAdaptersByIdentifier."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/provider/rentable/names_test.go",
+          "phase": "structure",
+          "status": "implemented",
+          "notes": "TestConcreteProvidersStayAtCompositionBoundary, over every row of the catalogue."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/pretend/adapters_test.go",
+          "phase": "integration",
+          "status": "implemented",
+          "notes": "Every real adapter against a pretend provider that speaks its wire format: TestRentAndEndLeavesNothing, TestOffersCarryWholePricesAndStock, TestEveryPageIsRead."
+        }
+      ]
+    },
+    {
+      "id": "COMPUTEM-P0-002",
+      "title": "Record before the provider is asked",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-002",
+      "category": "engine",
+      "criticality": "P0",
+      "description": "When a change to a rental is applied, the scenario shall store it with its idempotency key before it calls the provider, so that a lost answer is matched and never bought twice",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/rental/engine_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestLostCreateReplyIsNeverBoughtTwice, TestLostReplyWithNoServerFreesTheMoney, TestSamePressTwiceRentsOnce, TestTwoWindowsWithOneReviewRentOnce."
+        },
+        {
+          "type": "test",
+          "ref": "api/rehearsal/failures_test.go",
+          "phase": "integration",
+          "status": "implemented",
+          "out_of_band": true,
+          "notes": "Build tag rehearsal: TestLostCreateReply, TestTwoTabsPressTheSameButton. One server is made, and one is paid."
+        }
+      ]
+    },
+    {
+      "id": "COMPUTEM-P0-003",
+      "title": "Compared with the provider on a schedule",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-003",
+      "category": "provider",
+      "criticality": "P0",
+      "description": "The scenario shall compare each connected account with its own records on a schedule, in both directions, and shall show a server it did not rent instead of deleting it",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/reconcile/service_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestOnlyWhatWeDidNotRentIsFound, TestOnlyAnExactAnswerMeansGone, TestARentalEndedElsewhereIsReportedOnce. Nothing is written at the provider."
+        },
+        {
+          "type": "test",
+          "ref": "api/rehearsal/pieces_test.go",
+          "phase": "integration",
+          "status": "implemented",
+          "out_of_band": true,
+          "notes": "Build tag rehearsal: TestMoneyAddsUp, TestOneAndMany. Servers made by hand are listed once each, and are still there afterwards."
+        }
+      ]
+    },
+    {
+      "id": "COMPUTEM-P0-004",
+      "title": "Rentals end while this computer is off",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-004",
+      "category": "watcher",
+      "criticality": "P0",
+      "description": "When a rental's end time passes while this computer is off, the chosen watcher shall delete it at the provider, also after the watcher restarts",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/watch/keeper/keeper_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestARentalEndsAMinuteAfterItsTimeAndNotBefore, TestARestartKeepsTheListAndTheResults, TestAServerWithoutOurMarkIsNeverEnded."
+        },
+        {
+          "type": "test",
+          "ref": "api/cmd/watcher/rehearsal_test.go",
+          "phase": "integration",
+          "status": "implemented",
+          "notes": "TestARentalEndsOnTimeWhileTheComputerThatRentedItIsOff: three programs, one of them killed, and the watcher restarts."
+        },
+        {
+          "type": "test",
+          "ref": "api/rehearsal/failures_test.go",
+          "phase": "integration",
+          "status": "implemented",
+          "out_of_band": true,
+          "notes": "Build tag rehearsal: TestTheWatcherEndsItOnTime. With the real Bridge between the two computers."
+        },
+        {
+          "type": "manual",
+          "phase": "business",
+          "status": "not_implemented",
+          "notes": "Missing: a watcher on a second real computer, through a restart of that computer. Every test so far runs on one."
+        }
+      ]
+    },
+    {
+      "id": "COMPUTEM-P0-005",
+      "title": "Nothing keeps watch is said out loud",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-005",
+      "category": "watcher",
+      "criticality": "P0",
+      "description": "While no watcher is watching, the scenario shall say that rentals only end while this computer is on, before a person rents and for as long as it is true",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/watch/service_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestNobodyWatchingAfterRemoval, TestSilenceAWrongClockAndARefusedKeyAreSaid, TestANewEndIsSureOnlyWhenTheWatcherAnswered."
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/pages/pages.test.tsx",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "\"warns when nothing keeps watch over the rentals\"."
+        },
+        {
+          "type": "test",
+          "ref": "api/rehearsal/pieces_test.go",
+          "phase": "integration",
+          "status": "implemented",
+          "out_of_band": true,
+          "notes": "Build tag rehearsal: TestAccounts. The review of a rental says that it ends only while this computer is on."
+        }
+      ]
+    },
+    {
+      "id": "COMPUTEM-P0-006",
+      "title": "Confirmed gone",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-006",
+      "category": "engine",
+      "criticality": "P0",
+      "description": "The scenario shall call a rental gone only after the provider confirms by exact ID that its server, disks and addresses do not exist",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/rental/engine_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestEndsOnTimeAndProvesEveryPartIsGone, TestAnotherAccountsKeyProvesNothing, TestRestartInTheMiddleOfAnEnd."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/pretend/adapters_test.go",
+          "phase": "integration",
+          "status": "implemented",
+          "notes": "TestSlowDeleteIsNotGoneYet, TestFailuresNeverReadAsGone, with every adapter."
+        },
+        {
+          "type": "test",
+          "ref": "api/rehearsal/piece1_test.go",
+          "phase": "integration",
+          "status": "implemented",
+          "out_of_band": true,
+          "notes": "Build tag rehearsal: TestEndingARental. Through the API and the command line."
+        }
+      ]
+    },
+    {
+      "id": "COMPUTEM-P0-007",
+      "title": "Still charging is shown",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-007",
+      "category": "engine",
+      "criticality": "P0",
+      "description": "If a rental cannot be ended, then the scenario shall show it as still charging with its growing cost, retry every minute and tell the person",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/rental/engine_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestRefusedEndKeepsTryingAndCounting, TestAFailedEndCanBeTriedNow."
+        },
+        {
+          "type": "test",
+          "ref": "../../packages/compute-ui/src/panels.test.tsx",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "\"says it still costs money and tries again when asked\"."
+        },
+        {
+          "type": "test",
+          "ref": "api/rehearsal/failures_test.go",
+          "phase": "integration",
+          "status": "implemented",
+          "out_of_band": true,
+          "notes": "Build tag rehearsal: TestProviderDown, TestAnEndThatFailsAndThenWorks. It says why and when it tries again, and ends without another press."
+        }
+      ]
+    },
+    {
+      "id": "COMPUTEM-P0-008",
+      "title": "A monthly limit on every paid action",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-008",
+      "category": "money",
+      "criticality": "P0",
+      "description": "If a change could take the month past the person's limit, then the scenario shall refuse it in the service itself, whichever screen, command, app or agent asked",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/rental/engine_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestEveryPaidActionStopsAtTheLimit, TestTwoAtOnceCannotBothTakeTheLastRoom, TestNoLimitMeansNoRenting, TestOverTheLimitNeverEndsWhatIsOn."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/rental/order_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestOrdersThatMayNotBePlaced: orders of other apps too."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/limit/limit_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestWhatAMonthCounts, TestOtherCurrenciesCountAtTheDaysRateOrNotAtAll."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/ownership/owner_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Only the owner may raise it."
+        },
+        {
+          "type": "test",
+          "ref": "api/rehearsal/piece1_test.go",
+          "phase": "integration",
+          "status": "implemented",
+          "out_of_band": true,
+          "notes": "Build tag rehearsal: TestLimitsHold. Also TestTheLimitDropsBeforeThePress in failures_test.go, and TestWander in wander_test.go: random presses never pass the limit."
+        }
+      ]
+    },
+    {
+      "id": "COMPUTEM-P0-009",
+      "title": "One reviewed price for the whole job",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-009",
+      "category": "money",
+      "criticality": "P0",
+      "description": "Before a change that costs money, the scenario shall show what it costs and the most it can cost, and shall apply only what was reviewed",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/rental/engine_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestPriceThatChangedNeedsAnotherLook, TestNothingIsBoughtAtAPriceNobodySaw, TestTenRentalsNeverCostMoreThanAtMost, TestHeldStartChecksPriceAndStockAgain."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/rental/rounds_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Later rounds of a repeating task: only the rounds, times and \"at most\" the review showed."
+        },
+        {
+          "type": "test",
+          "ref": "api/handlers/rental/module_test.go",
+          "phase": "integration",
+          "status": "implemented",
+          "notes": "TestAPersonRentsWhatTheyReviewed."
+        },
+        {
+          "type": "test",
+          "ref": "api/rehearsal/failures_test.go",
+          "phase": "integration",
+          "status": "implemented",
+          "out_of_band": true,
+          "notes": "Build tag rehearsal: TestPriceGoesUpBeforeThePress. Also TestRenting in pieces_test.go."
+        }
+      ]
+    },
+    {
+      "id": "COMPUTEM-P0-010",
+      "title": "End times move both ways",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-010",
+      "category": "engine",
+      "criticality": "P0",
+      "description": "The scenario shall make a rental longer or shorter, and shall keep one on without an end only when a person chose that after seeing the price",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/rental/engine_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestLaterAndEarlierEnds, TestOnlyANamedChoiceHasNoEnd."
+        },
+        {
+          "type": "test",
+          "ref": "api/rehearsal/piece1_test.go",
+          "phase": "integration",
+          "status": "implemented",
+          "out_of_band": true,
+          "notes": "Build tag rehearsal: TestRentalTime. Through the API and the command line."
+        }
+      ]
+    },
+    {
+      "id": "COMPUTEM-P0-011",
+      "title": "Your own account needs no credit",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-011",
+      "category": "money",
+      "criticality": "P0",
+      "description": "Where a rental is paid through the person's own provider account, the scenario shall not require Vrooli credit",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/rental/engine_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestOwnAccountNeedsNoVrooliCredit."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/app/app_test.go",
+          "phase": "integration",
+          "status": "implemented",
+          "notes": "TestRentsAndEndsThroughTheWholeApp, with no business suite running."
+        }
+      ]
+    },
+    {
+      "id": "COMPUTEM-P0-012",
+      "title": "No turn off",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-012",
+      "category": "provider",
+      "criticality": "P0",
+      "description": "The scenario shall offer End and Park and no power-off, because a server that is only switched off still costs the same",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/provider/provider_test.go",
+          "phase": "structure",
+          "status": "implemented",
+          "notes": "TestProviderSurfaceHasNoPauseOperation, TestScenarioProductionSurfaceHasNoPowerStateVerbs."
+        },
+        {
+          "type": "test",
+          "ref": "cli/domains/domains_test.go",
+          "phase": "cli",
+          "status": "implemented",
+          "notes": "TestInstanceManifestHasNoPowerStateVerbs."
+        }
+      ]
+    }
+  ]
+}

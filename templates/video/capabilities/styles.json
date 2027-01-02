@@ -1,0 +1,140 @@
+{
+  "schema": "vrooli.video.capability/v1",
+  "updated_at": "2026-12-16",
+  "id": "styles",
+  "name": "Code-Drawn Film Styles",
+  "skill": "video-styles",
+  "description": "Choose or extend a code-drawn visual style from the film-style library (paper-cut lightbox, blueprint teardown, risograph, swiss motion, CRT ASCII, pixel RPG, flow field and more) so every frame is authored in code with a distinctive, repeatable visual grammar.",
+  "concern": "choose and apply a code-drawn film-style grammar",
+  "purpose": "A film that looks made by a specific designer in a specific medium rather than default AI motion graphics, with the style invariants kept fixed and the story directed for the brief.",
+  "when_to_use": [
+    "When a brief can be carried by code-authored motion, type, illustration or diagram instead of captured footage or a video model.",
+    "When a film must stand out visually by genre: paper lightbox, blueprint, risograph, Swiss motion, CRT ASCII, pixel RPG, flow-field, dataviz, and more.",
+    "When adding new visual diversity to the showcase or testing a new renderer/style route."
+  ],
+  "inputs": [
+    "brief, topic, audience, runtime and aspect",
+    "chosen style record from templates/video/styles/catalog.json",
+    "reference benchmarks used for grammar only, not assets",
+    "palette, type and native-move constraints"
+  ],
+  "outputs": [
+    "treatment with three candidate structures and one choice",
+    "style frames / storyboard rendered with the real code",
+    "deterministic HTML/Canvas/SVG composition source and render receipt",
+    "film with audio stems, captions/titles and exact-version review record"
+  ],
+  "selection": {
+    "mode": "all"
+  },
+  "requires": {
+    "scenarios": [
+      "prompt-manager",
+      "video-studio"
+    ],
+    "commands": [
+      "python3 tools/media-production/video_registry.py styles list",
+      "python3 tools/media-production/video_registry.py styles show <id>",
+      "python3 tools/media-production/html_film.py render --audit",
+      "python3 tools/media-production/film.py check"
+    ]
+  },
+  "routes": [
+    {
+      "id": "code-drawn-style-library",
+      "name": "Code-drawn film style library",
+      "owner": "tools/media-production + templates/video/styles",
+      "when": "For stylized motion, illustration, diagram, type or data films written in HTML/CSS/Canvas/SVG/WebGL; choose a style record and direct the story yourself.",
+      "strengths": [
+        "Every frame is authored in code with deterministic window.__renderAt(t) timing and no video-model credit cost",
+        "Large taxonomy of visual grammars with fixed invariants that make output recognizably designed",
+        "Runs on the local HTML Film adapter with Chrome + FFmpeg receipts and uses the existing film/stem/floor contract"
+      ],
+      "limits": [
+        "Complex character acting, photoreal people and dense 3D worlds need dedicated 3D/game/capture routes rather than pure 2D code",
+        "Styles marked needs_image_generation require an image generator for key illustrations; do not fake them with sloppy code drawings",
+        "Layout audit checks DOM text geometry; visuals baked into canvas must be judged from real delivered frames"
+      ],
+      "adapter": "html-film",
+      "scenarios": [
+        "video-studio",
+        "prompt-manager"
+      ],
+      "source_paths": [
+        "templates/video/styles/catalog.json",
+        "templates/video/code-film/README.md",
+        "tools/media-production/html_film.py",
+        "docs/research/video/code-drawn-film-styles-2026-12-16.md"
+      ],
+      "commands": [
+        "python3 tools/media-production/video_registry.py styles list --category paper-print",
+        "python3 tools/media-production/video_registry.py styles pick --seed 7",
+        "python3 tools/media-production/video_registry.py pick --format code-drawn-film --style paper-lightbox --seed 7",
+        "python3 tools/media-production/html_film.py render <composition> --out <dir> --duration <s> --width <w> --height <h> --audit --json"
+      ]
+    }
+  ],
+  "methods": [
+    {
+      "id": "treatment-before-demo",
+      "name": "Treatment first, demo code second",
+      "guidance": "Write three candidate structures and pick one before opening any style demo code. Use demo code only to learn technique (a brush, rig, shader, parallax model), never its story, shots, characters or timeline."
+    },
+    {
+      "id": "keep-style-invariants-fixed",
+      "name": "Keep the style invariants fixed",
+      "guidance": "The style's palette, type, texture, motion grammar, camera behaviour and sound palette are fixed. Everything else — story, setting, beats, props, composition — is yours to direct for this topic."
+    },
+    {
+      "id": "one-native-move",
+      "name": "Put one medium-native move at the peak",
+      "guidance": "Design at least one moment only this medium can do (a paper layer folding into a transition, ink blooming into the next scene, a blueprint exploding apart) at the emotional or explanatory peak."
+    },
+    {
+      "id": "sound-matches-material",
+      "name": "Sound matches the material",
+      "guidance": "Paper sounds like paper, terminals click and hum, metal rings. Use ambience, foley and music as three layers, include real silences and land accents on state changes rather than constant wallpaper."
+    },
+    {
+      "id": "audit-and-review-frames",
+      "name": "Audit and inspect delivered frames",
+      "guidance": "Render deterministic frames, run the DOM layout audit, view a contact sheet and at least one full-speed pass, and fix the worst visible defect before scaling the proof."
+    }
+  ],
+  "quality_signals": [
+    "The film is recognizably in its style from a single paused frame without reading the title.",
+    "Every shot fills the frame with a deliberate subject; no tiny centered mockup or default fade slideshow.",
+    "Type is readable at phone width and never collides with or covers the subject.",
+    "Sound design and motion land on the same beats; the style's native move appears once at the peak.",
+    "Style invariants are preserved while the story is fresh and specific to the brief."
+  ],
+  "pitfalls": [
+    "Copying a reference demo's story, shots or characters instead of learning technique",
+    "Substituting a recolor for a distinct style grammar",
+    "Shipping procedural placeholder art for a style that requires image generation",
+    "CSS transitions, timers or Math.random() leaking non-deterministic state into frames",
+    "Text baked into canvas that is too small, collides, or falls outside safe zones",
+    "Telling the same linear list story in every style"
+  ],
+  "related_skills": [
+    "video-production",
+    "video-edit",
+    "video-approaches",
+    "video-craft"
+  ],
+  "extension": {
+    "how": "Add or edit a style record in templates/video/styles/catalog.json (or scaffold with `new-style`), keep its invariants, code technique, limits and sources honest, then run validate and sync-skills. A new renderer motif can start as an example composition under templates/video/code-film/examples.",
+    "paths": [
+      "templates/video/styles/catalog.json",
+      "templates/video/style-skill-template.md",
+      "templates/video/code-film/README.md"
+    ],
+    "validate": "python3 tools/media-production/video_registry.py validate && python3 tools/media-production/video_registry.py sync-skills"
+  },
+  "sources": [
+    "docs/research/video/code-drawn-film-styles-2026-12-16.md",
+    "https://github.com/lemomo-ai/lemo-opuscar",
+    "https://www.tiktok.com/@jncdfqrdhca/video/7717668838673796382",
+    "templates/video/formats/repo-listicle-motion.json"
+  ]
+}

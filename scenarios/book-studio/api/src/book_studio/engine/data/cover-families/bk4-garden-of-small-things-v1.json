@@ -1,0 +1,39 @@
+{
+  "family_id": "bk4-garden-of-small-things-v1",
+  "book_id": "BK4",
+  "composition": "garden-of-small-things",
+  "palette": {
+    "paper": "#F1F3E9",
+    "ink": "#233B32",
+    "accent": "#72875E",
+    "secondary": "#C18A64"
+  },
+  "type_pairing": {
+    "display": "Cormorant Garamond, Georgia, serif",
+    "text": "Verdana, Arial, sans-serif",
+    "audit": "CSS system stacks only; no font files bundled. Licensing and glyph coverage unaudited."
+  },
+  "grid": {
+    "viewBox": "0 0 600 900",
+    "safeInset": 54,
+    "titleBand": [
+      54,
+      130,
+      260,
+      330
+    ],
+    "artSlot": [
+      330,
+      165,
+      258,
+      650
+    ],
+    "artScale": 1.04,
+    "displaySize": 49,
+    "titleAlign": "left"
+  },
+  "art_asset": "assets/covers/nb7/BK4/bk4-garden-of-small-things-v1.svg",
+  "source_family": "families/BK4/garden-of-small-things/family.json",
+  "art_sha256": "ca673f10bc18a5542a26f4a5056ff48debb8793ff1a9b311753b5f7366395fff",
+  "rights": "Original SVG geometry authored for this family; no external assets."
+}

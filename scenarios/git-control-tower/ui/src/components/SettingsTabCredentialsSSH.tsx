@@ -12,8 +12,9 @@ import {
   ChevronDown,
   ChevronUp
 } from "lucide-react";
-import { Button } from "./ui/button";
-import { Badge } from "./ui/badge";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { AlertDialog } from "@vrooli/react-component-library/AlertDialog/2";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import type { SSHKeyInfo } from "../lib/api";
 import {
   useSSHKeys,
@@ -44,10 +45,10 @@ export function SettingsTabCredentialsSSH({
   onCredentialsSaved,
 }: SettingsTabCredentialsSSHProps) {
   const sshKeysQuery = useSSHKeys();
-  const generateKeyMutation = useGenerateSSHKey();
+  const generateKeyMutation = useGenerateSSHKey(repoId);
   const getPublicKeyMutation = useGetSSHPublicKey();
   const testSSHMutation = useTestSSHConnection();
-  const deleteKeyMutation = useDeleteSSHKey();
+  const deleteKeyMutation = useDeleteSSHKey(repoId);
   const saveMutation = useSaveCredential(repoId);
 
   const sshKeys = sshKeysQuery.data?.keys ?? EMPTY_SSH_KEYS;
@@ -66,6 +67,7 @@ export function SettingsTabCredentialsSSH({
     githubUser?: string;
   } | null>(null);
   const [sshSaveSuccess, setSSHSaveSuccess] = useState(false);
+  const [keyToDelete, setKeyToDelete] = useState<string | null>(null);
 
   // Auto-select stored SSH key, or fall back to first key
   useEffect(() => {
@@ -155,9 +157,6 @@ export function SettingsTabCredentialsSSH({
   };
 
   const handleDeleteKey = async (keyPath: string) => {
-    if (!confirm("Are you sure you want to delete this SSH key? This cannot be undone.")) {
-      return;
-    }
     await deleteKeyMutation.mutateAsync({ key_path: keyPath });
     if (selectedKeyPath === keyPath) {
       setSelectedKeyPath(sshKeys.find(k => k.path !== keyPath)?.path ?? null);
@@ -167,6 +166,21 @@ export function SettingsTabCredentialsSSH({
   const selectedKey = sshKeys.find(k => k.path === selectedKeyPath);
 
   return (
+    <>
+    <AlertDialog
+      open={keyToDelete !== null}
+      title="Delete SSH key?"
+      description="This cannot be undone."
+      destructive
+      busy={deleteKeyMutation.isPending}
+      confirmLabel="Delete key"
+      busyLabel="Deleting…"
+      onCancel={() => setKeyToDelete(null)}
+      onConfirm={async () => {
+        if (keyToDelete) await handleDeleteKey(keyToDelete);
+        setKeyToDelete(null);
+      }}
+    />
     <div className={isMobile ? "space-y-4" : "space-y-3"}>
       <h3 className={`font-semibold text-slate-200 ${isMobile ? "text-sm" : "text-xs"}`}>
         SSH Authentication
@@ -174,13 +188,13 @@ export function SettingsTabCredentialsSSH({
 
       {/* SSH Keys List */}
       {sshKeysQuery.isLoading ? (
-        <div className="flex items-center gap-2 text-slate-400">
+        <div className="flex items-center gap-2 text-app-muted-foreground">
           <RefreshCw className="h-4 w-4 animate-spin" />
           <span className={isMobile ? "text-sm" : "text-xs"}>Loading SSH keys...</span>
         </div>
       ) : sshKeys.length === 0 ? (
-        <div className={`rounded-lg border border-slate-700 bg-slate-900/40 ${isMobile ? "px-4 py-4" : "px-3 py-3"}`}>
-          <div className="flex items-center gap-2 text-slate-400 mb-3">
+        <div className={`rounded-lg border border-app-border bg-app-surface/40 ${isMobile ? "px-4 py-4" : "px-3 py-3"}`}>
+          <div className="flex items-center gap-2 text-app-muted-foreground mb-3">
             <Key className="h-4 w-4" />
             <span className={isMobile ? "text-sm" : "text-xs"}>No SSH keys found in ~/.ssh</span>
           </div>
@@ -196,7 +210,7 @@ export function SettingsTabCredentialsSSH({
               className={`rounded-lg border ${
                 selectedKeyPath === key.path
                   ? "border-blue-600 bg-blue-950/20"
-                  : "border-slate-700 bg-slate-900/40"
+                  : "border-app-border bg-app-surface/40"
               } ${isMobile ? "p-3" : "p-2"} cursor-pointer transition-colors`}
               onClick={() => setSelectedKeyPath(key.path)}
             >
@@ -209,7 +223,7 @@ export function SettingsTabCredentialsSSH({
                     onChange={() => setSelectedKeyPath(key.path)}
                     className="shrink-0"
                   />
-                  <Key className="h-4 w-4 text-slate-400 shrink-0" />
+                  <Key className="h-4 w-4 text-app-muted-foreground shrink-0" />
                   <span className={`text-slate-200 truncate ${isMobile ? "text-sm" : "text-xs"}`}>
                     {key.filename}
                   </span>
@@ -220,28 +234,28 @@ export function SettingsTabCredentialsSSH({
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
-                    handleDeleteKey(key.path);
+                    setKeyToDelete(key.path);
                   }}
                   disabled={deleteKeyMutation.isPending}
-                  className="p-1 text-slate-500 hover:text-red-400 shrink-0"
+                  className="p-1 text-slate-500 hover:text-app-danger shrink-0"
                   title="Delete key"
                 >
                   <Trash2 className="h-3 w-3" />
                 </button>
               </div>
               {selectedKeyPath === key.path && (
-                <div className={`mt-2 pt-2 border-t border-slate-700/50 ${isMobile ? "space-y-2" : "space-y-1"}`}>
-                  <div className={`text-slate-400 ${isMobile ? "text-xs" : "text-[11px]"}`}>
+                <div className={`mt-2 pt-2 border-t border-app-border/50 ${isMobile ? "space-y-2" : "space-y-1"}`}>
+                  <div className={`text-app-muted-foreground ${isMobile ? "text-xs" : "text-[11px]"}`}>
                     <span className="text-slate-500">Fingerprint:</span>{" "}
                     <span className="font-mono">{key.fingerprint || "N/A"}</span>
                   </div>
                   {key.comment && (
-                    <div className={`text-slate-400 ${isMobile ? "text-xs" : "text-[11px]"}`}>
+                    <div className={`text-app-muted-foreground ${isMobile ? "text-xs" : "text-[11px]"}`}>
                       <span className="text-slate-500">Comment:</span> {key.comment}
                     </div>
                   )}
                   {key.created_at && (
-                    <div className={`text-slate-400 ${isMobile ? "text-xs" : "text-[11px]"}`}>
+                    <div className={`text-app-muted-foreground ${isMobile ? "text-xs" : "text-[11px]"}`}>
                       <span className="text-slate-500">Created:</span>{" "}
                       {new Date(key.created_at).toLocaleDateString()}
                     </div>
@@ -258,7 +272,7 @@ export function SettingsTabCredentialsSSH({
         <div className={isMobile ? "space-y-3" : "space-y-2"}>
           <div className={`flex gap-2 ${isMobile ? "flex-col" : "flex-row flex-wrap"}`}>
             <Button
-              variant="default"
+              variant="primary"
               size="sm"
               onClick={handleSaveSSHKey}
               disabled={saveMutation.isPending}
@@ -273,11 +287,11 @@ export function SettingsTabCredentialsSSH({
             </Button>
 
             <Button
-              variant="outline"
+              variant="secondary"
               size="sm"
               onClick={() => handleCopyPublicKey(selectedKey.path)}
               disabled={getPublicKeyMutation.isPending || !selectedKey.has_public}
-              className={`${buttonHeight} ${isMobile ? "w-full" : ""}`}
+              className={`${buttonHeight} ${isMobile ? "w-full" : ""} !bg-transparent`}
             >
               {getPublicKeyMutation.isPending ? (
                 <RefreshCw className="h-3 w-3 animate-spin mr-2" />
@@ -290,11 +304,11 @@ export function SettingsTabCredentialsSSH({
             </Button>
 
             <Button
-              variant="outline"
+              variant="secondary"
               size="sm"
               onClick={() => handleTestSSHConnection(selectedKey.path)}
               disabled={testSSHMutation.isPending}
-              className={`${buttonHeight} ${isMobile ? "w-full" : ""}`}
+              className={`${buttonHeight} ${isMobile ? "w-full" : ""} !bg-transparent`}
             >
               {testSSHMutation.isPending ? (
                 <RefreshCw className="h-3 w-3 animate-spin mr-2" />
@@ -306,7 +320,7 @@ export function SettingsTabCredentialsSSH({
               href="https://github.com/settings/ssh/new"
               target="_blank"
               rel="noopener noreferrer"
-              className={`inline-flex items-center justify-center gap-1 text-blue-400 hover:text-blue-300 border border-slate-700 rounded-md ${buttonHeight} px-3 ${isMobile ? "w-full text-sm" : "text-xs"}`}
+              className={`inline-flex items-center justify-center gap-1 text-blue-400 hover:text-blue-300 border border-app-border rounded-md ${buttonHeight} px-3 ${isMobile ? "w-full text-sm" : "text-xs"}`}
             >
               <ExternalLink className="h-3 w-3" />
               Add to GitHub
@@ -335,7 +349,7 @@ export function SettingsTabCredentialsSSH({
             {sshTestResult.success ? (
               <CheckCircle className="h-4 w-4 text-emerald-400 shrink-0" />
             ) : (
-              <AlertCircle className="h-4 w-4 text-red-400 shrink-0" />
+              <AlertCircle className="h-4 w-4 text-app-danger shrink-0" />
             )}
             <span className={`${sshTestResult.success ? "text-emerald-200" : "text-red-200"} ${isMobile ? "text-sm" : "text-xs"}`}>
               {sshTestResult.message}
@@ -347,7 +361,7 @@ export function SettingsTabCredentialsSSH({
             </div>
           )}
           {sshTestResult.hint && !sshTestResult.success && (
-            <div className={`mt-1 text-slate-400 ${isMobile ? "text-xs" : "text-[11px]"}`}>
+            <div className={`mt-1 text-app-muted-foreground ${isMobile ? "text-xs" : "text-[11px]"}`}>
               {sshTestResult.hint}
             </div>
           )}
@@ -372,10 +386,10 @@ export function SettingsTabCredentialsSSH({
               {copySuccess ? <CheckCircle className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
             </button>
           </div>
-          <p className={`text-slate-400 mb-2 ${isMobile ? "text-xs" : "text-[11px]"}`}>
+          <p className={`text-app-muted-foreground mb-2 ${isMobile ? "text-xs" : "text-[11px]"}`}>
             Copy the entire line below and paste it into GitHub (the key type, key data, and comment are all required):
           </p>
-          <div className={`font-mono text-slate-300 bg-slate-900/60 rounded p-2 break-all ${isMobile ? "text-xs" : "text-[10px]"}`}>
+          <div className={`font-mono text-slate-300 bg-app-surface/60 rounded p-2 break-all ${isMobile ? "text-xs" : "text-[10px]"}`}>
             {generatedPublicKey}
           </div>
           <div className={`mt-2 flex items-center gap-2 ${isMobile ? "flex-col" : "flex-row"}`}>
@@ -399,28 +413,28 @@ export function SettingsTabCredentialsSSH({
       )}
 
       {/* Generate New Key Section */}
-      <div className={`rounded-lg border border-slate-700 bg-slate-900/40 ${isMobile ? "px-4 py-3" : "px-3 py-2"}`}>
+      <div className={`rounded-lg border border-app-border bg-app-surface/40 ${isMobile ? "px-4 py-3" : "px-3 py-2"}`}>
         <button
           onClick={() => setShowGenerateForm(!showGenerateForm)}
           className="w-full flex items-center justify-between"
         >
           <div className="flex items-center gap-2">
-            <Plus className="h-4 w-4 text-slate-400" />
+            <Plus className="h-4 w-4 text-app-muted-foreground" />
             <span className={`text-slate-300 ${isMobile ? "text-sm" : "text-xs"}`}>
               Generate New SSH Key
             </span>
           </div>
           {showGenerateForm ? (
-            <ChevronUp className="h-4 w-4 text-slate-400" />
+            <ChevronUp className="h-4 w-4 text-app-muted-foreground" />
           ) : (
-            <ChevronDown className="h-4 w-4 text-slate-400" />
+            <ChevronDown className="h-4 w-4 text-app-muted-foreground" />
           )}
         </button>
 
         {showGenerateForm && (
-          <div className={`mt-3 pt-3 border-t border-slate-700/50 ${isMobile ? "space-y-4" : "space-y-3"}`}>
+          <div className={`mt-3 pt-3 border-t border-app-border/50 ${isMobile ? "space-y-4" : "space-y-3"}`}>
             <div className={isMobile ? "space-y-2" : "space-y-1"}>
-              <label className={`text-slate-400 ${isMobile ? "text-sm" : "text-[11px]"}`}>
+              <label className={`text-app-muted-foreground ${isMobile ? "text-sm" : "text-[11px]"}`}>
                 Key Type
               </label>
               <div className="flex gap-2">
@@ -429,7 +443,7 @@ export function SettingsTabCredentialsSSH({
                   className={`px-3 py-1.5 rounded border ${
                     newKeyType === "ed25519"
                       ? "border-blue-600 bg-blue-950/40 text-blue-300"
-                      : "border-slate-700 bg-slate-900/60 text-slate-400"
+                      : "border-app-border bg-app-surface/60 text-app-muted-foreground"
                   } ${isMobile ? "text-sm" : "text-xs"}`}
                 >
                   Ed25519 (Recommended)
@@ -439,7 +453,7 @@ export function SettingsTabCredentialsSSH({
                   className={`px-3 py-1.5 rounded border ${
                     newKeyType === "rsa"
                       ? "border-blue-600 bg-blue-950/40 text-blue-300"
-                      : "border-slate-700 bg-slate-900/60 text-slate-400"
+                      : "border-app-border bg-app-surface/60 text-app-muted-foreground"
                   } ${isMobile ? "text-sm" : "text-xs"}`}
                 >
                   RSA
@@ -448,7 +462,7 @@ export function SettingsTabCredentialsSSH({
             </div>
 
             <div className={isMobile ? "space-y-2" : "space-y-1"}>
-              <label className={`text-slate-400 ${isMobile ? "text-sm" : "text-[11px]"}`}>
+              <label className={`text-app-muted-foreground ${isMobile ? "text-sm" : "text-[11px]"}`}>
                 Filename (optional)
               </label>
               <input
@@ -461,7 +475,7 @@ export function SettingsTabCredentialsSSH({
             </div>
 
             <div className={isMobile ? "space-y-2" : "space-y-1"}>
-              <label className={`text-slate-400 ${isMobile ? "text-sm" : "text-[11px]"}`}>
+              <label className={`text-app-muted-foreground ${isMobile ? "text-sm" : "text-[11px]"}`}>
                 Comment (optional)
               </label>
               <input
@@ -474,7 +488,7 @@ export function SettingsTabCredentialsSSH({
             </div>
 
             <Button
-              variant="default"
+              variant="primary"
               size="sm"
               onClick={handleGenerateKey}
               disabled={generateKeyMutation.isPending}
@@ -489,7 +503,7 @@ export function SettingsTabCredentialsSSH({
             </Button>
 
             {generateKeyMutation.error && (
-              <div className="flex items-center gap-2 text-red-400">
+              <div className="flex items-center gap-2 text-app-danger">
                 <AlertCircle className="h-4 w-4" />
                 <span className={isMobile ? "text-sm" : "text-xs"}>
                   {generateKeyMutation.error.message || "Failed to generate key"}
@@ -500,5 +514,6 @@ export function SettingsTabCredentialsSSH({
         )}
       </div>
     </div>
+    </>
   );
 }

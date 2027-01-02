@@ -1,0 +1,287 @@
+{
+  "schema_version": "2026-12-02",
+  "provider": {
+    "id": "subq",
+    "family": "openai-compatible",
+    "endpoints": [
+      "chat",
+      "models"
+    ],
+    "capabilities": [
+      "chat",
+      "tools",
+      "structured_output",
+      "vision",
+      "reasoning",
+      "streaming",
+      "long_context"
+    ],
+    "terms": {
+      "plan_rules": [
+        {
+          "plan": "pay_as_you_go",
+          "access_tier": "2",
+          "use_classes": {
+            "own_account": "allowed",
+            "bounded_feature": "unverified",
+            "in_app": "unverified",
+            "harness_access": "unverified"
+          },
+          "conditions": [
+            "The operator's own SubQ account key may be used for own-account work under SubQ's public terms and usage policy.",
+            "SubQ Savant is offered in preview; model availability, context limits, pricing and rate limits may change without notice.",
+            "Never provide a SubQ account key to downstream users or spend it as fleet capacity; hosted or harness-funded use needs a separately reviewed agreement.",
+            "SubQ's data-retention and model-specific usage terms require operator review before any downstream or customer-code use is admitted."
+          ],
+          "clause": "SubQ Terms of Service and Usage Policy (public pages reviewed 2026-12-02); no downstream resale or harness-funded grant verified",
+          "reason": "Own-account use is permitted through the operator's API key. Bounded-feature, in-app and harness-access use remain unverified until an operator-approved agreement establishes scope, trust and pricing."
+        }
+      ],
+      "evidence": {
+        "url": "https://subq.ai/terms",
+        "document_date": "unknown",
+        "read_at": "2026-12-02"
+      },
+      "review": {
+        "status": "proposed"
+      },
+      "effective_from": "2026-12-02",
+      "on_expiry": "deny"
+    },
+    "hosted_routes": []
+  },
+  "excluded_models": [],
+  "roles": {
+    "chat.default": {
+      "model": "subq-savant-1.4",
+      "fallbacks": [
+        "subq-savant-latest"
+      ],
+      "endpoint": "chat",
+      "required_capabilities": [
+        "chat"
+      ],
+      "description": "Default SubQ Savant chat role for long-context analysis and generation.",
+      "preference": 10,
+      "request_defaults": {
+        "max_tokens": 32768
+      },
+      "sampling_support": {
+        "temperature": "rejected"
+      },
+      "provenance": {
+        "source_kind": "subq_docs",
+        "confidence": "medium",
+        "source": "SubQ Models & pricing and Chat Completions API docs, 2026-12-02",
+        "observed_at": "2026-12-02",
+        "sample_count": 0
+      }
+    },
+    "code.default": {
+      "model": "subq-savant-1.4",
+      "fallbacks": [
+        "subq-savant-latest"
+      ],
+      "endpoint": "chat",
+      "required_capabilities": [
+        "chat",
+        "tools",
+        "code"
+      ],
+      "description": "SubQ Savant coding role for repository-wide reasoning, planning and code review.",
+      "preference": 20,
+      "request_defaults": {
+        "max_tokens": 32768
+      },
+      "sampling_support": {
+        "temperature": "rejected"
+      },
+      "provenance": {
+        "source_kind": "subq_docs",
+        "confidence": "medium",
+        "source": "SubQ coding-agent cookbook and Chat Completions API docs, 2026-12-02",
+        "observed_at": "2026-12-02",
+        "sample_count": 0
+      }
+    },
+    "code.longcontext": {
+      "model": "subq-savant-1.4",
+      "fallbacks": [
+        "subq-savant-latest"
+      ],
+      "endpoint": "chat",
+      "required_capabilities": [
+        "chat",
+        "tools",
+        "code",
+        "long_context"
+      ],
+      "description": "Explicit long-context coding role for large repositories and long agent histories.",
+      "preference": 30,
+      "request_defaults": {
+        "max_tokens": 32768
+      },
+      "sampling_support": {
+        "temperature": "rejected"
+      },
+      "provenance": {
+        "source_kind": "subq_docs",
+        "confidence": "medium",
+        "source": "SubQ Models & pricing (4M context) and coding-agent cookbook, 2026-12-02",
+        "observed_at": "2026-12-02",
+        "sample_count": 0
+      }
+    }
+  },
+  "models": {
+    "subq-savant-1.4": {
+      "provider": "subq",
+      "family": "subq-savant",
+      "capabilities": [
+        "chat",
+        "text_input",
+        "text_output",
+        "tools",
+        "structured_output",
+        "vision",
+        "reasoning",
+        "long_context",
+        "code"
+      ],
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "endpoints": [
+        "chat"
+      ],
+      "context_window_tokens": 4000000,
+      "default_eligible": true,
+      "caveats": [
+        "Savant is a preview model; availability and exact limits are controlled by the SubQ account.",
+        "Temperature is fixed at 1. Omit it rather than sending another value.",
+        "Reasoning bills as output tokens, so a small max_tokens can be consumed before visible text is produced."
+      ],
+      "provenance": {
+        "catalog": {
+          "source_kind": "subq_docs",
+          "confidence": "medium",
+          "source": "https://docs.subq.ai/using-the-api/models/",
+          "observed_at": "2026-12-02",
+          "sample_count": 0
+        }
+      },
+      "pricing": {
+        "unit": "per_mtok",
+        "input_per_mtok": 0.1,
+        "output_per_mtok": 0.5
+      },
+      "display_name": "SubQ Savant 1.4"
+    },
+    "subq-savant-latest": {
+      "provider": "subq",
+      "family": "subq-savant",
+      "capabilities": [
+        "chat",
+        "text_input",
+        "text_output",
+        "tools",
+        "structured_output",
+        "vision",
+        "reasoning",
+        "long_context",
+        "code"
+      ],
+      "modalities": {
+        "input": [
+          "text",
+          "image"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "endpoints": [
+        "chat"
+      ],
+      "context_window_tokens": 4000000,
+      "default_eligible": true,
+      "caveats": [
+        "The -latest alias moves to the newest Savant version; pin subq-savant-1.4 when a stable identity is required.",
+        "Temperature is fixed at 1. Omit it rather than sending another value.",
+        "Reasoning bills as output tokens, so a small max_tokens can be consumed before visible text is produced."
+      ],
+      "provenance": {
+        "catalog": {
+          "source_kind": "subq_docs",
+          "confidence": "medium",
+          "source": "https://docs.subq.ai/using-the-api/models/",
+          "observed_at": "2026-12-02",
+          "sample_count": 0
+        }
+      },
+      "pricing": {
+        "unit": "per_mtok",
+        "input_per_mtok": 0.1,
+        "output_per_mtok": 0.5
+      },
+      "display_name": "SubQ Savant (latest)"
+    }
+  },
+  "constraints": {
+    "endpoints": [
+      "chat"
+    ],
+    "capability_vocabulary": [
+      "chat",
+      "text_input",
+      "text_output",
+      "tools",
+      "structured_output",
+      "vision",
+      "reasoning",
+      "long_context",
+      "code"
+    ],
+    "role_preference_order": [
+      "chat.default",
+      "code.default",
+      "code.longcontext"
+    ],
+    "direct_model_exception_required_fields": [
+      "reason",
+      "owner",
+      "review_after"
+    ],
+    "provenance_required": true,
+    "provenance_source_kinds": [
+      "manual_policy",
+      "operator_override",
+      "subq_docs",
+      "subq_models",
+      "static_estimate",
+      "scenario_pin"
+    ],
+    "modality_vocabulary": [
+      "text",
+      "image",
+      "vector",
+      "video",
+      "audio"
+    ]
+  },
+  "provenance": {
+    "policy": {
+      "source_kind": "manual_policy",
+      "confidence": "medium",
+      "source": "Initial SubQ provider policy from public SubQ docs, 2026-12-02",
+      "observed_at": "2026-12-02",
+      "sample_count": 0
+    }
+  }
+}

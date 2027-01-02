@@ -1,0 +1,90 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "runs",
+    "title": "Runs",
+    "routes": [
+      "/runs"
+    ],
+    "purpose": "Read the outcome and available evidence of a run. Follow its source when a step needs repair.",
+    "prd_refs": [
+      "OT-P0-008",
+      "OT-P0-005",
+      "OT-P1-008"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "Distinguish a running attempt, a failed step and a missing result."
+    },
+    {
+      "statement": "Preserve the failed receipt when editing and retesting a program."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "description": "Current browser, device and available verification records.",
+      "setup": {
+        "route": "/runs"
+      }
+    }
+  ],
+  "elements": [
+    {
+      "id": "runs",
+      "name": "Runs",
+      "description": "The Runs route opens the results destination.",
+      "role": "generic"
+    },
+    {
+      "id": "report",
+      "name": "Run report",
+      "description": "Selecting a receipt shows the status and available step outcomes.",
+      "role": "generic"
+    },
+    {
+      "id": "repair",
+      "name": "Repair in editor",
+      "description": "Linked failed attempts offer a route to edit the source.",
+      "role": "link"
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "runs": {
+        "testid": "page-runs"
+      },
+      "report": {
+        "testid": "run-report"
+      },
+      "repair": {
+        "testid": "repair-draft"
+      }
+    }
+  },
+  "claims": [
+    {
+      "id": "runs-visible",
+      "type": "element-present",
+      "statement": "The Runs route opens the results destination.",
+      "elements": [
+        "runs"
+      ],
+      "states": [
+        "default"
+      ],
+      "tier": "machine",
+      "rationale": "An empty history is still a usable destination."
+    },
+    {
+      "id": "receipt-isolation",
+      "type": "custom",
+      "tier": "manual",
+      "statement": "From a disposable failed run, open the linked draft. Fix the selector, save, validate and approve the new attempt. Both receipts remain individually addressable.",
+      "rationale": "A repaired definition must never rewrite the historical failure."
+    }
+  ]
+}

@@ -1,0 +1,68 @@
+.reports-panel .report-generation-unknown {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-2xs);
+}
+
+.reports-panel .report-item {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding-block: var(--space-sm);
+  border-block-start: var(--border-hairline) solid var(--color-border);
+}
+.reports-panel .report-item__header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); }
+.reports-panel .report-item__title { margin: 0; font-size: var(--font-size-lg); text-transform: none; }
+.reports-panel .report-item__date { color: var(--color-text-muted); font-size: var(--font-size-sm); font-variant-numeric: tabular-nums; }
+.reports-panel .report-alert-count[data-has-alerts='true'] { color: var(--color-warning-foreground); }
+.reports-panel .report-alert-count[data-has-alerts='false'] { color: var(--color-success-foreground); }
+
+.reports-panel .reports-load-error { margin-block-end: var(--space-sm); color: var(--color-warning); font-size: var(--font-size-sm); text-align: center; }
+.reports-panel .report-recommendations-heading { margin: 0 0 var(--space-2xs); }
+.reports-panel .report-recommendations-list { margin: 0; padding-inline-start: var(--space-md); }
+
+.reports-panel .report-generation-unknown > p {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.reports-panel .report-generation-unknown > button {
+  align-self: flex-start;
+  max-width: 100%;
+  min-height: 44px;
+}
+
+.reports-panel .reports-count { color: var(--color-text-secondary); margin: 0 0 var(--space-2xs); }
+.reports-panel .report-search { margin-bottom: var(--space-sm); }
+.reports-panel .report-view-details { min-height: 44px; }
+.reports-panel .report-detail-inline { display: grid; gap: var(--space-sm); margin-top: var(--space-sm); padding-top: var(--space-md); border-top: var(--border-hairline) solid var(--color-border); overflow-wrap: anywhere; }
+.reports-panel .report-detail-inline .error-banner { flex-direction: column; align-items: stretch; }
+.reports-panel .report-detail-inline code { overflow-wrap: anywhere; word-break: break-word; }
+.reports-panel .report-detail-content { display: flex; flex-direction: column; gap: var(--space-sm); }
+.reports-panel .report-detail-content section { min-width: 0; }
+.reports-panel .report-detail-content li { overflow-wrap: anywhere; margin-bottom: var(--space-3xs); }
+.reports-panel .report-detail-content dl > div { min-width: 0; }
+.reports-panel .report-evidence-disclosure { border-block-start: var(--border-hairline) solid var(--color-border); padding-block-start: var(--space-2xs); }
+.reports-panel .report-evidence-disclosure > summary { min-block-size: var(--tap-target-min); display: flex; align-items: center; color: var(--color-text-secondary); font-size: var(--font-size-sm); font-weight: 600; cursor: pointer; }
+.reports-panel .report-evidence-disclosure__content { display: grid; gap: var(--space-sm); padding-block: var(--space-xs); }
+.reports-panel .report-metric-stats__values { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: var(--space-xs); }
+
+.main-content .reports-panel { display: grid; gap: .8rem; padding: clamp(.9rem, 1.7vw, 1.25rem); }
+.main-content .reports-panel > .flex-row-between { align-items: flex-start; gap: .8rem; margin: 0; }
+.main-content .reports-panel > .flex-row-between .flex-row-center { flex-wrap: wrap; justify-content: flex-end; gap: .4rem; }
+.main-content .reports-panel .section-heading { margin: .3rem 0 0; font-size: 1.25rem; }
+.main-content .reports-panel .reports-count { margin: 0; color: var(--color-text-secondary); font-size: .75rem; }
+.main-content .reports-panel .reports-list { display: grid; gap: 0; min-width: 0; }
+.main-content .reports-panel .reports-action { min-height: 2.65rem; }
+.main-content .reports-panel .report-item { margin: 0; }
+
+@media (max-width: 700px) {
+  .reports-panel > .flex-row-between { flex-wrap: wrap; gap: var(--space-2xs); }
+  .reports-panel > .flex-row-between > .flex-row-center { flex-wrap: wrap; justify-content: flex-start; }
+  .main-content .reports-panel > .flex-row-between { display: grid; }
+  .main-content .reports-panel > .flex-row-between .flex-row-center { justify-content: flex-start; }
+  .main-content .reports-panel .reports-action { flex: 1 1 auto; }
+}

@@ -1,0 +1,14 @@
+.policy-lever-key,
+.policy-lever-value { font-family: var(--font-mono); }
+.policy-lever-value { font-variant-numeric: var(--numeric-tabular); }
+.policy-lever-key { font-size: .8rem; font-weight: 600; }
+.policy-lever-field { display: flex; flex-direction: column; gap: 2px; }
+.policy-lever-help { color: var(--color-text-muted); font-size: var(--font-size-sm); }
+.policy-lever-help summary { width: fit-content; cursor: pointer; }
+.policy-lever-help p { max-width: 68ch; margin-block: var(--space-2xs) 0; }
+.policy-panel__review { display: grid; gap: var(--space-2xs); }
+.policy-panel__review p { display: flex; gap: var(--space-sm); align-items: baseline; margin: 0; }
+.policy-panel__review p > span { min-width: 4rem; color: var(--color-text-muted); font-size: var(--font-size-sm); }
+.policy-lever-row { display: flex; align-items: center; gap: var(--space-2xs); }
+.policy-lever-row > input,
+.policy-lever-row > select { flex: 0 1 22ch; min-width: 0; }

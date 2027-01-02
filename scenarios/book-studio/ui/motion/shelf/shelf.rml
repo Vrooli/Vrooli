@@ -1,0 +1,28 @@
+<Rive version="1" kind="fragment">
+  <!--
+    Shelf: the stage artboard. It fills the host canvas (Fit.Layout); its size is
+    the container's CSS size. No background fill, so the canvas stays transparent.
+    Books draw above boards (first sibling draws on top). Both lists are
+    free-form: each row draws at the coordinates its own view model carries.
+  -->
+  <Artboard defaultStateMachineId="1:900" viewModelId="4:1" viewModelInstanceId="4:50" styleId="1:2" clip="false" x="0" y="0" width="1280" height="720" name="Shelf" id="1:1">
+    <LayoutComponentStyle name="Shelf Style" id="1:2"/>
+    <Node name="Books" id="1:10">
+      <ArtboardComponentList name="Book List" id="1:11">
+        <DataBindContext sourcePathIds="4:1-4:2" propertyKey="800"/>
+      </ArtboardComponentList>
+    </Node>
+    <Node name="Boards" id="1:20">
+      <ArtboardComponentList name="Board List" id="1:21">
+        <DataBindContext sourcePathIds="4:1-4:3" propertyKey="800"/>
+      </ArtboardComponentList>
+    </Node>
+    <StateMachine name="Shelf" id="1:900">
+      <StateMachineLayer name="Still" id="1:910">
+        <AnyState x="320" y="-120"/>
+        <ExitState x="480" y="-120"/>
+        <EntryState x="0" y="0"/>
+      </StateMachineLayer>
+    </StateMachine>
+  </Artboard>
+</Rive>

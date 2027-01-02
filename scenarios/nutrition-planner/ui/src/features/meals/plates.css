@@ -1,0 +1,166 @@
+.meals-page .meals-grid, .explore-more > ul, .favorite-plates {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(158px, 1fr));
+  gap: 4px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.plate-tile {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 3px;
+  padding: 18px 10px 14px;
+  border: none;
+  border-radius: 18px;
+  background: transparent;
+  color: var(--ink);
+  text-decoration: none;
+  font: 700 14.5px/1.25 var(--font-sans);
+  transition: background .16s, box-shadow .16s;
+}
+.plate-tile:is(:hover,:focus-within) {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line2);
+}
+.plate-tile[data-recently-saved] { outline: 2px solid var(--color-focus); }
+.plate-tile .art { --s: 104px; display: block; }
+.plate-tile > .art, .plate-tile .plate-photo { margin-bottom: 10px; }
+.plate-tile .plate-photo {
+  width: 104px;
+  height: 104px;
+  overflow: visible;
+}
+.plate-photo img { border-radius: 50%; }
+.plate-photo .meal-media-credit { width: calc(100% - 16px); bottom: 0; }
+.plate-info { display: grid; gap: 3px; width: 100%; }
+.plate-info h3, .favorite-plates strong {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  min-height: 2.5em;
+  margin: 0;
+  font: inherit;
+}
+.plate-status, .plate-facts, .draft-summary {
+  font: 500 12.5px/1.4 var(--font-sans);
+  color: var(--ink2);
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+.plate-status { order: 1; color: var(--ink3); }
+.plate-status span + span::before, .plate-facts span + span::before { content: " · "; }
+.plate-open { position: absolute; inset: 0; border: 0; border-radius: 18px; background: transparent; cursor: pointer; }
+.plate-actions { position: absolute; inset: 8px 8px auto auto; display: flex; flex-direction: column; align-items: end; gap: 3px; }
+.plate-actions button {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  background: var(--raised);
+  color: var(--ink2);
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  cursor: pointer;
+}
+.plate-actions button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.favorite-meals {
+  border-radius: var(--r-card);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line2);
+  margin-bottom: 22px;
+}
+.favorite-meals header {
+  display: flex;
+  gap: 4px 16px;
+  justify-content: space-between;
+  align-items: center;
+  padding: 18px 20px 2px;
+  flex-wrap: wrap;
+}
+.favorite-meals header h2 { margin: 0; }
+.favorite-meals header a { color: var(--ink2); font-size: 14px; }
+.favorite-plates { grid-template-columns: repeat(auto-fill,minmax(172px,1fr)); padding: 6px 12px 14px; }
+.favorite-plates .plate-tile { font-size: 15.5px; }
+.favorite-plates .plate-tile:hover { background: var(--fill); box-shadow: none; }
+.favorite-plates .art { --s: 128px; }
+.meal-days { display: inline-flex; gap: 4px; margin: 4px 0 2px; }
+.meal-days i { width: 7px; height: 7px; border-radius: 50%; background: var(--fill2); }
+.meal-days i[data-planned=true] { background: var(--ink); }
+.meal-days i:first-child { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--ink3); }
+@media (hover: hover) {
+  .plate-tile:not(:hover,:focus-within) .plate-actions button { opacity: 0; }
+  .plate-actions button { transition: opacity .16s; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .plate-tile .art { transition: transform .6s var(--out, ease-out); }
+  .plate-tile:hover .art { transform: rotate(12deg); }
+}
+.meals-page .meals-heading { align-items: flex-end; margin-bottom: 8px; }
+.meals-page .meals-heading .meals-summary {
+  max-width: 54ch;
+  margin: 10px 0 0;
+  letter-spacing: -.02em;
+  color: var(--ink);
+  font: 650 18px/1.35 var(--font-sans);
+}
+.meals-page .meals-filters { flex: 1; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.meals-page .meals-filters button {
+  min-height: 32px;
+  min-block-size: 32px;
+  padding-inline: 12px;
+  font: 600 13px var(--font-sans);
+  border: 0;
+  background: var(--fill);
+  color: var(--ink2);
+}
+.meals-page .meals-filters button:hover { background: var(--fill2); }
+.meals-page .meals-filters button[aria-pressed=true] { color: var(--bg); background: var(--ink); }
+.favorite-plates small { color: var(--ink2); font: 500 12.5px var(--font-sans); }
+.favorite-add { cursor: pointer; color: var(--ink2); }
+.favorite-add > span {
+  width: 128px;
+  height: 128px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  box-shadow: inset 0 0 0 1.5px var(--line);
+  outline: 1.5px dashed var(--line);
+  outline-offset: -10px;
+  color: var(--ink3);
+  margin-bottom: 10px;
+}
+.favorite-hint { margin: 0; padding: 12px 14px; background: var(--action-soft); border-radius: var(--r-card); }
+.favorite-hint button { border: none; background: transparent; text-decoration: underline; color: inherit; cursor: pointer; }
+.meals-collection[data-picking=true] .plate-actions button[aria-pressed=false] { opacity: 1; box-shadow: 0 0 0 2px var(--ok); }
+.meal-time-group { display: grid; grid-template-columns: 112px minmax(0,1fr); align-items: start; padding-block: 6px; }
+.meal-time-group + .meal-time-group { border-top: 1px solid var(--line2); }
+.meal-time-group h2 { margin: 22px 0 0 10px; font: 750 15px/1.4 var(--font-sans); }
+.meal-time-group h2 small { display: block; color: var(--ink3); font: 600 12.5px/1.5 var(--font-sans); }
+@media (min-width: 701px) {
+  .meals-page .meals-tools { justify-content: flex-start; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+  .meals-page .meals-search { flex: 0 1 280px; min-width: 200px; }
+}
+@media (max-width: 700px) {
+  .meals-page .meals-heading { align-items: stretch; flex-direction: column; gap: 12px; }
+  .meals-collection-actions .meals-add-link { flex: 1; justify-content: center; }
+  .meals-page .meals-grid, .explore-more > ul { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .favorite-plates { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; padding: 6px 8px 12px; gap: 0; }
+  .favorite-plates .plate-tile { flex: 0 0 148px; scroll-snap-align: start; }
+  .favorite-plates .art { --s: 104px; }
+  .meals-page .meals-heading .meals-summary { font-size: 16px; }
+  .favorite-add > span { width: 104px; height: 104px; }
+  .meal-time-group { display: block; }
+  .meal-time-group h2 { margin: 10px 0 4px; }
+  .meal-time-group h2 small { display: inline; margin-inline-start: 8px; }
+}

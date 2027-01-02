@@ -1,0 +1,7 @@
+{
+  "caseId": "social-post-restore-versions",
+  "source": "aud8",
+  "version": 1,
+  "text": "Worried about losing progress when restoring an earlier version? \n\nUse Versions to inspect or restore previous work. A restore creates a child revision and preserves subsequent work. If the service cannot save, download your working text before leaving, then reopen the piece to check the last confirmed server copy.",
+  "expectedAccepted": true
+}

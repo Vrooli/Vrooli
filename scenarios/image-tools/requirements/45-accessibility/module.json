@@ -1,0 +1,61 @@
+{
+  "_metadata": {
+    "schema_version": "1.0.0",
+    "module": "accessibility"
+  },
+  "requirements": [
+    {
+      "id": "IMG-P0-024",
+      "prd_ref": "OT-P0-024",
+      "title": "Accessible navigation",
+      "description": "Use keyboard, touch, three languages, both reading directions, night theme, reduced motion and large text across the primary places.",
+      "status": "complete",
+      "criticality": "P0",
+      "category": "accessibility",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "scripts/browser/routes.py",
+          "phase": "integration",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "scripts/browser/house.py",
+          "phase": "integration",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "scripts/browser/continuity.py",
+          "phase": "integration",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/app/shell.test.tsx",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/photos/layout.test.ts",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/App.a11y.test.tsx",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/app/problems.test.ts",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    }
+  ]
+}

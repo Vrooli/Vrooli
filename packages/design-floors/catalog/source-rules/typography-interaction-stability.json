@@ -1,0 +1,15 @@
+{
+  "id": "typography-interaction-stability",
+  "kind": "source",
+  "source": "L04.31",
+  "detector": "source-text",
+  "severity": "warning",
+  "pastFailure": "Hover or selection changed text size, weight or case, which shifted nearby content and obscured the selected state.",
+  "remediation": "Keep typography stable across interaction states; show the state with color, fill or an indicator.",
+  "threshold": {
+    "operation": "forbid-pattern",
+    "pattern": "(?is)(?::hover|:focus-visible|:active|\\[aria-(?:selected|pressed)=true\\])[^{}]*\\{[^}]*\\b(?:font-size|font-weight|text-transform|font-variant)\\s*:",
+    "extensions": [".css"]
+  },
+  "calibration": "source-typography-interaction-stability.json"
+}

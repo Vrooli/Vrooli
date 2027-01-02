@@ -1,0 +1,24 @@
+{
+  "createdAt": "2026-12-15T00:00:00Z",
+  "description": "Compose, import, remix and showcase graphic posters through Graphics Studio's poster_library: slot-based layouts, measured typography, real-art requirements, executable poster floors, content-addressed storage and exact-version lineage.",
+  "entry": "SKILL.md",
+  "icon": "image",
+  "id": "poster-design",
+  "kind": "skill",
+  "license": "CC-BY-4.0",
+  "modes": ["practice"],
+  "name": "poster-design",
+  "origin": {"kind": "authored"},
+  "requires": {
+    "commands": [
+      "PYTHONPATH=scenarios/graphics-studio python3 -m poster_library",
+      "node packages/video-floors/bin/rules.mjs"
+    ],
+    "scenarios": ["graphics-studio", "image-tools", "asset-studio"]
+  },
+  "revision": 1,
+  "schemaVersion": 1,
+  "status": "active",
+  "tags": ["graphics", "poster", "poster-library", "design", "showcase", "remix", "marketing", "graphics-studio"],
+  "updatedAt": "2026-12-15T00:00:00Z"
+}

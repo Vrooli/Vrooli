@@ -1,14 +1,26 @@
 /**
  * BacklogFormDetailsSection
  *
- * Description / Status / Priority / Tags / Initiative / Dependencies /
+ * Description / Status / Priority / Tags / Milestone / Dependencies /
  * Effort / Acceptance fields extracted from BacklogFormDialog.
  */
 
-import { Input } from "../ui/input";
-import { Select } from "../ui/select";
+import { useEffect, useState } from "react";
+import { Input } from "@vrooli/react-component-library/Input/1";
+import { Select } from "@vrooli/react-component-library/Select/2";
 import { selectors } from "../../consts/selectors";
 import type { BacklogStatus } from "../../types";
+import type { ExecutionLimits } from "../../types";
+import { defaultApiClient } from "../../lib/api-client";
+import { API_ENDPOINTS } from "../../lib/api-endpoints";
+
+const DEFAULT_LIMITS: ExecutionLimits = { maxSlices: 128, maxTokens: 2000000, maxWallSeconds: 604800, maxTurns: 2400, maxChargeMicroUsd: 250000000, maxChildren: 512, maxNodeAttempts: 512, maxRetries: 128 };
+const LIMIT_FIELDS: Array<{ key: keyof ExecutionLimits; label: string }> = [
+  { key: "maxSlices", label: "Maximum slices" }, { key: "maxTokens", label: "Maximum tokens" },
+  { key: "maxWallSeconds", label: "Maximum wall seconds" }, { key: "maxTurns", label: "Maximum turns" },
+  { key: "maxChargeMicroUsd", label: "Maximum charge (micro-USD)" }, { key: "maxChildren", label: "Maximum child runs" },
+  { key: "maxNodeAttempts", label: "Maximum node attempts" }, { key: "maxRetries", label: "Maximum retries" },
+];
 
 const STATUS_OPTIONS: BacklogStatus[] = [
   "backlog",
@@ -25,11 +37,15 @@ export interface BacklogFormDetailsSectionProps {
   status: BacklogStatus;
   priority: number;
   tagsInput: string;
-  initiative: string | undefined;
+  milestone: string | undefined;
   dependsOn: string[] | undefined;
   effort: string | undefined;
   acceptanceAllow: string[] | undefined;
   acceptanceDeny: string[] | undefined;
+  executionMode: string | undefined;
+  executionLimits: ExecutionLimits | undefined;
+  continuation: string | undefined;
+  scopePolicy: string | undefined;
   isEditMode: boolean;
   isSubmitting: boolean;
   onFieldChange: (field: string, value: unknown) => void;
@@ -42,17 +58,30 @@ export function BacklogFormDetailsSection({
   status,
   priority,
   tagsInput,
-  initiative,
+  milestone,
   dependsOn,
   effort,
   acceptanceAllow,
   acceptanceDeny,
+  executionMode,
+  executionLimits,
+  continuation,
+  scopePolicy,
   isEditMode,
   isSubmitting,
   onFieldChange,
   onTagsInputChange,
   onClearError,
 }: BacklogFormDetailsSectionProps) {
+  const [strategies, setStrategies] = useState<Array<{ id: string; display_name: string }>>([]);
+  useEffect(() => {
+    let active = true;
+    void defaultApiClient.get<{ items?: Array<{ id: string; display_name: string }> }>(API_ENDPOINTS.executionStrategies)
+      .then((response) => { if (active) setStrategies(response.items ?? []); })
+      .catch(() => { if (active) setStrategies([]); });
+    return () => { active = false; };
+  }, []);
+
   return (
     <>
       <div>
@@ -67,7 +96,7 @@ export function BacklogFormDetailsSection({
             onClearError();
           }}
           placeholder="Describe the task, goals, and constraints..."
-          className="mt-2 w-full rounded-lg border border-white/10 bg-slate-800/50 px-4 py-3 text-sm text-slate-100 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none focus:ring-1 focus:ring-cyan-500"
+          className="mt-2 w-full rounded-lg border border-white/10 bg-app-surface-muted/50 px-4 py-3 text-sm text-slate-100 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none focus:ring-1 focus:ring-cyan-500"
           rows={4}
           data-testid={selectors.backlogForm.descriptionInput}
           disabled={isSubmitting}
@@ -102,6 +131,7 @@ export function BacklogFormDetailsSection({
             <div className="mt-2">
               <Select
                 id="backlog-form-status"
+                options={STATUS_OPTIONS.map((value) => ({ value, label: value.replace(/_/g, " ") }))}
                 value={status}
                 onChange={(e) => {
                   onFieldChange("status", e.target.value as BacklogStatus);
@@ -109,19 +139,13 @@ export function BacklogFormDetailsSection({
                 }}
                 data-testid={selectors.backlogForm.statusSelect}
                 disabled={isSubmitting}
-              >
-                {STATUS_OPTIONS.map((option) => (
-                  <option key={option} value={option}>
-                    {option.replace(/_/g, " ")}
-                  </option>
-                ))}
-              </Select>
+              />
             </div>
           </div>
         ) : (
-          <div className="flex flex-col justify-end text-sm text-slate-400">
+          <div className="flex flex-col justify-end text-sm text-app-muted-foreground">
             <span className="font-medium text-slate-300">Status</span>
-            <span className="mt-2 rounded-lg border border-white/10 bg-slate-800/50 px-4 py-2">Backlog</span>
+            <span className="mt-2 rounded-lg border border-white/10 bg-app-surface-muted/50 px-4 py-2">Backlog</span>
           </div>
         )}
       </div>
@@ -146,21 +170,21 @@ export function BacklogFormDetailsSection({
       </div>
 
       <div>
-        <label htmlFor="backlog-form-initiative" className="text-sm font-medium text-slate-300">
-          Initiative
+        <label htmlFor="backlog-form-milestone" className="text-sm font-medium text-slate-300">
+          Milestone
         </label>
         <Input
-          id="backlog-form-initiative"
-          value={initiative ?? ""}
+          id="backlog-form-milestone"
+          value={milestone ?? ""}
           onChange={(e) => {
-            onFieldChange("initiative", e.target.value);
+            onFieldChange("milestone", e.target.value);
             onClearError();
           }}
           placeholder="e.g. core-billing"
           className="mt-2"
           disabled={isSubmitting}
         />
-        <p className="mt-1 text-xs text-slate-500">Optional initiative grouping.</p>
+        <p className="mt-1 text-xs text-slate-500">Optional milestone grouping.</p>
       </div>
 
       <div>
@@ -192,20 +216,17 @@ export function BacklogFormDetailsSection({
         <div className="mt-2">
           <Select
             id="backlog-form-effort"
+            options={[
+              { value: "", label: "-- None --" },
+              ...["XS", "S", "M", "L", "XL"].map((value) => ({ value, label: value })),
+            ]}
             value={effort ?? ""}
             onChange={(e) => {
               onFieldChange("effort", e.target.value);
               onClearError();
             }}
             disabled={isSubmitting}
-          >
-            <option value="">-- None --</option>
-            <option value="XS">XS</option>
-            <option value="S">S</option>
-            <option value="M">M</option>
-            <option value="L">L</option>
-            <option value="XL">XL</option>
-          </Select>
+          />
         </div>
       </div>
 
@@ -252,6 +273,43 @@ export function BacklogFormDetailsSection({
         />
         <p className="mt-1 text-xs text-slate-500">Glob patterns for file paths that must NOT be modified.</p>
       </div>
+
+      <section className="space-y-4 rounded-lg border border-cyan-300/15 bg-cyan-300/[0.03] p-4" aria-label="Execution">
+        <div>
+          <h3 className="text-sm font-semibold text-slate-100">Execution</h3>
+          <p className="mt-1 text-xs leading-5 text-app-muted-foreground">These reviewed fields control the unattended route. Editing them invalidates plan acceptance and requires review again.</p>
+        </div>
+        <div>
+          <label htmlFor="backlog-form-execution-strategy" className="text-sm font-medium text-slate-300">Execution strategy</label>
+          <Select
+            id="backlog-form-execution-strategy"
+            options={strategies.length === 0
+              ? [{ value: executionMode ?? "sliced", label: executionMode ?? "sliced" }]
+              : strategies.map(({ id, display_name }) => ({ value: id, label: display_name || id }))}
+            value={executionMode ?? "sliced"}
+            onChange={(e) => { onFieldChange("executionMode", e.target.value); onClearError(); }}
+            disabled={isSubmitting}
+          />
+        </div>
+        <div>
+          <p className="text-sm font-medium text-slate-300">Reviewed execution limits</p>
+          <div className="mt-2 grid gap-3 sm:grid-cols-2">
+            {LIMIT_FIELDS.map(({ key, label }) => <label key={key} className="text-xs text-app-muted-foreground">{label}
+              <Input type="number" min={0} value={executionLimits?.[key] ?? ""} placeholder={String(DEFAULT_LIMITS[key])} onChange={(e) => { onFieldChange("executionLimits", { ...DEFAULT_LIMITS, ...(executionLimits ?? {}), [key]: Number(e.target.value) || 0 }); onClearError(); }} disabled={isSubmitting} />
+            </label>)}
+          </div>
+        </div>
+        <fieldset>
+          <legend className="text-sm font-medium text-slate-300">Continuation</legend>
+          <label className="mt-2 flex gap-2 text-xs text-slate-300"><input type="radio" checked={(continuation ?? "manual") === "manual"} onChange={() => onFieldChange("continuation", "manual")} disabled={isSubmitting} />Manual — stop after this run.</label>
+          <label className="mt-2 flex gap-2 text-xs text-slate-300"><input type="radio" checked={continuation === "until-allowance"} onChange={() => onFieldChange("continuation", "until-allowance")} disabled={isSubmitting} />Until allowance is spent — continue automatically while safe.</label>
+        </fieldset>
+        <fieldset>
+          <legend className="text-sm font-medium text-slate-300">Scope policy</legend>
+          <label className="mt-2 flex gap-2 text-xs text-slate-300"><input type="radio" checked={(scopePolicy ?? "fixed") === "fixed"} onChange={() => onFieldChange("scopePolicy", "fixed")} disabled={isSubmitting} />Fixed — out-of-scope edits require an operator decision.</label>
+          <label className="mt-2 flex gap-2 text-xs text-slate-300"><input type="radio" checked={scopePolicy === "extend-with-record"} onChange={() => onFieldChange("scopePolicy", "extend-with-record")} disabled={isSubmitting} />Extend with record — record a reason in Plan Manager before widening.</label>
+        </fieldset>
+      </section>
     </>
   );
 }

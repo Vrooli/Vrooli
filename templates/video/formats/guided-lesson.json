@@ -1,0 +1,120 @@
+{
+  "schema_version": "vrooli.video.format/v1",
+  "id": "guided-lesson",
+  "name": "Guided Lesson",
+  "category": "longform-education",
+  "description": "A calm, step-by-step teaching film that works one problem in the open, states the rule, and hands the viewer a next step to try.",
+  "promise": "The viewer can solve the worked problem's sibling themselves after one watch.",
+  "runtime_seconds": {
+    "min": 300,
+    "max": 1200,
+    "default": 600
+  },
+  "aspect_ratios": [
+    "16:9",
+    "9:16"
+  ],
+  "channels": [
+    "youtube",
+    "youtube-shorts"
+  ],
+  "hook": {
+    "archetype": "teacher",
+    "first_seconds": 8,
+    "guidance": "Open on the exact problem the lesson will solve and why it is worth being able to do."
+  },
+  "structure": [
+    {
+      "role": "goal",
+      "seconds": [
+        0,
+        20
+      ],
+      "guidance": "State the problem and the skill; no greeting."
+    },
+    {
+      "role": "worked-example",
+      "seconds": [
+        20,
+        180
+      ],
+      "guidance": "Work one example out loud, one step on screen at a time, pausing after each."
+    },
+    {
+      "role": "the-rule",
+      "seconds": [
+        180,
+        300
+      ],
+      "guidance": "Name the general rule the steps shared, then restate it plainly."
+    },
+    {
+      "role": "practice-together",
+      "seconds": [
+        300,
+        480
+      ],
+      "guidance": "A second example with the viewer predicting the next step before it appears."
+    },
+    {
+      "role": "your-turn",
+      "seconds": [
+        480,
+        600
+      ],
+      "guidance": "Pose a sibling problem, give the first step only, and stop."
+    }
+  ],
+  "visual_grammar": "A tablet or whiteboard surface with one step per beat, colour-coded by meaning; the hand writes the working; generous negative space; no page chrome.",
+  "typography": "Handwritten or clean sans for the working; one colour per quantity; captions longer-lived and readable.",
+  "motion": "Step-by-step writes with a visible hand, pauses after each step, highlights that move to the current term.",
+  "sound": "Quiet room-tone bed and a calm voice; soft pen sounds; no music fighting the explanation.",
+  "design_aesthetics": [
+    "surfaces-materials-finishes-paper",
+    "visible-grid"
+  ],
+  "quality_rules": [
+    "First frame is never black or a bare logo; the first seconds name the subject, artefact or question.",
+    "Every factual claim traces to a cited source or a captured artefact, or is explicitly marked as a gap or an intuition.",
+    "No page chrome: no section labels, slide numbers, headers, footers, counters or progress bars ever appear in frame.",
+    "One idea per beat; every beat resolves before the next begins.",
+    "Type is legible at phone width and stays inside platform masks; captions are timed to the mix."
+  ],
+  "technologies": [
+    "html-film",
+    "ffmpeg",
+    "audio-tools",
+    "prose-studio"
+  ],
+  "skills": [
+    "video-research",
+    "video-prose",
+    "video-voice",
+    "video-edit",
+    "video-review",
+    "video-channel-khan-academy"
+  ],
+  "workflow": [
+    "Pick one skill and one worked example that exercises it fully.",
+    "Write the steps as the viewer would see them, one per beat, with a pause after each.",
+    "Record the calm narration; keep the pace slower than entertainment pacing.",
+    "Build the whiteboard/tablet picture with one colour per quantity.",
+    "Check a fresh viewer can predict the next step by the second example; register the master."
+  ],
+  "failure_modes": [
+    "Going too fast with no pauses",
+    "Showing the whole working before explaining a step",
+    "More than one colour per quantity, or colour with no meaning",
+    "Dense text on screen instead of written working",
+    "No problem for the viewer to try"
+  ],
+  "skill_description": "Produce a calm guided lesson that works one example step by step with pauses, states the rule, and hands the viewer a sibling problem.",
+  "disclosure": "No special disclosure beyond honest maths; cite the source of any external example.",
+  "sources": [
+    "templates/video/channels/khan-academy.json",
+    "docs/research/video/corpora/video-production-craft/lists/16-explainer-motion-design.md"
+  ],
+  "evidence_grade": "directional",
+  "status": "active",
+  "generate_skill": true
+}

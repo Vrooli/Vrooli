@@ -15,6 +15,7 @@ import {
   Copy,
   CheckCircle2,
   AlertTriangle,
+  Archive,
   Play,
   FileStack,
   Container,
@@ -32,18 +33,20 @@ import {
   File,
   LockOpen,
 } from "lucide-react";
+import { RetentionTab } from "./settings/RetentionTab";
 import {
-  Dialog,
+  DialogRoot as Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
   DialogDescription,
-  DialogClose,
-} from "./ui/dialog";
-import { Button } from "./ui/button";
-import { Badge } from "./ui/badge";
-import { Input } from "./ui/input";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "./ui/tabs";
+  DialogBody,
+} from "@vrooli/react-component-library/Dialog/1";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
+import { Input } from "@vrooli/react-component-library/Input/1";
+import { AlertDialog } from "@vrooli/react-component-library/AlertDialog/2";
+import { Tabs } from "@vrooli/react-component-library/Tabs/1";
 import {
   useDriverOptions,
   useSelectDriver,
@@ -65,6 +68,7 @@ import type {
   IsolationProfile,
   NetworkAccess,
 } from "../lib/api";
+import { networkAccessDetails, networkAccessLabel } from "../lib/networkAccess";
 
 interface SettingsDialogProps {
   open: boolean;
@@ -114,7 +118,7 @@ function RequirementItem({ requirement }: { requirement: DriverRequirement }) {
             {requirement.name}
           </span>
           {requirement.optional && (
-            <Badge variant="default" className="text-[9px] bg-slate-700 text-slate-400">
+            <Badge tone="neutral" className="text-[9px] bg-slate-700 text-slate-400">
               Optional
             </Badge>
           )}
@@ -133,11 +137,11 @@ function RequirementItem({ requirement }: { requirement: DriverRequirement }) {
             </code>
             <Button
               variant="ghost"
-              size="sm"
+              size="xs"
               className="h-6 w-6 p-0 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0"
               onClick={() => copyToClipboard(requirement.howToFix!)}
               title="Copy to clipboard"
-            >
+             shape="square">
               {copied ? (
                 <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
               ) : (
@@ -255,12 +259,12 @@ function DriverOptionCard({
           <div className="flex items-center gap-2 flex-wrap">
             <span className="font-medium text-slate-200">{option.name}</span>
             {isCurrentDriver && (
-              <Badge variant="success" className="text-[10px]">
+              <Badge tone="success" className="text-[10px]">
                 Current
               </Badge>
             )}
             {option.recommended && !isCurrentDriver && (
-              <Badge variant="default" className="text-[10px] bg-blue-900/50 text-blue-300 border-blue-700">
+              <Badge tone="neutral" className="text-[10px] bg-blue-900/50 text-blue-300 border-blue-700">
                 Recommended
               </Badge>
             )}
@@ -272,15 +276,15 @@ function DriverOptionCard({
 
         <div className="flex-shrink-0">
           {totalCount === 0 ? (
-            <Badge variant="success" className="text-[10px]">
+            <Badge tone="success" className="text-[10px]">
               Always Available
             </Badge>
           ) : allMet ? (
-            <Badge variant="success" className="text-[10px]">
+            <Badge tone="success" className="text-[10px]">
               {metCount}/{totalCount} Ready
             </Badge>
           ) : (
-            <Badge variant="warning" className="text-[10px]">
+            <Badge tone="warning" className="text-[10px]">
               {metCount}/{totalCount} Met
             </Badge>
           )}
@@ -300,7 +304,7 @@ function DriverOptionCard({
           {option.available && !isCurrentDriver && (
             <div className="mt-3 pt-3 border-t border-slate-700/50">
               <Button
-                size="sm"
+                size="xs"
                 variant="outline"
                 onClick={(e) => {
                   e.stopPropagation();
@@ -308,7 +312,7 @@ function DriverOptionCard({
                 }}
                 disabled={isSelecting}
                 className="w-full"
-              >
+               shape="square">
                 {isSelecting ? (
                   <>
                     <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
@@ -470,11 +474,11 @@ function DriverTab() {
           </h3>
           <Button
             variant="ghost"
-            size="sm"
+            size="xs"
             onClick={handleRefresh}
             disabled={driverOptionsQuery.isLoading || driverOptionsQuery.isFetching}
             className="h-7 px-2"
-          >
+           shape="square">
             <RefreshCw
               className={`h-3.5 w-3.5 mr-1.5 ${
                 driverOptionsQuery.isFetching ? "animate-spin" : ""
@@ -773,7 +777,7 @@ function ExecutionTab() {
             onClick={handleSave}
             disabled={updateMutation.isPending}
             className="bg-emerald-600 hover:bg-emerald-500"
-          >
+           variant="primary" size="md" shape="square">
             {updateMutation.isPending ? (
               <>
                 <Loader2 className="h-4 w-4 mr-2 animate-spin" />
@@ -873,10 +877,10 @@ function KeyValueEditor({
             <Button
               type="button"
               variant="ghost"
-              size="sm"
+              size="xs"
               className="h-7 w-7 p-0 text-red-400 hover:text-red-300 hover:bg-red-950/30"
               onClick={() => handleRemove(key)}
-            >
+             shape="square">
               <XIcon className="h-3.5 w-3.5" />
             </Button>
           </div>
@@ -904,11 +908,11 @@ function KeyValueEditor({
           <Button
             type="button"
             variant="outline"
-            size="sm"
+            size="xs"
             className="h-7 px-2"
             onClick={handleAdd}
             disabled={!newKey.trim()}
-          >
+           shape="square">
             <Plus className="h-3.5 w-3.5" />
           </Button>
         </div>
@@ -972,10 +976,10 @@ function ProfileEditor({
         <Button
           type="button"
           variant="ghost"
-          size="sm"
+          size="xs"
           className="h-7 w-7 p-0"
           onClick={onCancel}
-        >
+         shape="square">
           <XIcon className="h-4 w-4" />
         </Button>
       </div>
@@ -1021,10 +1025,13 @@ function ProfileEditor({
             onChange={(e) => setLocalProfile({ ...localProfile, networkAccess: e.target.value as NetworkAccess })}
             className="w-full h-8 px-2 rounded-md bg-slate-800 border border-slate-700 text-sm text-slate-200"
           >
-            <option value="none">None (isolated)</option>
-            <option value="localhost">Localhost only</option>
-            <option value="full">Full network</option>
+            <option value="none">No network</option>
+            <option value="localhost">{networkAccessLabel("localhost")}</option>
+            <option value="full">Unrestricted network</option>
           </select>
+          <p className={`mt-1 text-xs ${localProfile.networkAccess === "localhost" ? "text-amber-300" : "text-slate-400"}`} role="note">
+            {networkAccessDetails(localProfile.networkAccess ?? "none")}
+          </p>
         </div>
 
         {/* Read-Only Binds */}
@@ -1063,11 +1070,11 @@ function ProfileEditor({
 
       <div className="flex gap-2 pt-2 border-t border-slate-800">
         <Button
-          size="sm"
+          size="xs"
           onClick={handleSave}
           disabled={!localProfile.name || isSaving}
           className="bg-emerald-600 hover:bg-emerald-500"
-        >
+         variant="primary" shape="square">
           {isSaving ? (
             <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />
           ) : (
@@ -1075,7 +1082,7 @@ function ProfileEditor({
           )}
           {isNew ? "Create Profile" : "Save Changes"}
         </Button>
-        <Button size="sm" variant="outline" onClick={onCancel}>
+        <Button size="xs" variant="outline" onClick={onCancel} shape="square">
           Cancel
         </Button>
       </div>
@@ -1102,12 +1109,6 @@ function ProfileCard({
 }) {
   const [expanded, setExpanded] = useState(false);
 
-  const networkBadgeColor = {
-    none: "bg-red-900/50 text-red-300 border-red-700",
-    localhost: "bg-amber-900/50 text-amber-300 border-amber-700",
-    full: "bg-emerald-900/50 text-emerald-300 border-emerald-700",
-  };
-
   return (
     <div
       className={`rounded-lg border p-4 ${
@@ -1121,16 +1122,16 @@ function ProfileCard({
           <div className="flex items-center gap-2 flex-wrap">
             <span className="font-medium text-slate-200">{profile.name}</span>
             {profile.builtin && (
-              <Badge variant="default" className="text-[10px] bg-slate-700">
+              <Badge tone="neutral" className="text-[10px] bg-slate-700">
                 Built-in
               </Badge>
             )}
             <Badge
-              variant="default"
-              className={`text-[10px] ${networkBadgeColor[profile.networkAccess]}`}
+              tone={profile.networkAccess === "none" ? "danger" : profile.networkAccess === "localhost" ? "warning" : "success"}
+              className="text-[10px]"
             >
               <Wifi className="h-2.5 w-2.5 mr-1" />
-              {profile.networkAccess}
+              {networkAccessLabel(profile.networkAccess)}
             </Badge>
           </div>
           <p className="text-xs text-slate-500 mt-1">{profile.description}</p>
@@ -1138,30 +1139,30 @@ function ProfileCard({
         <div className="flex items-center gap-1">
           <Button
             variant="ghost"
-            size="sm"
+            size="xs"
             className="h-7 w-7 p-0 text-slate-400 hover:text-emerald-400"
             onClick={() => onCopy(profile)}
             title="Copy profile"
-          >
+           shape="square">
             <Copy className="h-3.5 w-3.5" />
           </Button>
           {!profile.builtin && (
             <Button
               variant="ghost"
-              size="sm"
+              size="xs"
               className="h-7 w-7 p-0 text-slate-400 hover:text-blue-400"
               onClick={() => onEdit(profile)}
               title="Edit profile"
-            >
+             shape="square">
               <Pencil className="h-3.5 w-3.5" />
             </Button>
           )}
           <Button
             variant="ghost"
-            size="sm"
+            size="xs"
             className="h-7 w-7 p-0"
             onClick={() => setExpanded(!expanded)}
-          >
+           shape="square">
             {expanded ? (
               <ChevronDown className="h-4 w-4" />
             ) : (
@@ -1229,10 +1230,10 @@ function ProfileCard({
           <div className="pt-2 flex gap-2">
             <Button
               variant="outline"
-              size="sm"
+              size="xs"
               onClick={() => onCopy(profile)}
               className="text-emerald-400 hover:text-emerald-300 hover:bg-emerald-950/30 border-emerald-800"
-            >
+             shape="square">
               <Copy className="h-3.5 w-3.5 mr-1.5" />
               Copy
             </Button>
@@ -1240,19 +1241,19 @@ function ProfileCard({
               <>
                 <Button
                   variant="outline"
-                  size="sm"
+                  size="xs"
                   onClick={() => onEdit(profile)}
                   className="text-blue-400 hover:text-blue-300 hover:bg-blue-950/30 border-blue-800"
-                >
+                 shape="square">
                   <Pencil className="h-3.5 w-3.5 mr-1.5" />
                   Edit
                 </Button>
                 <Button
                   variant="outline"
-                  size="sm"
+                  size="xs"
                   onClick={() => onDelete(profile.id)}
                   className="text-red-400 hover:text-red-300 hover:bg-red-950/30 border-red-800"
-                >
+                 shape="square">
                   <Trash2 className="h-3.5 w-3.5 mr-1.5" />
                   Delete
                 </Button>
@@ -1272,11 +1273,11 @@ function ProfilesTab() {
   const [editingProfile, setEditingProfile] = useState<IsolationProfile | null>(null);
   const [copyingProfile, setCopyingProfile] = useState<Partial<IsolationProfile> | null>(null);
   const [isCreatingNew, setIsCreatingNew] = useState(false);
+  const [profileToDelete, setProfileToDelete] = useState<IsolationProfile | null>(null);
 
-  const handleDelete = (id: string) => {
-    if (confirm("Are you sure you want to delete this profile?")) {
-      deleteMutation.mutate(id);
-    }
+  const confirmDelete = () => {
+    if (!profileToDelete) return;
+    deleteMutation.mutate(profileToDelete.id, { onSuccess: () => setProfileToDelete(null) });
   };
 
   const handleCopy = (profile: IsolationProfile) => {
@@ -1362,7 +1363,10 @@ function ProfilesTab() {
           profile={profile}
           onEdit={handleEdit}
           onCopy={handleCopy}
-          onDelete={handleDelete}
+          onDelete={(id) => {
+            const profile = profilesQuery.data?.find((candidate) => candidate.id === id);
+            if (profile) { deleteMutation.reset(); setProfileToDelete(profile); }
+          }}
         />
       ))}
 
@@ -1381,11 +1385,24 @@ function ProfilesTab() {
           variant="outline"
           className="w-full"
           onClick={handleStartCreate}
-        >
+         size="md" shape="square">
           <Plus className="h-4 w-4 mr-2" />
           Add Custom Profile
         </Button>
       )}
+      <AlertDialog
+        open={Boolean(profileToDelete)}
+        title="Delete isolation profile?"
+        description={profileToDelete ? `Delete “${profileToDelete.name}”? Sandboxes using this profile may no longer be able to start.` : "This profile will be removed."}
+        destructive
+        confirmLabel="Delete profile"
+        busy={deleteMutation.isPending}
+        busyLabel="Deleting profile…"
+        status={deleteMutation.error ? "error" : "default"}
+        errorMessage={deleteMutation.error instanceof Error ? deleteMutation.error.message : undefined}
+        onCancel={() => { deleteMutation.reset(); setProfileToDelete(null); }}
+        onConfirm={confirmDelete}
+      />
     </div>
   );
 }
@@ -1557,29 +1574,29 @@ function DangerTab() {
                   <>
                     <span className="text-xs text-red-300">Confirm?</span>
                     <Button
-                      variant="destructive"
-                      size="sm"
+                      variant="danger"
+                      size="xs"
                       onClick={() => handleBulkDelete(action.id)}
                       disabled={isDeleting || targets.length === 0}
-                    >
+                     shape="square">
                       {action.confirmLabel}
                     </Button>
                     <Button
                       variant="ghost"
-                      size="sm"
+                      size="xs"
                       onClick={() => setConfirming(null)}
                       disabled={isDeleting}
-                    >
+                     shape="square">
                       Cancel
                     </Button>
                   </>
                 ) : (
                   <Button
-                    variant="destructive"
-                    size="sm"
+                    variant="danger"
+                    size="xs"
                     onClick={() => setConfirming(action.id)}
                     disabled={isDeleting || targets.length === 0}
-                  >
+                   shape="square">
                     <Trash2 className="h-3.5 w-3.5 mr-1.5" />
                     Delete
                   </Button>
@@ -1597,64 +1614,46 @@ function DangerTab() {
 
 export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-6xl max-h-[85vh] flex flex-col">
-        <DialogClose onClose={() => onOpenChange(false)} />
-
-        <DialogHeader>
+    <Dialog open={open} onOpenChange={onOpenChange} closeLabel="Close dialog" fullScreenMobile>
+      <DialogContent className="!w-[min(100%,72rem)] max-w-6xl max-h-[85vh] flex flex-col">
+        <DialogHeader onClose={() => onOpenChange(false)}>
           <DialogTitle className="flex items-center gap-2">
             <Settings className="h-5 w-5 text-slate-400" />
             Settings
           </DialogTitle>
           <DialogDescription>
-            Configure sandbox drivers, execution defaults, and isolation profiles.
+            Configure sandbox drivers, execution defaults, isolation profiles, and diff-archive
+            retention.
           </DialogDescription>
         </DialogHeader>
+        <DialogBody>
 
-        <Tabs defaultValue="driver" className="flex-1 flex flex-col overflow-hidden mt-4">
-          <TabsList>
-            <TabsTrigger value="driver">
-              <HardDrive className="h-4 w-4 mr-1.5" />
-              Driver
-            </TabsTrigger>
-            <TabsTrigger value="execution">
-              <Cpu className="h-4 w-4 mr-1.5" />
-              Execution
-            </TabsTrigger>
-            <TabsTrigger value="profiles">
-              <Shield className="h-4 w-4 mr-1.5" />
-              Isolation Profiles
-            </TabsTrigger>
-            <TabsTrigger value="danger">
-              <AlertTriangle className="h-4 w-4 mr-1.5" />
-              Danger
-            </TabsTrigger>
-          </TabsList>
-
-          <div className="flex-1 overflow-y-auto pr-2 mt-2">
-            <TabsContent value="driver">
-              <DriverTab />
-            </TabsContent>
-
-            <TabsContent value="execution">
-              <ExecutionTab />
-            </TabsContent>
-
-            <TabsContent value="profiles">
-              <ProfilesTab />
-            </TabsContent>
-
-            <TabsContent value="danger">
-              <DangerTab />
-            </TabsContent>
-          </div>
-        </Tabs>
+        <Tabs
+          defaultActive="driver"
+          ariaLabel="Sandbox settings"
+          className="flex-1 overflow-y-auto pr-2 mt-4"
+          items={[
+            { id: "driver", label: "Driver", icon: <HardDrive aria-hidden className="h-4 w-4" /> },
+            { id: "execution", label: "Execution", icon: <Cpu aria-hidden className="h-4 w-4" /> },
+            { id: "profiles", label: "Isolation Profiles", icon: <Shield aria-hidden className="h-4 w-4" /> },
+            { id: "retention", label: "Retention", icon: <Archive aria-hidden className="h-4 w-4" /> },
+            { id: "danger", label: "Danger", icon: <AlertTriangle aria-hidden className="h-4 w-4" /> },
+          ]}
+          panels={{
+            driver: <DriverTab />,
+            execution: <ExecutionTab />,
+            profiles: <ProfilesTab />,
+            retention: <RetentionTab />,
+            danger: <DangerTab />,
+          }}
+        />
 
         <div className="flex justify-end pt-4 border-t border-slate-800 mt-4">
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+          <Button variant="outline" onClick={() => onOpenChange(false)} size="md" shape="square">
             Close
           </Button>
         </div>
+        </DialogBody>
       </DialogContent>
     </Dialog>
   );

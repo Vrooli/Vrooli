@@ -1,0 +1,103 @@
+{
+  "_metadata": {
+    "description": "Brand Manager reports deployed identity to Test Genie through the shared validation service.",
+    "last_validated_at": "2026-12-31T02:16:02-05:00",
+    "module": "validation",
+    "prd_ref": "PRD.md",
+    "priority": "P0",
+    "schema_version": "1.0.0"
+  },
+  "requirements": [
+    {
+      "id": "VALID-001",
+      "title": "Serve ScenarioValidationService for the test-genie branding phase",
+      "status": "complete",
+      "prd_ref": "OT-P0-006",
+      "category": "validation",
+      "criticality": "P0",
+      "description": "The scenario implements ValidateScenario/PreviewFix/ApplyFix from ScenarioValidationService so test-genie can consume branding as a delegated phase over Connect, with findings carrying FINDING_SOURCE_BRANDING.",
+      "tags": [
+        "validation",
+        "test-genie",
+        "delegated-phase"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "passing",
+          "notes": "Go tests in api/handlers/validation TestValidateScenarioAttachesMetrics and TestFixRPCPreviewAndApply.",
+          "ref": "api/handlers/validation/connect_handler_test.go"
+        }
+      ]
+    },
+    {
+      "id": "VALID-002",
+      "title": "Report the five deployed identity questions",
+      "status": "complete",
+      "prd_ref": "OT-P0-006",
+      "category": "validation",
+      "criticality": "P0",
+      "description": "The catalog and provider inspect linked icons, tab visibility, names, link previews and approved versions. A question can fail Test Genie only when the app has an external audience, blocking is enabled and the question is active.",
+      "tags": [
+        "validation",
+        "rules",
+        "findings"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "passing",
+          "notes": "Go tests in api/handlers/validation TestReleaseStatusUsesOnlyExplicitAudience and internal/catalog TestInvalidIconAndReleasePolicy.",
+          "ref": "api/handlers/validation/connect_handler_test.go"
+        }
+      ]
+    },
+    {
+      "id": "VALID-003",
+      "title": "Return a branding MaturityAssessment ladder",
+      "status": "complete",
+      "prd_ref": "OT-P0-006",
+      "category": "validation",
+      "criticality": "P0",
+      "description": "Validation returns a MaturityAssessment placing the scenario on a branding maturity ladder derived from which rules pass, so progress is measurable across runs.",
+      "tags": [
+        "validation",
+        "maturity"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "passing",
+          "notes": "Go tests in api/internal/validation TestEveryRuleHasMaturityMapping and TestMaturityAssessmentBuildsForBrandManager.",
+          "ref": "api/internal/validation/maturity_test.go"
+        }
+      ]
+    },
+    {
+      "id": "VALID-004",
+      "title": "Offer deterministic, idempotent branding auto-fixes",
+      "status": "complete",
+      "prd_ref": "OT-P0-006",
+      "category": "validation",
+      "criticality": "P0",
+      "description": "PreviewFix proposes deterministic fix candidates for fixable findings and ApplyFix applies them such that a second validation finds no remaining candidates (idempotent auto-fix).",
+      "tags": [
+        "validation",
+        "autofix",
+        "idempotency"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "passing",
+          "notes": "Go tests in api/internal/catalog TestMetadataPreviewApplyAndRepeat.",
+          "ref": "api/internal/catalog/catalog_test.go"
+        }
+      ]
+    }
+  ]
+}

@@ -1,9 +1,10 @@
 // DOC: docs/concepts/ARCHITECTURE.md#ui-surface
-import { type ReactNode, useEffect, useState } from "react";
-import { Activity, Database, FolderTree, GitGraph, Menu, Search, X } from "lucide-react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { Activity, Database, FolderTree, GitGraph, ListChecks, Menu, Search, X } from "lucide-react";
+import { useEscapeKey } from "@vrooli/react-component-library/useEscapeKey/1";
 import { selectors } from "../../consts/selectors";
 import { routeToHash, type Route } from "../controllers/routeController";
-import { useIsMobile } from "../hooks/useViewportSize";
+import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 
 const NAV_ITEMS: Array<{ route: Route; label: string; icon: ReactNode; testId: string }> = [
   {
@@ -36,6 +37,12 @@ const NAV_ITEMS: Array<{ route: Route; label: string; icon: ReactNode; testId: s
     label: "Metrics",
     icon: <Database className="h-4 w-4" />,
     testId: selectors.nav.metrics,
+  },
+  {
+    route: "maintenance",
+    label: "Maintenance",
+    icon: <ListChecks className="h-4 w-4" />,
+    testId: "ko-nav-maintenance",
   },
 ];
 
@@ -81,27 +88,17 @@ function TabLink({ route, activeRoute, label, icon, testId }: TabLinkProps) {
 }
 
 export function AppHeader({ route, pageTitle, statusPulse, statusLabel }: AppHeaderProps) {
-  const isMobile = useIsMobile();
+  const isMobile = useMediaQuery("(max-width: 639px)");
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   useEffect(() => {
     setIsMobileMenuOpen(false);
   }, [route, isMobile]);
 
-  useEffect(() => {
-    if (!isMobileMenuOpen) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setIsMobileMenuOpen(false);
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isMobileMenuOpen]);
-
-  const closeMobileMenu = () => {
+  const closeMobileMenu = useCallback(() => {
     setIsMobileMenuOpen(false);
-  };
+  }, []);
+  useEscapeKey(isMobileMenuOpen, closeMobileMenu);
 
   return (
     <header className="ko-app-header">
@@ -131,7 +128,7 @@ export function AppHeader({ route, pageTitle, statusPulse, statusLabel }: AppHea
 
           <button
             type="button"
-            className="ko-mobile-menu-trigger ko-focus-ring md:hidden"
+            className="ko-mobile-menu-trigger ko-focus-ring h-11 w-11 md:hidden"
             data-testid={selectors.header.mobileMenuButton}
             aria-label={isMobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
             aria-controls="ko-mobile-nav"
@@ -177,6 +174,7 @@ export function AppHeader({ route, pageTitle, statusPulse, statusLabel }: AppHea
               data-testid={item.testId}
               className={[
                 "ko-mobile-nav-link",
+                "min-h-11 min-w-11",
                 isRouteActive(route, item.route) ? "ko-mobile-nav-link-active" : "ko-mobile-nav-link-inactive",
               ].join(" ")}
               aria-current={isRouteActive(route, item.route) ? "page" : undefined}

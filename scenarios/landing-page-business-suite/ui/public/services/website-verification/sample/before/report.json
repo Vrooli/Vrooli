@@ -1,0 +1,119 @@
+{
+  "id": "a624eb21-1cf0-4e62-b013-b2de426d3779",
+  "url": "https://example.com/release",
+  "profile": "standard",
+  "input_sha256": "93c0a1d224d5720a4202a4c721f6e29ca8269f93fa06d81fb45315fd4d6bc541",
+  "status": "failed",
+  "started_at": "2026-12-17T12:58:27.985212237Z",
+  "duration_ms": 888,
+  "checks": [
+    {
+      "viewport": "desktop",
+      "name": "page",
+      "status": "passed",
+      "detail": "HTTP 200 · Text or media found"
+    },
+    {
+      "viewport": "desktop",
+      "name": "console",
+      "status": "passed",
+      "detail": "0 console errors, 0 uncaught exceptions"
+    },
+    {
+      "viewport": "desktop",
+      "name": "network",
+      "status": "passed",
+      "detail": "1 request, 0 failed"
+    },
+    {
+      "viewport": "desktop",
+      "name": "accessibility",
+      "status": "passed",
+      "detail": "axe 4.11.4 · 16 rules passed · 0 incomplete rules"
+    },
+    {
+      "viewport": "desktop",
+      "name": "layout",
+      "status": "passed",
+      "detail": "1440×900 viewport, 1440×900 document, 0px horizontal overflow"
+    },
+    {
+      "viewport": "desktop",
+      "name": "expect_text",
+      "status": "passed",
+      "detail": "The expected text was visible."
+    },
+    {
+      "viewport": "desktop",
+      "name": "interaction",
+      "status": "passed",
+      "detail": "The button revealed the expected text."
+    },
+    {
+      "viewport": "mobile",
+      "name": "page",
+      "status": "passed",
+      "detail": "HTTP 200 · Text or media found"
+    },
+    {
+      "viewport": "mobile",
+      "name": "console",
+      "status": "passed",
+      "detail": "0 console errors, 0 uncaught exceptions"
+    },
+    {
+      "viewport": "mobile",
+      "name": "network",
+      "status": "passed",
+      "detail": "1 request, 0 failed"
+    },
+    {
+      "viewport": "mobile",
+      "name": "accessibility",
+      "status": "passed",
+      "detail": "axe 4.11.4 · 16 rules passed · 1 incomplete rule (color-contrast)"
+    },
+    {
+      "viewport": "mobile",
+      "name": "layout",
+      "status": "failed",
+      "detail": "390×844 viewport, 516×1117 document, 126px horizontal overflow"
+    },
+    {
+      "viewport": "mobile",
+      "name": "expect_text",
+      "status": "passed",
+      "detail": "The expected text was visible."
+    },
+    {
+      "viewport": "mobile",
+      "name": "interaction",
+      "status": "passed",
+      "detail": "The button revealed the expected text."
+    }
+  ],
+  "evidence": [
+    {
+      "viewport": "desktop",
+      "path": "evidence/desktop.jpg",
+      "sha256": "970d4e9ea28ff79031a77f50a916fe4c28381cd4078e3156ff77062cc8945e4e",
+      "bytes": 61297,
+      "media_type": "image/jpeg",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "viewport": "mobile",
+      "path": "evidence/mobile.jpg",
+      "sha256": "fa764d19f8baa42bddfb9748b76415422215b9bfb00884a83b21b1c2baf1f8a8",
+      "bytes": 29628,
+      "media_type": "image/jpeg",
+      "width": 390,
+      "height": 844
+    }
+  ],
+  "browser": "Chromium 159.0.8154.107",
+  "requests": 2,
+  "response_bytes": 8746,
+  "provider_cost_usd_micros": 0
+}

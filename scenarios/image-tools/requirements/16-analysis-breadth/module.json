@@ -1,0 +1,31 @@
+{
+  "_metadata": {
+    "schema_version": "1.0.0",
+    "module": "analysis-breadth"
+  },
+  "requirements": [
+    {
+      "id": "IMG-P1-003",
+      "title": "Quality and inspection",
+      "status": "complete",
+      "prd_ref": "OT-P1-003",
+      "category": "feature",
+      "description": "Return interpretable quality measurements and explain an unavailable detector.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/analysis/quality_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/handlers/analysis/rest_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ],
+      "criticality": "P1"
+    }
+  ]
+}

@@ -1,0 +1,429 @@
+{
+ "schema": "book-interiors/template/v1",
+ "type": "exercise-workbook",
+ "title": "Exercise workbook (school, ESL, adult, test prep)",
+ "audience": "older students and adults",
+ "built": "2026-12-11",
+ "list": "11-book-type-templates",
+ "book_studio_reading_level": "workbook",
+ "source_key": "NN/slug = list NN in lists/, item slug (or table slug) inside it",
+ "params": {
+  "trim, margins and print": {
+   "trim_in": {
+    "value": "8.5 x 11",
+    "range": [
+     "7 x 10",
+     "8 x 10",
+     "8.5 x 11"
+    ],
+    "source": [
+     "10/1-quick-reference-tables"
+    ],
+    "estimate": true
+   },
+   "inside_margin_in_by_pages": {
+    "value": {
+     "24-150": 0.375,
+     "151-300": 0.5,
+     "301-500": 0.625
+    },
+    "source": [
+     "06/kdp-margin-minimums",
+     "10/inside-margin-by-page-count"
+    ]
+   },
+   "min_type_pt": {
+    "value": 7,
+    "source": [
+     "10/min-7pt"
+    ]
+   }
+  },
+  "pagination and sequence": {
+   "unit_module": {
+    "value": "blocks in fixed order: tab, definition box, example, exercises",
+    "source": [
+     "06/unit-module-fixed-order"
+    ]
+   },
+   "unit_shape": {
+    "value": {
+     "Scholastic": "24 lessons of 3 pages",
+     "Evan_Moor_STEM": "14 units of 4 stations",
+     "Story_of_the_World": "42 chapters of 10 blocks"
+    },
+    "source": [
+     "06/unit-module-fixed-order"
+    ],
+    "note": "pick one shape and keep it; do not mix"
+   },
+   "review_cycle": {
+    "value": "every 4th lesson (Wordly Wise 1-4, 5-8 ...)",
+    "range": [
+     3,
+     4
+    ],
+    "source": [
+     "06/review-cycle"
+    ]
+   },
+   "scope_and_sequence": {
+    "value": "a table in the front matter",
+    "source": [
+     "06/scope-and-sequence-table"
+    ]
+   },
+   "language_unit_order": {
+    "value": "recognition, retrieval, comprehension, production",
+    "source": [
+     "06/recognition-retrieval-comprehension-production",
+     "06/language-unit-exercise-order"
+    ]
+   },
+   "response_types": {
+    "value": {
+     "min": 6,
+     "never_neighbours": true
+    },
+    "source": [
+     "06/response-type-count",
+     "07/love-audit-checks"
+    ]
+   },
+   "tiny_vocabulary_many_games": {
+    "value": "about 40 exercise types from 25 nouns, 6 colours, 3 prepositions (Oxford)",
+    "source": [
+     "06/tiny-vocabulary-many-games"
+    ],
+    "note": "example, not a target"
+   },
+   "min_page_fill_pct": {
+    "value": 25,
+    "source": [
+     "06/no-orphan-pages-check"
+    ]
+   }
+  },
+  "art and text placement": {
+   "art_or_graphic_share_pct": {
+    "value": {
+     "exercise_page_floor": 30,
+     "answer_page": 0
+    },
+    "source": [
+     "07/art-share-floor",
+     "06/art-share-by-page-type"
+    ],
+    "estimate": true,
+    "note": "art, scene, puzzle graphic or prop; Usborne exercise spreads 30-40 %"
+   },
+   "text_block_max_pct": {
+    "value": 40,
+    "source": [
+     "08/no-pure-text-block-over-40-percent"
+    ]
+   },
+   "answer_space": {
+    "value": "sized to the task shape; ghost example on item 1",
+    "source": [
+     "06/answer-space-takes-the-task-shape",
+     "07/ghosted-worked-example"
+    ]
+   },
+   "word_bank_placement": {
+    "value": "per item",
+    "source": [
+     "06/word-bank-placement",
+     "06/answer-positions-flip"
+    ]
+   },
+   "self_check_built_in": {
+    "value": true,
+    "source": [
+     "06/self-check-built-in"
+    ]
+   },
+   "wet_media_instruction": {
+    "value": "pencil and paper instruction when using wet media",
+    "source": [
+     "06/pencil-and-paper-instruction-for-wet-media"
+    ]
+   },
+   "reference_tables": {
+    "value": "designed objects, not pasted tables",
+    "source": [
+     "06/reference-tables-as-designed-objects"
+    ]
+   }
+  },
+  "type chassis": {
+   "instruction": {
+    "value": {
+     "sentences": 1,
+     "pt": [
+      8,
+      10
+     ],
+     "width_pct_of_page": [
+      40,
+      55
+     ]
+    },
+    "source": [
+     "06/one-imperative-sentence",
+     "07/instruction-length"
+    ]
+   },
+   "face": {
+    "value": "one text face; Andika class for children, Literata class for adults",
+    "source": [
+     "07/letter-voices"
+    ]
+   },
+   "two_voices": {
+    "value": "child text and adult text in separate places",
+    "source": [
+     "07/two-audiences-two-places",
+     "06/adult-child-split"
+    ]
+   }
+  },
+  "colour roles": {
+   "colour_by_subject_band": {
+    "value": true,
+    "source": [
+     "06/colour-by-subject-band",
+     "07/colour-must-encode-something"
+    ]
+   },
+   "accent_cycle": {
+    "value": {
+     "length": 5,
+     "neighbour_repeat": "never"
+    },
+    "source": [
+     "07/accent-cycle-never-repeats"
+    ]
+   },
+   "role_boxes": {
+    "value": true,
+    "source": [
+     "07/fixed-role-box-colours"
+    ]
+   },
+   "hazard": {
+    "value": "one accent",
+    "source": [
+     "07/single-hazard-accent"
+    ]
+   }
+  },
+  "devices and furniture": {
+   "cast": {
+    "value": "none required; a voice and a system instead (adult and older-student books)",
+    "source": [
+     "07/where-sources-disagree",
+     "07/two-audiences-two-places"
+    ]
+   },
+   "icons": {
+    "value": "task-type icons at section heads; spot icons",
+    "source": [
+     "07/task-type-icons",
+     "07/spot-icons-at-section-heads",
+     "06/task-type-symbols"
+    ]
+   },
+   "numbered_badges": {
+    "value": true,
+    "source": [
+     "06/numbered-dot-badges"
+    ]
+   },
+   "header": {
+    "value": "tab plus numbered header; name and date line",
+    "source": [
+     "06/tab-names-the-unit",
+     "06/numbered-section-header",
+     "06/name-date-line"
+    ]
+   },
+   "folio_and_footer": {
+    "value": "per the conventions; extra line pinned to the foot",
+    "source": [
+     "06/folio-conventions",
+     "06/extra-line-pinned-to-foot"
+    ]
+   },
+   "front_matter": {
+    "value": "how to use; materials list; parent letter or pronunciation front where relevant",
+    "source": [
+     "06/how-to-use-legend",
+     "06/materials-list-tear-out",
+     "06/parent-letter-and-roles",
+     "06/pronunciation-or-glossary-front"
+    ]
+   },
+   "answer_key": {
+    "value": "mirrors the exercises: order, headings, page numbers; cites both ways",
+    "source": [
+     "06/answer-key-mirror-rule",
+     "07/answer-key-forms"
+    ]
+   },
+   "closing_object": {
+    "value": "certificate or checklist",
+    "source": [
+     "06/closing-reward-object",
+     "06/checklist-page"
+    ]
+   }
+  }
+ },
+ "page_types": [
+  {
+   "id": "lesson",
+   "role": "lesson page",
+   "share": "most pages",
+   "text": "Heading tab, definition box, example, exercises.",
+   "source": [
+    "06/unit-module-fixed-order"
+   ]
+  },
+  {
+   "id": "review",
+   "role": "review page",
+   "share": "every 3rd-4th unit",
+   "text": "From earlier content.",
+   "source": [
+    "06/review-cycle"
+   ]
+  },
+  {
+   "id": "puzzle",
+   "role": "puzzle page",
+   "share": "every 3-5 pages",
+   "text": "Breaks the drill.",
+   "source": [
+    "07/puzzle-breaks-the-drill"
+   ]
+  },
+  {
+   "id": "answer",
+   "role": "answer key",
+   "share": "back matter",
+   "text": "Mirrors the exercises.",
+   "source": [
+    "06/answer-key-mirror-rule"
+   ]
+  }
+ ],
+ "sequence_rules": [
+  {
+   "id": "drill-puzzle",
+   "rule": "A drill run is followed by a puzzle.",
+   "source": [
+    "06/drill-then-puzzle-rhythm"
+   ]
+  },
+  {
+   "id": "read-do",
+   "rule": "A read page and a do page are linked.",
+   "source": [
+    "06/read-then-do-fact-link"
+   ]
+  }
+ ],
+ "weak_form_replaced": [
+  {
+   "weak": "Dense text pages with 90 % blank and 1-2 lines orphaned",
+   "instead": "no page under 25 % full; questions never split from the passage",
+   "source": [
+    "06/no-orphan-pages-check"
+   ]
+  },
+  {
+   "weak": "One chassis for every book",
+   "instead": "a unit module of fixed order per workbook",
+   "source": [
+    "06/unit-module-fixed-order"
+   ]
+  }
+ ],
+ "randomise": {
+  "note": "A generator may vary only the parameters below, within the stated range or choices, and must keep every invariant. Same seed, same book.",
+  "parameters": [
+   {
+    "name": "unit shape",
+    "path": "pagination and sequence.unit_shape",
+    "kind": "choice",
+    "choices": [
+     "3-page lesson",
+     "4-station unit",
+     "ten-block chapter"
+    ],
+    "source": [
+     "06/unit-module-fixed-order"
+    ]
+   },
+   {
+    "name": "review interval",
+    "path": "pagination and sequence.review_cycle",
+    "kind": "int",
+    "range": [
+     3,
+     4
+    ],
+    "source": [
+     "06/review-cycle"
+    ]
+   },
+   {
+    "name": "accent hues",
+    "path": "colour roles.accent_cycle",
+    "kind": "choice",
+    "choices": [
+     "author a five-hue cycle per book"
+    ],
+    "source": [
+     "07/accent-cycle-never-repeats"
+    ]
+   },
+   {
+    "name": "instruction size",
+    "path": "type chassis.instruction.pt",
+    "kind": "range",
+    "range": [
+     8,
+     10
+    ],
+    "source": [
+     "06/one-imperative-sentence"
+    ]
+   }
+  ],
+  "invariants": [
+   {
+    "id": "key-mirror",
+    "rule": "answer key mirrors exercise order",
+    "source": [
+     "06/answer-key-mirror-rule"
+    ]
+   },
+   {
+    "id": "floor-25",
+    "rule": "no page under 25 % full",
+    "source": [
+     "06/no-orphan-pages-check"
+    ]
+   }
+  ]
+ },
+ "counts": {
+  "params": 33,
+  "page_types": 4,
+  "sequence_rules": 2,
+  "randomised": 4,
+  "invariants": 2
+ }
+}

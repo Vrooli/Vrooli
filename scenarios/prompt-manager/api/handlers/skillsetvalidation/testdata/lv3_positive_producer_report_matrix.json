@@ -1,0 +1,3751 @@
+{
+  "schema": "launch-video/test-genie-production-gate-underlying-path/v1",
+  "recorded_at": "2026-11-24T19:09:37.695590+00:00",
+  "execution": "launch-video production-gate adapter invoking the exact production.py gate CLI",
+  "fixture_separation": "all synthetic cases are separate from exact score-A master run",
+  "implementation_sha256": {
+    "production.py": "5cb6b1589d533677838a0a939504af55397ac54921fca8af8a4347477585716b",
+    "export_gates.py": "fc13b75c6e2fcfe5c1577cfff184674866e3537aff4da6aafded64cc9fa114c6",
+    "frame_flicker.py": "18ce6c78fad60ee74e28464d02296dcd8ff6316cf6470145cbd23d0f0d1c1dfc",
+    "quality_gates.py": "f5c8c685b0ee30bac5bb154c72c0b8fbf079b540633ef30e39e2d22a579bbc6f",
+    "text_entrance.py": "d803662d570c6fcee1601b88c0b408c05a46b4e2ea63b6d0b327ea57c6fc5d92",
+    "verify_qr.py": "d2644ef721f0578a25cbe33172b25cb03c097af196941cbb90632ab96ace5323"
+  },
+  "runner_script": "/home/matthalloran8/Vrooli/scenarios/prompt-manager/store/skills/packs/core/launch-video/scripts/test_production_gate_corpus.py",
+  "runner_script_sha256": "4a69719f60c7b76af9a226c6d8b5642354eefaf1562c558020be8388c3b00d5d",
+  "synthetic_cases": [
+    {
+      "case": "full-matrix-index-clean",
+      "corpus_index": "composed-production-gate-matrix/full-matrix-index.json",
+      "corpus_index_sha256": "5848de8d657f30553a1f7dc4e513dd414bea2890e665a00fb1559419f26a30ed",
+      "fixture_type": "synthetic audiovisual controls, distinct from score-A exact-export evidence",
+      "command": [
+        "/usr/bin/python3",
+        "/home/matthalloran8/Vrooli/scenarios/prompt-manager/store/skills/packs/core/launch-video/scripts/production.py",
+        "gate",
+        "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/composed-production-gate-matrix/clean-export.mkv",
+        "--plan",
+        "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/composed-production-gate-matrix/clean-plan.json",
+        "--cues",
+        "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/composed-production-gate-matrix/clean-cues.json",
+        "--out",
+        "/dev/shm/tg-output/.lv3-work/full-matrix-index-clean"
+      ],
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "export": "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/composed-production-gate-matrix/clean-export.mkv",
+      "export_sha256": "685e0f3f3c71b2d3d02148e571aa559078cc22e0c79743a8d47cf63ee61879f9",
+      "plan": "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/composed-production-gate-matrix/clean-plan.json",
+      "plan_sha256": "731634ccf71b3d5deb2a5260b5fc5dd44cfc5e1718b68dff57136504762a4f76",
+      "cues": "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/composed-production-gate-matrix/clean-cues.json",
+      "cues_sha256": "cfef3ee217467bee8aa5c2dcff372c2e8d40c56f8fa1cd1ef99d671dfffb2ed7",
+      "receipt": "/dev/shm/tg-output/.lv3-work/full-matrix-index-clean/export-gates.json",
+      "receipt_sha256": "391948057534a41f0382009d76a5f08e05fa992379c7d07b25d7a6b35d14ca66",
+      "stdout": "/dev/shm/tg-output/.lv3-work/full-matrix-index-clean.stdout.txt",
+      "stdout_sha256": "0d0ca6c54ed16227bf9c0b02190956f04502dbb81942d77e73be94b6db7c12b7",
+      "stderr": "/dev/shm/tg-output/.lv3-work/full-matrix-index-clean.stderr.txt",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "results": {
+        "transient-frame": "pass",
+        "temporal-flicker": "pass",
+        "text-entrance": "pass",
+        "audio-and-plan-quality": "pass",
+        "qr": "pass",
+        "source-stability": "pass"
+      },
+      "failed_findings": null,
+      "expected_failed_gates": [],
+      "status": "pass"
+    },
+    {
+      "case": "full-matrix-index-temporal-flicker",
+      "corpus_index": "composed-production-gate-matrix/full-matrix-index.json",
+      "corpus_index_sha256": "5848de8d657f30553a1f7dc4e513dd414bea2890e665a00fb1559419f26a30ed",
+      "fixture_type": "synthetic audiovisual controls, distinct from score-A exact-export evidence",
+      "command": [
+        "/usr/bin/python3",
+        "/home/matthalloran8/Vrooli/scenarios/prompt-manager/store/skills/packs/core/launch-video/scripts/production.py",
+        "gate",
+        "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/composed-production-gate-matrix/temporal-flicker-export.mkv",
+        "--plan",
+        "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/composed-production-gate-matrix/temporal-flicker-plan.json",
+        "--cues",
+        "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/composed-production-gate-matrix/temporal-flicker-cues.json",
+        "--out",
+        "/dev/shm/tg-output/.lv3-work/full-matrix-index-temporal-flicker"
+      ],
+      "exit_code": 2,
+      "expected_exit_code": 2,
+      "export": "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/composed-production-gate-matrix/temporal-flicker-export.mkv",
+      "export_sha256": "d7cb15facc2f0ad73226ea0e0f4e25e6719c605a285bb4ee689568b71ce07b8d",
+      "plan": "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/composed-production-gate-matrix/temporal-flicker-plan.json",
+      "plan_sha256": "8b5c7dd47ed1fa010f6f8bacf1682577cfe541582b3ceff0fcab1d90c0dcb3b6",
+      "cues": "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/composed-production-gate-matrix/temporal-flicker-cues.json",
+      "cues_sha256": "cfef3ee217467bee8aa5c2dcff372c2e8d40c56f8fa1cd1ef99d671dfffb2ed7",
+      "receipt": "/dev/shm/tg-output/.lv3-work/full-matrix-index-temporal-flicker/export-gates.json",
+      "receipt_sha256": "f17c53039eeb0b84c2d7b3970d0512c2ad83f7be5ce43f0bb2899de488c3d0a4",
+      "stdout": "/dev/shm/tg-output/.lv3-work/full-matrix-index-temporal-flicker.stdout.txt",
+      "stdout_sha256": "3f13b4940396951ae4ad02fb701fc66db6f16d1821eed02d222e2490dd1cc14e",
+      "stderr": "/dev/shm/tg-output/.lv3-work/full-matrix-index-temporal-flicker.stderr.txt",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "results": {
+        "transient-frame": "pass",
+        "temporal-flicker": "fail",
+        "text-entrance": "pass",
+        "audio-and-plan-quality": "pass",
+        "qr": "pass",
+        "source-stability": "pass"
+      },
+      "failed_findings": null,
+      "expected_failed_gates": [
+        "temporal-flicker"
+      ],
+      "status": "pass"
+    },
+    {
+      "case": "full-matrix-index-text-entrance",
+      "corpus_index": "composed-production-gate-matrix/full-matrix-index.json",
+      "corpus_index_sha256": "5848de8d657f30553a1f7dc4e513dd414bea2890e665a00fb1559419f26a30ed",
+      "fixture_type": "synthetic audiovisual controls, distinct from score-A exact-export evidence",
+      "command": [
+        "/usr/bin/python3",
+        "/home/matthalloran8/Vrooli/scenarios/prompt-manager/store/skills/packs/core/launch-video/scripts/production.py",
+        "gate",
+        "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/composed-production-gate-matrix/text-entrance-export.mkv",
+        "--plan",
+        "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/composed-production-gate-matrix/text-entrance-plan.json",
+        "--cues",
+        "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/composed-production-gate-matrix/text-entrance-cues.json",
+        "--out",
+        "/dev/shm/tg-output/.lv3-work/full-matrix-index-text-entrance"
+      ],
+      "exit_code": 2,
+      "expected_exit_code": 2,
+      "export": "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/composed-production-gate-matrix/text-entrance-export.mkv",
+      "export_sha256": "fd59fc688f112fc91517c83920408e5b0c78159d2db2957eb42d44112c2818c6",
+      "plan": "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/composed-production-gate-matrix/text-entrance-plan.json",
+      "plan_sha256": "eb597fff9b0278e438751daf18886f1c4ee724d4368ad3e76ec6d1a557ca40ec",
+      "cues": "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/composed-production-gate-matrix/text-entrance-cues.json",
+      "cues_sha256": "cfef3ee217467bee8aa5c2dcff372c2e8d40c56f8fa1cd1ef99d671dfffb2ed7",
+      "receipt": "/dev/shm/tg-output/.lv3-work/full-matrix-index-text-entrance/export-gates.json",
+      "receipt_sha256": "eeb0160de195acfc3965cd2caf9d8faa9197bb3be09e55a263ea04041afdfaca",
+      "stdout": "/dev/shm/tg-output/.lv3-work/full-matrix-index-text-entrance.stdout.txt",
+      "stdout_sha256": "4c6325eff1b2ea99c7ced32266e1a7a22f0ff5bdb1be6fc7ea20445836deb3f6",
+      "stderr": "/dev/shm/tg-output/.lv3-work/full-matrix-index-text-entrance.stderr.txt",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "results": {
+        "transient-frame": "pass",
+        "temporal-flicker": "pass",
+        "text-entrance": "fail",
+        "audio-and-plan-quality": "pass",
+        "qr": "pass",
+        "source-stability": "pass"
+      },
+      "failed_findings": null,
+      "expected_failed_gates": [
+        "text-entrance"
+      ],
+      "status": "pass"
+    },
+    {
+      "case": "full-matrix-index-qr-missing",
+      "corpus_index": "composed-production-gate-matrix/full-matrix-index.json",
+      "corpus_index_sha256": "5848de8d657f30553a1f7dc4e513dd414bea2890e665a00fb1559419f26a30ed",
+      "fixture_type": "synthetic audiovisual controls, distinct from score-A exact-export evidence",
+      "command": [
+        "/usr/bin/python3",
+        "/home/matthalloran8/Vrooli/scenarios/prompt-manager/store/skills/packs/core/launch-video/scripts/production.py",
+        "gate",
+        "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/composed-production-gate-matrix/qr-missing-export.mkv",
+        "--plan",
+        "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/composed-production-gate-matrix/qr-missing-plan.json",
+        "--cues",
+        "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/composed-production-gate-matrix/qr-missing-cues.json",
+        "--out",
+        "/dev/shm/tg-output/.lv3-work/full-matrix-index-qr-missing"
+      ],
+      "exit_code": 2,
+      "expected_exit_code": 2,
+      "export": "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/composed-production-gate-matrix/qr-missing-export.mkv",
+      "export_sha256": "13117785d51745733b8814355e03252e968706ad23aaf07156587f220d8001fd",
+      "plan": "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/composed-production-gate-matrix/qr-missing-plan.json",
+      "plan_sha256": "043e591ccde4276d24e67889cf30145853aa6d67b8577b5e242bee8bb5cc6adf",
+      "cues": "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/composed-production-gate-matrix/qr-missing-cues.json",
+      "cues_sha256": "cfef3ee217467bee8aa5c2dcff372c2e8d40c56f8fa1cd1ef99d671dfffb2ed7",
+      "receipt": "/dev/shm/tg-output/.lv3-work/full-matrix-index-qr-missing/export-gates.json",
+      "receipt_sha256": "e598eba9525c688899e36f8495db26115ebb7fa1a43f7f691b49b07cf3f6201d",
+      "stdout": "/dev/shm/tg-output/.lv3-work/full-matrix-index-qr-missing.stdout.txt",
+      "stdout_sha256": "f80890604a5b90e917c06957ee4768600ffff007d2bb2e9763cddc0319dfe9a8",
+      "stderr": "/dev/shm/tg-output/.lv3-work/full-matrix-index-qr-missing.stderr.txt",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "results": {
+        "transient-frame": "pass",
+        "temporal-flicker": "pass",
+        "text-entrance": "pass",
+        "audio-and-plan-quality": "pass",
+        "qr": "fail",
+        "source-stability": "pass"
+      },
+      "failed_findings": null,
+      "expected_failed_gates": [
+        "qr"
+      ],
+      "status": "pass"
+    },
+    {
+      "case": "cut-rate-composed-gate-index-cut-rate-clean",
+      "corpus_index": "composed-production-gate-matrix/cut-rate-composed-gate-index.json",
+      "corpus_index_sha256": "a93ad75da74548166ecc67f618907e91d380f228e203a39f5c800decb41a7efd",
+      "fixture_type": "synthetic audiovisual controls with scene boundaries aligned to plan start times; score-A is not included",
+      "command": [
+        "/usr/bin/python3",
+        "/home/matthalloran8/Vrooli/scenarios/prompt-manager/store/skills/packs/core/launch-video/scripts/production.py",
+        "gate",
+        "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/composed-production-gate-matrix/clean-export.mkv",
+        "--plan",
+        "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/composed-production-gate-matrix/cut-rate-clean-plan.json",
+        "--cues",
+        "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/composed-production-gate-matrix/cut-rate-clean-cues.json",
+        "--out",
+        "/dev/shm/tg-output/.lv3-work/cut-rate-composed-gate-index-cut-rate-clean"
+      ],
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "export": "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/composed-production-gate-matrix/clean-export.mkv",
+      "export_sha256": "685e0f3f3c71b2d3d02148e571aa559078cc22e0c79743a8d47cf63ee61879f9",
+      "plan": "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/composed-production-gate-matrix/cut-rate-clean-plan.json",
+      "plan_sha256": "8cd41ae9c029d3a8021cf69486011a6155f16c962af3791f86c259b02c1cc118",
+      "cues": "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/composed-production-gate-matrix/cut-rate-clean-cues.json",
+      "cues_sha256": "cfef3ee217467bee8aa5c2dcff372c2e8d40c56f8fa1cd1ef99d671dfffb2ed7",
+      "receipt": "/dev/shm/tg-output/.lv3-work/cut-rate-composed-gate-index-cut-rate-clean/export-gates.json",
+      "receipt_sha256": "b02a71ae1fc1387bd1560003d90bca5df3b8dfb1c99ed4af2c8e6c3a295881d0",
+      "stdout": "/dev/shm/tg-output/.lv3-work/cut-rate-composed-gate-index-cut-rate-clean.stdout.txt",
+      "stdout_sha256": "16d618990b228e550ebd7784e8b6bb91beffd1631b49446980a89c87b66880b9",
+      "stderr": "/dev/shm/tg-output/.lv3-work/cut-rate-composed-gate-index-cut-rate-clean.stderr.txt",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "results": {
+        "transient-frame": "pass",
+        "temporal-flicker": "pass",
+        "text-entrance": "pass",
+        "audio-and-plan-quality": "pass",
+        "qr": "pass",
+        "source-stability": "pass"
+      },
+      "failed_findings": null,
+      "expected_failed_gates": [],
+      "status": "pass"
+    },
+    {
+      "case": "cut-rate-composed-gate-index-cut-rate-planted",
+      "corpus_index": "composed-production-gate-matrix/cut-rate-composed-gate-index.json",
+      "corpus_index_sha256": "a93ad75da74548166ecc67f618907e91d380f228e203a39f5c800decb41a7efd",
+      "fixture_type": "synthetic audiovisual controls with scene boundaries aligned to plan start times; score-A is not included",
+      "command": [
+        "/usr/bin/python3",
+        "/home/matthalloran8/Vrooli/scenarios/prompt-manager/store/skills/packs/core/launch-video/scripts/production.py",
+        "gate",
+        "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/composed-production-gate-matrix/cut-rate-export.mkv",
+        "--plan",
+        "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/composed-production-gate-matrix/cut-rate-planted-plan.json",
+        "--cues",
+        "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/composed-production-gate-matrix/cut-rate-planted-cues.json",
+        "--out",
+        "/dev/shm/tg-output/.lv3-work/cut-rate-composed-gate-index-cut-rate-planted"
+      ],
+      "exit_code": 2,
+      "expected_exit_code": 2,
+      "export": "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/composed-production-gate-matrix/cut-rate-export.mkv",
+      "export_sha256": "c7186bfd673cbb67465c2ac3545cbaec122eeab1972b7c01e11306df5c0a0cd9",
+      "plan": "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/composed-production-gate-matrix/cut-rate-planted-plan.json",
+      "plan_sha256": "b121882574a52acdf169f5fed270380b3eae52a2c12234dc7c8606b8160efdab",
+      "cues": "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/composed-production-gate-matrix/cut-rate-planted-cues.json",
+      "cues_sha256": "cfef3ee217467bee8aa5c2dcff372c2e8d40c56f8fa1cd1ef99d671dfffb2ed7",
+      "receipt": "/dev/shm/tg-output/.lv3-work/cut-rate-composed-gate-index-cut-rate-planted/export-gates.json",
+      "receipt_sha256": "cd90967418b2ded1085e6e641ba42319563dc3122a1d2926483b94002e57a88d",
+      "stdout": "/dev/shm/tg-output/.lv3-work/cut-rate-composed-gate-index-cut-rate-planted.stdout.txt",
+      "stdout_sha256": "0d2bbb0aa0ac3106fae1314402bdf7967c0c09d1d9d3b980e1ca9962838d0af0",
+      "stderr": "/dev/shm/tg-output/.lv3-work/cut-rate-composed-gate-index-cut-rate-planted.stderr.txt",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "results": {
+        "transient-frame": "pass",
+        "temporal-flicker": "pass",
+        "text-entrance": "pass",
+        "audio-and-plan-quality": "fail",
+        "qr": "pass",
+        "source-stability": "pass"
+      },
+      "failed_findings": null,
+      "expected_failed_gates": [
+        "cut-rate"
+      ],
+      "status": "pass"
+    },
+    {
+      "case": "channel-contract-extension-index-channel-contract-clean",
+      "corpus_index": "composed-production-gate-matrix/channel-contract-extension-index.json",
+      "corpus_index_sha256": "541514ed9e65e6efbe1c78a0dac1419fe8e9fc856cf648e4e0ced4c3957c9f09",
+      "fixture_type": "synthetic channel-contract controls on synthetic audiovisual media; no score-A content or channel exports",
+      "command": [
+        "/usr/bin/python3",
+        "/home/matthalloran8/Vrooli/scenarios/prompt-manager/store/skills/packs/core/launch-video/scripts/production.py",
+        "gate",
+        "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/composed-production-gate-matrix/clean-export.mkv",
+        "--plan",
+        "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/composed-production-gate-matrix/channel-contract-clean-plan.json",
+        "--cues",
+        "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/composed-production-gate-matrix/channel-contract-clean-cues.json",
+        "--out",
+        "/dev/shm/tg-output/.lv3-work/channel-contract-extension-index-channel-contract-clean"
+      ],
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "export": "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/composed-production-gate-matrix/clean-export.mkv",
+      "export_sha256": "685e0f3f3c71b2d3d02148e571aa559078cc22e0c79743a8d47cf63ee61879f9",
+      "plan": "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/composed-production-gate-matrix/channel-contract-clean-plan.json",
+      "plan_sha256": "38a602265b9c1f8ef19d648e2d15a003a7864d6624cf2e2216e759e11da72734",
+      "cues": "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/composed-production-gate-matrix/channel-contract-clean-cues.json",
+      "cues_sha256": "cfef3ee217467bee8aa5c2dcff372c2e8d40c56f8fa1cd1ef99d671dfffb2ed7",
+      "receipt": "/dev/shm/tg-output/.lv3-work/channel-contract-extension-index-channel-contract-clean/export-gates.json",
+      "receipt_sha256": "3a3f0dfc54b7e7621336c5f8675731c313c3f66f26082fabeba0df3b4bd1e790",
+      "stdout": "/dev/shm/tg-output/.lv3-work/channel-contract-extension-index-channel-contract-clean.stdout.txt",
+      "stdout_sha256": "99b40d30ac96559525cb25c1c9fc298fb23a40b19efe5fe5b5e989b291a58db6",
+      "stderr": "/dev/shm/tg-output/.lv3-work/channel-contract-extension-index-channel-contract-clean.stderr.txt",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "results": {
+        "transient-frame": "pass",
+        "temporal-flicker": "pass",
+        "text-entrance": "pass",
+        "audio-and-plan-quality": "pass",
+        "qr": "pass",
+        "source-stability": "pass"
+      },
+      "failed_findings": null,
+      "expected_failed_gates": [],
+      "status": "pass"
+    },
+    {
+      "case": "channel-contract-extension-index-channel-contract-planted",
+      "corpus_index": "composed-production-gate-matrix/channel-contract-extension-index.json",
+      "corpus_index_sha256": "541514ed9e65e6efbe1c78a0dac1419fe8e9fc856cf648e4e0ced4c3957c9f09",
+      "fixture_type": "synthetic channel-contract controls on synthetic audiovisual media; no score-A content or channel exports",
+      "command": [
+        "/usr/bin/python3",
+        "/home/matthalloran8/Vrooli/scenarios/prompt-manager/store/skills/packs/core/launch-video/scripts/production.py",
+        "gate",
+        "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/composed-production-gate-matrix/clean-export.mkv",
+        "--plan",
+        "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/composed-production-gate-matrix/channel-contract-planted-plan.json",
+        "--cues",
+        "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/composed-production-gate-matrix/channel-contract-planted-cues.json",
+        "--out",
+        "/dev/shm/tg-output/.lv3-work/channel-contract-extension-index-channel-contract-planted"
+      ],
+      "exit_code": 2,
+      "expected_exit_code": 2,
+      "export": "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/composed-production-gate-matrix/clean-export.mkv",
+      "export_sha256": "685e0f3f3c71b2d3d02148e571aa559078cc22e0c79743a8d47cf63ee61879f9",
+      "plan": "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/composed-production-gate-matrix/channel-contract-planted-plan.json",
+      "plan_sha256": "ea42d44ed5d6109afdcaae7bb1e0e644d20ae52810c35cfb53e990aacec4b69b",
+      "cues": "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/composed-production-gate-matrix/channel-contract-planted-cues.json",
+      "cues_sha256": "cfef3ee217467bee8aa5c2dcff372c2e8d40c56f8fa1cd1ef99d671dfffb2ed7",
+      "receipt": "/dev/shm/tg-output/.lv3-work/channel-contract-extension-index-channel-contract-planted/export-gates.json",
+      "receipt_sha256": "efdfd67d11bb0f03ce027c3465f890a74fb90b4f11e44532e99a4b6a1abf6637",
+      "stdout": "/dev/shm/tg-output/.lv3-work/channel-contract-extension-index-channel-contract-planted.stdout.txt",
+      "stdout_sha256": "bcfa6c2f9e31aeb1561a2d80ac63778f5d1a625076a66bf0684d5a7c1713f806",
+      "stderr": "/dev/shm/tg-output/.lv3-work/channel-contract-extension-index-channel-contract-planted.stderr.txt",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "results": {
+        "transient-frame": "pass",
+        "temporal-flicker": "pass",
+        "text-entrance": "pass",
+        "audio-and-plan-quality": "fail",
+        "qr": "pass",
+        "source-stability": "pass"
+      },
+      "failed_findings": null,
+      "expected_failed_gates": [
+        "channel-cut"
+      ],
+      "status": "pass"
+    },
+    {
+      "case": "corpus-index-clean",
+      "corpus_index": "frame-flicker-multi-cli/composed-gate-v2/corpus-index.json",
+      "corpus_index_sha256": "4397b8e6c347c1cfe31ae3c4646c30f676de9aa7456703117ace160f2db067d8",
+      "fixture_type": "synthetic 8s audiovisual controls, lossless FFV1 video plus stereo PCM16 audio; not score-A or production master",
+      "command": [
+        "/usr/bin/python3",
+        "/home/matthalloran8/Vrooli/scenarios/prompt-manager/store/skills/packs/core/launch-video/scripts/production.py",
+        "gate",
+        "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/frame-flicker-multi-cli/composed-gate-v2/clean-export.mkv",
+        "--plan",
+        "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/frame-flicker-multi-cli/composed-gate-v2/clean-plan.json",
+        "--cues",
+        "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/frame-flicker-multi-cli/composed-gate-v2/clean-cues.json",
+        "--out",
+        "/dev/shm/tg-output/.lv3-work/corpus-index-clean"
+      ],
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "export": "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/frame-flicker-multi-cli/composed-gate-v2/clean-export.mkv",
+      "export_sha256": "542985ce280763e7415726aa883cd6b25994572ee178a06a549bf3e39a95b044",
+      "plan": "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/frame-flicker-multi-cli/composed-gate-v2/clean-plan.json",
+      "plan_sha256": "a8429d0a73f7b0dc1d339f5b47ebb6ad8c7dac52e2a980306008feb0a2e5f6c3",
+      "cues": "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/frame-flicker-multi-cli/composed-gate-v2/clean-cues.json",
+      "cues_sha256": "406a37dffa82327a14d98ed0958f39ebe952099792ea4b5be4265993d2071b4c",
+      "receipt": "/dev/shm/tg-output/.lv3-work/corpus-index-clean/export-gates.json",
+      "receipt_sha256": "85ec9ae6454a3778ded0bb03b6d2de0718324c97ec163d9c40faff369b6e1944",
+      "stdout": "/dev/shm/tg-output/.lv3-work/corpus-index-clean.stdout.txt",
+      "stdout_sha256": "4355c44fdb8f7fe0e0517ffe0ff8c8d2b9a309f7f0d35af535f041b53f954b11",
+      "stderr": "/dev/shm/tg-output/.lv3-work/corpus-index-clean.stderr.txt",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "results": {
+        "transient-frame": "pass",
+        "temporal-flicker": "pass",
+        "text-entrance": "pass",
+        "audio-and-plan-quality": "pass",
+        "qr": "not-applicable",
+        "source-stability": "pass"
+      },
+      "failed_findings": null,
+      "expected_failed_gates": [],
+      "status": "pass"
+    },
+    {
+      "case": "corpus-index-planted",
+      "corpus_index": "frame-flicker-multi-cli/composed-gate-v2/corpus-index.json",
+      "corpus_index_sha256": "4397b8e6c347c1cfe31ae3c4646c30f676de9aa7456703117ace160f2db067d8",
+      "fixture_type": "synthetic 8s audiovisual controls, lossless FFV1 video plus stereo PCM16 audio; not score-A or production master",
+      "command": [
+        "/usr/bin/python3",
+        "/home/matthalloran8/Vrooli/scenarios/prompt-manager/store/skills/packs/core/launch-video/scripts/production.py",
+        "gate",
+        "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/frame-flicker-multi-cli/composed-gate-v2/planted-export.mkv",
+        "--plan",
+        "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/frame-flicker-multi-cli/composed-gate-v2/planted-plan.json",
+        "--cues",
+        "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/frame-flicker-multi-cli/composed-gate-v2/planted-cues.json",
+        "--out",
+        "/dev/shm/tg-output/.lv3-work/corpus-index-planted"
+      ],
+      "exit_code": 2,
+      "expected_exit_code": 2,
+      "export": "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/frame-flicker-multi-cli/composed-gate-v2/planted-export.mkv",
+      "export_sha256": "6edafe647a5280f1dfb6fb51327ce7d138ba58a48b430e8c0aed633a80fab182",
+      "plan": "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/frame-flicker-multi-cli/composed-gate-v2/planted-plan.json",
+      "plan_sha256": "3ac87b2dbd4d19a51552a6188e64976faf01b94ae9b902894e92ea2344286535",
+      "cues": "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/frame-flicker-multi-cli/composed-gate-v2/planted-cues.json",
+      "cues_sha256": "406a37dffa82327a14d98ed0958f39ebe952099792ea4b5be4265993d2071b4c",
+      "receipt": "/dev/shm/tg-output/.lv3-work/corpus-index-planted/export-gates.json",
+      "receipt_sha256": "dc57598073eceb11759eb736712cdae8b42328624a64d7f90f522fcbdee99be1",
+      "stdout": "/dev/shm/tg-output/.lv3-work/corpus-index-planted.stdout.txt",
+      "stdout_sha256": "89cf81fb9fd9f79c23dae36a930cc42a855243c088871188a89e1e3f4aff460b",
+      "stderr": "/dev/shm/tg-output/.lv3-work/corpus-index-planted.stderr.txt",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "results": {
+        "transient-frame": "fail",
+        "temporal-flicker": "pass",
+        "text-entrance": "pass",
+        "audio-and-plan-quality": "fail",
+        "qr": "not-applicable",
+        "source-stability": "pass"
+      },
+      "failed_findings": null,
+      "expected_failed_gates": [
+        "transient-frame",
+        "seam-jump-db"
+      ],
+      "status": "pass"
+    }
+  ],
+  "decoded_audio_cases": [
+    {
+      "case": "clean-control",
+      "corpus_index": "decoded-audio-gate-corpus/calibrated-v2/corpus-index.json",
+      "corpus_index_sha256": "23fac387ea1ad77c1636d3a4f80addc5a5a5d987a3a6c9817ef22f2a3580ed86",
+      "fixture_type": "synthetic audio-only WAV media; decoded by actual quality_gates.py --measure-audio CLI via FFmpeg; no video stream or audiovisual production quality claim",
+      "command": [
+        "/usr/bin/python3",
+        "/home/matthalloran8/Vrooli/scenarios/prompt-manager/store/skills/packs/core/launch-video/scripts/quality_gates.py",
+        "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/decoded-audio-gate-corpus/calibrated-v2/clean-control.wav",
+        "--plan",
+        "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/decoded-audio-gate-corpus/calibrated-v2/plan.json",
+        "--measure-audio",
+        "--out",
+        "/dev/shm/tg-output/.lv3-work/decoded-audio/clean-control/quality-gates.json"
+      ],
+      "exit_code": 0,
+      "expected_exit_code": 0,
+      "fixture": "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/decoded-audio-gate-corpus/calibrated-v2/clean-control.wav",
+      "fixture_sha256": "7ffabdb8743de4a9e2c7c47801d2b347deb945b6bca645669c5a0aad37b8fef9",
+      "plan": "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/decoded-audio-gate-corpus/calibrated-v2/plan.json",
+      "plan_sha256": "926edc04b48527fbe947c2ca80d68183017260b2512e093ffa96ca600dea26ce",
+      "receipt": "/dev/shm/tg-output/.lv3-work/decoded-audio/clean-control/quality-gates.json",
+      "receipt_sha256": "39f1b1e93ed7ae5dbdd3a252d990a4e1962df08532464be53bca440e0f24620e",
+      "stdout": "/dev/shm/tg-output/.lv3-work/decoded-audio-clean-control.stdout.txt",
+      "stdout_sha256": "55f4d7e6eaed845b1a996bb3ce4392d545e65997688b4c01c9c6b0be9c85de9f",
+      "stderr": "/dev/shm/tg-output/.lv3-work/decoded-audio-clean-control.stderr.txt",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "findings": [],
+      "status": "pass"
+    },
+    {
+      "case": "planted-seam-jump",
+      "corpus_index": "decoded-audio-gate-corpus/calibrated-v2/corpus-index.json",
+      "corpus_index_sha256": "23fac387ea1ad77c1636d3a4f80addc5a5a5d987a3a6c9817ef22f2a3580ed86",
+      "fixture_type": "synthetic audio-only WAV media; decoded by actual quality_gates.py --measure-audio CLI via FFmpeg; no video stream or audiovisual production quality claim",
+      "command": [
+        "/usr/bin/python3",
+        "/home/matthalloran8/Vrooli/scenarios/prompt-manager/store/skills/packs/core/launch-video/scripts/quality_gates.py",
+        "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/decoded-audio-gate-corpus/calibrated-v2/planted-seam-jump.wav",
+        "--plan",
+        "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/decoded-audio-gate-corpus/calibrated-v2/plan.json",
+        "--measure-audio",
+        "--out",
+        "/dev/shm/tg-output/.lv3-work/decoded-audio/planted-seam-jump/quality-gates.json"
+      ],
+      "exit_code": 2,
+      "expected_exit_code": 2,
+      "fixture": "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/decoded-audio-gate-corpus/calibrated-v2/planted-seam-jump.wav",
+      "fixture_sha256": "a94fea1ad92ceda94ce1a41521c0e6fe875d54cdca4b72a160da2c9abac5595f",
+      "plan": "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/decoded-audio-gate-corpus/calibrated-v2/plan.json",
+      "plan_sha256": "926edc04b48527fbe947c2ca80d68183017260b2512e093ffa96ca600dea26ce",
+      "receipt": "/dev/shm/tg-output/.lv3-work/decoded-audio/planted-seam-jump/quality-gates.json",
+      "receipt_sha256": "3b7b5e532070aa81f059ad1c9138901850f7637eef33db6c04d0186dcd72c32b",
+      "stdout": "/dev/shm/tg-output/.lv3-work/decoded-audio-planted-seam-jump.stdout.txt",
+      "stdout_sha256": "8cfc7c1b80f996a1ba26b96222dfb8da5a699bed845b8b8d4dd8e5ba1abdd36d",
+      "stderr": "/dev/shm/tg-output/.lv3-work/decoded-audio-planted-seam-jump.stderr.txt",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "findings": [
+        {
+          "gate": "seam-jump-db",
+          "status": "fail"
+        }
+      ],
+      "status": "pass"
+    },
+    {
+      "case": "planted-loop",
+      "corpus_index": "decoded-audio-gate-corpus/calibrated-v2/corpus-index.json",
+      "corpus_index_sha256": "23fac387ea1ad77c1636d3a4f80addc5a5a5d987a3a6c9817ef22f2a3580ed86",
+      "fixture_type": "synthetic audio-only WAV media; decoded by actual quality_gates.py --measure-audio CLI via FFmpeg; no video stream or audiovisual production quality claim",
+      "command": [
+        "/usr/bin/python3",
+        "/home/matthalloran8/Vrooli/scenarios/prompt-manager/store/skills/packs/core/launch-video/scripts/quality_gates.py",
+        "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/decoded-audio-gate-corpus/calibrated-v2/planted-loop.wav",
+        "--plan",
+        "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/decoded-audio-gate-corpus/calibrated-v2/plan.json",
+        "--measure-audio",
+        "--out",
+        "/dev/shm/tg-output/.lv3-work/decoded-audio/planted-loop/quality-gates.json"
+      ],
+      "exit_code": 2,
+      "expected_exit_code": 2,
+      "fixture": "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/decoded-audio-gate-corpus/calibrated-v2/planted-loop.wav",
+      "fixture_sha256": "da113090cc15a7baa4115d982eaee7f5929bcee60c81e7c82768886d04b90142",
+      "plan": "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/decoded-audio-gate-corpus/calibrated-v2/plan.json",
+      "plan_sha256": "926edc04b48527fbe947c2ca80d68183017260b2512e093ffa96ca600dea26ce",
+      "receipt": "/dev/shm/tg-output/.lv3-work/decoded-audio/planted-loop/quality-gates.json",
+      "receipt_sha256": "3e104ea069319f6ec9420cb1b6d49837f255c2858477549eff3cb174c7efdcb9",
+      "stdout": "/dev/shm/tg-output/.lv3-work/decoded-audio-planted-loop.stdout.txt",
+      "stdout_sha256": "69175b62183ede0c11aa35d8014b39aab95b6ba5008cdd473fd0ba9b33fe21bc",
+      "stderr": "/dev/shm/tg-output/.lv3-work/decoded-audio-planted-loop.stderr.txt",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "findings": [
+        {
+          "gate": "loop-similarity",
+          "status": "fail"
+        }
+      ],
+      "status": "pass"
+    },
+    {
+      "case": "planted-channel-dropout",
+      "corpus_index": "decoded-audio-gate-corpus/calibrated-v2/corpus-index.json",
+      "corpus_index_sha256": "23fac387ea1ad77c1636d3a4f80addc5a5a5d987a3a6c9817ef22f2a3580ed86",
+      "fixture_type": "synthetic audio-only WAV media; decoded by actual quality_gates.py --measure-audio CLI via FFmpeg; no video stream or audiovisual production quality claim",
+      "command": [
+        "/usr/bin/python3",
+        "/home/matthalloran8/Vrooli/scenarios/prompt-manager/store/skills/packs/core/launch-video/scripts/quality_gates.py",
+        "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/decoded-audio-gate-corpus/calibrated-v2/planted-channel-dropout.wav",
+        "--plan",
+        "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/decoded-audio-gate-corpus/calibrated-v2/plan.json",
+        "--measure-audio",
+        "--out",
+        "/dev/shm/tg-output/.lv3-work/decoded-audio/planted-channel-dropout/quality-gates.json"
+      ],
+      "exit_code": 2,
+      "expected_exit_code": 2,
+      "fixture": "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/decoded-audio-gate-corpus/calibrated-v2/planted-channel-dropout.wav",
+      "fixture_sha256": "b403f71c137a41517b83b51a434fc7230e6fdce1e7a24d7b1685fd466f18b7b3",
+      "plan": "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/decoded-audio-gate-corpus/calibrated-v2/plan.json",
+      "plan_sha256": "926edc04b48527fbe947c2ca80d68183017260b2512e093ffa96ca600dea26ce",
+      "receipt": "/dev/shm/tg-output/.lv3-work/decoded-audio/planted-channel-dropout/quality-gates.json",
+      "receipt_sha256": "041983d6145379ff4ba8e284e77ca693f3ea2fe7c8b6872491e9cdda58bb1f15",
+      "stdout": "/dev/shm/tg-output/.lv3-work/decoded-audio-planted-channel-dropout.stdout.txt",
+      "stdout_sha256": "4f2fd8557a9137d4da46c3939e777bce5a997a32aadf4fb4466f0ecc7f665d7d",
+      "stderr": "/dev/shm/tg-output/.lv3-work/decoded-audio-planted-channel-dropout.stderr.txt",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "findings": [
+        {
+          "gate": "channel-cut",
+          "channel": 1,
+          "status": "fail"
+        }
+      ],
+      "status": "pass"
+    },
+    {
+      "case": "planted-low-loudness",
+      "corpus_index": "decoded-audio-gate-corpus/calibrated-v2/corpus-index.json",
+      "corpus_index_sha256": "23fac387ea1ad77c1636d3a4f80addc5a5a5d987a3a6c9817ef22f2a3580ed86",
+      "fixture_type": "synthetic audio-only WAV media; decoded by actual quality_gates.py --measure-audio CLI via FFmpeg; no video stream or audiovisual production quality claim",
+      "command": [
+        "/usr/bin/python3",
+        "/home/matthalloran8/Vrooli/scenarios/prompt-manager/store/skills/packs/core/launch-video/scripts/quality_gates.py",
+        "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/decoded-audio-gate-corpus/calibrated-v2/planted-low-loudness.wav",
+        "--plan",
+        "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/decoded-audio-gate-corpus/calibrated-v2/plan.json",
+        "--measure-audio",
+        "--out",
+        "/dev/shm/tg-output/.lv3-work/decoded-audio/planted-low-loudness/quality-gates.json"
+      ],
+      "exit_code": 2,
+      "expected_exit_code": 2,
+      "fixture": "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/decoded-audio-gate-corpus/calibrated-v2/planted-low-loudness.wav",
+      "fixture_sha256": "d37a2e3daea94416f44a5b9e60298a3351dd52e66915aab7cce60d5769690326",
+      "plan": "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/decoded-audio-gate-corpus/calibrated-v2/plan.json",
+      "plan_sha256": "926edc04b48527fbe947c2ca80d68183017260b2512e093ffa96ca600dea26ce",
+      "receipt": "/dev/shm/tg-output/.lv3-work/decoded-audio/planted-low-loudness/quality-gates.json",
+      "receipt_sha256": "1890453fd32dd7034f18bc4a1df9f856a1a09f78542ea7ca9958430e5532bf49",
+      "stdout": "/dev/shm/tg-output/.lv3-work/decoded-audio-planted-low-loudness.stdout.txt",
+      "stdout_sha256": "a6dbb7e28794bff99b2c644b2c571ede2ec54bb0b7d12180bfd30396da754145",
+      "stderr": "/dev/shm/tg-output/.lv3-work/decoded-audio-planted-low-loudness.stderr.txt",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "findings": [
+        {
+          "gate": "lufs",
+          "status": "fail"
+        }
+      ],
+      "status": "pass"
+    },
+    {
+      "case": "planted-true-peak",
+      "corpus_index": "decoded-audio-gate-corpus/calibrated-v2/corpus-index.json",
+      "corpus_index_sha256": "23fac387ea1ad77c1636d3a4f80addc5a5a5d987a3a6c9817ef22f2a3580ed86",
+      "fixture_type": "synthetic audio-only WAV media; decoded by actual quality_gates.py --measure-audio CLI via FFmpeg; no video stream or audiovisual production quality claim",
+      "command": [
+        "/usr/bin/python3",
+        "/home/matthalloran8/Vrooli/scenarios/prompt-manager/store/skills/packs/core/launch-video/scripts/quality_gates.py",
+        "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/decoded-audio-gate-corpus/calibrated-v2/planted-true-peak.wav",
+        "--plan",
+        "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/decoded-audio-gate-corpus/calibrated-v2/plan.json",
+        "--measure-audio",
+        "--out",
+        "/dev/shm/tg-output/.lv3-work/decoded-audio/planted-true-peak/quality-gates.json"
+      ],
+      "exit_code": 2,
+      "expected_exit_code": 2,
+      "fixture": "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/decoded-audio-gate-corpus/calibrated-v2/planted-true-peak.wav",
+      "fixture_sha256": "831c2c0d66454995d3b8eb1072750253520e31d21da8a84988190d4ee6a119d1",
+      "plan": "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/decoded-audio-gate-corpus/calibrated-v2/plan.json",
+      "plan_sha256": "926edc04b48527fbe947c2ca80d68183017260b2512e093ffa96ca600dea26ce",
+      "receipt": "/dev/shm/tg-output/.lv3-work/decoded-audio/planted-true-peak/quality-gates.json",
+      "receipt_sha256": "52a11fb84a00d7ae9aac0e0eef4fac497881042b6a7994fe303ecc9fecfab795",
+      "stdout": "/dev/shm/tg-output/.lv3-work/decoded-audio-planted-true-peak.stdout.txt",
+      "stdout_sha256": "cbd192ac911548d3c1c32c5c7c6b25c47fd5b0667dfad24b43c79f6fdf87de2a",
+      "stderr": "/dev/shm/tg-output/.lv3-work/decoded-audio-planted-true-peak.stderr.txt",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "findings": [
+        {
+          "gate": "true-peak-dbtp",
+          "status": "fail"
+        }
+      ],
+      "status": "pass"
+    }
+  ],
+  "score_a": {
+    "command": [
+      "/usr/bin/python3",
+      "/home/matthalloran8/Vrooli/scenarios/prompt-manager/store/skills/packs/core/launch-video/scripts/production.py",
+      "gate",
+      "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/20261029-ending-concepts/score-a/aquila-prismatic-final.mp4",
+      "--plan",
+      "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/score-a-composed-gate/input/production-plan.json",
+      "--cues",
+      "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/score-a-composed-gate/input/gate-cues.json",
+      "--out",
+      "/dev/shm/tg-output/.lv3-work/score-a-current"
+    ],
+    "exit_code": 2,
+    "master": "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/20261029-ending-concepts/score-a/aquila-prismatic-final.mp4",
+    "master_sha256": "8c851ccf2398d158da819cbc37780bc5a27c0e539e244bb4525fc1b7676c12c5",
+    "plan": "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/score-a-composed-gate/input/production-plan.json",
+    "plan_sha256": "6640106533a1a778a2febdf231199cd0a53d77c583deb6f92945815949396202",
+    "cues": "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124/evidence/score-a-composed-gate/input/gate-cues.json",
+    "cues_sha256": "ab7c3ead90f30413d28f90fb2ea0c198e944789321c5ba6071fc494b0388cee0",
+    "receipt": "/dev/shm/tg-output/.lv3-work/score-a-current/export-gates.json",
+    "receipt_sha256": "f6371e00b0fd23251c55dd003b781eb782653681d25789dcff5640f692791dc5",
+    "stdout": "/dev/shm/tg-output/.lv3-work/score-a-current.stdout.txt",
+    "stdout_sha256": "1b819d49148328cd5d2ad6006184943db063565f9955e4b4618e1f59ff109508",
+    "stderr": "/dev/shm/tg-output/.lv3-work/score-a-current.stderr.txt",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "results": {
+      "transient-frame": "fail",
+      "temporal-flicker": "fail",
+      "text-entrance": "fail",
+      "audio-and-plan-quality": "fail",
+      "qr": "pass",
+      "source-stability": "pass"
+    },
+    "transient_detections": [
+      {
+        "frame": 1641,
+        "timestamp_seconds": 54.7,
+        "transient_pixels": 1367,
+        "frame_fraction": 0.0105478,
+        "components": 5,
+        "peak_component_pixels": 1217
+      }
+    ],
+    "temporal_event_count": 14,
+    "temporal_events": [
+      {
+        "start_seconds": 5.933333,
+        "end_seconds": 7.1,
+        "first_frame": 178,
+        "last_frame": 213,
+        "window_count": 6,
+        "max_transitions_in_window": 9,
+        "peak_flicker_pixels": 682
+      },
+      {
+        "start_seconds": 9.933333,
+        "end_seconds": 11.1,
+        "first_frame": 298,
+        "last_frame": 333,
+        "window_count": 6,
+        "max_transitions_in_window": 9,
+        "peak_flicker_pixels": 906
+      },
+      {
+        "start_seconds": 18.133333,
+        "end_seconds": 19.233333,
+        "first_frame": 544,
+        "last_frame": 577,
+        "window_count": 4,
+        "max_transitions_in_window": 10,
+        "peak_flicker_pixels": 958
+      },
+      {
+        "start_seconds": 28.0,
+        "end_seconds": 29.966667,
+        "first_frame": 840,
+        "last_frame": 899,
+        "window_count": 8,
+        "max_transitions_in_window": 14,
+        "peak_flicker_pixels": 1829
+      },
+      {
+        "start_seconds": 30.166667,
+        "end_seconds": 31.466667,
+        "first_frame": 905,
+        "last_frame": 944,
+        "window_count": 10,
+        "max_transitions_in_window": 12,
+        "peak_flicker_pixels": 275
+      },
+      {
+        "start_seconds": 36.033333,
+        "end_seconds": 37.133333,
+        "first_frame": 1081,
+        "last_frame": 1114,
+        "window_count": 4,
+        "max_transitions_in_window": 9,
+        "peak_flicker_pixels": 475
+      },
+      {
+        "start_seconds": 41.933333,
+        "end_seconds": 42.966667,
+        "first_frame": 1258,
+        "last_frame": 1289,
+        "window_count": 2,
+        "max_transitions_in_window": 8,
+        "peak_flicker_pixels": 433
+      },
+      {
+        "start_seconds": 45.366667,
+        "end_seconds": 47.333333,
+        "first_frame": 1361,
+        "last_frame": 1420,
+        "window_count": 18,
+        "max_transitions_in_window": 11,
+        "peak_flicker_pixels": 482
+      },
+      {
+        "start_seconds": 48.933333,
+        "end_seconds": 50.033333,
+        "first_frame": 1468,
+        "last_frame": 1501,
+        "window_count": 4,
+        "max_transitions_in_window": 4,
+        "peak_flicker_pixels": 130
+      },
+      {
+        "start_seconds": 56.066667,
+        "end_seconds": 57.166667,
+        "first_frame": 1682,
+        "last_frame": 1715,
+        "window_count": 4,
+        "max_transitions_in_window": 9,
+        "peak_flicker_pixels": 544
+      },
+      {
+        "start_seconds": 64.066667,
+        "end_seconds": 65.233333,
+        "first_frame": 1922,
+        "last_frame": 1957,
+        "window_count": 6,
+        "max_transitions_in_window": 9,
+        "peak_flicker_pixels": 1258
+      },
+      {
+        "start_seconds": 76.066667,
+        "end_seconds": 77.166667,
+        "first_frame": 2282,
+        "last_frame": 2315,
+        "window_count": 4,
+        "max_transitions_in_window": 9,
+        "peak_flicker_pixels": 448
+      },
+      {
+        "start_seconds": 88.333333,
+        "end_seconds": 89.366667,
+        "first_frame": 2650,
+        "last_frame": 2681,
+        "window_count": 2,
+        "max_transitions_in_window": 4,
+        "peak_flicker_pixels": 664
+      },
+      {
+        "start_seconds": 98.233333,
+        "end_seconds": 99.233333,
+        "first_frame": 2947,
+        "last_frame": 2977,
+        "window_count": 1,
+        "max_transitions_in_window": 4,
+        "peak_flicker_pixels": 197
+      }
+    ],
+    "temporal_window_count": 79,
+    "temporal_windows": [
+      {
+        "first_frame": 178,
+        "last_frame": 208,
+        "start_seconds": 5.933333,
+        "end_seconds": 6.933333,
+        "max_transitions_in_window": 9,
+        "flicker_pixels": 682,
+        "frame_fraction": 0.0052623,
+        "components": 10
+      },
+      {
+        "first_frame": 179,
+        "last_frame": 209,
+        "start_seconds": 5.966667,
+        "end_seconds": 6.966667,
+        "max_transitions_in_window": 9,
+        "flicker_pixels": 682,
+        "frame_fraction": 0.0052623,
+        "components": 10
+      },
+      {
+        "first_frame": 180,
+        "last_frame": 210,
+        "start_seconds": 6.0,
+        "end_seconds": 7.0,
+        "max_transitions_in_window": 9,
+        "flicker_pixels": 358,
+        "frame_fraction": 0.0027623,
+        "components": 6
+      },
+      {
+        "first_frame": 181,
+        "last_frame": 211,
+        "start_seconds": 6.033333,
+        "end_seconds": 7.033333,
+        "max_transitions_in_window": 9,
+        "flicker_pixels": 358,
+        "frame_fraction": 0.0027623,
+        "components": 6
+      },
+      {
+        "first_frame": 182,
+        "last_frame": 212,
+        "start_seconds": 6.066667,
+        "end_seconds": 7.066667,
+        "max_transitions_in_window": 9,
+        "flicker_pixels": 320,
+        "frame_fraction": 0.0024691,
+        "components": 5
+      },
+      {
+        "first_frame": 183,
+        "last_frame": 213,
+        "start_seconds": 6.1,
+        "end_seconds": 7.1,
+        "max_transitions_in_window": 9,
+        "flicker_pixels": 296,
+        "frame_fraction": 0.002284,
+        "components": 4
+      },
+      {
+        "first_frame": 298,
+        "last_frame": 328,
+        "start_seconds": 9.933333,
+        "end_seconds": 10.933333,
+        "max_transitions_in_window": 9,
+        "flicker_pixels": 906,
+        "frame_fraction": 0.0069907,
+        "components": 13
+      },
+      {
+        "first_frame": 299,
+        "last_frame": 329,
+        "start_seconds": 9.966667,
+        "end_seconds": 10.966667,
+        "max_transitions_in_window": 9,
+        "flicker_pixels": 906,
+        "frame_fraction": 0.0069907,
+        "components": 13
+      },
+      {
+        "first_frame": 300,
+        "last_frame": 330,
+        "start_seconds": 10.0,
+        "end_seconds": 11.0,
+        "max_transitions_in_window": 8,
+        "flicker_pixels": 490,
+        "frame_fraction": 0.0037809,
+        "components": 8
+      },
+      {
+        "first_frame": 301,
+        "last_frame": 331,
+        "start_seconds": 10.033333,
+        "end_seconds": 11.033333,
+        "max_transitions_in_window": 8,
+        "flicker_pixels": 490,
+        "frame_fraction": 0.0037809,
+        "components": 8
+      },
+      {
+        "first_frame": 302,
+        "last_frame": 332,
+        "start_seconds": 10.066667,
+        "end_seconds": 11.066667,
+        "max_transitions_in_window": 8,
+        "flicker_pixels": 309,
+        "frame_fraction": 0.0023843,
+        "components": 5
+      },
+      {
+        "first_frame": 303,
+        "last_frame": 333,
+        "start_seconds": 10.1,
+        "end_seconds": 11.1,
+        "max_transitions_in_window": 8,
+        "flicker_pixels": 309,
+        "frame_fraction": 0.0023843,
+        "components": 5
+      },
+      {
+        "first_frame": 544,
+        "last_frame": 574,
+        "start_seconds": 18.133333,
+        "end_seconds": 19.133333,
+        "max_transitions_in_window": 10,
+        "flicker_pixels": 958,
+        "frame_fraction": 0.007392,
+        "components": 11
+      },
+      {
+        "first_frame": 545,
+        "last_frame": 575,
+        "start_seconds": 18.166667,
+        "end_seconds": 19.166667,
+        "max_transitions_in_window": 10,
+        "flicker_pixels": 958,
+        "frame_fraction": 0.007392,
+        "components": 11
+      },
+      {
+        "first_frame": 546,
+        "last_frame": 576,
+        "start_seconds": 18.2,
+        "end_seconds": 19.2,
+        "max_transitions_in_window": 9,
+        "flicker_pixels": 300,
+        "frame_fraction": 0.0023148,
+        "components": 6
+      },
+      {
+        "first_frame": 547,
+        "last_frame": 577,
+        "start_seconds": 18.233333,
+        "end_seconds": 19.233333,
+        "max_transitions_in_window": 9,
+        "flicker_pixels": 300,
+        "frame_fraction": 0.0023148,
+        "components": 6
+      },
+      {
+        "first_frame": 840,
+        "last_frame": 870,
+        "start_seconds": 28.0,
+        "end_seconds": 29.0,
+        "max_transitions_in_window": 9,
+        "flicker_pixels": 434,
+        "frame_fraction": 0.0033488,
+        "components": 7
+      },
+      {
+        "first_frame": 841,
+        "last_frame": 871,
+        "start_seconds": 28.033333,
+        "end_seconds": 29.033333,
+        "max_transitions_in_window": 9,
+        "flicker_pixels": 434,
+        "frame_fraction": 0.0033488,
+        "components": 7
+      },
+      {
+        "first_frame": 842,
+        "last_frame": 872,
+        "start_seconds": 28.066667,
+        "end_seconds": 29.066667,
+        "max_transitions_in_window": 8,
+        "flicker_pixels": 219,
+        "frame_fraction": 0.0016898,
+        "components": 3
+      },
+      {
+        "first_frame": 843,
+        "last_frame": 873,
+        "start_seconds": 28.1,
+        "end_seconds": 29.1,
+        "max_transitions_in_window": 8,
+        "flicker_pixels": 219,
+        "frame_fraction": 0.0016898,
+        "components": 3
+      },
+      {
+        "first_frame": 863,
+        "last_frame": 893,
+        "start_seconds": 28.766667,
+        "end_seconds": 29.766667,
+        "max_transitions_in_window": 14,
+        "flicker_pixels": 1829,
+        "frame_fraction": 0.0141127,
+        "components": 6
+      },
+      {
+        "first_frame": 865,
+        "last_frame": 895,
+        "start_seconds": 28.833333,
+        "end_seconds": 29.833333,
+        "max_transitions_in_window": 8,
+        "flicker_pixels": 211,
+        "frame_fraction": 0.0016281,
+        "components": 4
+      },
+      {
+        "first_frame": 866,
+        "last_frame": 896,
+        "start_seconds": 28.866667,
+        "end_seconds": 29.866667,
+        "max_transitions_in_window": 8,
+        "flicker_pixels": 179,
+        "frame_fraction": 0.0013812,
+        "components": 3
+      },
+      {
+        "first_frame": 869,
+        "last_frame": 899,
+        "start_seconds": 28.966667,
+        "end_seconds": 29.966667,
+        "max_transitions_in_window": 10,
+        "flicker_pixels": 204,
+        "frame_fraction": 0.0015741,
+        "components": 3
+      },
+      {
+        "first_frame": 905,
+        "last_frame": 935,
+        "start_seconds": 30.166667,
+        "end_seconds": 31.166667,
+        "max_transitions_in_window": 12,
+        "flicker_pixels": 251,
+        "frame_fraction": 0.0019367,
+        "components": 4
+      },
+      {
+        "first_frame": 906,
+        "last_frame": 936,
+        "start_seconds": 30.2,
+        "end_seconds": 31.2,
+        "max_transitions_in_window": 12,
+        "flicker_pixels": 251,
+        "frame_fraction": 0.0019367,
+        "components": 4
+      },
+      {
+        "first_frame": 907,
+        "last_frame": 937,
+        "start_seconds": 30.233333,
+        "end_seconds": 31.233333,
+        "max_transitions_in_window": 12,
+        "flicker_pixels": 202,
+        "frame_fraction": 0.0015586,
+        "components": 3
+      },
+      {
+        "first_frame": 908,
+        "last_frame": 938,
+        "start_seconds": 30.266667,
+        "end_seconds": 31.266667,
+        "max_transitions_in_window": 12,
+        "flicker_pixels": 265,
+        "frame_fraction": 0.0020448,
+        "components": 4
+      },
+      {
+        "first_frame": 909,
+        "last_frame": 939,
+        "start_seconds": 30.3,
+        "end_seconds": 31.3,
+        "max_transitions_in_window": 12,
+        "flicker_pixels": 222,
+        "frame_fraction": 0.001713,
+        "components": 3
+      },
+      {
+        "first_frame": 910,
+        "last_frame": 940,
+        "start_seconds": 30.333333,
+        "end_seconds": 31.333333,
+        "max_transitions_in_window": 12,
+        "flicker_pixels": 222,
+        "frame_fraction": 0.001713,
+        "components": 3
+      },
+      {
+        "first_frame": 911,
+        "last_frame": 941,
+        "start_seconds": 30.366667,
+        "end_seconds": 31.366667,
+        "max_transitions_in_window": 12,
+        "flicker_pixels": 222,
+        "frame_fraction": 0.001713,
+        "components": 3
+      },
+      {
+        "first_frame": 912,
+        "last_frame": 942,
+        "start_seconds": 30.4,
+        "end_seconds": 31.4,
+        "max_transitions_in_window": 10,
+        "flicker_pixels": 275,
+        "frame_fraction": 0.0021219,
+        "components": 5
+      },
+      {
+        "first_frame": 913,
+        "last_frame": 943,
+        "start_seconds": 30.433333,
+        "end_seconds": 31.433333,
+        "max_transitions_in_window": 10,
+        "flicker_pixels": 213,
+        "frame_fraction": 0.0016435,
+        "components": 4
+      },
+      {
+        "first_frame": 914,
+        "last_frame": 944,
+        "start_seconds": 30.466667,
+        "end_seconds": 31.466667,
+        "max_transitions_in_window": 10,
+        "flicker_pixels": 213,
+        "frame_fraction": 0.0016435,
+        "components": 4
+      },
+      {
+        "first_frame": 1081,
+        "last_frame": 1111,
+        "start_seconds": 36.033333,
+        "end_seconds": 37.033333,
+        "max_transitions_in_window": 9,
+        "flicker_pixels": 475,
+        "frame_fraction": 0.0036651,
+        "components": 8
+      },
+      {
+        "first_frame": 1082,
+        "last_frame": 1112,
+        "start_seconds": 36.066667,
+        "end_seconds": 37.066667,
+        "max_transitions_in_window": 9,
+        "flicker_pixels": 475,
+        "frame_fraction": 0.0036651,
+        "components": 8
+      },
+      {
+        "first_frame": 1083,
+        "last_frame": 1113,
+        "start_seconds": 36.1,
+        "end_seconds": 37.1,
+        "max_transitions_in_window": 9,
+        "flicker_pixels": 290,
+        "frame_fraction": 0.0022377,
+        "components": 5
+      },
+      {
+        "first_frame": 1084,
+        "last_frame": 1114,
+        "start_seconds": 36.133333,
+        "end_seconds": 37.133333,
+        "max_transitions_in_window": 9,
+        "flicker_pixels": 290,
+        "frame_fraction": 0.0022377,
+        "components": 5
+      },
+      {
+        "first_frame": 1258,
+        "last_frame": 1288,
+        "start_seconds": 41.933333,
+        "end_seconds": 42.933333,
+        "max_transitions_in_window": 8,
+        "flicker_pixels": 433,
+        "frame_fraction": 0.003341,
+        "components": 7
+      },
+      {
+        "first_frame": 1259,
+        "last_frame": 1289,
+        "start_seconds": 41.966667,
+        "end_seconds": 42.966667,
+        "max_transitions_in_window": 8,
+        "flicker_pixels": 433,
+        "frame_fraction": 0.003341,
+        "components": 7
+      },
+      {
+        "first_frame": 1361,
+        "last_frame": 1391,
+        "start_seconds": 45.366667,
+        "end_seconds": 46.366667,
+        "max_transitions_in_window": 11,
+        "flicker_pixels": 286,
+        "frame_fraction": 0.0022068,
+        "components": 2
+      },
+      {
+        "first_frame": 1363,
+        "last_frame": 1393,
+        "start_seconds": 45.433333,
+        "end_seconds": 46.433333,
+        "max_transitions_in_window": 11,
+        "flicker_pixels": 286,
+        "frame_fraction": 0.0022068,
+        "components": 2
+      },
+      {
+        "first_frame": 1364,
+        "last_frame": 1394,
+        "start_seconds": 45.466667,
+        "end_seconds": 46.466667,
+        "max_transitions_in_window": 11,
+        "flicker_pixels": 286,
+        "frame_fraction": 0.0022068,
+        "components": 2
+      },
+      {
+        "first_frame": 1365,
+        "last_frame": 1395,
+        "start_seconds": 45.5,
+        "end_seconds": 46.5,
+        "max_transitions_in_window": 10,
+        "flicker_pixels": 392,
+        "frame_fraction": 0.0030247,
+        "components": 3
+      },
+      {
+        "first_frame": 1366,
+        "last_frame": 1396,
+        "start_seconds": 45.533333,
+        "end_seconds": 46.533333,
+        "max_transitions_in_window": 10,
+        "flicker_pixels": 392,
+        "frame_fraction": 0.0030247,
+        "components": 3
+      },
+      {
+        "first_frame": 1367,
+        "last_frame": 1397,
+        "start_seconds": 45.566667,
+        "end_seconds": 46.566667,
+        "max_transitions_in_window": 10,
+        "flicker_pixels": 392,
+        "frame_fraction": 0.0030247,
+        "components": 3
+      },
+      {
+        "first_frame": 1368,
+        "last_frame": 1398,
+        "start_seconds": 45.6,
+        "end_seconds": 46.6,
+        "max_transitions_in_window": 10,
+        "flicker_pixels": 449,
+        "frame_fraction": 0.0034645,
+        "components": 5
+      },
+      {
+        "first_frame": 1369,
+        "last_frame": 1399,
+        "start_seconds": 45.633333,
+        "end_seconds": 46.633333,
+        "max_transitions_in_window": 9,
+        "flicker_pixels": 193,
+        "frame_fraction": 0.0014892,
+        "components": 2
+      },
+      {
+        "first_frame": 1370,
+        "last_frame": 1400,
+        "start_seconds": 45.666667,
+        "end_seconds": 46.666667,
+        "max_transitions_in_window": 9,
+        "flicker_pixels": 150,
+        "frame_fraction": 0.0011574,
+        "components": 1
+      },
+      {
+        "first_frame": 1372,
+        "last_frame": 1402,
+        "start_seconds": 45.733333,
+        "end_seconds": 46.733333,
+        "max_transitions_in_window": 8,
+        "flicker_pixels": 334,
+        "frame_fraction": 0.0025772,
+        "components": 5
+      },
+      {
+        "first_frame": 1374,
+        "last_frame": 1404,
+        "start_seconds": 45.8,
+        "end_seconds": 46.8,
+        "max_transitions_in_window": 9,
+        "flicker_pixels": 238,
+        "frame_fraction": 0.0018364,
+        "components": 6
+      },
+      {
+        "first_frame": 1375,
+        "last_frame": 1405,
+        "start_seconds": 45.833333,
+        "end_seconds": 46.833333,
+        "max_transitions_in_window": 8,
+        "flicker_pixels": 157,
+        "frame_fraction": 0.0012114,
+        "components": 4
+      },
+      {
+        "first_frame": 1376,
+        "last_frame": 1406,
+        "start_seconds": 45.866667,
+        "end_seconds": 46.866667,
+        "max_transitions_in_window": 9,
+        "flicker_pixels": 422,
+        "frame_fraction": 0.0032562,
+        "components": 10
+      },
+      {
+        "first_frame": 1377,
+        "last_frame": 1407,
+        "start_seconds": 45.9,
+        "end_seconds": 46.9,
+        "max_transitions_in_window": 9,
+        "flicker_pixels": 234,
+        "frame_fraction": 0.0018056,
+        "components": 5
+      },
+      {
+        "first_frame": 1378,
+        "last_frame": 1408,
+        "start_seconds": 45.933333,
+        "end_seconds": 46.933333,
+        "max_transitions_in_window": 9,
+        "flicker_pixels": 482,
+        "frame_fraction": 0.0037191,
+        "components": 10
+      },
+      {
+        "first_frame": 1379,
+        "last_frame": 1409,
+        "start_seconds": 45.966667,
+        "end_seconds": 46.966667,
+        "max_transitions_in_window": 9,
+        "flicker_pixels": 279,
+        "frame_fraction": 0.0021528,
+        "components": 5
+      },
+      {
+        "first_frame": 1380,
+        "last_frame": 1410,
+        "start_seconds": 46.0,
+        "end_seconds": 47.0,
+        "max_transitions_in_window": 8,
+        "flicker_pixels": 135,
+        "frame_fraction": 0.0010417,
+        "components": 2
+      },
+      {
+        "first_frame": 1390,
+        "last_frame": 1420,
+        "start_seconds": 46.333333,
+        "end_seconds": 47.333333,
+        "max_transitions_in_window": 8,
+        "flicker_pixels": 364,
+        "frame_fraction": 0.0028086,
+        "components": 7
+      },
+      {
+        "first_frame": 1468,
+        "last_frame": 1498,
+        "start_seconds": 48.933333,
+        "end_seconds": 49.933333,
+        "max_transitions_in_window": 4,
+        "flicker_pixels": 130,
+        "frame_fraction": 0.0010031,
+        "components": 3
+      },
+      {
+        "first_frame": 1469,
+        "last_frame": 1499,
+        "start_seconds": 48.966667,
+        "end_seconds": 49.966667,
+        "max_transitions_in_window": 4,
+        "flicker_pixels": 130,
+        "frame_fraction": 0.0010031,
+        "components": 3
+      },
+      {
+        "first_frame": 1470,
+        "last_frame": 1500,
+        "start_seconds": 49.0,
+        "end_seconds": 50.0,
+        "max_transitions_in_window": 4,
+        "flicker_pixels": 130,
+        "frame_fraction": 0.0010031,
+        "components": 3
+      },
+      {
+        "first_frame": 1471,
+        "last_frame": 1501,
+        "start_seconds": 49.033333,
+        "end_seconds": 50.033333,
+        "max_transitions_in_window": 4,
+        "flicker_pixels": 130,
+        "frame_fraction": 0.0010031,
+        "components": 3
+      },
+      {
+        "first_frame": 1682,
+        "last_frame": 1712,
+        "start_seconds": 56.066667,
+        "end_seconds": 57.066667,
+        "max_transitions_in_window": 9,
+        "flicker_pixels": 544,
+        "frame_fraction": 0.0041975,
+        "components": 8
+      },
+      {
+        "first_frame": 1683,
+        "last_frame": 1713,
+        "start_seconds": 56.1,
+        "end_seconds": 57.1,
+        "max_transitions_in_window": 9,
+        "flicker_pixels": 544,
+        "frame_fraction": 0.0041975,
+        "components": 8
+      },
+      {
+        "first_frame": 1684,
+        "last_frame": 1714,
+        "start_seconds": 56.133333,
+        "end_seconds": 57.133333,
+        "max_transitions_in_window": 8,
+        "flicker_pixels": 293,
+        "frame_fraction": 0.0022608,
+        "components": 4
+      },
+      {
+        "first_frame": 1685,
+        "last_frame": 1715,
+        "start_seconds": 56.166667,
+        "end_seconds": 57.166667,
+        "max_transitions_in_window": 8,
+        "flicker_pixels": 293,
+        "frame_fraction": 0.0022608,
+        "components": 4
+      },
+      {
+        "first_frame": 1922,
+        "last_frame": 1952,
+        "start_seconds": 64.066667,
+        "end_seconds": 65.066667,
+        "max_transitions_in_window": 9,
+        "flicker_pixels": 1258,
+        "frame_fraction": 0.0097068,
+        "components": 12
+      },
+      {
+        "first_frame": 1923,
+        "last_frame": 1953,
+        "start_seconds": 64.1,
+        "end_seconds": 65.1,
+        "max_transitions_in_window": 9,
+        "flicker_pixels": 1258,
+        "frame_fraction": 0.0097068,
+        "components": 12
+      },
+      {
+        "first_frame": 1924,
+        "last_frame": 1954,
+        "start_seconds": 64.133333,
+        "end_seconds": 65.133333,
+        "max_transitions_in_window": 9,
+        "flicker_pixels": 1185,
+        "frame_fraction": 0.0091435,
+        "components": 11
+      },
+      {
+        "first_frame": 1925,
+        "last_frame": 1955,
+        "start_seconds": 64.166667,
+        "end_seconds": 65.166667,
+        "max_transitions_in_window": 9,
+        "flicker_pixels": 1185,
+        "frame_fraction": 0.0091435,
+        "components": 11
+      },
+      {
+        "first_frame": 1926,
+        "last_frame": 1956,
+        "start_seconds": 64.2,
+        "end_seconds": 65.2,
+        "max_transitions_in_window": 9,
+        "flicker_pixels": 1015,
+        "frame_fraction": 0.0078318,
+        "components": 9
+      },
+      {
+        "first_frame": 1927,
+        "last_frame": 1957,
+        "start_seconds": 64.233333,
+        "end_seconds": 65.233333,
+        "max_transitions_in_window": 9,
+        "flicker_pixels": 1015,
+        "frame_fraction": 0.0078318,
+        "components": 9
+      },
+      {
+        "first_frame": 2282,
+        "last_frame": 2312,
+        "start_seconds": 76.066667,
+        "end_seconds": 77.066667,
+        "max_transitions_in_window": 9,
+        "flicker_pixels": 448,
+        "frame_fraction": 0.0034568,
+        "components": 6
+      },
+      {
+        "first_frame": 2283,
+        "last_frame": 2313,
+        "start_seconds": 76.1,
+        "end_seconds": 77.1,
+        "max_transitions_in_window": 9,
+        "flicker_pixels": 448,
+        "frame_fraction": 0.0034568,
+        "components": 6
+      },
+      {
+        "first_frame": 2284,
+        "last_frame": 2314,
+        "start_seconds": 76.133333,
+        "end_seconds": 77.133333,
+        "max_transitions_in_window": 8,
+        "flicker_pixels": 186,
+        "frame_fraction": 0.0014352,
+        "components": 3
+      },
+      {
+        "first_frame": 2285,
+        "last_frame": 2315,
+        "start_seconds": 76.166667,
+        "end_seconds": 77.166667,
+        "max_transitions_in_window": 8,
+        "flicker_pixels": 186,
+        "frame_fraction": 0.0014352,
+        "components": 3
+      },
+      {
+        "first_frame": 2650,
+        "last_frame": 2680,
+        "start_seconds": 88.333333,
+        "end_seconds": 89.333333,
+        "max_transitions_in_window": 4,
+        "flicker_pixels": 664,
+        "frame_fraction": 0.0051235,
+        "components": 11
+      },
+      {
+        "first_frame": 2651,
+        "last_frame": 2681,
+        "start_seconds": 88.366667,
+        "end_seconds": 89.366667,
+        "max_transitions_in_window": 4,
+        "flicker_pixels": 236,
+        "frame_fraction": 0.001821,
+        "components": 4
+      },
+      {
+        "first_frame": 2947,
+        "last_frame": 2977,
+        "start_seconds": 98.233333,
+        "end_seconds": 99.233333,
+        "max_transitions_in_window": 4,
+        "flicker_pixels": 197,
+        "frame_fraction": 0.0015201,
+        "components": 4
+      }
+    ],
+    "temporal_receipt_sha256": "cc81cf92e89780cf7d7f70842979f23de4f144a20b650dd6b6416b401e645da6",
+    "text_cues": [
+      {
+        "id": "score-a-opening-headline",
+        "minimum_word_confidence": 50.0,
+        "expected_text": "Great agents.",
+        "first_partial_seconds": 0.133333,
+        "first_complete_seconds": 0.333333,
+        "last_complete_seconds": 0.966667,
+        "reveal_delay_seconds": 0.333333,
+        "longest_complete_hold_seconds": 0.2,
+        "observations": [
+          {
+            "time_seconds": 0.0,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [],
+            "words": [],
+            "accepted_words": [],
+            "complete": false,
+            "partial": false
+          },
+          {
+            "time_seconds": 0.033333,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [],
+            "words": [],
+            "accepted_words": [],
+            "complete": false,
+            "partial": false
+          },
+          {
+            "time_seconds": 0.066667,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "fA",
+                "confidence": 35.95504
+              },
+              {
+                "text": "vAAat",
+                "confidence": 48.138622
+              }
+            ],
+            "words": [
+              "fA",
+              "vAAat"
+            ],
+            "accepted_words": [],
+            "complete": false,
+            "partial": false
+          },
+          {
+            "time_seconds": 0.1,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "(Sraat",
+                "confidence": 87.802826
+              }
+            ],
+            "words": [
+              "(Sraat"
+            ],
+            "accepted_words": [
+              "sraat"
+            ],
+            "complete": false,
+            "partial": false
+          },
+          {
+            "time_seconds": 0.133333,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.308388
+              }
+            ],
+            "words": [
+              "Great"
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 0.166667,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.930878
+              }
+            ],
+            "words": [
+              "Great"
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 0.2,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.952103
+              }
+            ],
+            "words": [
+              "Great"
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 0.233333,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.438759
+              },
+              {
+                "text": "AK",
+                "confidence": 0.0
+              },
+              {
+                "text": "awit",
+                "confidence": 0.0
+              },
+              {
+                "text": "a",
+                "confidence": 22.577927
+              }
+            ],
+            "words": [
+              "Great",
+              "AK",
+              "awit",
+              "a"
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 0.266667,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.416061
+              },
+              {
+                "text": "ACante",
+                "confidence": 62.439919
+              }
+            ],
+            "words": [
+              "Great",
+              "ACante"
+            ],
+            "accepted_words": [
+              "acante",
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 0.3,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.880714
+              },
+              {
+                "text": "agenis.",
+                "confidence": 79.223747
+              }
+            ],
+            "words": [
+              "Great",
+              "agenis."
+            ],
+            "accepted_words": [
+              "agenis",
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 0.333333,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.893806
+              },
+              {
+                "text": "agents.",
+                "confidence": 93.325531
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "agents",
+              "great"
+            ],
+            "complete": true,
+            "partial": false
+          },
+          {
+            "time_seconds": 0.366667,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.94944
+              },
+              {
+                "text": "agents.",
+                "confidence": 96.032639
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "agents",
+              "great"
+            ],
+            "complete": true,
+            "partial": false
+          },
+          {
+            "time_seconds": 0.4,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.930771
+              },
+              {
+                "text": "agents.",
+                "confidence": 60.318901
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "agents",
+              "great"
+            ],
+            "complete": true,
+            "partial": false
+          },
+          {
+            "time_seconds": 0.433333,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.967621
+              },
+              {
+                "text": "agents.",
+                "confidence": 84.081787
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "agents",
+              "great"
+            ],
+            "complete": true,
+            "partial": false
+          },
+          {
+            "time_seconds": 0.466667,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.514
+              },
+              {
+                "text": "agents.",
+                "confidence": 73.421524
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "agents",
+              "great"
+            ],
+            "complete": true,
+            "partial": false
+          },
+          {
+            "time_seconds": 0.5,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.539421
+              },
+              {
+                "text": "agents.",
+                "confidence": 91.812904
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "agents",
+              "great"
+            ],
+            "complete": true,
+            "partial": false
+          },
+          {
+            "time_seconds": 0.533333,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.493835
+              },
+              {
+                "text": "agents.",
+                "confidence": 41.136253
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 0.566667,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.561844
+              },
+              {
+                "text": "agents.",
+                "confidence": 0.0
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 0.6,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.561844
+              },
+              {
+                "text": "agents.",
+                "confidence": 0.0
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 0.633333,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.561844
+              },
+              {
+                "text": "agents.",
+                "confidence": 22.594856
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 0.666667,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.561844
+              },
+              {
+                "text": "agents.",
+                "confidence": 0.0
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 0.7,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.561844
+              },
+              {
+                "text": "agents.",
+                "confidence": 0.0
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 0.733333,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.561844
+              },
+              {
+                "text": "agents.",
+                "confidence": 29.628708
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 0.766667,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.561844
+              },
+              {
+                "text": "agents.",
+                "confidence": 0.0
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 0.8,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.561844
+              },
+              {
+                "text": "agents.",
+                "confidence": 0.0
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 0.833333,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.561844
+              },
+              {
+                "text": "agents.",
+                "confidence": 43.964165
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 0.866667,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.561844
+              },
+              {
+                "text": "agents.",
+                "confidence": 34.302551
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 0.9,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.561844
+              },
+              {
+                "text": "agents.",
+                "confidence": 43.185799
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 0.933333,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.561844
+              },
+              {
+                "text": "agents.",
+                "confidence": 37.317474
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 0.966667,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.561844
+              },
+              {
+                "text": "agents.",
+                "confidence": 50.688057
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "agents",
+              "great"
+            ],
+            "complete": true,
+            "partial": false
+          },
+          {
+            "time_seconds": 1.0,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.561844
+              },
+              {
+                "text": "agents.",
+                "confidence": 36.66515
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 1.033333,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.561844
+              },
+              {
+                "text": "agents.",
+                "confidence": 32.993454
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 1.066667,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.561844
+              },
+              {
+                "text": "agents.",
+                "confidence": 36.66515
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 1.1,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.561844
+              },
+              {
+                "text": "agents.",
+                "confidence": 30.067986
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 1.133333,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.561844
+              },
+              {
+                "text": "agents.",
+                "confidence": 35.225494
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 1.166667,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.561844
+              },
+              {
+                "text": "agents.",
+                "confidence": 32.246353
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 1.2,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.561844
+              },
+              {
+                "text": "agents.",
+                "confidence": 35.225494
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 1.233333,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.561844
+              },
+              {
+                "text": "agents.",
+                "confidence": 9.497543
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 1.266667,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.561844
+              },
+              {
+                "text": "agents.",
+                "confidence": 27.826813
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 1.3,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.561844
+              },
+              {
+                "text": "agents.",
+                "confidence": 43.997856
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 1.333333,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.561844
+              },
+              {
+                "text": "agents.",
+                "confidence": 27.826813
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 1.366667,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.561844
+              },
+              {
+                "text": "agents.",
+                "confidence": 9.497543
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 1.4,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.561844
+              },
+              {
+                "text": "agents.",
+                "confidence": 27.826813
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 1.433333,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.561844
+              },
+              {
+                "text": "agents.",
+                "confidence": 43.997856
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 1.466667,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.561844
+              },
+              {
+                "text": "agents.",
+                "confidence": 27.826813
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 1.5,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.561844
+              },
+              {
+                "text": "agents.",
+                "confidence": 9.497543
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 1.533333,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.561844
+              },
+              {
+                "text": "agents.",
+                "confidence": 9.497543
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 1.566667,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.561844
+              },
+              {
+                "text": "agents.",
+                "confidence": 12.695625
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 1.6,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.561844
+              },
+              {
+                "text": "agents.",
+                "confidence": 9.497543
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 1.633333,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.561844
+              },
+              {
+                "text": "agents.",
+                "confidence": 9.497543
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 1.666667,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.561844
+              },
+              {
+                "text": "agents.",
+                "confidence": 9.497543
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 1.7,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.561844
+              },
+              {
+                "text": "agents.",
+                "confidence": 12.695625
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 1.733333,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.561844
+              },
+              {
+                "text": "agents.",
+                "confidence": 9.497543
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 1.766667,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.561844
+              },
+              {
+                "text": "agents.",
+                "confidence": 18.889122
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 1.8,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.561844
+              },
+              {
+                "text": "agents.",
+                "confidence": 18.889122
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 1.833333,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.561844
+              },
+              {
+                "text": "agents.",
+                "confidence": 43.825996
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 1.866667,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.561844
+              },
+              {
+                "text": "agents.",
+                "confidence": 18.889122
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 1.9,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.561844
+              },
+              {
+                "text": "agents.",
+                "confidence": 18.889122
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 1.933333,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.587234
+              },
+              {
+                "text": "agents.",
+                "confidence": 18.889122
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 1.966667,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.587234
+              },
+              {
+                "text": "agents.",
+                "confidence": 43.825996
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 2.0,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.587234
+              },
+              {
+                "text": "agents.",
+                "confidence": 18.889122
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 2.033333,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.464668
+              },
+              {
+                "text": "agents.",
+                "confidence": 18.889122
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 2.066667,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.464668
+              },
+              {
+                "text": "agents.",
+                "confidence": 42.437202
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 2.1,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.464668
+              },
+              {
+                "text": "agents.",
+                "confidence": 0.0
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 2.133333,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.464668
+              },
+              {
+                "text": "agents.",
+                "confidence": 17.129822
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 2.166667,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.459145
+              },
+              {
+                "text": "agents.",
+                "confidence": 0.0
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 2.2,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.459145
+              },
+              {
+                "text": "agents.",
+                "confidence": 0.0
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 2.233333,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.459145
+              },
+              {
+                "text": "agents.",
+                "confidence": 35.159843
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 2.266667,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.459145
+              },
+              {
+                "text": "agents.",
+                "confidence": 0.0
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 2.3,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.459145
+              },
+              {
+                "text": "agents.",
+                "confidence": 24.968468
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 2.333333,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.464668
+              },
+              {
+                "text": "agents.",
+                "confidence": 28.651001
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 2.366667,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.464668
+              },
+              {
+                "text": "agents.",
+                "confidence": 5.250397
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 2.4,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.464668
+              },
+              {
+                "text": "agents.",
+                "confidence": 28.651001
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 2.433333,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.464668
+              },
+              {
+                "text": "agents.",
+                "confidence": 37.621002
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 2.466667,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.464668
+              },
+              {
+                "text": "agents.",
+                "confidence": 27.23082
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 2.5,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.464668
+              },
+              {
+                "text": "agents.",
+                "confidence": 10.493202
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 2.533333,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.464668
+              },
+              {
+                "text": "agents.",
+                "confidence": 27.23082
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 2.566667,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.459145
+              },
+              {
+                "text": "agents.",
+                "confidence": 12.711319
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 2.6,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.464668
+              },
+              {
+                "text": "agents.",
+                "confidence": 12.711319
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 2.633333,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.464668
+              },
+              {
+                "text": "agents.",
+                "confidence": 0.0
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 2.666667,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.464668
+              },
+              {
+                "text": "agents.",
+                "confidence": 12.711319
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 2.7,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.464668
+              },
+              {
+                "text": "agents.",
+                "confidence": 12.711319
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 2.733333,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.464668
+              },
+              {
+                "text": "agents.",
+                "confidence": 22.370598
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 2.766667,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.464668
+              },
+              {
+                "text": "agents.",
+                "confidence": 40.434929
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 2.8,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.464668
+              },
+              {
+                "text": "agents.",
+                "confidence": 29.209564
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 2.833333,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.464668
+              },
+              {
+                "text": "agents.",
+                "confidence": 47.453178
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 2.866667,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.464668
+              },
+              {
+                "text": "agents.",
+                "confidence": 35.806763
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 2.9,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.464668
+              },
+              {
+                "text": "agents.",
+                "confidence": 6.238312
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 2.933333,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.464668
+              },
+              {
+                "text": "agents.",
+                "confidence": 34.250496
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 2.966667,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.464668
+              },
+              {
+                "text": "agents.",
+                "confidence": 0.0
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          },
+          {
+            "time_seconds": 3.0,
+            "sample_step_seconds": 0.03333333333333333,
+            "ocr_tokens": [
+              {
+                "text": "Great",
+                "confidence": 96.464668
+              },
+              {
+                "text": "agents.",
+                "confidence": 15.057564
+              }
+            ],
+            "words": [
+              "Great",
+              "agents."
+            ],
+            "accepted_words": [
+              "great"
+            ],
+            "complete": false,
+            "partial": true
+          }
+        ],
+        "findings": [
+          {
+            "gate": "partial-text-entrance",
+            "status": "fail",
+            "first_partial_seconds": 0.133333
+          },
+          {
+            "gate": "visible-reading-time",
+            "status": "fail",
+            "longest_complete_hold_seconds": 0.2
+          }
+        ],
+        "status": "fail"
+      }
+    ],
+    "audio_plan_findings": [
+      {
+        "gate": "lufs",
+        "status": "fail"
+      },
+      {
+        "gate": "seam-jump-db",
+        "status": "fail"
+      }
+    ],
+    "limits": [
+      "retained opening/QR harness; full source-owned cuts and join times unavailable",
+      "score-A remains separate from synthetic corpus cases",
+      "flicker detections and grouped windows are detector review cues, not viewer-confirmed defects"
+    ]
+  },
+  "summary": {
+    "synthetic_case_count": 10,
+    "synthetic_cases_passed": 10,
+    "synthetic_cases_failed": 0,
+    "decoded_audio_case_count": 6,
+    "decoded_audio_cases_passed": 6,
+    "score_a_ran": true,
+    "failures": [],
+    "verdict": "pass"
+  }
+}

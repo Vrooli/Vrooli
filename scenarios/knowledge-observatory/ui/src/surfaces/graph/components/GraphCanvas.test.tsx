@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
+import { renderWithProviders } from "../../../test-utils";
 import userEvent from "@testing-library/user-event";
 import { GraphCanvas } from "./GraphCanvas";
 import {
@@ -40,7 +41,7 @@ describe("GraphCanvas", () => {
     const onViewportChange = vi.fn();
     const viewport: CanvasViewport = { scale: 1, offsetX: 0, offsetY: 0 };
 
-    render(
+    renderWithProviders(
       <GraphCanvas
         model={createModel()}
         viewport={viewport}
@@ -66,7 +67,7 @@ describe("GraphCanvas", () => {
     const onFit = vi.fn();
     const onReset = vi.fn();
 
-    render(
+    renderWithProviders(
       <GraphCanvas
         model={createModel()}
         viewport={{ scale: 1, offsetX: 0, offsetY: 0 }}

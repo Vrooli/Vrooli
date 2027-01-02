@@ -6,7 +6,7 @@
 
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
-import { Input } from "../ui/input";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { Label } from "../ui/label";
 
 export interface AppMetadataSectionProps {
@@ -26,7 +26,7 @@ export interface AppMetadataSectionProps {
 function buildSummary(
   displayName: string,
   iconPath: string,
-  description: string
+  description: string,
 ): string {
   const parts: string[] = [];
 
@@ -67,22 +67,24 @@ export function AppMetadataSection({
   const summary = buildSummary(appDisplayName, iconPath, appDescription);
 
   return (
-    <div className="rounded-lg border border-slate-800 bg-slate-900/50">
+    <div className="rounded-lg border border-[color:var(--color-neutral-slate-800)] bg-app-surface/50">
       <button
         type="button"
-        onClick={() => setIsExpanded(!isExpanded)}
-        className="w-full flex items-center justify-between p-4 text-left hover:bg-slate-800/30 transition-colors rounded-lg"
+        onClick={() => {
+          setIsExpanded(!isExpanded);
+        }}
+        className="w-full flex items-center justify-between p-4 text-left hover:bg-app-surface-muted/30 transition-colors rounded-lg"
       >
         <div className="min-w-0 flex-1">
-          <h3 className="text-sm font-medium text-slate-200">App Metadata</h3>
+          <h3 className="text-sm font-medium text-[color:var(--color-neutral-slate-200)]">App Metadata</h3>
           {!isExpanded && (
-            <p className="text-xs text-slate-400 mt-1 truncate max-w-md">
+            <p className="text-xs text-app-muted-foreground mt-1 truncate max-w-md">
               {summary}
             </p>
           )}
         </div>
         <ChevronDown
-          className={`h-4 w-4 text-slate-400 transition-transform flex-shrink-0 ml-2 ${
+          className={`h-4 w-4 text-app-muted-foreground transition-transform flex-shrink-0 ml-2 ${
             isExpanded ? "rotate-180" : ""
           }`}
         />
@@ -96,11 +98,13 @@ export function AppMetadataSection({
               <Input
                 id="appDisplayName"
                 value={appDisplayName}
-                onChange={(e) => onAppDisplayNameChange(e.target.value)}
+                onChange={(e) => {
+                  onAppDisplayNameChange(e.target.value);
+                }}
                 placeholder={`${scenarioName || "scenario"} Desktop`}
                 className="mt-1.5"
               />
-              <p className="mt-1 text-xs text-slate-400">
+              <p className="mt-1 text-xs text-app-muted-foreground">
                 Controls window titles, installer product name, and tray labels.
               </p>
             </div>
@@ -109,28 +113,32 @@ export function AppMetadataSection({
               <Input
                 id="iconPath"
                 value={iconPath}
-                onChange={(e) => onIconPathChange(e.target.value)}
+                onChange={(e) => {
+                  onIconPathChange(e.target.value);
+                }}
                 placeholder="/home/you/Vrooli/scenarios/picker-wheel/icon.png"
                 className="mt-1.5"
               />
-              <p className="mt-1 text-xs text-slate-400">
+              <p className="mt-1 text-xs text-app-muted-foreground">
                 Optional 256px+ PNG; it will be copied into{" "}
                 <code>assets/icon.png</code> for the build.
               </p>
-              <div className="mt-3 flex items-center gap-3 rounded-md border border-slate-800 bg-slate-950/60 p-3">
-                <div className="flex h-12 w-12 items-center justify-center rounded-md border border-slate-700 bg-slate-900">
+              <div className="mt-3 flex items-center gap-3 rounded-md border border-[color:var(--color-neutral-slate-800)] bg-[color:var(--color-neutral-slate-950)]/60 p-3">
+                <div className="flex h-12 w-12 items-center justify-center rounded-md border border-app-border bg-app-surface">
                   {iconPreviewUrl && !iconPreviewError ? (
                     <img
                       src={iconPreviewUrl}
                       alt="Icon preview"
                       className="h-10 w-10 rounded object-contain"
-                      onError={() => onIconPreviewError(true)}
+                      onError={() => {
+                        onIconPreviewError(true);
+                      }}
                     />
                   ) : (
-                    <span className="text-xs text-slate-500">No icon</span>
+                    <span className="text-xs text-[color:var(--color-neutral-slate-500)]">No icon</span>
                   )}
                 </div>
-                <div className="text-xs text-slate-400">
+                <div className="text-xs text-app-muted-foreground">
                   {iconPreviewUrl && !iconPreviewError
                     ? "Previewing selected icon."
                     : "Preview will appear once a valid PNG path is set."}
@@ -143,12 +151,14 @@ export function AppMetadataSection({
             <textarea
               id="appDescription"
               value={appDescription}
-              onChange={(e) => onAppDescriptionChange(e.target.value)}
-              className="mt-1.5 w-full rounded-md border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100 shadow-sm focus:border-blue-600 focus:outline-none"
+              onChange={(e) => {
+                onAppDescriptionChange(e.target.value);
+              }}
+              className="mt-1.5 w-full rounded-md border border-app-border bg-app-surface px-3 py-2 text-sm text-[color:var(--color-neutral-slate-100)] shadow-sm focus:border-[color:var(--color-primary-blue-600)] focus:outline-none"
               rows={3}
               placeholder={`Desktop application for ${scenarioName || "your scenario"} scenario`}
             />
-            <p className="mt-1 text-xs text-slate-400">
+            <p className="mt-1 text-xs text-app-muted-foreground">
               Shown in generated README and metadata.
             </p>
           </div>

@@ -1,5 +1,6 @@
 import { StepType } from '../../types'
 import { HelpCircle, FileText, Image, MousePointer, X } from 'lucide-react'
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 interface StepTypeSelectorProps {
   onSelect: (type: StepType) => void
@@ -43,17 +44,17 @@ const StepTypeSelector = ({ onSelect, onClose }: StepTypeSelectorProps) => {
       <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full mx-4">
         <div className="flex justify-between items-center p-6 border-b border-gray-200">
           <h3 className="text-xl font-semibold text-gray-900">Choose Step Type</h3>
-          <button
+          <RclButton type="submit"
             onClick={onClose}
             className="p-1 hover:bg-gray-100 rounded-lg transition-colors"
           >
             <X className="w-5 h-5 text-gray-500" />
-          </button>
+          </RclButton>
         </div>
         
         <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-4">
           {stepTypes.map((stepType) => (
-            <button
+            <RclButton type="submit"
               key={stepType.type}
               onClick={() => onSelect(stepType.type)}
               className={`p-6 rounded-lg border-2 border-gray-200 hover:border-primary-400 transition-all text-left group ${stepType.color}`}
@@ -67,7 +68,7 @@ const StepTypeSelector = ({ onSelect, onClose }: StepTypeSelectorProps) => {
                   <p className="text-sm text-gray-600">{stepType.description}</p>
                 </div>
               </div>
-            </button>
+            </RclButton>
           ))}
         </div>
       </div>

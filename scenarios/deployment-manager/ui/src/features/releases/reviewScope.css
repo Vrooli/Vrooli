@@ -1,0 +1,61 @@
+.rd-scope {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 4px 0;
+}
+.rd-scope legend {
+  padding: 0;
+  font-weight: 650;
+  font-size: 1.16rem;
+}
+.rd-scope p {
+  color: var(--mut);
+  margin-block: 5px 12px;
+}
+.rd-questions {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+}
+.rd-questions label {
+  min-width: 0;
+  display: grid;
+  gap: 5px;
+}
+.rd-scope .rd-questions select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  text-overflow: ellipsis;
+}
+.rd-scope details {
+  margin-top: 10px;
+}
+.rd-scope summary {
+  cursor: pointer;
+  padding-block: 8px;
+}
+.rd-scope ul {
+  padding-left: 18px;
+}
+
+.cc-preview .rd-preview {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 246px), 1fr));
+  overflow-wrap: anywhere;
+}
+.rd-preview .rd-span {
+  grid-column: 1 / -1;
+}
+.rd-preview :is(section, div) {
+  min-width: 0;
+}
+.rd-preview dd {
+  margin-inline-start: 0;
+}
+.cc-preview > details > pre {
+  max-height: 18rem;
+  overflow: auto;
+}

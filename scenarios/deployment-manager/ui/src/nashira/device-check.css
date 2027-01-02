@@ -1,0 +1,106 @@
+.device-check {
+  margin-block: 20px;
+  padding: clamp(14px, 3vw, 24px);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--bg);
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.device-check summary {
+  cursor: pointer;
+  font-weight: 700;
+  min-height: 40px;
+  align-content: center;
+}
+.device-check summary svg {
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 8px;
+}
+.device-check p {
+  color: var(--mut);
+  line-height: 1.5;
+  margin: 12px 0;
+}
+.device-check article {
+  border-top: 1px solid var(--line);
+  padding-block: 16px;
+  margin-top: 16px;
+}
+.device-check small {
+  display: block;
+  color: var(--mut);
+  margin: 6px 0;
+}
+.device-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.device-form label {
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+  font-size: 15px;
+}
+.device-form :is(input, select) {
+  min-width: 0;
+  width: 100%;
+  font: inherit;
+  font-weight: 400;
+  font-size: 16px;
+  color: var(--ink);
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  min-height: 46px;
+  padding: 8px 12px;
+}
+.device-handoff,
+.device-check dl > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-block: 8px;
+}
+.device-handoff a,
+.device-check article a {
+  color: var(--pri);
+  text-decoration: underline;
+  font-weight: 600;
+}
+.device-check dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+}
+.device-check dd {
+  margin: 0;
+  font-weight: 650;
+  color: var(--mut);
+}
+.device-check .passed {
+  color: var(--ok);
+}
+.device-check .failed {
+  color: var(--bad);
+}
+.device-issues {
+  border-top: 1px solid var(--line);
+  margin-top: 24px;
+  padding-top: 20px;
+}
+.device-issues details p {
+  margin: 0;
+}
+.device-issues a {
+  display: block;
+  padding-block: 10px;
+  font-weight: 600;
+  color: var(--pri);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

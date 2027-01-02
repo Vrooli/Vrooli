@@ -24,7 +24,7 @@ func IsExcluded(path string, patterns []string) bool {
 //   - **/filename    : filename at any depth
 //   - prefix/**      : prefix directory and all contents
 //   - prefix/**/seg  : prefix + segment anywhere after
-//   - simple glob    : standard glob (no **)
+//   - path glob      : ** spans path components; other globs match one component
 func matchesExclusionPattern(path, pattern string) bool {
 	switch {
 	case matchesAnywhereSegment(path, pattern):
@@ -36,8 +36,41 @@ func matchesExclusionPattern(path, pattern string) bool {
 	case matchesNestedSegmentGlob(path, pattern):
 		return true
 	default:
-		return matchesSimpleGlob(path, pattern)
+		return matchesPathGlob(path, pattern)
 	}
+}
+
+// matchesPathGlob matches path components, with ** spanning zero or more
+// components and ordinary filepath globs matching one component. This keeps
+// profile exclusions precise while supporting generated file patterns such
+// as **/api/*-api without excluding the source tree.
+func matchesPathGlob(path, pattern string) bool {
+	pathParts := strings.Split(strings.Trim(path, "/"), "/")
+	patternParts := strings.Split(strings.Trim(pattern, "/"), "/")
+	type position struct{ path, pattern int }
+	visited := make(map[position]bool)
+	results := make(map[position]bool)
+	var match func(int, int) bool
+	match = func(pathIndex, patternIndex int) bool {
+		pos := position{path: pathIndex, pattern: patternIndex}
+		if visited[pos] {
+			return results[pos]
+		}
+		visited[pos] = true
+		var result bool
+		if patternIndex == len(patternParts) {
+			result = pathIndex == len(pathParts)
+		} else if patternParts[patternIndex] == "**" {
+			result = match(pathIndex, patternIndex+1) ||
+				pathIndex < len(pathParts) && match(pathIndex+1, patternIndex)
+		} else if pathIndex < len(pathParts) {
+			ok, err := filepath.Match(patternParts[patternIndex], pathParts[pathIndex])
+			result = err == nil && ok && match(pathIndex+1, patternIndex+1)
+		}
+		results[pos] = result
+		return result
+	}
+	return match(0, 0)
 }
 
 // matchesAnywhereSegment handles **/segment/** patterns.

@@ -1,25 +1,38 @@
 package deployments
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
 
+	ledger "deployment-manager/internal/evidence"
 	"github.com/gorilla/mux"
+	ramp "github.com/vrooli/vrooli/packages/delivery-ramp-go"
 )
 
 // ApprovalsHandler handles HTTP endpoints for deployment approval gating.
 type ApprovalsHandler struct {
-	repo ApprovalsRepository
-	log  func(string, map[string]interface{})
+	repo  ApprovalsRepository
+	log   func(string, map[string]interface{})
+	actor func(context.Context) (string, error)
 }
 
 // NewApprovalsHandler creates a new approvals handler.
 func NewApprovalsHandler(repo ApprovalsRepository, log func(string, map[string]interface{})) *ApprovalsHandler {
 	return &ApprovalsHandler{repo: repo, log: log}
+}
+
+// WithActorResolver binds approval attribution to the verified caller. The
+// request reviewer field remains a display hint and cannot authorize a
+// decision when the production boundary is configured.
+func (h *ApprovalsHandler) WithActorResolver(resolve func(context.Context) (string, error)) *ApprovalsHandler {
+	h.actor = resolve
+	return h
 }
 
 // Create handles POST /api/v1/profiles/{id}/approvals
@@ -123,12 +136,25 @@ func (h *ApprovalsHandler) Decide(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `{"error":"decision must be 'approved' or 'rejected'"}`, http.StatusBadRequest)
 		return
 	}
-	if req.Reviewer == "" {
+	reviewer := req.Reviewer
+	if h.actor != nil {
+		resolved, err := h.actor(r.Context())
+		if err != nil || resolved == "" {
+			http.Error(w, `{"error":"verified reviewer identity is required"}`, http.StatusForbidden)
+			return
+		}
+		reviewer = resolved
+	}
+	if reviewer == "" {
 		http.Error(w, `{"error":"reviewer is required"}`, http.StatusBadRequest)
 		return
 	}
 
-	if err := h.repo.UpdateDecision(r.Context(), id, req.Decision, req.Reviewer, req.Notes); err != nil {
+	if err := h.repo.UpdateDecision(r.Context(), id, req.Decision, reviewer, req.Notes); err != nil {
+		if errors.Is(err, ErrApprovalChanged) {
+			http.Error(w, `{"error":"This approval changed. Refresh before deciding."}`, http.StatusConflict)
+			return
+		}
 		http.Error(w, fmt.Sprintf(`{"error":"%v"}`, err), http.StatusInternalServerError)
 		return
 	}
@@ -136,7 +162,7 @@ func (h *ApprovalsHandler) Decide(w http.ResponseWriter, r *http.Request) {
 	h.log("approval decided", map[string]interface{}{
 		"approval_id": id,
 		"decision":    req.Decision,
-		"reviewer":    req.Reviewer,
+		"reviewer":    reviewer,
 	})
 
 	// Return the updated approval
@@ -212,6 +238,67 @@ func (h *ApprovalsHandler) GetRequiredPlatforms(w http.ResponseWriter, r *http.R
 		"profile_id": profileID,
 		"platforms":  platforms,
 	})
+}
+
+// SetRequiredTargets configures the exact target set whose evidence must pass
+// before a release can be approved.
+func (h *ApprovalsHandler) SetRequiredTargets(w http.ResponseWriter, r *http.Request) {
+	profileID := mux.Vars(r)["id"]
+	var req SetRequiredTargetsRequest
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&req); err != nil {
+		http.Error(w, fmt.Sprintf(`{"error":"invalid JSON: %v"}`, err), http.StatusBadRequest)
+		return
+	}
+	if req.ProfileID != profileID || !desktopRequirements(req.Targets) {
+		http.Error(w, `{"error":"provide one exact desktop installer and its installation scopes"}`, http.StatusBadRequest)
+		return
+	}
+	if err := h.repo.SetRequiredTargets(r.Context(), profileID, req.Targets); err != nil {
+		if errors.Is(err, errTargetReduction) {
+			http.Error(w, `{"error":"existing desktop requirements must be preserved"}`, http.StatusConflict)
+			return
+		}
+		http.Error(w, fmt.Sprintf(`{"error":"%v"}`, err), http.StatusInternalServerError)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]interface{}{"profile_id": profileID, "targets": req.Targets})
+}
+
+func desktopRequirements(targets []RequiredTarget) bool {
+	if len(targets) < 1 || len(targets) > 2 {
+		return false
+	}
+	first := targets[0]
+	pack, err := ramp.DesktopRelease(first.DeliveryTargetID, first.Format)
+	if err != nil || pack.Format == "tar.gz" {
+		return false
+	}
+	var scopes []string
+	for _, target := range targets {
+		if target.Ramp != ledger.DesktopRamp || target.Validate() != nil || target.DeliveryTargetID != pack.ID || target.Format != pack.Format {
+			return false
+		}
+		if target.InstallationScope != "" {
+			scopes = append(scopes, target.InstallationScope)
+		}
+	}
+	_, err = ramp.CanonicalInstallationScopes(pack.OS, scopes)
+	return err == nil && (pack.OS == "windows" || len(targets) == 1)
+}
+
+func (h *ApprovalsHandler) GetRequiredTargets(w http.ResponseWriter, r *http.Request) {
+	profileID := mux.Vars(r)["id"]
+	targets, err := h.repo.GetRequiredTargets(r.Context(), profileID)
+	if err != nil {
+		http.Error(w, fmt.Sprintf(`{"error":"%v"}`, err), http.StatusInternalServerError)
+		return
+	}
+	if targets == nil {
+		targets = []RequiredTarget{}
+	}
+	writeJSON(w, http.StatusOK, map[string]interface{}{"profile_id": profileID, "targets": targets})
 }
 
 // writeJSON sends a JSON response.

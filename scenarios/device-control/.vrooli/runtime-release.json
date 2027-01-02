@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "state_contract": "device-control-surfaces-v2",
+  "paths": [
+    "api/device-control-api-{variant}",
+    "api/device-control-desktop-helper-{variant}",
+    "settings/config.json",
+    "settings/config.schema.json",
+    "ui/dist-{variant}",
+    "ui/server.js",
+    "ui/dist-path.js",
+    "ui/package.json",
+    "ui/node_modules",
+    "verification/runtime/{variant}",
+    "playwright-driver/dist/{variant}",
+    "playwright-driver/package.json",
+    "playwright-driver/node_modules"
+  ],
+  "interpreters": [
+    "node"
+  ]
+}

@@ -1,0 +1,210 @@
+{
+  "_metadata": {
+    "description": "Requirement stubs scaffolded from the P1 operational targets.",
+    "module": "P1-targets",
+    "priority": "P1",
+    "schema_version": "1.0.0"
+  },
+  "requirements": [
+    {
+      "criticality": "P1",
+      "description": "The system should list, create, and switch branches with uncommitted-change detection and verified human authority.",
+      "id": "GCT-P1-001",
+      "prd_ref": "OT-P1-001",
+      "status": "planned",
+      "title": "Branch operations",
+      "validation": [
+        {
+          "notes": "Scaffolded stub: replace with a test-typed validation (ref + [REQ:GCT-P1-001] tag) once the behavior exists.",
+          "status": "planned",
+          "type": "manual"
+        }
+      ]
+    },
+    {
+      "criticality": "P1",
+      "description": "When an operator requests a commit message, the system should offer reusable messages and quick or direct deep drafting for the exact immutable staged selection, preserve operator text when inference is unavailable, and capture each queued follow-up selection as an independent immutable subject for concurrent suggestion work. When the operator selects bulk Quick or Deep start, the system should start every eligible follow-up suggestion concurrently and exclude the active commit head. Capture and advisory analysis should continue while checks run; mutations to a shared Git index remain serialized unless an isolated index and lossless reconciliation are proven. After a successful commit, the system should stage the next unchanged selection for review.",
+      "id": "GCT-P1-002",
+      "prd_ref": "OT-P1-002",
+      "status": "planned",
+      "title": "AI-assisted commit messages",
+      "validation": [
+        {
+          "notes": "Queue UI and hook coverage: useWorktreeSuggestionQueue.test.tsx verifies independent concurrent admissions and active-head exclusion; QueuedGroupList.test.tsx verifies explicit bulk Quick/Deep controls. Full journey, restart recovery, and measured wait reduction remain open.",
+          "status": "planned",
+          "type": "manual"
+        }
+      ]
+    },
+    {
+      "criticality": "P1",
+      "description": "The system should detect active merge conflicts and potential conflicts from local and remote state without performing an agent merge.",
+      "id": "GCT-P1-003",
+      "prd_ref": "OT-P1-003",
+      "status": "planned",
+      "title": "Conflict detection and reporting",
+      "validation": [
+        {
+          "notes": "Scaffolded stub: replace with a test-typed validation (ref + [REQ:GCT-P1-003] tag) once the behavior exists.",
+          "status": "planned",
+          "type": "manual"
+        }
+      ]
+    },
+    {
+      "criticality": "P1",
+      "description": "The system should preview commit impact with bounded line, affected-scope, and deployment-risk evidence.",
+      "id": "GCT-P1-004",
+      "prd_ref": "OT-P1-004",
+      "status": "planned",
+      "title": "Change preview",
+      "validation": [
+        {
+          "notes": "Scaffolded stub: replace with a test-typed validation (ref + [REQ:GCT-P1-004] tag) once the behavior exists.",
+          "status": "planned",
+          "type": "manual"
+        }
+      ]
+    },
+    {
+      "criticality": "P1",
+      "description": "The system should parse supported Vrooli trailers, preserve unknown keys, resolve current work references, and disclose unresolved links without rewriting history.",
+      "id": "GCT-P1-005",
+      "prd_ref": "OT-P1-005",
+      "status": "planned",
+      "title": "Trailer and work-reference resolution",
+      "validation": [
+        {
+          "notes": "Scaffolded stub: replace with a test-typed validation (ref + [REQ:GCT-P1-005] tag) once the behavior exists.",
+          "status": "planned",
+          "type": "manual"
+        }
+      ]
+    },
+    {
+      "criticality": "P1",
+      "description": "The system should connect agent runs, sandbox receipts, exact content, and committed history while preserving mixed, legacy, private, and unknown attribution states.",
+      "id": "GCT-P1-006",
+      "prd_ref": "OT-P1-006",
+      "status": "planned",
+      "title": "Pending and committed AI provenance",
+      "validation": [
+        {
+          "notes": "Scaffolded stub: replace with a test-typed validation (ref + [REQ:GCT-P1-006] tag) once the behavior exists.",
+          "status": "planned",
+          "type": "manual"
+        }
+      ]
+    },
+    {
+      "criticality": "P1",
+      "description": "Where a provenance provider is available, the system should expose a registered, scoped, privacy-preserving search corpus with explicit experimental or unavailable standing.",
+      "id": "GCT-P1-007",
+      "prd_ref": "OT-P1-007",
+      "status": "planned",
+      "title": "Shared provenance search",
+      "validation": [
+        {
+          "notes": "Scaffolded stub: replace with a test-typed validation (ref + [REQ:GCT-P1-007] tag) once the behavior exists.",
+          "status": "planned",
+          "type": "manual"
+        }
+      ]
+    },
+    {
+      "criticality": "P1",
+      "description": "The system should normalize mention events, deduplicate edited deliveries, persist request and reply state, refuse stale revisions, and expose durable delivery outcomes.",
+      "id": "GCT-P1-008",
+      "prd_ref": "OT-P1-008",
+      "status": "planned",
+      "title": "Mention-driven advisory requests",
+      "validation": [
+        {
+          "notes": "Scaffolded stub: replace with a test-typed validation (ref + [REQ:GCT-P1-008] tag) once the behavior exists.",
+          "status": "planned",
+          "type": "manual"
+        }
+      ]
+    },
+    {
+      "criticality": "P1",
+      "description": "The system should expose provider-neutral change, review, check, release, and publish capability semantics without owning provider authentication or SDK connectors.",
+      "id": "GCT-P1-009",
+      "prd_ref": "OT-P1-009",
+      "status": "planned",
+      "title": "Host-neutral collaboration",
+      "validation": [
+        {
+          "notes": "Scaffolded stub: replace with a test-typed validation (ref + [REQ:GCT-P1-009] tag) once the behavior exists.",
+          "status": "planned",
+          "type": "manual"
+        }
+      ]
+    },
+    {
+      "criticality": "P1",
+      "description": "The system should publish validated usage, feature, improve, provenance, review, and draft skills plus governed programs with explicit contracts and failure semantics.",
+      "id": "GCT-P1-010",
+      "prd_ref": "OT-P1-010",
+      "status": "planned",
+      "title": "Governed skills and programs",
+      "validation": [
+        {
+          "notes": "Scaffolded stub: replace with a test-typed validation (ref + [REQ:GCT-P1-010] tag) once the behavior exists.",
+          "status": "planned",
+          "type": "manual"
+        }
+      ]
+    },
+    {
+      "criticality": "P1",
+      "description": "The system should measure active queue age, queue-to-attached-job admission, queue-to-first-stage latency, terminal job duration, cache hits and freshness, known AI token/cost values, retry and ambiguous-outcome rates, and missing-sensor coverage. It should expose p50/p95/p99 only when sample counts support them, preserve unknown observations, and use independent corpora and declared targets before claiming improvement.",
+      "id": "GCT-P1-011",
+      "prd_ref": "OT-P1-011",
+      "status": "in_progress",
+      "title": "Measured improvement",
+      "validation": [
+        {
+          "notes": "Focused metrics tests cover durable lifecycle accounting, known/unknown receipts, retry lineage, queue age, queue-to-first-stage and queue-to-attached-job timing, provider-start intervals, and sample-count-gated p50/p95/p99. The current read-only runtime still has only two queue-to-attached-job samples and 319 jobs with unknown execution-start receipts; this does not establish operator workflow latency or speedup. Independent production corpus, inference-stage and UI-wait timing, and declared latency targets remain open.",
+          "ref": "api/internal/stagedmessages/metrics_test.go::TestMetricsExposeDurableQueueAgeAndQueueToStagePercentiles",
+          "status": "implemented",
+          "type": "test"
+        },
+        {
+          "notes": "Additional test-tagged coverage checks queue-to-job timing, provider-start known/unknown/pending intervals, terminal-duration quantiles, and durable error/usage/retry projections. These are instrumentation contracts, not proof that the user workflow is fast or that errors are reduced.",
+          "ref": "api/internal/stagedmessages/metrics_test.go::TestMetricsAggregateDurableLifecycleEvidence",
+          "status": "implemented",
+          "type": "test"
+        },
+        {
+          "notes": "Fake-clock cache tests cover status hit age, load failures, page continuation reuse, snapshot age, eviction, and mutation invalidation. A read-only runtime snapshot currently has only four status loads (p50 5.0 s, max 9.7 s) and 346/346 page continuations served from cache; this is too sparse to establish a stable performance baseline.",
+          "ref": "api/repo_cache_metrics_test.go::TestRepoStatusCacheMetricsReportFreshHitsAgeAndLoadFailures",
+          "status": "implemented",
+          "type": "test"
+        },
+        {
+          "notes": "A fake Git boundary proves cache misses record Git status-command duration separately from post-status parsing/enrichment, and Connect/CLI projections expose both distributions. This enables phase diagnosis but does not establish a runtime latency target.",
+          "ref": "api/repo_status_service_test.go::TestRepoStatusCacheMeasuresStatusCommandAndPostStatusPhases",
+          "status": "implemented",
+          "type": "test"
+        }
+      ]
+    },
+    {
+      "criticality": "P1",
+      "description": "The operator should be able to select a supported typed scenario or resource target, choose a configured destination repository and ecosystem-fitting layout, inspect the exact verified source and complete first-party dependency-closure file plan, then explicitly confirm one-way file creation with durable read-back and recovery. Scenario Dependency Analyzer owns scenario, resource, and local-module closure; source-ramp owns policy, artifact, and verification. Unresolved closure obligations block application; external runtime requirements remain explicit. Conflicts block application; source history is not synchronized.",
+      "id": "GCT-P1-012",
+      "prd_ref": "OT-P1-012",
+      "status": "in_progress",
+      "title": "Verified source-target mirror to a destination repository",
+      "validation": [
+        {
+          "notes": "Fake-backed Connect flow proves destination preview writes nothing, unresolved dependency closure cannot be waived, a verified human confirmation is required, and apply is read back from the temporary destination. Current source mirror preserves the Vrooli workspace-slice paths and has no selectable ecosystem layout; full OT-P1-012 acceptance remains incomplete.",
+          "ref": "api/source_mirror_connect_test.go::TestSourceMirrorConnectWritesOnlyAfterBoundHumanConfirmation",
+          "status": "implemented",
+          "type": "test"
+        }
+      ]
+    }
+  ]
+}

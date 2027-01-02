@@ -1,19 +1,25 @@
 import { AdminLayout } from '../components/AdminLayout';
 import { PageHeader } from '../components/PageHeader';
 import { FormField } from '../components/FormField';
-import { inputClassName } from '../components/formFieldClasses';
-import { Callout } from '../components/Callout';
+import { AdminCallout } from '../components/AdminCallout';
 import { LAYOUT } from '../config/layout.constants';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../../shared/ui/card';
 import { Button } from '../../../shared/ui/button';
-import { useToast } from '../../../shared/ui/useToast';
+import { EmptyState } from '@vrooli/react-component-library/EmptyState/1';
+import { StatusBadge } from '@vrooli/react-component-library/StatusBadge/1';
+import { ResponsiveDialog } from '@vrooli/react-component-library/ResponsiveDialog/1';
+import { Input } from '../../../shared/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../shared/ui/select';
+import { useNotifications } from '../../../shared/ui/useNotifications';
 import { Key, Trash2, RefreshCw, Power, PowerOff, Plus, Check, X } from 'lucide-react';
 import { formatDateOnly } from '../../../shared/lib/dateFormatters';
 import { useAPIKeysForm } from '../hooks/useAPIKeysForm';
 import { getProviderLabel, getProviderDescription } from '../services/apiKeys.service';
+import { useActionDialogs } from '../../../shared/ui/ActionDialogProvider';
 
 export function APIKeysSettings() {
-  const { addToast } = useToast();
+  const { requestConfirmation } = useActionDialogs();
+  const { addToast } = useNotifications();
   const {
     keys,
     testResults,
@@ -43,7 +49,7 @@ export function APIKeysSettings() {
   };
 
   const onDeleteKey = async (provider: string) => {
-    if (!confirm(`Are you sure you want to delete the ${provider} API key?`)) {
+    if (!await requestConfirmation({ title: 'Delete API key?', message: `Are you sure you want to delete the ${provider} API key?`, danger: true })) {
       return;
     }
     const result = await handleDeleteKey(provider);
@@ -73,16 +79,15 @@ export function APIKeysSettings() {
     <AdminLayout maxWidth="default">
       <div className={LAYOUT.pageSpacing}>
         <PageHeader
-          variant="icon-title"
           title="API Keys"
           description="Manage AI provider API keys for Vrooli-hosted AI services"
           icon={Key}
-          iconBgClass="bg-yellow-500/10"
-          iconColorClass="text-yellow-400"
+          iconBgClass="bg-app-warning/10"
+          iconColorClass="text-app-warning"
           testId="apikeys-header"
           actions={
             <Button
-              onClick={() => setShowAddModal(true)}
+              onClick={() => { setShowAddModal(true); }}
               disabled={availableProviders.length === 0}
               className="gap-2"
             >
@@ -92,26 +97,27 @@ export function APIKeysSettings() {
           }
         />
 
-        <Callout
+        <AdminCallout
           type="info"
           title="How API Keys Work"
-          message="These API keys are used when customers don't provide their own keys (BYOK). When a user performs an AI operation, the system uses these keys and charges the user's credit balance. Keys are encrypted at rest."
+          message="These provider keys are used for supported BYOK fallbacks and are encrypted at rest. OpenRouter is managed separately by the shared resource credential authority so hosted metering and other scenarios use one provider credential path."
         />
 
         {/* Keys List */}
         {loading ? (
-          <div className="text-center py-8 text-slate-400">Loading API keys...</div>
+          <div className="text-center py-8 text-app-muted-foreground">Loading API keys...</div>
         ) : keys.length === 0 ? (
-          <Card className={`${LAYOUT.card.base} border-dashed`}>
-            <CardContent className="pt-6 text-center">
-              <Key className="h-12 w-12 text-slate-500 mx-auto mb-4" />
-              <p className="text-slate-400 mb-4">No API keys configured yet</p>
-              <Button onClick={() => setShowAddModal(true)} className="gap-2">
+          <EmptyState
+            title="No API keys configured yet"
+            icon={<Key className="h-12 w-12" />}
+            action={(
+              <Button onClick={() => { setShowAddModal(true); }} className="gap-2">
                 <Plus className="h-4 w-4" />
                 Add Your First API Key
               </Button>
-            </CardContent>
-          </Card>
+            )}
+            className={`${LAYOUT.card.base} items-center border-dashed text-center`}
+          />
         ) : (
           <div className={LAYOUT.sectionSpacing}>
             {keys.map((key) => (
@@ -121,10 +127,10 @@ export function APIKeysSettings() {
                     <div className="flex items-center gap-3">
                       <div
                         className={`p-2 rounded-lg ${
-                          key.is_active ? 'bg-green-500/20' : 'bg-slate-500/20'
+                          key.is_active ? 'bg-app-success/20' : 'bg-app-surface/20'
                         }`}
                       >
-                        <Key className={`h-5 w-5 ${key.is_active ? 'text-green-400' : 'text-slate-400'}`} />
+                        <Key className={`h-5 w-5 ${key.is_active ? 'text-app-success' : 'text-app-muted-foreground'}`} />
                       </div>
                       <div>
                         <CardTitle className="text-lg">{getProviderLabel(key.provider)}</CardTitle>
@@ -136,10 +142,9 @@ export function APIKeysSettings() {
                         const result = testResults[key.provider];
                         if (!result) return null;
                         return (
-                          <span
-                            className={`text-sm flex items-center gap-1 ${
-                              result.success ? 'text-green-400' : 'text-red-400'
-                            }`}
+                          <StatusBadge
+                            tone={result.success ? 'success' : 'danger'}
+                            className="gap-1"
                           >
                             {result.success ? (
                               <Check className="h-4 w-4" />
@@ -147,7 +152,7 @@ export function APIKeysSettings() {
                               <X className="h-4 w-4" />
                             )}
                             {result.message}
-                          </span>
+                          </StatusBadge>
                         );
                       })()}
                     </div>
@@ -155,14 +160,14 @@ export function APIKeysSettings() {
                 </CardHeader>
                 <CardContent>
                   <div className="flex items-center justify-between">
-                    <div className="space-y-1 text-sm text-slate-400">
+                    <div className="space-y-1 text-sm text-app-muted-foreground">
                       <p>
-                        <span className="text-slate-500">Key:</span>{' '}
-                        <code className="bg-slate-800 px-2 py-0.5 rounded">{key.key_hint}</code>
+                        <span className="text-app-muted-foreground">Key:</span>{' '}
+                        <code className="bg-app-surface px-2 py-0.5 rounded">{key.key_hint}</code>
                       </p>
                       {key.last_verified_at && (
                         <p>
-                          <span className="text-slate-500">Last verified:</span>{' '}
+                          <span className="text-app-muted-foreground">Last verified:</span>{' '}
                           {formatDateOnly(key.last_verified_at)}
                         </p>
                       )}
@@ -171,7 +176,7 @@ export function APIKeysSettings() {
                       <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => onTestKey(key.provider)}
+                        onClick={() => { void onTestKey(key.provider); }}
                         disabled={testingProvider === key.provider}
                         className="gap-1"
                       >
@@ -183,7 +188,7 @@ export function APIKeysSettings() {
                       <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => onToggleKey(key.provider, key.is_active)}
+                        onClick={() => { void onToggleKey(key.provider, key.is_active); }}
                         className="gap-1"
                       >
                         {key.is_active ? (
@@ -201,8 +206,8 @@ export function APIKeysSettings() {
                       <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => onDeleteKey(key.provider)}
-                        className="gap-1 text-red-400 hover:text-red-300 hover:border-red-500/50"
+                        onClick={() => { void onDeleteKey(key.provider); }}
+                        className="gap-1 text-app-danger hover:text-app-danger hover:border-app-danger/50"
                       >
                         <Trash2 className="h-4 w-4" />
                         Delete
@@ -217,51 +222,51 @@ export function APIKeysSettings() {
 
         {/* Add Key Modal */}
         {showAddModal && (
-          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-            <Card className={`${LAYOUT.card.base} w-full max-w-md mx-4`}>
-              <CardHeader>
-                <CardTitle>Add API Key</CardTitle>
-                <CardDescription>
-                  Configure an AI provider API key for Vrooli-hosted services
-                </CardDescription>
-              </CardHeader>
-              <CardContent className={LAYOUT.contentSpacing}>
+          <ResponsiveDialog
+            open
+            onClose={clearAddForm}
+            title="Add API Key"
+            subheader="Configure an AI provider API key for Vrooli-hosted services"
+            closeLabel="Close API key form"
+            size="md"
+            contentClassName={LAYOUT.contentSpacing}
+          >
                 <FormField label="Provider" htmlFor="provider">
-                  <select
-                    id="provider"
+                  <Select
                     value={newKeyProvider}
-                    onChange={(e) => setNewKeyProvider(e.target.value)}
-                    className={inputClassName}
+                    onValueChange={setNewKeyProvider}
                   >
-                    <option value="">Select a provider...</option>
-                    {availableProviders.map((p) => (
-                      <option key={p.value} value={p.value}>
-                        {p.label} - {p.description}
-                      </option>
-                    ))}
-                  </select>
+                    <SelectTrigger id="provider" className="mt-1">
+                      <SelectValue placeholder="Select a provider..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {availableProviders.map((provider) => (
+                        <SelectItem key={provider.value} value={provider.value}>
+                          {provider.label} - {provider.description}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </FormField>
                 <FormField label="API Key" htmlFor="key" helpText="The key will be encrypted before storage">
-                  <input
+                  <Input
                     id="key"
                     type="password"
                     value={newKeyValue}
-                    onChange={(e) => setNewKeyValue(e.target.value)}
+                    onChange={(e) => { setNewKeyValue(e.target.value); }}
                     placeholder="sk-..."
-                    className={`${inputClassName} font-mono`}
+                    className="mt-1 font-mono"
                   />
                 </FormField>
                 <div className="flex justify-end gap-2 pt-4">
                   <Button variant="outline" onClick={clearAddForm}>
                     Cancel
                   </Button>
-                  <Button onClick={onAddKey} disabled={addingKey || !newKeyProvider || !newKeyValue}>
+                  <Button onClick={() => { void onAddKey(); }} disabled={addingKey || !newKeyProvider || !newKeyValue}>
                     {addingKey ? 'Adding...' : 'Add Key'}
                   </Button>
                 </div>
-              </CardContent>
-            </Card>
-          </div>
+          </ResponsiveDialog>
         )}
       </div>
     </AdminLayout>

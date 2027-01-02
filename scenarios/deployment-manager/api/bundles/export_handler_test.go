@@ -1,69 +1,24 @@
 package bundles
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
+	"deployment-manager/internal/authz"
 	"deployment-manager/secrets"
 )
 
 func TestHandleExportBundle(t *testing.T) {
-	analyzerSkeleton := Manifest{
-		SchemaVersion: "v0.1",
-		Target:        "desktop",
-		App: ManifestApp{
-			Name:        "Export Test App",
-			Version:     "1.0.0",
-			Description: "testing export",
-		},
-		IPC: ManifestIPC{
-			Mode:          "loopback-http",
-			Host:          "127.0.0.1",
-			Port:          48000,
-			AuthTokenPath: "runtime/auth-token",
-		},
-		Telemetry: ManifestTelemetry{
-			File: "telemetry/deployment-telemetry.jsonl",
-		},
-		Ports: &ManifestPorts{
-			DefaultRange: PortRange{Min: 47000, Max: 47999},
-			Reserved:     []int{},
-		},
-		Services: []ServiceEntry{
-			{
-				ID:          "api",
-				Type:        "api-binary",
-				Description: "Export Test API",
-				Binaries: map[string]ServiceBinary{
-					"linux-x64": {Path: "bin/api"},
-				},
-				LogDir: "logs/api",
-				Ports: &ServicePorts{
-					Requested: []RequestedPort{
-						{Name: "http", Range: PortRange{Min: 48100, Max: 48110}},
-					},
-				},
-				Health: HealthCheck{
-					Type:     "tcp",
-					PortName: "http",
-					Interval: 1000,
-					Timeout:  2000,
-					Retries:  3,
-				},
-				Readiness: ReadinessCheck{
-					Type:     "port_open",
-					PortName: "http",
-					Timeout:  5000,
-				},
-			},
-		},
-	}
+	analyzerSkeleton := analyzerTestSkeleton("Export Test App", "1.0.0", "testing export", "Export Test API")
+	analyzerSkeleton.Services[0].Ports.Requested[0].Range = PortRange{Min: 48100, Max: 48110}
 
 	analyzer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]interface{}{
@@ -93,11 +48,14 @@ func TestHandleExportBundle(t *testing.T) {
 		})
 	}))
 	defer secretsServer.Close()
-	t.Setenv("SECRETS_MANAGER_URL", secretsServer.URL)
 
-	handler := NewHandler(secrets.NewClient(), nil, func(msg string, fields map[string]interface{}) {})
+	handler := NewHandler(testReader(secretsServer.URL), nil, func(msg string, fields map[string]interface{}) {})
+	handler.WithProductionReleaseExportAuthorization(func(context.Context) error {
+		t.Fatal("development-local export invoked production release authorization")
+		return nil
+	})
 
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/bundles/export", strings.NewReader(`{"scenario":"export-test-app","tier":"tier-2-desktop"}`))
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/bundles/export", strings.NewReader(`{"scenario":"export-test-app","tier":"tier-2-desktop","artifact_trust_mode":"development-local"}`))
 	rec := httptest.NewRecorder()
 
 	handler.ExportBundle(rec, req)
@@ -148,25 +106,44 @@ func TestHandleExportBundle(t *testing.T) {
 	}
 }
 
-func TestHandleExportBundleChecksumConsistency(t *testing.T) {
-	analyzerSkeleton := Manifest{
-		SchemaVersion: "v0.1",
-		Target:        "desktop",
-		App:           ManifestApp{Name: "Checksum Test", Version: "1.0.0"},
-		IPC:           ManifestIPC{Mode: "loopback-http", Host: "127.0.0.1", Port: 48000, AuthTokenPath: "runtime/auth-token"},
-		Telemetry:     ManifestTelemetry{File: "telemetry.jsonl"},
-		Ports:         &ManifestPorts{DefaultRange: PortRange{Min: 47000, Max: 47999}, Reserved: []int{}},
-		Services: []ServiceEntry{
-			{
-				ID:        "api",
-				Type:      "api-binary",
-				Binaries:  map[string]ServiceBinary{"linux-x64": {Path: "bin/api"}},
-				Health:    HealthCheck{Type: "tcp", PortName: "http", Interval: 1000, Timeout: 1000, Retries: 1},
-				Readiness: ReadinessCheck{Type: "port_open", PortName: "http", Timeout: 1000},
-				Ports:     &ServicePorts{Requested: []RequestedPort{{Name: "http", Range: PortRange{Min: 48000, Max: 48010}}}},
-			},
-		},
+func TestHandleExportBundleProductionReleaseWithSecretPlansRequiresPrincipal(t *testing.T) {
+	handler := NewHandler(secrets.NewClient(), nil, func(string, map[string]interface{}) {})
+	handler.WithProductionReleaseExportAuthorization(authz.RequireProductionReleasePreparation)
+
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/bundles/export", strings.NewReader(`{"scenario":"export-test-app","include_secrets":true,"artifact_trust_mode":"production"}`))
+	rec := httptest.NewRecorder()
+	handler.ExportBundle(rec, req)
+
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("status = %d, want %d: %s", rec.Code, http.StatusForbidden, rec.Body.String())
 	}
+	if !strings.Contains(rec.Body.String(), "verified deployment-manager production release service required") {
+		t.Fatalf("production refusal missing principal requirement: %s", rec.Body.String())
+	}
+}
+
+func TestHandleExportBundleInvalidRequestDoesNotInvokeAuthorization(t *testing.T) {
+	handler := NewHandler(secrets.NewClient(), nil, func(string, map[string]interface{}) {})
+	called := false
+	handler.WithProductionReleaseExportAuthorization(func(context.Context) error {
+		called = true
+		return errors.New("must not be called")
+	})
+
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/bundles/export", strings.NewReader(`{"scenario":""}`))
+	rec := httptest.NewRecorder()
+	handler.ExportBundle(rec, req)
+
+	if called {
+		t.Fatal("authorization callback called before request validation")
+	}
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
+	}
+}
+
+func TestHandleExportBundleChecksumConsistency(t *testing.T) {
+	analyzerSkeleton := analyzerTestSkeleton("Checksum Test", "1.0.0", "", "")
 
 	analyzer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]interface{}{
@@ -186,9 +163,8 @@ func TestHandleExportBundleChecksumConsistency(t *testing.T) {
 		})
 	}))
 	defer secretsServer.Close()
-	t.Setenv("SECRETS_MANAGER_URL", secretsServer.URL)
 
-	handler := NewHandler(secrets.NewClient(), nil, func(msg string, fields map[string]interface{}) {})
+	handler := NewHandler(testReader(secretsServer.URL), nil, func(msg string, fields map[string]interface{}) {})
 
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/bundles/export", strings.NewReader(`{"scenario":"checksum-test","include_secrets":false}`))
 	rec := httptest.NewRecorder()
@@ -263,24 +239,7 @@ func TestHandleExportBundleMissingScenario(t *testing.T) {
 }
 
 func TestHandleExportBundleFiltersInfrastructureSecrets(t *testing.T) {
-	analyzerSkeleton := Manifest{
-		SchemaVersion: "v0.1",
-		Target:        "desktop",
-		App:           ManifestApp{Name: "Filter Test", Version: "1.0.0"},
-		IPC:           ManifestIPC{Mode: "loopback-http", Host: "127.0.0.1", Port: 48000, AuthTokenPath: "runtime/auth-token"},
-		Telemetry:     ManifestTelemetry{File: "telemetry.jsonl"},
-		Ports:         &ManifestPorts{DefaultRange: PortRange{Min: 47000, Max: 47999}, Reserved: []int{}},
-		Services: []ServiceEntry{
-			{
-				ID:        "api",
-				Type:      "api-binary",
-				Binaries:  map[string]ServiceBinary{"linux-x64": {Path: "bin/api"}},
-				Health:    HealthCheck{Type: "tcp", PortName: "http", Interval: 1000, Timeout: 1000, Retries: 1},
-				Readiness: ReadinessCheck{Type: "port_open", PortName: "http", Timeout: 1000},
-				Ports:     &ServicePorts{Requested: []RequestedPort{{Name: "http", Range: PortRange{Min: 48000, Max: 48010}}}},
-			},
-		},
-	}
+	analyzerSkeleton := analyzerTestSkeleton("Filter Test", "1.0.0", "", "")
 
 	analyzer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]interface{}{
@@ -314,11 +273,11 @@ func TestHandleExportBundleFiltersInfrastructureSecrets(t *testing.T) {
 		})
 	}))
 	defer secretsServer.Close()
-	t.Setenv("SECRETS_MANAGER_URL", secretsServer.URL)
 
-	handler := NewHandler(secrets.NewClient(), nil, func(msg string, fields map[string]interface{}) {})
+	handler := NewHandler(testReader(secretsServer.URL), nil, func(msg string, fields map[string]interface{}) {})
+	handler.WithProductionReleaseExportAuthorization(authz.RequireProductionReleasePreparation)
 
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/bundles/export", strings.NewReader(`{"scenario":"filter-test"}`))
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/bundles/export", strings.NewReader(`{"scenario":"filter-test","artifact_trust_mode":"development-local"}`))
 	rec := httptest.NewRecorder()
 
 	handler.ExportBundle(rec, req)
@@ -356,24 +315,7 @@ func TestHandleExportBundleDefaultTier(t *testing.T) {
 			"scenario":  "tier-test",
 			"generated": time.Now().UTC().Format(time.RFC3339),
 			"manifest": map[string]interface{}{
-				"skeleton": Manifest{
-					SchemaVersion: "v0.1",
-					Target:        "desktop",
-					App:           ManifestApp{Name: "Tier Test", Version: "1.0.0"},
-					IPC:           ManifestIPC{Mode: "loopback-http", Host: "127.0.0.1", Port: 48000, AuthTokenPath: "runtime/auth-token"},
-					Telemetry:     ManifestTelemetry{File: "telemetry.jsonl"},
-					Ports:         &ManifestPorts{DefaultRange: PortRange{Min: 47000, Max: 47999}, Reserved: []int{}},
-					Services: []ServiceEntry{
-						{
-							ID:        "api",
-							Type:      "api-binary",
-							Binaries:  map[string]ServiceBinary{"linux-x64": {Path: "bin/api"}},
-							Health:    HealthCheck{Type: "tcp", PortName: "http", Interval: 1000, Timeout: 1000, Retries: 1},
-							Readiness: ReadinessCheck{Type: "port_open", PortName: "http", Timeout: 1000},
-							Ports:     &ServicePorts{Requested: []RequestedPort{{Name: "http", Range: PortRange{Min: 48000, Max: 48010}}}},
-						},
-					},
-				},
+				"skeleton": analyzerTestSkeleton("Tier Test", "1.0.0", "", ""),
 			},
 		})
 	}))
@@ -390,9 +332,8 @@ func TestHandleExportBundleDefaultTier(t *testing.T) {
 		})
 	}))
 	defer secretsServer.Close()
-	t.Setenv("SECRETS_MANAGER_URL", secretsServer.URL)
 
-	handler := NewHandler(secrets.NewClient(), nil, func(msg string, fields map[string]interface{}) {})
+	handler := NewHandler(testReader(secretsServer.URL), nil, func(msg string, fields map[string]interface{}) {})
 
 	// Request without tier - should default to tier-2-desktop
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/bundles/export", strings.NewReader(`{"scenario":"tier-test"}`))

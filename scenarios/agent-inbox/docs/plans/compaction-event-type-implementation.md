@@ -129,7 +129,7 @@ message RunEvent {
 ### 1.3 Regenerate Protos
 
 ```bash
-cd /home/matthalloran8/Vrooli/packages/proto
+cd /home/operator/Vrooli/packages/proto
 make generate
 ```
 

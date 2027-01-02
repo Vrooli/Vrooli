@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { Wrench, Settings } from 'lucide-react';
 import { AdminLayout } from './AdminLayout';
@@ -23,7 +24,7 @@ export interface ComingSoonPageProps {
   /** List of features that will be available */
   features: string[];
   /** Alternative actions/pages to use in the meantime */
-  alternatives: string;
+  alternatives: ReactNode;
 }
 
 /**
@@ -37,8 +38,8 @@ export interface ComingSoonPageProps {
  *   title="User Accounts"
  *   description="View and manage user accounts"
  *   icon={Users}
- *   iconBgClass="bg-emerald-500/10"
- *   iconColorClass="text-emerald-400"
+ *   iconBgClass="bg-app-success/10"
+ *   iconColorClass="text-app-success"
  *   testId="user-accounts"
  *   intro="The User Accounts page will allow you to:"
  *   features={[
@@ -46,7 +47,7 @@ export interface ComingSoonPageProps {
  *     'View user profile details and activity history',
  *     'Manage user roles and permissions',
  *   ]}
- *   alternatives="In the meantime, use <strong>Feedback</strong> to view user submissions..."
+ *   alternatives={<>In the meantime, use <strong>Feedback</strong> to view user submissions...</>}
  * />
  * ```
  */
@@ -65,7 +66,6 @@ export function ComingSoonPage({
     <AdminLayout maxWidth="narrow">
       <div className={LAYOUT.sectionSpacing}>
         <PageHeader
-          variant="icon-title"
           title={title}
           description={description}
           icon={icon}
@@ -77,25 +77,25 @@ export function ComingSoonPage({
         <Card className={LAYOUT.card.base}>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Wrench className="h-5 w-5 text-amber-400" />
+              <Wrench className="h-5 w-5 text-app-warning" />
               Coming Soon
             </CardTitle>
-            <CardDescription className="text-slate-400">
+            <CardDescription className="text-app-muted-foreground">
               This feature is under development
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <p className="text-slate-300">{intro}</p>
-            <ul className="list-disc list-inside space-y-2 text-slate-400">
+            <p className="text-app-muted-foreground">{intro}</p>
+            <ul className="list-disc list-inside space-y-2 text-app-muted-foreground">
               {features.map((feature, index) => (
                 <li key={index}>{feature}</li>
               ))}
             </ul>
 
-            <div className="mt-6 p-4 bg-slate-900/50 rounded-lg border border-white/10">
-              <div className="flex items-center gap-2 text-sm text-slate-400">
+            <div className="mt-6 p-4 bg-app-surface/50 rounded-lg border border-app-foreground/10">
+              <div className="flex items-center gap-2 text-sm text-app-muted-foreground">
                 <Settings className="h-4 w-4" />
-                <span dangerouslySetInnerHTML={{ __html: alternatives }} />
+                <span>{alternatives}</span>
               </div>
             </div>
           </CardContent>

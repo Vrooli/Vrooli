@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vrooli.local/contracts/rcl-region-source-lineage-v1.schema.json",
+  "title": "RCL region source receiver lineage v1",
+  "description": "Receiver-side source baseline and one-step undo receipt used by install-region-source, update-region-source, and undo-region-source.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "scenarioRoot",
+    "targetPath",
+    "workspaceId",
+    "pageId",
+    "displayId",
+    "stateId",
+    "regionId",
+    "regionVersion",
+    "baseRevision",
+    "baseSource",
+    "baseSha256",
+    "targetSha256"
+  ],
+  "properties": {
+    "schema": { "const": "rcl.region-source-lineage/v1" },
+    "scenarioRoot": { "type": "string", "minLength": 1 },
+    "targetPath": { "type": "string", "minLength": 1 },
+    "workspaceId": { "type": "string", "minLength": 1 },
+    "pageId": { "type": "string", "minLength": 1 },
+    "displayId": { "type": "string" },
+    "stateId": { "type": "string", "minLength": 1 },
+    "regionId": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$" },
+    "regionVersion": { "const": 1 },
+    "baseRevision": { "type": "integer", "minimum": 1 },
+    "baseSource": { "type": "string", "minLength": 1 },
+    "baseSha256": { "$ref": "#/$defs/sha256" },
+    "targetSha256": { "$ref": "#/$defs/sha256" },
+    "previous": { "$ref": "#/$defs/previous" }
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "previous": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["baseSource", "baseSha256", "targetSource", "targetSha256", "baseRevision"],
+      "properties": {
+        "baseSource": { "type": "string", "minLength": 1 },
+        "baseSha256": { "$ref": "#/$defs/sha256" },
+        "targetSource": { "type": "string", "minLength": 1 },
+        "targetSha256": { "$ref": "#/$defs/sha256" },
+        "baseRevision": { "type": "integer", "minimum": 1 }
+      }
+    }
+  }
+}

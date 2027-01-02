@@ -7,19 +7,17 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"deployment-manager/bundles"
-	"deployment-manager/dependencies"
-	"deployment-manager/deployments"
-	"deployment-manager/fitness"
 	"deployment-manager/health"
 	"deployment-manager/profiles"
 	"deployment-manager/secrets"
-	"deployment-manager/swaps"
-	"deployment-manager/telemetry"
+
+	repocontract "github.com/vrooli/repo-contract-go"
 
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/gorilla/mux"
@@ -55,6 +53,81 @@ func TestRequireEnv(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestPlanBuilderHasNoVaultLifecycleDependency(t *testing.T) {
+	repoRoot, err := repocontract.ResolveRepoRoot()
+	if err != nil {
+		t.Fatalf("resolve repository root: %v", err)
+	}
+	scenarioRoot, err := repocontract.ResolveScenarioPath(repoRoot, "deployment-manager")
+	if err != nil {
+		t.Fatalf("resolve deployment-manager path: %v", err)
+	}
+	data, err := os.ReadFile(filepath.Join(scenarioRoot, ".vrooli", "service.json"))
+	if err != nil {
+		t.Fatalf("read service manifest: %v", err)
+	}
+	var manifest struct {
+		Dependencies struct {
+			Scenarios map[string]struct {
+				Required         bool   `json:"required"`
+				StartupPolicy    string `json:"startup_policy"`
+				DegradedBehavior string `json:"degraded_behavior"`
+			} `json:"scenarios"`
+		} `json:"dependencies"`
+	}
+	if err := json.Unmarshal(data, &manifest); err != nil {
+		t.Fatalf("parse service manifest: %v", err)
+	}
+	if _, ok := manifest.Dependencies.Scenarios["secrets-manager"]; ok {
+		t.Fatal("bundle plans must not depend on secrets-manager")
+	}
+}
+
+func TestOutboundOptionalPeerLifecycleDeclarations(t *testing.T) {
+	repoRoot, err := repocontract.ResolveRepoRoot()
+	if err != nil {
+		t.Fatalf("resolve repository root: %v", err)
+	}
+	scenarioRoot, err := repocontract.ResolveScenarioPath(repoRoot, "deployment-manager")
+	if err != nil {
+		t.Fatalf("resolve deployment-manager path: %v", err)
+	}
+	data, err := os.ReadFile(filepath.Join(scenarioRoot, ".vrooli", "service.json"))
+	if err != nil {
+		t.Fatalf("read service manifest: %v", err)
+	}
+	var manifest struct {
+		Dependencies struct {
+			Scenarios map[string]struct {
+				Required         bool   `json:"required"`
+				StartupPolicy    string `json:"startup_policy"`
+				DegradedBehavior string `json:"degraded_behavior"`
+			} `json:"scenarios"`
+		} `json:"dependencies"`
+	}
+	if err := json.Unmarshal(data, &manifest); err != nil {
+		t.Fatalf("parse service manifest: %v", err)
+	}
+	want := map[string]string{
+		"scenario-to-cloud":           "try_start",
+		"scenario-to-desktop":         "ignore",
+		"landing-page-business-suite": "try_start",
+		"swarm-manager":               "try_start",
+		"offer-desk":                  "ignore",
+		"vrooli-events":               "ignore",
+	}
+	for peer, policy := range want {
+		dependency, ok := manifest.Dependencies.Scenarios[peer]
+		if !ok {
+			t.Errorf("missing outbound runtime dependency %q", peer)
+			continue
+		}
+		if dependency.Required || dependency.StartupPolicy != policy || strings.TrimSpace(dependency.DegradedBehavior) == "" {
+			t.Errorf("%s lifecycle = %+v; want optional, startup_policy=%s, and explicit degraded behavior", peer, dependency, policy)
+		}
 	}
 }
 
@@ -183,19 +256,12 @@ func TestHealthEndpoint(t *testing.T) {
 			profilesRepo := profiles.NewSQLRepository(db)
 
 			srv := &Server{
-				Config:              &Config{Port: "8080"},
-				DB:                  db,
-				Router:              mux.NewRouter(),
-				ProfilesRepo:        profilesRepo,
-				HealthHandler:       health.NewHandler(db),
-				FitnessHandler:      fitness.NewHandler(logFn),
-				TelemetryHandler:    telemetry.NewHandler(logFn),
-				SecretsHandler:      secrets.NewHandler(profilesRepo, logFn),
-				DependenciesHandler: dependencies.NewHandler(logFn),
-				SwapsHandler:        swaps.NewHandler(profilesRepo, logFn),
-				DeploymentsHandler:  deployments.NewHandler(logFn),
-				BundlesHandler:      bundles.NewHandler(secrets.NewClient(), profilesRepo, logFn),
-				ProfilesHandler:     profiles.NewHandler(profilesRepo, logFn),
+				Config:         &RuntimeConfig{Port: "8080"},
+				DB:             db,
+				Router:         mux.NewRouter(),
+				ProfilesRepo:   profilesRepo,
+				HealthHandler:  health.NewHandler(db),
+				BundlesHandler: bundles.NewHandler(secrets.NewClient(), profilesRepo, logFn),
 			}
 			srv.setupRoutes()
 
@@ -291,6 +357,7 @@ func TestServerSetupRoutes(t *testing.T) {
 
 // TestServerLog verifies logging functionality
 func TestServerLog(t *testing.T) {
+	logger := &recordingLogger{}
 	tests := []struct {
 		name   string
 		msg    string
@@ -313,10 +380,28 @@ func TestServerLog(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			// Just verify it doesn't panic
-			LogStructured(tt.msg, tt.fields)
+			LogStructuredWith(logger, tt.msg, tt.fields)
+			if logger.message != tt.msg {
+				t.Fatalf("logged message = %q, want %q", logger.message, tt.msg)
+			}
+			if len(logger.args) != 2 || logger.args[0] != "fields" {
+				t.Fatalf("logged args = %#v, want fields key and value", logger.args)
+			}
+			if got, ok := logger.args[1].(map[string]interface{}); !ok || len(got) != len(tt.fields) {
+				t.Fatalf("logged fields = %#v, want %#v", logger.args[1], tt.fields)
+			}
 		})
 	}
+}
+
+type recordingLogger struct {
+	message string
+	args    []any
+}
+
+func (l *recordingLogger) Info(message string, args ...any) {
+	l.message = message
+	l.args = args
 }
 
 // TestServerStartGracefulShutdown verifies graceful shutdown behavior
@@ -343,5 +428,18 @@ func TestServerStartGracefulShutdown(t *testing.T) {
 	err := httpServer.Shutdown(ctx)
 	if err != nil && err != context.DeadlineExceeded {
 		t.Errorf("unexpected shutdown error: %v", err)
+	}
+}
+
+func TestRetiredOperationsAreNotRouted(t *testing.T) {
+	srv, _ := setupTestServer(t)
+	defer srv.DB.Close()
+	for _, method := range []string{"dependencies.DependenciesService/Analyze", "fitness.FitnessService/Score", "deployments.DeploymentsService/Deploy", "deployments.DeploymentsService/Status", "swaps.SwapsService/List", "telemetry.TelemetryService/Upload"} {
+		r := httptest.NewRequest(http.MethodPost, "/vrooli.deployment_manager.v1."+method, nil)
+		rec := httptest.NewRecorder()
+		srv.Router.ServeHTTP(rec, r)
+		if rec.Code != http.StatusNotFound {
+			t.Errorf("%s returned %d, want 404", method, rec.Code)
+		}
 	}
 }

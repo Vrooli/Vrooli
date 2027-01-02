@@ -1,0 +1,31 @@
+{
+  "_metadata": {
+    "schema_version": "1.0.0",
+    "module": "recipes-pipelines"
+  },
+  "requirements": [
+    {
+      "id": "IMG-P1-004",
+      "title": "Reusable steps",
+      "status": "complete",
+      "prd_ref": "OT-P1-004",
+      "category": "feature",
+      "description": "Reopen a saved tool, bind inputs and replay with stable recipes. Migrate legacy recipes once.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/steps/bind_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/steps/migrate_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ],
+      "criticality": "P1"
+    }
+  ]
+}

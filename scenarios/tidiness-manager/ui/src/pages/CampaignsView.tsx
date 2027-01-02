@@ -1,18 +1,17 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Activity, Play, Pause, StopCircle, Info, Terminal, Copy } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { Activity, Play, Pause, StopCircle, Info, Terminal } from "lucide-react";
 import { fetchCampaigns } from "../lib/api";
-import { useToast } from "../components/ui/toast";
-import { PageHeader } from "../components/layout/PageHeader";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "../components/ui/card";
-import { Badge } from "../components/ui/badge";
-import { Button } from "../components/ui/button";
-import { Spinner } from "../components/ui/spinner";
-import { Alert, AlertDescription } from "../components/ui/alert";
+import { useToastActions } from "@vrooli/react-component-library/ToastManager/1";
+import { PageHeader } from "@vrooli/react-component-library/PageHeader/2";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@vrooli/react-component-library/Card/1";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Spinner } from "@vrooli/react-component-library/Spinner/1";
+import { Alert } from "@vrooli/react-component-library/Alert/1";
 import { cn } from "../lib/utils";
 
 export default function CampaignsView() {
-  const queryClient = useQueryClient();
-  const { showToast } = useToast();
+  const toast = useToastActions();
 
   const { data: campaigns = [], isLoading, error } = useQuery({
     queryKey: ["campaigns"],
@@ -23,20 +22,21 @@ export default function CampaignsView() {
   const copyCLICommand = async (command: string) => {
     try {
       await navigator.clipboard.writeText(command);
-      showToast("CLI command copied to clipboard", "success");
+      toast.push({ title: "CLI command copied to clipboard", tone: "success" });
     } catch (err) {
-      showToast("Failed to copy to clipboard", "error");
+      toast.push({ title: "Failed to copy to clipboard", tone: "error" });
     }
   };
 
   const handleCampaignAction = (scenario: string, action: "pause" | "resume" | "stop") => {
     // For now, show CLI command since API integration is pending
     const command = `tidiness-manager campaigns ${action} ${scenario}`;
-    showToast(
-      `To ${action} this campaign, run:\n\n${command}\n\nDirect UI control requires API wiring (POST /api/v1/campaigns/{scenario}/${action})`,
-      "info",
-      8000
-    );
+    toast.push({
+      title: `To ${action} this campaign, run:`,
+      message: `${command}\n\nDirect UI control requires API wiring (POST /api/v1/campaigns/{scenario}/${action})`,
+      tone: "info",
+      durationMs: 8000,
+    });
     copyCLICommand(command);
   };
 
@@ -56,9 +56,7 @@ export default function CampaignsView() {
     return (
       <div>
         <PageHeader title="Campaigns" />
-        <Alert variant="destructive">
-          <AlertDescription>Failed to load campaigns: {(error as Error).message}</AlertDescription>
-        </Alert>
+        <Alert tone="danger" title="Failed to load campaigns" description={(error as Error).message} />
       </div>
     );
   }
@@ -68,12 +66,12 @@ export default function CampaignsView() {
       <PageHeader
         title="Tidiness Campaigns"
         description={
-          <div className="space-y-1">
-            <p>Manage automated code tidiness campaigns across scenarios</p>
-            <p className="text-xs text-slate-500 font-mono">
+          <span className="block space-y-1">
+            <span className="block">Manage automated code tidiness campaigns across scenarios</span>
+            <span className="block text-xs text-slate-500 font-mono">
               CLI: tidiness-manager campaigns list | tidiness-manager campaign create &lt;scenario&gt;
-            </p>
-          </div>
+            </span>
+          </span>
         }
         actions={
           <Button variant="primary" size="sm" title="Create a new automated campaign to systematically analyze files in a scenario">
@@ -85,7 +83,7 @@ export default function CampaignsView() {
 
       {isLoading ? (
         <div className="flex items-center justify-center p-12">
-          <Spinner size="lg" />
+          <Spinner className="!h-12 !w-12" />
         </div>
       ) : campaigns.length === 0 ? (
         <Card>
@@ -156,7 +154,7 @@ export default function CampaignsView() {
                 <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-2 flex-wrap">
-                      <CardTitle className="text-base sm:text-lg">{campaign.scenario}</CardTitle>
+                      <CardTitle as="h2" className="text-base sm:text-lg">{campaign.scenario}</CardTitle>
                       {getStatusBadge(campaign.status)}
                     </div>
                     <CardDescription className="flex flex-col sm:flex-row sm:items-center gap-1 text-xs sm:text-sm">
@@ -198,7 +196,7 @@ export default function CampaignsView() {
                     )}
                     {(campaign.status === "active" || campaign.status === "paused") && (
                       <Button
-                        variant="destructive"
+                        variant="danger"
                         size="sm"
                         title="Permanently stop this campaign. Progress will be saved but campaign cannot be resumed."
                         className="flex-1 sm:flex-none"
@@ -219,10 +217,9 @@ export default function CampaignsView() {
                     <div className="flex items-center justify-between text-sm mb-2">
                       <div className="flex items-center gap-1">
                         <span className="text-slate-400">Progress</span>
-                        <Info
-                          className="h-3 w-3 text-slate-500 cursor-help"
-                          title="File visit progress. Campaign completes when all files are analyzed or max sessions reached."
-                        />
+                        <span title="File visit progress. Campaign completes when all files are analyzed or max sessions reached.">
+                          <Info className="h-3 w-3 text-slate-500 cursor-help" />
+                        </span>
                       </div>
                       <span className="text-slate-300">
                         {Math.round((campaign.files_visited / campaign.files_total) * 100)}%
@@ -260,10 +257,9 @@ export default function CampaignsView() {
                         <span className="text-slate-500">Files per Session</span>
                         <p className="text-slate-200">{campaign.config.max_files_per_session}</p>
                       </div>
-                      <Info
-                        className="h-3 w-3 text-slate-500 cursor-help mt-0.5"
-                        title="Maximum number of files analyzed in each session. Smaller batches reduce cost but increase session count."
-                      />
+                      <span title="Maximum number of files analyzed in each session. Smaller batches reduce cost but increase session count.">
+                        <Info className="h-3 w-3 text-slate-500 cursor-help mt-0.5" />
+                      </span>
                     </div>
                     <div className="flex items-start gap-1">
                       <div className="flex-1">
@@ -272,17 +268,14 @@ export default function CampaignsView() {
                           {campaign.config.priority_rules?.length || 0} rules
                         </p>
                       </div>
-                      <Info
-                        className="h-3 w-3 text-slate-500 cursor-help mt-0.5"
-                        title="Custom rules for prioritizing which files to analyze first (e.g., prefer main.go over test fixtures)."
-                      />
+                      <span title="Custom rules for prioritizing which files to analyze first (e.g., prefer main.go over test fixtures).">
+                        <Info className="h-3 w-3 text-slate-500 cursor-help mt-0.5" />
+                      </span>
                     </div>
                   </div>
 
                   {campaign.error_reason && (
-                    <Alert variant="destructive">
-                      <AlertDescription>{campaign.error_reason}</AlertDescription>
-                    </Alert>
+                    <Alert tone="danger" title="Campaign failed" description={campaign.error_reason} />
                   )}
                 </div>
               </CardContent>

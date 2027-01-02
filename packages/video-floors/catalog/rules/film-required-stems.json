@@ -1,0 +1,19 @@
+{
+  "id": "film-required-stems",
+  "title": "Dialogue, music and effects stems exist",
+  "domain": "film",
+  "detector": "requiredStemsCheck",
+  "severity": "error",
+  "threshold": {
+    "requiredRoles": [
+      "dia",
+      "mx",
+      "fx"
+    ]
+  },
+  "description": "A swappable film keeps dialogue, music and effects as separate full-length stems.",
+  "fix": "Render the missing stems before delivery; do not ship a single baked mix.",
+  "evidenceGrade": "ship",
+  "source": "video-production-craft/lists/09-timelines-stems-and-rerender.md#me-fully-filled",
+  "calibration": "film-required-stems.json"
+}

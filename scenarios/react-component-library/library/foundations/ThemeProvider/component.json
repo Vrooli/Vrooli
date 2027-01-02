@@ -1,0 +1,20 @@
+{
+  "$schema": "../../../../../.vrooli/schemas/component-manifest.schema.json",
+  "assetKind": "foundation",
+  "catalogId": "foundations.themes",
+  "deprecatedVersions": [],
+  "description": "Owns a persisted light, dark, or system preference and applies its resolved mode to the token source.",
+  "designStyles": [
+    {
+      "affinity": "native",
+      "reason": "theme behavior is token-source neutral",
+      "styleId": "vrooli-default"
+    }
+  ],
+  "displayName": "Theme Provider",
+  "draft": "1.0.0-draft.1",
+  "evictedVersions": [],
+  "latest": "",
+  "libraryId": "react-component-library:ThemeProvider",
+  "tags": []
+}

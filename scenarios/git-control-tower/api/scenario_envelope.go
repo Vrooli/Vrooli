@@ -1,17 +1,17 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
-	"log"
 	"net/http"
 	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/gorilla/mux"
+	repocontract "github.com/vrooli/repo-contract-go"
 )
 
 // =============================================================================
@@ -136,6 +136,11 @@ type serviceJSONStep struct {
 // ParseServiceJSON reads raw service.json bytes and produces a ScenarioEnvelopeResponse.
 // The slug is used to build the relative path and as a fallback for the test command.
 func ParseServiceJSON(data []byte, slug string) (*ScenarioEnvelopeResponse, error) {
+	repoRoot, _ := repocontract.FindRepoRootFromEnvOrCWD()
+	return parseServiceJSON(data, repoRoot, slug)
+}
+
+func parseServiceJSON(data []byte, repoRoot, slug string) (*ScenarioEnvelopeResponse, error) {
 	var svc serviceJSON
 	if err := json.Unmarshal(data, &svc); err != nil {
 		return nil, fmt.Errorf("invalid service.json: %w", err)
@@ -146,11 +151,18 @@ func ParseServiceJSON(data []byte, slug string) (*ScenarioEnvelopeResponse, erro
 		tags = []string{}
 	}
 
+	scenarioPath := ""
+	if strings.TrimSpace(repoRoot) != "" {
+		if resolvedPath, err := resolveScenarioPathRelative(repoRoot, slug); err == nil {
+			scenarioPath = resolvedPath
+		}
+	}
+
 	return &ScenarioEnvelopeResponse{
 		Name:         svc.Service.Name,
 		DisplayName:  svc.Service.DisplayName,
 		Description:  svc.Service.Description,
-		Path:         fmt.Sprintf("scenarios/%s", slug),
+		Path:         scenarioPath,
 		Tags:         tags,
 		Dependencies: extractDependencies(svc.Dependencies),
 		Lifecycle:    extractLifecycle(svc.Lifecycle, slug),
@@ -211,51 +223,48 @@ func containsBuild(name string) bool {
 // It reads and caches the scenario's .vrooli/service.json file.
 func (s *Server) handleScenarioEnvelope(w http.ResponseWriter, r *http.Request) {
 	slug := mux.Vars(r)["slug"]
+	envelope, err := s.getScenarioEnvelope(r.Context(), slug)
+	if err != nil {
+		NewResponse(w).Error(err.status, err.message)
+		return
+	}
+
+	NewResponse(w).OK(envelope)
+}
+
+type scenarioEnvelopeLookupError struct {
+	status  int
+	message string
+}
+
+func (s *Server) getScenarioEnvelope(ctx context.Context, slug string) (*ScenarioEnvelopeResponse, *scenarioEnvelopeLookupError) {
 	if slug == "" {
-		http.Error(w, "missing scenario slug", http.StatusBadRequest)
-		return
+		return nil, &scenarioEnvelopeLookupError{status: http.StatusBadRequest, message: "missing scenario slug"}
 	}
-
-	// Check cache first.
 	if cached, ok := s.envelopeCache.Get(slug); ok {
-		w.Header().Set("Content-Type", "application/json")
-		if err := json.NewEncoder(w).Encode(cached); err != nil {
-			log.Printf("ERROR: encoding cached envelope for %q: %v", slug, err)
-		}
-		return
+		return cached, nil
 	}
-
-	// Resolve the service.json path via the repo root.
-	repoRoot := s.git.ResolveRepoRoot(r.Context())
+	repoRoot := s.git.ResolveRepoRoot(ctx)
 	if repoRoot == "" {
-		http.Error(w, "unable to determine repository root", http.StatusInternalServerError)
-		return
+		return nil, &scenarioEnvelopeLookupError{status: http.StatusInternalServerError, message: "unable to determine repository root"}
 	}
-
-	serviceJSONPath := filepath.Join(repoRoot, "scenarios", slug, ".vrooli", "service.json")
+	serviceJSONPath, err := repocontract.ResolveScenarioFile(repoRoot, slug, "service")
+	if err != nil {
+		return nil, &scenarioEnvelopeLookupError{status: http.StatusInternalServerError, message: "failed to resolve scenario metadata path"}
+	}
 	data, err := os.ReadFile(serviceJSONPath)
 	if err != nil {
 		if os.IsNotExist(err) {
-			http.Error(w, fmt.Sprintf("scenario %q not found (no service.json)", slug), http.StatusNotFound)
-			return
+			return nil, &scenarioEnvelopeLookupError{status: http.StatusNotFound, message: fmt.Sprintf("scenario %q not found (no service.json)", slug)}
 		}
-		log.Printf("ERROR: reading service.json for %q: %v", slug, err)
-		http.Error(w, "failed to read scenario metadata", http.StatusInternalServerError)
-		return
+		s.logf("ERROR: reading service.json for %q: %v", slug, err)
+		return nil, &scenarioEnvelopeLookupError{status: http.StatusInternalServerError, message: "failed to read scenario metadata"}
 	}
-
-	envelope, err := ParseServiceJSON(data, slug)
+	envelope, err := parseServiceJSON(data, repoRoot, slug)
 	if err != nil {
-		log.Printf("ERROR: parsing service.json for %q: %v", slug, err)
-		http.Error(w, "failed to parse scenario metadata", http.StatusInternalServerError)
-		return
+		s.logf("ERROR: parsing service.json for %q: %v", slug, err)
+		return nil, &scenarioEnvelopeLookupError{status: http.StatusInternalServerError, message: "failed to parse scenario metadata"}
 	}
-
-	// Cache for future requests.
 	s.envelopeCache.Set(slug, envelope)
-
-	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(envelope); err != nil {
-		log.Printf("ERROR: encoding envelope for %q: %v", slug, err)
-	}
+	return envelope, nil
 }

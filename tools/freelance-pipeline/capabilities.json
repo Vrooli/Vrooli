@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "updated_at": "2026-12-15",
+  "categories": {
+    "K1": {"name": "Automation workflows", "status": "building"},
+    "K2": {"name": "Website data extraction", "status": "waiting-operator"},
+    "K3": {"name": "WordPress work", "status": "building"},
+    "K4": {"name": "Documentation", "status": "building"},
+    "K5": {"name": "Data cleaning and document extraction", "status": "building"},
+    "K6": {"name": "Coding bounties", "status": "building"}
+  }
+}

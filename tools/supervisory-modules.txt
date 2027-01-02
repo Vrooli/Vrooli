@@ -1,0 +1,22 @@
+# Go modules on the boot-recovery path. `make verify-supervisory` builds, vets,
+# tests and cross-compiles every one of them. Fresh install and rebaseline
+# builds and rehearsals require the build and vet checks to pass. The
+# 2026-09-02 outage installed a CLI its own supervisors could no longer call.
+# One repo-relative module directory per line. SUPERVISORY_ROOT_PKGS in the
+# root Makefile defines the root module's scope.
+# The invoker-registry test in internal/cli/rootcli/invokers fails when a
+# scenario module that spawns vrooli is missing from this list.
+packages/repo-contract-go
+packages/platform-go
+packages/vrooli-cli-go
+packages/cli-core
+scenarios/vrooli-autoheal/api
+scenarios/vrooli-autoheal/cli
+scenarios/vrooli-autoheal/cli/loop
+scenarios/vrooli-autoheal/langrecover
+scenarios/vrooli-bridge/agent
+# web-console is the operator's remote-access door (autoheal-protected); it
+# builds against root-module packages and spawns vrooli for agent updates and
+# capability actions, so a CLI it cannot build against must not install.
+scenarios/web-console/api
+scenarios/device-studio/api

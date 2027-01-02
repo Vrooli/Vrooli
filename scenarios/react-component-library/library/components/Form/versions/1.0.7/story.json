@@ -1,0 +1,257 @@
+{
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "aria-label": "Workspace settings",
+        "description": "Keep related settings together and see exactly what happens next.",
+        "mode": "controlled",
+        "title": "Make this space yours"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Idle",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Workspace settings",
+          "role": "form"
+        },
+        {
+          "attribute": "data-phase",
+          "kind": "attribute",
+          "selector": "[data-testid='forms.form']",
+          "value": "idle"
+        },
+        {
+          "attribute": "data-form-mode",
+          "kind": "attribute",
+          "selector": "[data-testid='forms.form']",
+          "value": "controlled"
+        },
+        {
+          "kind": "text",
+          "value": "Ready to save."
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Controlled form, idle",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "aria-label": "Workspace settings",
+        "description": "Keep related settings together and see exactly what happens next.",
+        "mode": "uncontrolled",
+        "title": "Make this space yours"
+      },
+      "axis": "mode",
+      "composition": {
+        "specimen": {
+          "export": "Uncontrolled",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "mode": [
+          "uncontrolled"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-form-mode",
+          "kind": "attribute",
+          "selector": "[data-testid='forms.form']",
+          "value": "uncontrolled"
+        },
+        {
+          "attribute": "data-phase",
+          "kind": "attribute",
+          "selector": "[data-testid='forms.form']",
+          "value": "idle"
+        }
+      ],
+      "id": "mode-uncontrolled",
+      "name": "Uncontrolled form",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "aria-label": "Workspace settings",
+        "description": "Keep related settings together and see exactly what happens next.",
+        "mode": "controlled",
+        "title": "Make this space yours"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Submitting",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "attribute": "aria-busy",
+          "kind": "attribute",
+          "selector": "[data-testid='forms.form']",
+          "value": "true"
+        },
+        {
+          "attribute": "data-phase",
+          "kind": "attribute",
+          "selector": "[data-testid='forms.form']",
+          "value": "submitting"
+        },
+        {
+          "kind": "text",
+          "value": "Saving your changes…"
+        }
+      ],
+      "id": "loading",
+      "name": "Submitting",
+      "role": "boundary",
+      "states": [
+        "loading"
+      ]
+    },
+    {
+      "args": {
+        "aria-label": "Workspace settings",
+        "description": "Keep related settings together and see exactly what happens next.",
+        "mode": "controlled",
+        "title": "Make this space yours"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Invalid",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "attribute": "data-phase",
+          "kind": "attribute",
+          "selector": "[data-testid='forms.form']",
+          "value": "error"
+        },
+        {
+          "kind": "text",
+          "value": "Enter a workspace name before saving."
+        }
+      ],
+      "id": "error",
+      "name": "Validation error",
+      "role": "boundary",
+      "states": [
+        "error"
+      ]
+    },
+    {
+      "args": {
+        "aria-label": "Workspace settings",
+        "description": "Keep related settings together and see exactly what happens next.",
+        "mode": "controlled",
+        "title": "Make this space yours"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Offline",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "attribute": "data-phase",
+          "kind": "attribute",
+          "selector": "[data-testid='forms.form']",
+          "value": "offline"
+        },
+        {
+          "kind": "text",
+          "value": "Changes are queued until you reconnect."
+        }
+      ],
+      "id": "offline",
+      "name": "Offline",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "aria-label": "Workspace settings",
+        "description": "",
+        "mode": "controlled",
+        "title": ""
+      },
+      "composition": {
+        "specimen": {
+          "export": "Idle",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-form-header]",
+          "value": "0"
+        },
+        {
+          "kind": "role",
+          "name": "Workspace settings",
+          "role": "form"
+        }
+      ],
+      "id": "empty",
+      "name": "No title or description",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "aria-label": "Workspace settings",
+        "description": "This text carries an unbroken identifier, aurora-engineering-production-eu-central-1-integration-credentials-rotation-schedule-2026, and prose that must wrap inside the form.",
+        "mode": "controlled",
+        "title": "Workspace settings for the Aurora engineering organisation and every project, environment and integration it owns across regions"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Idle",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Workspace settings for the Aurora engineering organisation"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='forms.form']"
+        }
+      ],
+      "geometry": {
+        "width": "320px"
+      },
+      "id": "overflow",
+      "name": "Long title and description",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "Form"
+}

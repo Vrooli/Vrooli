@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback } from "react";
-import { createPortal } from "react-dom";
 import { CheckCircle2, AlertTriangle, ChevronRight, ChevronLeft, X, AlertCircle, Copy, Check } from "lucide-react";
+import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
 import type { TidinessLightScanResult, TidinessStalenessInfo } from "../lib/api";
+import { useGlobalKeydown } from "../hooks/useGlobalKeydown";
 
 // Shared utilities extracted from ScenarioReviewPanel
 
@@ -31,16 +32,11 @@ export function MediaLightbox({
   }, [isOpen, initialIndex]);
 
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
-    if (e.key === "Escape") onClose();
     if (e.key === "ArrowLeft") setIndex(i => Math.max(0, i - 1));
     if (e.key === "ArrowRight") setIndex(i => Math.min(items.length - 1, i + 1));
-  }, [onClose, items.length]);
+  }, [items.length]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, handleKeyDown]);
+  useGlobalKeydown(handleKeyDown, { disabled: !isOpen, target: document });
 
   if (!isOpen || items.length === 0) return null;
 
@@ -50,71 +46,26 @@ export function MediaLightbox({
   const hasPrev = clampedIndex > 0;
   const hasNext = clampedIndex < items.length - 1;
 
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[60] flex flex-col bg-black/95"
-      onClick={onClose}
-    >
-      {/* Top info bar */}
-      <div
-        className="flex items-center justify-between px-4 py-3 bg-black/80 border-b border-slate-800/50"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="min-w-0">
-          <p className="text-sm font-medium text-slate-200 truncate">{current.label}</p>
-          {current.sublabel && (
-            <p className="text-[11px] text-slate-500 truncate">{current.sublabel}</p>
-          )}
-        </div>
-        <div className="flex items-center gap-2 shrink-0 ml-4">
-          {items.length > 1 && (
-            <span className="text-xs text-slate-500">{clampedIndex + 1} / {items.length}</span>
-          )}
-          <button
-            type="button"
-            className="h-8 w-8 inline-flex items-center justify-center rounded-full border border-slate-700 text-slate-300 hover:bg-slate-800"
-            onClick={onClose}
-            aria-label="Close"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-      </div>
-
-      {/* Media area */}
-      <div
-        className="flex-1 flex items-center justify-center p-4 min-h-0"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {current.type === "image" ? (
-          <img
-            key={current.url}
-            src={current.url}
-            alt={current.label}
-            className="max-w-full max-h-full object-contain rounded-lg"
-          />
-        ) : (
-          <video
-            key={current.url}
-            controls
-            autoPlay
-            src={current.url}
-            className="max-w-full max-h-full rounded-lg"
-          />
-        )}
-      </div>
-
-      {/* Bottom nav bar */}
-      {items.length > 1 && (
-        <div
-          className="flex items-center justify-center gap-4 px-4 py-3 bg-black/80 border-t border-slate-800/50"
-          onClick={(e) => e.stopPropagation()}
-        >
+  return (
+    <ResponsiveDialog
+      open={isOpen && items.length > 0}
+      onClose={onClose}
+      title={current.label}
+      ariaLabel="Review media"
+      closeLabel="Close media preview"
+      dismissAffordance="close"
+      className="!p-0"
+      panelClassName="!h-[100dvh] !max-h-none !w-screen !max-w-none !rounded-none !border-0 !bg-black !text-white"
+      contentClassName="!flex !min-h-0 !flex-col !overflow-hidden !bg-black !p-0"
+      headerActions={items.length > 1 ? <span className="text-xs text-app-muted-foreground">{clampedIndex + 1} / {items.length}</span> : undefined}
+      subheader={current.sublabel ? <div className="px-4 py-2 text-[11px] text-slate-500">{current.sublabel}</div> : undefined}
+      footer={items.length > 1 ? (
+        <div className="flex w-full items-center justify-center gap-4 bg-black/80 px-4 py-3 text-slate-300">
           <button
             type="button"
             disabled={!hasPrev}
             onClick={() => setIndex(i => i - 1)}
-            className="h-10 w-10 inline-flex items-center justify-center rounded-full border border-slate-700 text-slate-300 hover:bg-slate-800 disabled:opacity-30 disabled:cursor-not-allowed"
+            className="h-10 w-10 inline-flex items-center justify-center rounded-full border border-app-border text-slate-300 hover:bg-app-surface-muted disabled:opacity-30 disabled:cursor-not-allowed"
             aria-label="Previous"
           >
             <ChevronLeft className="h-5 w-5" />
@@ -136,15 +87,22 @@ export function MediaLightbox({
             type="button"
             disabled={!hasNext}
             onClick={() => setIndex(i => i + 1)}
-            className="h-10 w-10 inline-flex items-center justify-center rounded-full border border-slate-700 text-slate-300 hover:bg-slate-800 disabled:opacity-30 disabled:cursor-not-allowed"
+            className="h-10 w-10 inline-flex items-center justify-center rounded-full border border-app-border text-slate-300 hover:bg-app-surface-muted disabled:opacity-30 disabled:cursor-not-allowed"
             aria-label="Next"
           >
             <ChevronRight className="h-5 w-5" />
           </button>
         </div>
-      )}
-    </div>,
-    document.body,
+      ) : undefined}
+    >
+      <div className="flex min-h-0 flex-1 items-center justify-center bg-black p-4">
+        {current.type === "image" ? (
+          <img key={current.url} src={current.url} alt={current.label} className="max-h-full max-w-full rounded-lg object-contain" />
+        ) : (
+          <video key={current.url} controls autoPlay src={current.url} className="max-h-full max-w-full rounded-lg" />
+        )}
+      </div>
+    </ResponsiveDialog>
   );
 }
 
@@ -159,13 +117,13 @@ export function MutationErrorBanner({ error, onDismiss }: { error: Error | null;
   };
   return (
     <div className="flex items-start gap-2 p-3 rounded-lg bg-red-950/30 border border-red-900/40">
-      <AlertTriangle className="h-3.5 w-3.5 text-red-400 mt-0.5 shrink-0" />
+      <AlertTriangle className="h-3.5 w-3.5 text-app-danger mt-0.5 shrink-0" />
       <p className="flex-1 text-xs text-red-300 max-h-32 overflow-y-auto break-words">{error.message}</p>
-      <button type="button" onClick={handleCopy} className="text-red-400 hover:text-red-300 shrink-0" aria-label="Copy error" title="Copy error">
+      <button type="button" onClick={handleCopy} className="text-app-danger hover:text-red-300 shrink-0" aria-label="Copy error" title="Copy error">
         {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
       </button>
       {onDismiss && (
-        <button type="button" onClick={onDismiss} className="text-red-400 hover:text-red-300 shrink-0" aria-label="Dismiss">
+        <button type="button" onClick={onDismiss} className="text-app-danger hover:text-red-300 shrink-0" aria-label="Dismiss">
           <X className="h-3.5 w-3.5" />
         </button>
       )}
@@ -235,7 +193,7 @@ export function ScanResultSummary({ result }: { result: TidinessLightScanResult 
   const durationSec = (result.duration_ms / 1000).toFixed(1);
   const totalIssues = result.lint_issues + result.type_issues;
   return (
-    <div className="flex items-center gap-2 px-3 py-2 bg-slate-800/50 border border-slate-700/50 rounded-lg text-xs text-slate-300 mt-2">
+    <div className="flex items-center gap-2 px-3 py-2 bg-app-surface-muted/50 border border-app-border/50 rounded-lg text-xs text-slate-300 mt-2">
       <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
       <span>
         Scanned {result.total_files} files ({result.total_lines.toLocaleString()} lines) in {durationSec}s

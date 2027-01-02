@@ -1,0 +1,94 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "children": "Routed record",
+        "description": "Record details",
+        "headingId": "delivery-title",
+        "headingLevel": 1,
+        "leading": "Back to delivery",
+        "readingWidth": "wide",
+        "title": "Delivery record"
+      },
+      "description": "A routed page uses an h1, a linked route-back slot, and a centered wide reading measure.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Delivery record",
+          "role": "heading"
+        },
+        {
+          "kind": "text",
+          "value": "Back to delivery"
+        },
+        {
+          "kind": "text",
+          "value": "Routed record"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-page-section]"
+        }
+      ],
+      "id": "page-title",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Routed page title",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "children": "Transcript",
+        "description": "Thread details",
+        "headingId": "conversation-title",
+        "headingLevel": 2,
+        "layout": "fill",
+        "mobileBleed": true,
+        "mobileLabel": "Conversation",
+        "padding": "page",
+        "spacing": "compact",
+        "title": "Conversation"
+      },
+      "description": "A filled detail section exposes its title as the region name while the title row is hidden at phone width.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Conversation",
+          "role": "region"
+        },
+        {
+          "kind": "role",
+          "name": "Conversation",
+          "role": "heading"
+        },
+        {
+          "kind": "text",
+          "value": "Transcript"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-page-section]"
+        }
+      ],
+      "id": "mobile-fill",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Mobile full-bleed detail pane",
+      "role": "boundary"
+    }
+  ]
+}

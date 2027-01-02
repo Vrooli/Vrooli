@@ -1,0 +1,92 @@
+{
+  "version": 1,
+  "leftovers": [
+    {
+      "id": "proto-gen-stage",
+      "owner": "packages/proto",
+      "root": "$REPO_ROOT/packages",
+      "match": ".proto-gen-stage-*",
+      "rationale": "staging copy of generated code that `make generate` writes beside the packages and removes itself when it finishes; one left behind means the run was interrupted, and the committed output lives in packages/proto/gen"
+    },
+    {
+      "id": "proto-gen-verify",
+      "owner": "packages/proto",
+      "root": "$REPO_ROOT/packages",
+      "match": ".proto-gen-verify-*",
+      "rationale": "temporary copy of generated code that `make verify-committed-gen` compares against the committed output; one left behind means the check was interrupted"
+    },
+    {
+      "id": "rehearsal-variant-data",
+      "owner": "scenarios/treasury, scenarios/money-ledger, scenarios/notification-hub",
+      "root": "$VROOLI_HOME/data/vrooli",
+      "match": "*_cf[25]-*",
+      "only": [
+        "*.db",
+        "*.db-wal",
+        "*.db-shm"
+      ],
+      "rationale": "data folder of an isolated scenario variant that the opt-in CF2 and CF5 rehearsal tests start and abandon; it holds only the variant's SQLite database"
+    },
+    {
+      "id": "rehearsal-variant-data-named",
+      "owner": "scenarios/treasury, scenarios/money-ledger",
+      "root": "$VROOLI_HOME/data/vrooli",
+      "match": "*_cf[25]-rehearsal",
+      "only": [
+        "*.db",
+        "*.db-wal",
+        "*.db-shm"
+      ],
+      "rationale": "the named variant data folder of the CF2 rehearsal test; it holds only the variant's SQLite database"
+    },
+    {
+      "id": "retention-fixture-state",
+      "owner": "packages/api-core retention tests",
+      "root": "$VROOLI_HOME/state/vrooli",
+      "match": "*fixture*",
+      "only": [
+        "enforcement-receipt.json",
+        "retention-receipt.json"
+      ],
+      "rationale": "owner folder that a retention or typecheck fixture test names after itself and leaves behind with only its own enforcement receipt; a real owner's state holds more than the receipt and so is not matched"
+    },
+    {
+      "id": "rcl-fixture-scenario-dirs",
+      "owner": "scenarios/react-component-library",
+      "root": "$REPO_ROOT/scenarios",
+      "match": "rcl-fixture-*",
+      "only": [
+        "*.json"
+      ],
+      "rationale": "empty folder an interrupted component-library fixture run leaves under scenarios/"
+    },
+    {
+      "id": "retention-demo-state",
+      "owner": "packages/api-core retention tests",
+      "root": "$VROOLI_HOME/state/vrooli",
+      "match": "demo",
+      "only": [
+        "enforcement-receipt.json",
+        "retention-receipt.json"
+      ],
+      "rationale": "owner folder named demo that a retention test leaves with only its own enforcement receipt; a real owner's state holds more than the receipt and so is not matched"
+    },
+    {
+      "id": "onboarding-apply-test-runs",
+      "owner": "scenarios/vrooli-onboarding",
+      "root": "$VROOLI_HOME/state/vrooli/vrooli-onboarding/apply-runs",
+      "match": "apply-*.json",
+      "rationale": "run records the onboarding apply tests write under the real state folder with fixed names such as apply-test.json and apply-cancel.json"
+    },
+    {
+      "id": "live-compaction-test-transcripts",
+      "owner": "scenarios/agent-manager",
+      "root": "$USER_HOME/.claude/projects",
+      "match": "*-vrooli-tmp-go-work-Test*",
+      "only": [
+        "*.jsonl"
+      ],
+      "rationale": "transcript folder Claude Code writes for a Go test that ran a live session in a temporary working directory; it holds only that throwaway session's transcript"
+    }
+  ]
+}

@@ -18,16 +18,16 @@
   gap: 1rem;
   padding: 3rem;
   text-align: center;
-  color: var(--app-text-muted);
+  color: var(--color-muted-foreground);
 }
 
 .lighthouse-tab__loading-icon {
   animation: spin 1s linear infinite;
-  color: var(--app-accent);
+  color: var(--color-primary);
 }
 
 .lighthouse-tab__error {
-  color: var(--app-danger);
+  color: var(--color-danger);
 }
 
 .lighthouse-tab__error-hint {
@@ -50,9 +50,9 @@
   gap: 0.5rem;
   padding: 0.5rem 0.9rem;
   border-radius: 0.5rem;
-  border: 1px solid var(--app-accent);
-  background: var(--app-accent);
-  color: var(--app-text-primary);
+  border: 1px solid var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-foreground);
   font-weight: 500;
   cursor: pointer;
   transition: opacity 0.2s ease;
@@ -69,12 +69,12 @@
 
 .lighthouse-tab__error-button--secondary {
   background: transparent;
-  color: var(--app-accent);
-  border-color: var(--app-border);
+  color: var(--color-primary);
+  border-color: var(--color-border);
 }
 
 .lighthouse-tab__error-button--secondary:hover:not(:disabled) {
-  border-color: var(--app-accent);
+  border-color: var(--color-primary);
 }
 
 .lighthouse-tab__error-banner {
@@ -83,9 +83,13 @@
   gap: 0.5rem;
   padding: 0.75rem 1rem;
   background: rgba(255, 111, 145, 0.16);
-  color: var(--app-danger);
+  color: var(--color-danger);
   border-radius: 0.5rem;
   font-size: 0.875rem;
+}
+
+.lighthouse-tab__error-banner--spaced {
+  margin-block: 1rem;
 }
 
 /* Header */
@@ -94,7 +98,7 @@
   justify-content: space-between;
   align-items: flex-start;
   padding-bottom: 1rem;
-  border-bottom: 1px solid var(--app-border);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .lighthouse-tab__header-info {
@@ -110,12 +114,12 @@
   font-size: 1.25rem;
   font-weight: 600;
   margin: 0;
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
 }
 
 .lighthouse-tab__subtitle {
   font-size: 0.875rem;
-  color: var(--app-text-muted);
+  color: var(--color-muted-foreground);
   margin: 0;
 }
 
@@ -125,10 +129,10 @@
   align-items: center;
   gap: 0.5rem;
   padding: 0.5rem 1rem;
-  border: 1px solid var(--app-border);
+  border: 1px solid var(--color-border);
   border-radius: 0.5rem;
   background: rgba(11, 18, 40, 0.85);
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
   font-size: 0.875rem;
   font-weight: 500;
   cursor: pointer;
@@ -146,9 +150,9 @@
 }
 
 .lighthouse-tab__run-button--primary {
-  background: var(--app-accent);
-  color: var(--app-text-primary);
-  border-color: var(--app-accent);
+  background: var(--color-primary);
+  color: var(--color-foreground);
+  border-color: var(--color-primary);
 }
 
 .lighthouse-tab__run-button--primary:hover:not(:disabled) {
@@ -162,14 +166,14 @@
 
 /* Bulk dialog */
 .lighthouse-bulk-dialog {
-  background: var(--app-surface);
+  background: var(--color-surface);
   border-radius: 0.75rem;
   padding: 1.5rem;
   width: min(640px, calc(100vw - 2rem));
   display: flex;
   flex-direction: column;
   gap: 1rem;
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
 }
 
 .lighthouse-bulk-dialog__header {
@@ -184,7 +188,7 @@
 
 .lighthouse-bulk-dialog__header p {
   margin: 0.25rem 0 0;
-  color: var(--app-text-muted);
+  color: var(--color-muted-foreground);
 }
 
 .lighthouse-bulk-dialog__close {
@@ -202,12 +206,12 @@
   padding: 0.75rem 1rem;
   border-radius: 0.5rem;
   background: rgba(255, 111, 145, 0.16);
-  color: var(--app-danger);
+  color: var(--color-danger);
   font-size: 0.9rem;
 }
 
 .lighthouse-bulk-dialog__list {
-  border: 1px solid var(--app-border);
+  border: 1px solid var(--color-border);
   border-radius: 0.75rem;
   max-height: 320px;
   overflow-y: auto;
@@ -249,7 +253,7 @@
 
 .lighthouse-bulk-dialog__list-info span {
   font-size: 0.8rem;
-  color: var(--app-text-muted);
+  color: var(--color-muted-foreground);
 }
 
 .lighthouse-bulk-dialog__selection-actions {
@@ -257,13 +261,13 @@
   align-items: center;
   gap: 0.75rem;
   font-size: 0.875rem;
-  color: var(--app-text-muted);
+  color: var(--color-muted-foreground);
 }
 
 .lighthouse-bulk-dialog__selection-actions button {
   border: none;
   background: none;
-  color: var(--app-accent);
+  color: var(--color-primary);
   cursor: pointer;
   padding: 0;
 }
@@ -288,7 +292,7 @@
   font-size: 1rem;
   font-weight: 600;
   margin: 0;
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
 }
 
 /* Score Cards Grid */
@@ -303,7 +307,7 @@
   flex-direction: column;
   gap: 1rem;
   padding: 1rem;
-  border: 1px solid var(--app-border);
+  border: 1px solid var(--color-border);
   border-radius: 0.5rem;
   background: rgba(11, 18, 40, 0.85);
 }
@@ -316,7 +320,7 @@
 
 .lighthouse-score-card__page {
   font-weight: 600;
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
   text-transform: capitalize;
 }
 
@@ -325,7 +329,7 @@
   padding: 0.25rem 0.5rem;
   background: rgba(18, 26, 52, 0.85);
   border-radius: 0.25rem;
-  color: var(--app-text-muted);
+  color: var(--color-muted-foreground);
   text-transform: capitalize;
 }
 
@@ -342,9 +346,9 @@
   gap: 0.5rem;
   padding: 0.5rem;
   font-size: 0.875rem;
-  color: var(--app-accent);
+  color: var(--color-primary);
   text-decoration: none;
-  border-top: 1px solid var(--app-border);
+  border-top: 1px solid var(--color-border);
   margin-top: 0.5rem;
   padding-top: 1rem;
   transition: color 0.2s;
@@ -365,15 +369,15 @@
 }
 
 .lighthouse-score-badge--good {
-  border-left: 3px solid var(--app-success);
+  border-left: 3px solid var(--color-success);
 }
 
 .lighthouse-score-badge--average {
-  border-left: 3px solid var(--app-warning);
+  border-left: 3px solid var(--color-warning);
 }
 
 .lighthouse-score-badge--poor {
-  border-left: 3px solid var(--app-danger);
+  border-left: 3px solid var(--color-danger);
 }
 
 .lighthouse-score-badge__icon {
@@ -388,7 +392,7 @@
 
 .lighthouse-score-badge__label {
   font-size: 0.75rem;
-  color: var(--app-text-muted);
+  color: var(--color-muted-foreground);
   line-height: 1;
 }
 
@@ -399,15 +403,15 @@
 }
 
 .lighthouse-score-badge--good .lighthouse-score-badge__score {
-  color: var(--app-success);
+  color: var(--color-success);
 }
 
 .lighthouse-score-badge--average .lighthouse-score-badge__score {
-  color: var(--app-warning);
+  color: var(--color-warning);
 }
 
 .lighthouse-score-badge--poor .lighthouse-score-badge__score {
-  color: var(--app-danger);
+  color: var(--color-danger);
 }
 
 /* Score Chip (for tables) */
@@ -421,23 +425,23 @@
 
 .lighthouse-score-chip--good {
   background: rgba(51, 226, 154, 0.16);
-  color: var(--app-success);
+  color: var(--color-success);
 }
 
 .lighthouse-score-chip--average {
   background: rgba(255, 209, 102, 0.16);
-  color: var(--app-warning);
+  color: var(--color-warning);
 }
 
 .lighthouse-score-chip--poor {
   background: rgba(255, 111, 145, 0.16);
-  color: var(--app-danger);
+  color: var(--color-danger);
 }
 
 /* Reports Table */
 .lighthouse-reports-table {
   overflow-x: auto;
-  border: 1px solid var(--app-border);
+  border: 1px solid var(--color-border);
   border-radius: 0.5rem;
 }
 
@@ -452,8 +456,8 @@
   padding: 0.75rem 1rem;
   background: rgba(11, 18, 40, 0.85);
   font-weight: 600;
-  color: var(--app-text-muted);
-  border-bottom: 1px solid var(--app-border);
+  color: var(--color-muted-foreground);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .lighthouse-reports-table td {
@@ -481,7 +485,7 @@
 }
 
 .lighthouse-reports-table__link {
-  color: var(--app-accent);
+  color: var(--color-primary);
   transition: color 0.2s;
 }
 
@@ -497,7 +501,7 @@
   padding: 1rem;
   background: rgba(11, 18, 40, 0.85);
   border-radius: 0.5rem;
-  border: 1px solid var(--app-border);
+  border: 1px solid var(--color-border);
 }
 
 .lighthouse-mini-chart__row {
@@ -511,7 +515,7 @@
   width: 120px;
   font-size: 0.875rem;
   font-weight: 500;
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
   text-transform: capitalize;
 }
 
@@ -524,12 +528,17 @@
 }
 
 .lighthouse-mini-chart__bar {
+  height: var(--score-height);
   flex: 1;
   min-width: 8px;
   border-radius: 2px 2px 0 0;
   transition: all 0.2s;
   cursor: help;
 }
+
+.lighthouse-mini-chart__bar--good { background-color: var(--color-success, #33e29a); }
+.lighthouse-mini-chart__bar--okay { background-color: var(--color-warning, #ffd166); }
+.lighthouse-mini-chart__bar--poor { background-color: var(--color-danger, #ff6f91); }
 
 .lighthouse-mini-chart__bar:hover {
   opacity: 0.8;
@@ -546,7 +555,7 @@
 .lighthouse-mini-chart__avg {
   font-size: 0.875rem;
   font-weight: 600;
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
 }
 
 .lighthouse-mini-chart__trend {
@@ -555,15 +564,15 @@
   display: flex;
   align-items: center;
   gap: 0.25rem;
-  color: var(--app-text-muted);
+  color: var(--color-muted-foreground);
 }
 
 .lighthouse-mini-chart__trend--up {
-  color: var(--app-success);
+  color: var(--color-success);
 }
 
 .lighthouse-mini-chart__trend--down {
-  color: var(--app-danger);
+  color: var(--color-danger);
 }
 
 /* Responsive adjustments */

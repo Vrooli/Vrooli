@@ -1,0 +1,50 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-journey",
+  "schemaVersion": "1.0.0",
+  "journey": {
+    "id": "stop-paying-for-nothing",
+    "title": "Stop paying for something nobody uses",
+    "purpose": "From a cost that stands out to a change that can be taken back.",
+    "prd_refs": [
+      "OT-P1-006",
+      "OT-P2-002",
+      "OT-P2-003"
+    ]
+  },
+  "steps": [
+    {
+      "page": "your-computers",
+      "state": "default",
+      "intent": "See that something could cost less.",
+      "via": "attention"
+    },
+    {
+      "page": "costs",
+      "state": "default",
+      "intent": "See which day and which computer it is.",
+      "via": "chart"
+    },
+    {
+      "page": "costs",
+      "state": "default",
+      "intent": "Read the evidence, then what changes and when, and agree.",
+      "via": "savings"
+    },
+    {
+      "page": "costs",
+      "state": "default",
+      "intent": "Take it back while it still can be.",
+      "via": "savings"
+    }
+  ],
+  "claims": [
+    {
+      "id": "taken-back",
+      "type": "custom",
+      "tier": "manual",
+      "statement": "Agree to move a computer to a smaller one, then press Don't before its time. Nothing moved.",
+      "rationale": "Undo is offered only where it is real."
+    }
+  ]
+}

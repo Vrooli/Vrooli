@@ -1,0 +1,139 @@
+{
+  "variant": 1,
+  "role": "cover",
+  "title": "The Very Best Puddle",
+  "subject": "Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, laughs beside a huge sparkling puddle with Pip, a small scruffy brown dog with a white chest patch, and a tiny yellow duckling in the water",
+  "style_id": "bright-activity-cover",
+  "style_name": "Bright Activity Cover",
+  "summary": "Playful activity-book cover with a bold friendly object cluster, crisp shapes and energetic optimism for children and families.",
+  "medium": "either",
+  "aesthetic_refs": [
+    "historic-movements#historic-movements-bauhaus-1919-1933",
+    "surfaces-materials-finishes#surfaces-materials-finishes-paper",
+    "poster-looks-tested-recipes#supergraphics"
+  ],
+  "form": {
+    "palette": {
+      "option": "sunny-coral-teal",
+      "prompt": "sunny yellow, coral red and teal on warm white",
+      "source": "default"
+    },
+    "composition": {
+      "option": "cluster-low",
+      "prompt": "a friendly cluster of objects anchored low with a broad open calm open area above",
+      "source": "default"
+    },
+    "surface": {
+      "option": "bright-paper",
+      "prompt": "crisp bright paper with subtle screenprint grain",
+      "source": "default"
+    }
+  },
+  "form_axis_sources": {
+    "palette": "default",
+    "composition": "default",
+    "surface": "default"
+  },
+  "prompt": "Standalone illustration artwork only: one visual scene, never a poster, mockup or typographic layout. Do not draw any writing, lettering, signage, labels, banners or letter-like marks anywhere. Wordless illustration of Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, laughs beside a huge sparkling puddle with Pip, a small scruffy brown dog with a white chest patch, and a tiny yellow duckling in the water. Bright, friendly illustrated object cluster: a small cast of simple playful shapes, toys, craft tools or creatures arranged with crisp confident silhouettes, cheerful limited palette, subtle paper grain and joyful movement. sunny yellow, coral red and teal on warm white a friendly cluster of objects anchored low with a broad open calm open area above crisp bright paper with subtle screenprint grain Leave a clean generous calm open area; no words, numbers, letters or game instructions in the art. Playful activity-book appeal: a small coherent cluster of 3-6 simple objects/creatures with strong silhouette and happy rhythm, uncluttered upper or side calm open area, flat confident colour, crisp at thumbnail size. Avoid dense where's-Wally patterns, licensed characters, or fake text. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type.",
+  "negative": "cluttered hidden-object maze, tiny detail, licensed character, fake lettering, busy pattern, plastic 3d, photographic stock, typography, letters, numbers, logo, watermark, signature, border, words, letters, title text, author name, typography",
+  "route": {
+    "id": "image-tools-ai",
+    "name": "Image Tools (local AI image generation)",
+    "why": "One command; hardware-aware selection picks the best installed fitting model; durable recipe generates, upscales and print_preps in one route; provenance and prompt/seed are retained.",
+    "owner": "scenarios/image-tools",
+    "model_policy": {
+      "operation": "text_to_image",
+      "selection": "installed_best_fit",
+      "rationale": "image-tools selector ranks GPU-fit quality-tier models above CPU fallbacks; query the live selector rather than hardcoding a checkpoint. Presets use model:auto so they inherit this choice.",
+      "reference_defaults": [
+        {
+          "when": "16GB NVIDIA GPU + installed quality tier",
+          "expected": "flux-2-klein-4b",
+          "why": "Apache-2.0, installed, recommended verdict, 4-step generation"
+        },
+        {
+          "when": "no GPU / CPU fallback",
+          "expected": "sd-1.5",
+          "why": "CPU-capable seeded default"
+        }
+      ],
+      "verify_command": "image-tools models select text_to_image --json"
+    },
+    "fallback_route": "programmatic-vector"
+  },
+  "post_routes": [
+    "live-type-composition",
+    "deterministic-ops"
+  ],
+  "image_tools": {
+    "preset_id": "book_art_cover",
+    "command": [
+      "image-tools",
+      "ai",
+      "book-art-cover",
+      "--prompt",
+      "Standalone illustration artwork only: one visual scene, never a poster, mockup or typographic layout. Do not draw any writing, lettering, signage, labels, banners or letter-like marks anywhere. Wordless illustration of Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, laughs beside a huge sparkling puddle with Pip, a small scruffy brown dog with a white chest patch, and a tiny yellow duckling in the water. Bright, friendly illustrated object cluster: a small cast of simple playful shapes, toys, craft tools or creatures arranged with crisp confident silhouettes, cheerful limited palette, subtle paper grain and joyful movement. sunny yellow, coral red and teal on warm white a friendly cluster of objects anchored low with a broad open calm open area above crisp bright paper with subtle screenprint grain Leave a clean generous calm open area; no words, numbers, letters or game instructions in the art. Playful activity-book appeal: a small coherent cluster of 3-6 simple objects/creatures with strong silhouette and happy rhythm, uncluttered upper or side calm open area, flat confident colour, crisp at thumbnail size. Avoid dense where's-Wally patterns, licensed characters, or fake text. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type.",
+      "--negative",
+      "cluttered hidden-object maze, tiny detail, licensed character, fake lettering, busy pattern, plastic 3d, photographic stock, typography, letters, numbers, logo, watermark, signature, border, words, letters, title text, author name, typography",
+      "--width",
+      "1536",
+      "--height",
+      "1536",
+      "--seed",
+      "1610616745",
+      "--width-in",
+      "8.5",
+      "--height-in",
+      "8.5",
+      "--wait",
+      "--out",
+      "out/bright-activity-cover-v1.png"
+    ],
+    "shell_preview": "image-tools ai book-art-cover --prompt \"Standalone illustration artwork only: one visual scene, never a poster, mockup or typographic layout. Do not draw any writing, lettering, signage, labels, banners or letter-like marks anywhere. Wordless illustration of Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, laughs beside a huge sparkling puddle with Pip, a small scruffy brown dog with a white chest patch, and a tiny yellow duckling in the water. Bright, friendly illustrated object cluster: a small cast of simple playful shapes, toys, craft tools or creatures arranged with crisp confident silhouettes, cheerful limited palette, subtle paper grain and joyful movement. sunny yellow, coral red and teal on warm white a friendly cluster of objects anchored low with a broad open calm open area above crisp bright paper with subtle screenprint grain Leave a clean generous calm open area; no words, numbers, letters or game instructions in the art. Playful activity-book appeal: a small coherent cluster of 3-6 simple objects/creatures with strong silhouette and happy rhythm, uncluttered upper or side calm open area, flat confident colour, crisp at thumbnail size. Avoid dense where's-Wally patterns, licensed characters, or fake text. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type.\" --negative \"cluttered hidden-object maze, tiny detail, licensed character, fake lettering, busy pattern, plastic 3d, photographic stock, typography, letters, numbers, logo, watermark, signature, border, words, letters, title text, author name, typography\" --width 1536 --height 1536 --seed 1610616745 --width-in 8.5 --height-in 8.5 --wait --out out/bright-activity-cover-v1.png",
+    "model_selection": "auto (resolved by image-tools models select text_to_image)"
+  },
+  "output": {
+    "width_px": 1536,
+    "height_px": 1536,
+    "dpi": 300,
+    "print_box_in": {
+      "width": 8.5,
+      "height": 8.5
+    },
+    "placement": "cover",
+    "live_type": "compose separately with book-studio live-type-composition using packages/design-fonts"
+  },
+  "provenance": {
+    "style_source": "packages/asset-generation/styles",
+    "prompt_sha256": "cbbf9ca2bff36b1def8ebeb989f12adc2ca5339f72626d5ce298f5307d79164b",
+    "negative_sha256": "ec66cba0701d989f847ee352f94f3762d47658cce7f518328c5b1e73d71714d9",
+    "seed": 1610616745,
+    "aesthetic_refs": [
+      "historic-movements#historic-movements-bauhaus-1919-1933",
+      "surfaces-materials-finishes#surfaces-materials-finishes-paper",
+      "poster-looks-tested-recipes#supergraphics"
+    ],
+    "retain": [
+      "prompt",
+      "negative",
+      "model",
+      "seed",
+      "width_px",
+      "height_px",
+      "output_sha256",
+      "rights"
+    ]
+  },
+  "checks": [
+    "thumbnail-title-legibility",
+    "single-focal-point",
+    "no-lettering-in-art",
+    "title-contrast-on-art"
+  ],
+  "evidence": [
+    "book-interiors 06/page-type-ratio",
+    "design-intelligence L12 poster-looks-tested-recipes#supergraphics",
+    "design-intelligence L14 calm-zone cover design"
+  ],
+  "defaults_why": "Generate multiple complete cover directions by default using distinct styles; art route follows the style medium and tool availability, and live type is always composed separately."
+}

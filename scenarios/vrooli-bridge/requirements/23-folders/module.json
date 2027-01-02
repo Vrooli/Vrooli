@@ -1,0 +1,61 @@
+{
+  "_metadata": {
+    "description": "Whole folders to a node and back, also while this computer is off.",
+    "module": "folders",
+    "prd_ref": "OT-P1-007",
+    "priority": "P1",
+    "schema_version": "1.0.0"
+  },
+  "requirements": [
+    {
+      "id": "BRG-FOLDERS-001",
+      "title": "A folder arrives whole or not at all",
+      "status": "in_progress",
+      "prd_ref": "OT-P1-007",
+      "category": "core",
+      "criticality": "P1",
+      "description": "Bridge MUST put a folder in place only after every file was read back and matched, MUST continue after a dropped connection or a restart, and MUST never write outside the destination.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/artifacts/folder_service_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Sent once, continued after a restart, refused with the reason"
+        },
+        {
+          "type": "test",
+          "ref": "agent/internal/foldercarry/carrier_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "The node's half, with refused paths and an agent restart"
+        }
+      ]
+    },
+    {
+      "id": "BRG-FOLDERS-002",
+      "title": "Files leave on time without this computer",
+      "status": "in_progress",
+      "prd_ref": "OT-P1-007",
+      "category": "core",
+      "criticality": "P1",
+      "description": "A prepared return MUST leave at its time, wait on the standby node when home does not answer, and come home afterwards. A computer that only shares readings MUST NOT be used for files.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "agent/internal/foldercarry/carrier_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Waiting on the other computer, the direct link, and a computer limited to readings"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/artifacts/folder_service_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Files held elsewhere come home after the rental is gone"
+        }
+      ]
+    }
+  ]
+}

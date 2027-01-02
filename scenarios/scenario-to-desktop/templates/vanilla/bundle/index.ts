@@ -37,4 +37,6 @@ export {
     createNodeBundleFileSystem,
     createNodeBundlePathUtils,
     createRealPlatformInfo,
+    formatValidationErrors,
+    pathExists,
 } from "./validator";

@@ -1,0 +1,26 @@
+{
+  "id": "two-machine-incident-loss-switch-recovery",
+  "synthetic": true,
+  "origin": "2026-12-01T12:00:00.000Z",
+  "events": [
+    { "at": "2026-12-01T12:00:00.000Z", "type": "sample", "host": "machine-a", "cycle": "a-1", "state": "measured", "diagnosis": "high_cpu_utilization", "health_scope": "cpu_signal_only", "signal": "usage_percent", "value": 96, "unit": "percent", "source": "fixture/proc-stat", "capability": "cpu.counters", "observed_at": "2026-12-01T12:00:00.000Z" },
+    { "at": "2026-12-01T12:00:01.000Z", "type": "request_started", "host": "machine-a", "request": "a-late-2", "generation": 1, "source_cycle": "a-2" },
+    { "at": "2026-12-01T12:00:02.000Z", "type": "switch_subject", "host": "machine-b", "generation": 2 },
+    { "at": "2026-12-01T12:00:03.000Z", "type": "sample", "host": "machine-b", "cycle": "b-1", "state": "measured", "diagnosis": "low_cpu_observation_without_global_health_verdict", "health_scope": "cpu_signal_only", "signal": "usage_percent", "value": 24, "unit": "percent", "source": "fixture/proc-stat", "capability": "cpu.counters", "observed_at": "2026-12-01T12:00:03.000Z" },
+    { "at": "2026-12-01T12:00:04.000Z", "type": "collector_lost", "host": "machine-a", "cycle": "a-3", "state": "failed", "attempted_at": "2026-12-01T12:00:04.000Z", "signal": "usage_percent", "source": "fixture/proc-stat", "capability": "cpu.counters", "reason": "collector unavailable" },
+    { "at": "2026-12-01T12:00:05.000Z", "type": "late_response", "host": "machine-a", "request": "a-late-2", "generation": 1, "source_cycle": "a-2", "disposition": "discard", "state": "measured", "signal": "usage_percent", "value": 100, "unit": "percent", "source": "fixture/proc-stat", "capability": "cpu.counters", "observed_at": "2026-12-01T12:00:01.000Z" },
+    { "at": "2026-12-01T12:00:06.000Z", "type": "switch_subject", "host": "machine-a", "generation": 3 },
+    { "at": "2026-12-01T12:00:07.000Z", "type": "sample", "host": "machine-a", "cycle": "a-4", "state": "failed", "attempted_at": "2026-12-01T12:00:07.000Z", "displayedLevel": "unknown", "signal": "usage_percent", "source": "fixture/proc-stat", "capability": "cpu.counters", "reason": "collector unavailable" },
+    { "at": "2026-12-01T12:00:37.000Z", "type": "sample", "host": "machine-a", "cycle": "a-5", "state": "measured", "diagnosis": "cpu_signal_recovered", "health_scope": "cpu_signal_only", "fresh": true, "signal": "usage_percent", "value": 0, "unit": "percent", "source": "fixture/proc-stat", "capability": "cpu.counters", "observed_at": "2026-12-01T12:00:37.000Z" }
+  ],
+  "expected": {
+    "currentHostAfterSwitch": "machine-b",
+    "cpuIncidentSeverity": "warning",
+    "lateResponseDisposition": "discard",
+    "lostCollectorLevel": "unknown",
+    "recoveryRequiresFreshEvidence": true,
+    "outcomes": ["incident", "unknown", "unknown"],
+    "recoverySignal": "measured_zero",
+    "wholeMachineHealthVerdict": false
+  }
+}

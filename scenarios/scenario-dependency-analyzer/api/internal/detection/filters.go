@@ -1,6 +1,7 @@
 package detection
 
 import (
+	"github.com/vrooli/api-core/retention"
 	"io/fs"
 	"path/filepath"
 	"strings"
@@ -204,25 +205,30 @@ func isAllowedResourceCLIPath(relPath string) bool {
 // resourceCLIDirectoryAllowList defines which top-level directories are allowed to contain
 // resource CLI commands that should be detected as dependencies
 var resourceCLIDirectoryAllowList = map[string]struct{}{
-	"":               {}, // Root level
-	"api":            {},
-	"cli":            {},
-	"cmd":            {},
-	"scripts":        {},
-	"script":         {},
-	"ui":             {},
-	"src":            {},
-	"server":         {},
-	"services":       {},
-	"service":        {},
-	"lib":            {},
-	"pkg":            {},
-	"internal":       {},
-	"tools":          {},
-	"initialization": {},
-	"automation":     {},
-	"test":           {},
-	"tests":          {},
-	"integration":    {},
-	"config":         {},
+	"":            {}, // Root level
+	"api":         {},
+	"cli":         {},
+	"cmd":         {},
+	"scripts":     {},
+	"script":      {},
+	"ui":          {},
+	"src":         {},
+	"server":      {},
+	"services":    {},
+	"service":     {},
+	"lib":         {},
+	"pkg":         {},
+	"internal":    {},
+	"tools":       {},
+	"automation":  {},
+	"test":        {},
+	"tests":       {},
+	"integration": {},
+	"config":      {},
+}
+
+// A compiler snapshot can contain copies of multiple scenarios. It is not
+// another source of dependencies for the scenario being scanned.
+func skipSourceDirectory(path string, entry fs.DirEntry) bool {
+	return shouldSkipDirectoryEntry(entry) || retention.IsBuildSnapshotDirectory(path)
 }

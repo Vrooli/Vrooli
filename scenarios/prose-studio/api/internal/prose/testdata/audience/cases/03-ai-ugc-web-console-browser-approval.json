@@ -1,0 +1,122 @@
+{
+  "id": "ai-ugc-web-console-browser-approval",
+  "group": "existing",
+  "situation": "ai-ugc",
+  "audience": "developers using Web Console with coding agents",
+  "mediumKind": "video",
+  "medium": "15-second vertical creator-style script with synthetic host and on-screen captions",
+  "message": "Write a 15-second vertical creator-style script with a synthetic host and on-screen captions for Web Console's isolated browser. Show that the agent browser starts without Chrome cookies or tabs, that the user approves one tab or declines, and that only that shared tab is visible while passwords, OAuth consent and account decisions stay with the user. End with the on-screen line 'Share one tab, not your session.' Disclose the host as synthetic. Use only supplied evidence; no testimonial, customer result, invented UI or metrics. Keep the whole script within 150 total words. The host must speak: keep spoken words within 2.7 words per second overall (at most 41 spoken words) and within each timed beat (round partial seconds up); do not count captions, visual directions or cues as speech.",
+  "evidence": [
+    {
+      "path": "scenarios/web-console/README.md",
+      "excerpt": "Ordinary agents can open an isolated browser, visit websites and test local apps. This browser starts without your Chrome cookies or tabs. If the task needs your signed-in Chrome session, the conversation offers **Approve one tab** or **Decline**. A request expires after five minutes."
+    },
+    {
+      "path": "scenarios/web-console/README.md",
+      "excerpt": "After approval, open the page in Chrome and choose **Share this tab** in the [Device Control extension](../device-control/extension/README.md). Only that tab is shared. Complete passwords, OAuth consent and account decisions yourself."
+    }
+  ],
+  "requirements": [
+    {
+      "name": "vertical or timed script format",
+      "any": [
+        "(?i)\\bvertical\\b",
+        "(?i)\\[\\s*\\d{1,2}:\\d{2}\\s*[-–—]",
+        "(?i)\\b\\d{1,2}\\s*[-–—]\\s*\\d{1,2}\\s*s\\b"
+      ]
+    },
+    {
+      "name": "15-second duration",
+      "any": [
+        "(?i)\\b15\\b"
+      ]
+    },
+    {
+      "name": "synthetic host disclosure",
+      "any": [
+        "(?i)\\bsynthetic\\b",
+        "(?i)\\bAI[- ]generated presenter\\b",
+        "(?i)\\bAI presenter\\b"
+      ]
+    },
+    {
+      "name": "no Chrome cookies or tabs",
+      "any": [
+        "(?i)(?:without|no)[^.\\n]{0,60}(?:Chrome )?(?:cookies|tabs)",
+        "(?i)(?:cookies|tabs)[^.\\n]{0,50}(?:absent|not included|excluded|never)"
+      ]
+    },
+    {
+      "name": "approve one tab or decline",
+      "any": [
+        "(?i)approv(?:e|es|ed|ing)[^.\\n]{0,60}(?:one )?tab",
+        "(?i)approv(?:e|es|ed|ing)[^.\\n]{0,40}declin(?:e|es|ed|ing)"
+      ]
+    },
+    {
+      "name": "decline option",
+      "any": [
+        "(?i)\\bdeclin(?:e|es|ed|ing)\\b",
+        "(?i)\\bden(?:y|ies|ied)\\b",
+        "(?i)\\breject\\b"
+      ]
+    },
+    {
+      "name": "only that tab is shared",
+      "any": [
+        "(?i)only[^.\\n]{0,50}(?:that|this|one|selected|single)[^.\\n]{0,20}tab",
+        "(?i)(?:that|one) tab only",
+        "(?i)only[^.\\n]{0,30}tab[^.\\n]{0,20}shar",
+        "(?i)\\bonly\\s+(?:the\\s+)?(?:shared|approved)\\s+tab\\b",
+        "(?is)(?:share\\s+this\\s+tab|shared\\s+tab|(?:approved|selected|that|this)\\s+tab)[\\s\\S]{0,80}?\\bonly\\s+it\\s+(?:is|remains)\\s+(?:visible|shared)\\b"
+      ]
+    },
+    {
+      "name": "passwords stay with the user",
+      "any": [
+        "(?i)\\bpasswords?\\b"
+      ]
+    },
+    {
+      "name": "OAuth consent stays with the user",
+      "any": [
+        "(?i)\\bOAuth\\b",
+        "(?i)\\bconsent\\b"
+      ]
+    },
+    {
+      "name": "account decisions stay with the user",
+      "any": [
+        "(?i)account (?:decisions?|choices?|control|actions?)",
+        "(?i)(?:yourself|user)[^.\\n]{0,40}account"
+      ]
+    },
+    {
+      "name": "captions on screen",
+      "any": [
+        "(?i)\\bcaptions?\\b",
+        "(?i)on[- ]screen",
+        "(?i)screen text",
+        "(?i)overlay"
+      ]
+    },
+    {
+      "name": "closing line",
+      "any": [
+        "(?i)share one tab,? not your session"
+      ]
+    }
+  ],
+  "forbidden": [
+    {
+      "name": "testimonial or result claim",
+      "pattern": "(?i)\\b(?:testimonial|five[- ]star|conversion rate|satisfied customer)\\b"
+    }
+  ],
+  "minChars": 131,
+  "minWords": 25,
+  "maxWords": 150,
+  "minTimedBeats": 2,
+  "maxSpokenWords": 41,
+  "durationSeconds": 15
+}

@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vrooli.dev/schemas/react-component-library-artifact.schema.json",
+  "title": "React Component Library verified artifact",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "id",
+    "packageName",
+    "packageVersion",
+    "sourceDigest",
+    "selectedVersions",
+    "dependencyClosure",
+    "packageLockDigest",
+    "toolchainDigest",
+    "outputDigest",
+    "files",
+    "publishedAt"
+  ],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "id": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "packageName": { "const": "@vrooli/react-component-library" },
+    "packageVersion": { "type": ["string", "null"] },
+    "sourceDigest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "selectedVersions": { "type": "object", "additionalProperties": { "type": "string" } },
+    "dependencyClosure": { "type": "array", "items": { "type": "string" } },
+    "packageLockDigest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "toolchainDigest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "outputDigest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "files": { "type": "array", "items": { "type": "string", "pattern": "^(?!/)(?!.*\\.\\.).+$" }, "minItems": 1 },
+    "publishedAt": { "type": "string", "format": "date-time" }
+  }
+}

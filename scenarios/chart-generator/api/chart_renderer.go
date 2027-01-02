@@ -2,18 +2,21 @@ package main
 
 import (
 	"bytes"
-	"encoding/json"
+	"context"
+	"errors"
 	"fmt"
 	"image"
 	"image/color"
 	"image/draw"
 	"image/png"
 	"io"
-	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
+
+	"github.com/vrooli/api-core/browsercapture"
 
 	"github.com/go-echarts/go-echarts/v2/charts"
 	"github.com/go-echarts/go-echarts/v2/opts"
@@ -26,25 +29,50 @@ import (
 	"github.com/johnfercher/maroto/v2/pkg/props"
 )
 
-// ChartRenderer handles actual chart rendering with go-echarts
+const (
+	chartScenarioSlug = "chart-generator"
+
+	// renderedURLPrefix is the HTTP path prefix under which the API server
+	// exposes generated chart files (registered in main.go). Device Control screenshots a
+	// chart by navigating to scenario=chart-generator,path=<renderedURLPrefix><rel>.
+	renderedURLPrefix = "/charts/rendered/"
+
+	// renderRootDir is the on-disk root the renderer writes chart output under
+	// and that the API server serves at renderedURLPrefix. Scoped to a
+	// dedicated dir (not bare /tmp) so only chart output is ever HTTP-exposed.
+	renderRootDir = "/tmp/chart-generator-rendered"
+
+	// defaultCaptureTimeout bounds one Device Control bundle capture. A capture is a real
+	// navigation (2–10s) plus artifact export, so this is deliberately generous.
+	defaultCaptureTimeout = 60 * time.Second
+)
+
+// ChartRenderer writes HTML charts and obtains a verified viewport capture
+// over the operator's private Device Control connection.
 type ChartRenderer struct {
 	outputDir string
-}
-
-// NewChartRenderer creates a new chart renderer
-func NewChartRenderer(outputDir string) *ChartRenderer {
-	return &ChartRenderer{
-		outputDir: outputDir,
+	capture   interface {
+		ScenarioPixels(context.Context, browsercapture.ScenarioRequest) ([]byte, error)
 	}
 }
 
+func NewChartRenderer(outputDir string) *ChartRenderer {
+	return &ChartRenderer{outputDir: outputDir, capture: browsercapture.Owner(defaultCaptureTimeout)}
+}
+
 // RenderChart generates actual chart files using go-echarts
-func (cr *ChartRenderer) RenderChart(chartID string, req ChartGenerationProcessorRequest) (map[string]string, error) {
+func (cr *ChartRenderer) RenderChart(ctx context.Context, chartID string, req ChartGenerationProcessorRequest) (map[string]string, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	files := make(map[string]string)
 
 	// Create output directory
 	chartDir := filepath.Join(cr.outputDir, chartID+"_output")
-	if err := os.MkdirAll(chartDir, 0755); err != nil {
+	if err := os.MkdirAll(chartDir, 0o755); err != nil {
 		return nil, fmt.Errorf("failed to create output directory: %w", err)
 	}
 
@@ -81,7 +109,7 @@ func (cr *ChartRenderer) RenderChart(chartID string, req ChartGenerationProcesso
 
 	// Save HTML output for all formats
 	htmlPath := filepath.Join(chartDir, chartID+".html")
-	if err := os.WriteFile(htmlPath, []byte(chartHTML), 0644); err != nil {
+	if err := os.WriteFile(htmlPath, []byte(chartHTML), 0o644); err != nil {
 		return nil, fmt.Errorf("failed to write HTML file: %w", err)
 	}
 
@@ -93,16 +121,19 @@ func (cr *ChartRenderer) RenderChart(chartID string, req ChartGenerationProcesso
 		case "svg":
 			// Extract SVG from HTML (simplified - in production, use proper conversion)
 			svgContent := cr.extractSVGFromHTML(chartHTML)
-			if err := os.WriteFile(outputPath, []byte(svgContent), 0644); err != nil {
+			if err := os.WriteFile(outputPath, []byte(svgContent), 0o644); err != nil {
 				return nil, err
 			}
 			files[format] = outputPath
 
 		case "png":
-			// Generate actual PNG using browserless screenshot
-			if err := cr.generatePNG(outputPath, htmlPath, req); err != nil {
-				fmt.Printf("⚠️ Browserless PNG generation failed: %v\n", err)
-				// Fall back to placeholder if browserless is not available
+			// Generate actual PNG via device-control's EX9 pixel bundle.
+			if err := cr.generatePNG(ctx, outputPath, htmlPath, req); err != nil {
+				if ctx.Err() != nil {
+					return nil, ctx.Err()
+				}
+				fmt.Printf("⚠️ device-control PNG generation failed: %v\n", err)
+				// Fall back to placeholder if Device Control is not available
 				if err := cr.generatePNGPlaceholder(outputPath, req); err != nil {
 					return nil, err
 				}
@@ -847,66 +878,79 @@ func (cr *ChartRenderer) extractSVGFromHTML(html string) string {
 	</svg>`, time.Now().Format("15:04:05"))
 }
 
-// generatePNG creates an actual PNG file using browserless
-func (cr *ChartRenderer) generatePNG(outputPath, htmlPath string, req ChartGenerationProcessorRequest) error {
-	fmt.Println("🌐 Attempting to generate PNG using browserless...")
-	// Read the HTML file
-	htmlContent, err := os.ReadFile(htmlPath)
+// generatePNG creates an actual PNG file by asking device-control
+// to screenshot the chart HTML the API server is already serving.
+func (cr *ChartRenderer) generatePNG(ctx context.Context, outputPath, htmlPath string, req ChartGenerationProcessorRequest) error {
+	fmt.Println("🌐 Attempting to generate PNG using device-control...")
+	if err := cr.capturePNG(ctx, outputPath, htmlPath, req); err != nil {
+		return err
+	}
+
+	info, err := os.Stat(outputPath)
 	if err != nil {
-		return fmt.Errorf("failed to read HTML file: %w", err)
+		return fmt.Errorf("failed to stat generated PNG: %w", err)
 	}
 
-	// Prepare the screenshot request for browserless
-	screenshotReq := map[string]interface{}{
-		"html": string(htmlContent),
-		"options": map[string]interface{}{
-			"type":     "png",
-			"fullPage": false,
-			"viewport": map[string]int{
-				"width":  req.Width,
-				"height": req.Height,
-			},
-		},
-		"waitForTimeout": 2000, // Wait for charts to render
-	}
-
-	// Convert request to JSON
-	jsonData, err := json.Marshal(screenshotReq)
-	if err != nil {
-		return fmt.Errorf("failed to marshal screenshot request: %w", err)
-	}
-
-	// Send request to browserless with timeout
-	client := &http.Client{
-		Timeout: 5 * time.Second, // 5 second timeout
-	}
-	resp, err := client.Post("http://localhost:4110/screenshot", "application/json", bytes.NewBuffer(jsonData))
-	if err != nil {
-		return fmt.Errorf("failed to connect to browserless: %w", err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("browserless returned status %d", resp.StatusCode)
-	}
-
-	// Save the PNG data to file
-	pngData, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return fmt.Errorf("failed to read PNG data: %w", err)
-	}
-
-	if err := os.WriteFile(outputPath, pngData, 0644); err != nil {
-		return fmt.Errorf("failed to write PNG file: %w", err)
-	}
-
-	fmt.Printf("✅ Successfully generated PNG using browserless (size: %d bytes)\n", len(pngData))
+	fmt.Printf("✅ Successfully generated PNG using device-control (size: %d bytes)\n", info.Size())
 	return nil
+}
+
+// capturePNG renders outputPath from one manifest-verified EX9 pixel artifact.
+// Any failure returns an error so the caller keeps its existing placeholder fallback.
+func (cr *ChartRenderer) capturePNG(ctx context.Context, outputPath, htmlPath string, req ChartGenerationProcessorRequest) error {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if cr.capture == nil {
+		return errors.New("chart capture unavailable")
+	}
+	captureCtx, cancel := context.WithTimeout(ctx, defaultCaptureTimeout)
+	defer cancel()
+	width, height := req.Width, req.Height
+	if width <= 0 {
+		width = 800
+	}
+	if height <= 0 {
+		height = 600
+	}
+	servedPath, err := cr.renderedURLPath(htmlPath)
+	if err != nil {
+		return err
+	}
+	pngData, err := cr.capture.ScenarioPixels(captureCtx, browsercapture.ScenarioRequest{
+		Scenario: chartScenarioSlug, Route: servedPath, Width: width, Height: height, Theme: "light", WaitSelector: "body",
+	})
+	if captureCtx.Err() != nil {
+		return captureCtx.Err()
+	}
+	if err != nil {
+		return fmt.Errorf("device-control UX capture failed: %w", err)
+	}
+	if len(pngData) == 0 {
+		return fmt.Errorf("device-control UX capture returned empty pixels")
+	}
+	if err := os.WriteFile(outputPath, pngData, 0o644); err != nil {
+		return fmt.Errorf("write PNG to %q: %w", outputPath, err)
+	}
+	return nil
+}
+
+// renderedURLPath maps a chart file written under outputDir to the HTTP path
+// the API server serves it at (renderedURLPrefix + path relative to outputDir).
+func (cr *ChartRenderer) renderedURLPath(htmlPath string) (string, error) {
+	rel, err := filepath.Rel(cr.outputDir, htmlPath)
+	if err != nil {
+		return "", fmt.Errorf("chart file %q not under output dir %q: %w", htmlPath, cr.outputDir, err)
+	}
+	if strings.HasPrefix(rel, "..") {
+		return "", fmt.Errorf("chart file %q escapes output dir %q", htmlPath, cr.outputDir)
+	}
+	return renderedURLPrefix + filepath.ToSlash(rel), nil
 }
 
 // generatePNGPlaceholder creates a placeholder PNG file
 func (cr *ChartRenderer) generatePNGPlaceholder(outputPath string, req ChartGenerationProcessorRequest) error {
-	fmt.Println("⚠️ Browserless not available, using fallback Go PNG generation...")
+	fmt.Println("⚠️ device-control not available, using fallback Go PNG generation...")
 	// Generate a real PNG image using Go's image library
 	return cr.generateBasicPNGChart(outputPath, req)
 }

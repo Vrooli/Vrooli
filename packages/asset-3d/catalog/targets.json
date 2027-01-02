@@ -1,0 +1,419 @@
+{
+  "generated_from": "targets.json",
+  "schema_version": 1,
+  "owner": "packages/asset-3d/targets.json",
+  "note": "Cross-technology transfer targets. The canonical asset is a normalized GLB in metres plus a manifest; each target declares the files it produces, its verification and its honest limits. Add a record here (and a writer if needed) to add a destination technology.",
+  "targets": [
+    {
+      "id": "blender",
+      "name": "Blender editable scene",
+      "kind": "engine-native",
+      "description": "A staged Blender scene containing the asset, camera, lights and ground from a data-driven staging recipe, saved as an editable .blend with a reproducible build script.",
+      "inputs": [
+        "glb"
+      ],
+      "outputs": [
+        "scene.blend",
+        "scene_manifest.json",
+        "preview.png"
+      ],
+      "capabilities": [
+        "materials",
+        "lights",
+        "camera",
+        "editable-source",
+        "render"
+      ],
+      "requires": {
+        "tools": [
+          "blender"
+        ],
+        "verify_command": "blender --version"
+      },
+      "verification": [
+        "Blender opens the scene and writes scene.blend",
+        "preview PNG decodes",
+        "scene_manifest records the staging recipe and object bounds"
+      ],
+      "limits": [
+        "Staging is a repeatable starting point; shot animation and film timing belong to the video production stage."
+      ],
+      "status": "available"
+    },
+    {
+      "id": "threejs",
+      "name": "Three.js / WebGL",
+      "kind": "web",
+      "description": "Canonical GLB plus a dependency-free ES module with metadata, material/scale helpers and a browser preview page that loads three.js from an import map.",
+      "inputs": [
+        "glb"
+      ],
+      "outputs": [
+        "model.glb",
+        "asset.module.js",
+        "preview.html",
+        "README.md"
+      ],
+      "capabilities": [
+        "gltf",
+        "materials",
+        "web-preview",
+        "es-module"
+      ],
+      "requires": {
+        "tools": [
+          "node (syntax check optional)"
+        ],
+        "verify_command": "node --check asset.module.js"
+      },
+      "verification": [
+        "model.glb has GLB magic and matches canon hash",
+        "asset.module.js parses",
+        "preview.html references model.glb and three.js"
+      ],
+      "limits": [
+        "Preview page uses a public three.js import map; production pages should vendor the pinned three.js build."
+      ],
+      "status": "available"
+    },
+    {
+      "id": "cpp",
+      "name": "C++ mesh header",
+      "kind": "code",
+      "description": "Self-contained C++17 header with vertex positions, normals, vertex/material colours and triangle indices, plus a main.cpp that validates counts, bounds and a checksum.",
+      "inputs": [
+        "glb"
+      ],
+      "outputs": [
+        "mesh_asset.hpp",
+        "main.cpp",
+        "README.md"
+      ],
+      "capabilities": [
+        "embedded-arrays",
+        "metadata",
+        "compile-check"
+      ],
+      "requires": {
+        "tools": [
+          "g++ or clang++ (optional compile verification)"
+        ],
+        "verify_command": "g++ -std=c++17 main.cpp -o /tmp/asset3d-check"
+      },
+      "verification": [
+        "g++ compiles and runs the generated main when available",
+        "header declares vertex and triangle counts matching the canonical mesh"
+      ],
+      "limits": [
+        "Meshes over the configured vertex budget are decimated for the C++ export; the full-resolution GLB remains canonical."
+      ],
+      "options": {
+        "max_vertices": 24000
+      },
+      "status": "available"
+    },
+    {
+      "id": "minecraft",
+      "name": "Minecraft Java datapack",
+      "kind": "game-world",
+      "description": "Voxelized surface-and-solid block model, nearest-colour mapped to a data-driven block palette, written as a Java datapack function plus blocks.json inventory.",
+      "inputs": [
+        "glb"
+      ],
+      "outputs": [
+        "pack.mcmeta",
+        "data/{namespace}/functions/place.mcfunction",
+        "blocks.json",
+        "README.md"
+      ],
+      "capabilities": [
+        "voxel",
+        "block-palette",
+        "datapack",
+        "setblock"
+      ],
+      "requires": {
+        "tools": [
+          "Minecraft Java 1.20+ (operator world)"
+        ],
+        "verify_command": "python3 tools/asset-3d/asset3d.py verify --batch-dir <dir>"
+      },
+      "verification": [
+        "pack.mcmeta parses",
+        "place.mcfunction commands reference only palette blocks",
+        "blocks.json has >= 1 voxel and valid coordinates"
+      ],
+      "limits": [
+        "Arbitrary meshes become block voxels; fine detail below the voxel grid is lost. Commands target the current execution position with ~ relative coordinates."
+      ],
+      "options": {
+        "namespace": "vrooli_asset3d",
+        "voxel_resolution": 24,
+        "block_palette": [
+          {
+            "id": "minecraft:white_wool",
+            "hex": "#eef0f2"
+          },
+          {
+            "id": "minecraft:light_gray_concrete",
+            "hex": "#9aa0a6"
+          },
+          {
+            "id": "minecraft:gray_concrete",
+            "hex": "#5f6368"
+          },
+          {
+            "id": "minecraft:black_concrete",
+            "hex": "#202124"
+          },
+          {
+            "id": "minecraft:quartz_block",
+            "hex": "#f2e8d5"
+          },
+          {
+            "id": "minecraft:sand",
+            "hex": "#d9c58b"
+          },
+          {
+            "id": "minecraft:oak_planks",
+            "hex": "#b08a5a"
+          },
+          {
+            "id": "minecraft:spruce_planks",
+            "hex": "#7a5a3a"
+          },
+          {
+            "id": "minecraft:terracotta",
+            "hex": "#985e43"
+          },
+          {
+            "id": "minecraft:brick_block",
+            "hex": "#9a4a3a"
+          },
+          {
+            "id": "minecraft:red_wool",
+            "hex": "#b02e26"
+          },
+          {
+            "id": "minecraft:orange_wool",
+            "hex": "#f07613"
+          },
+          {
+            "id": "minecraft:yellow_wool",
+            "hex": "#f8c627"
+          },
+          {
+            "id": "minecraft:lime_wool",
+            "hex": "#80c71f"
+          },
+          {
+            "id": "minecraft:green_wool",
+            "hex": "#5e7c16"
+          },
+          {
+            "id": "minecraft:cyan_wool",
+            "hex": "#169c9c"
+          },
+          {
+            "id": "minecraft:light_blue_wool",
+            "hex": "#3ab3da"
+          },
+          {
+            "id": "minecraft:blue_wool",
+            "hex": "#3c44aa"
+          },
+          {
+            "id": "minecraft:purple_wool",
+            "hex": "#8932b8"
+          },
+          {
+            "id": "minecraft:pink_wool",
+            "hex": "#f38baa"
+          },
+          {
+            "id": "minecraft:gold_block",
+            "hex": "#f8d34a"
+          },
+          {
+            "id": "minecraft:iron_block",
+            "hex": "#d8d8d8"
+          },
+          {
+            "id": "minecraft:copper_block",
+            "hex": "#c06a3c"
+          },
+          {
+            "id": "minecraft:emerald_block",
+            "hex": "#2fd06a"
+          },
+          {
+            "id": "minecraft:oak_log",
+            "hex": "#6b5032"
+          },
+          {
+            "id": "minecraft:oak_leaves",
+            "hex": "#4f7f2a"
+          },
+          {
+            "id": "minecraft:grass_block",
+            "hex": "#6a9a3a"
+          }
+        ]
+      },
+      "status": "available"
+    },
+    {
+      "id": "roblox",
+      "name": "Roblox Studio model",
+      "kind": "game-world",
+      "description": "Importable colored voxel .rbxmx model, an OBJ and GLB for Studio's 3D importer, and a Luau generator script for placing the asset in a place.",
+      "inputs": [
+        "glb"
+      ],
+      "outputs": [
+        "voxel_model.rbxmx",
+        "import.luau",
+        "model.obj",
+        "model.glb",
+        "README.md"
+      ],
+      "capabilities": [
+        "voxel",
+        "rbxmx",
+        "luau",
+        "obj-import",
+        "glb-import"
+      ],
+      "requires": {
+        "tools": [
+          "Roblox Studio for world placement"
+        ],
+        "verify_command": "python3 tools/asset-3d/asset3d.py verify --batch-dir <dir>"
+      },
+      "verification": [
+        "voxel_model.rbxmx parses as XML with Model and Part items",
+        "import.luau is a Luau ModuleScript with build()",
+        "OBJ and GLB exist and are non-empty"
+      ],
+      "limits": [
+        "The .rbxmx and Luau generator use voxelized block geometry; use model.obj/model.glb in Studio's 3D Importer for the smooth mesh and assign a MeshPart."
+      ],
+      "options": {
+        "voxel_resolution": 24,
+        "max_voxel_parts": 6000
+      },
+      "status": "available"
+    },
+    {
+      "id": "gltf",
+      "name": "glTF binary interchange",
+      "kind": "interchange",
+      "description": "Blender-exported GLB copy for consumers that want the interchange file away from the canonical mesh folder.",
+      "inputs": [
+        "glb"
+      ],
+      "outputs": [
+        "model.glb"
+      ],
+      "capabilities": [
+        "gltf"
+      ],
+      "requires": {
+        "tools": [
+          "blender"
+        ],
+        "verify_command": "blender --version"
+      },
+      "verification": [
+        "GLB magic and declared size"
+      ],
+      "limits": [],
+      "status": "available"
+    },
+    {
+      "id": "obj",
+      "name": "Wavefront OBJ",
+      "kind": "interchange",
+      "description": "OBJ export via Blender for older pipelines, CAD/game tools and Roblox Studio import.",
+      "inputs": [
+        "glb"
+      ],
+      "outputs": [
+        "model.obj"
+      ],
+      "capabilities": [
+        "obj"
+      ],
+      "requires": {
+        "tools": [
+          "blender"
+        ],
+        "verify_command": "blender --version"
+      },
+      "verification": [
+        "OBJ contains vertices and faces"
+      ],
+      "limits": [
+        "OBJ material/color fidelity depends on the exporter; GLB remains canonical."
+      ],
+      "status": "available"
+    },
+    {
+      "id": "fbx",
+      "name": "FBX",
+      "kind": "interchange",
+      "description": "FBX export via Blender for game engines and DCC tools that prefer FBX.",
+      "inputs": [
+        "glb"
+      ],
+      "outputs": [
+        "model.fbx"
+      ],
+      "capabilities": [
+        "fbx"
+      ],
+      "requires": {
+        "tools": [
+          "blender"
+        ],
+        "verify_command": "blender --version"
+      },
+      "verification": [
+        "FBX header is non-empty and binary/ASCII signature present"
+      ],
+      "limits": [
+        "Scale/axis conventions are converted by Blender; inspect in the destination tool."
+      ],
+      "status": "available"
+    },
+    {
+      "id": "stl",
+      "name": "STL",
+      "kind": "interchange",
+      "description": "STL export via Blender for 3D printing and slicer previews.",
+      "inputs": [
+        "glb"
+      ],
+      "outputs": [
+        "model.stl"
+      ],
+      "capabilities": [
+        "stl",
+        "3d-print"
+      ],
+      "requires": {
+        "tools": [
+          "blender"
+        ],
+        "verify_command": "blender --version"
+      },
+      "verification": [
+        "STL file is non-empty and has valid triangle framing"
+      ],
+      "limits": [
+        "STL has no colour or material; geometry only."
+      ],
+      "status": "available"
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "schema": "research-desk.item-states/v1",
+  "about": "Lifecycle states and legal events for checklist items. This registry generates the Python state constants and transition checker plus the Lean state and event types and total projector.",
+  "lean": "ItemState",
+  "python": "ITEM_STATES",
+  "schema_path": "/$defs/itemState",
+  "initial": "open",
+  "states": [
+    {"id": "open"},
+    {"id": "claimed"},
+    {"id": "submitted"},
+    {"id": "done", "terminal": true},
+    {"id": "blocked"},
+    {"id": "dropped", "terminal": true},
+    {"id": "split", "terminal": true}
+  ],
+  "events": [
+    {"id": "claim"},
+    {"id": "submit"},
+    {"id": "release"},
+    {"id": "block"},
+    {"id": "verify-pass", "lean": "verifyPass"},
+    {"id": "verify-fail", "lean": "verifyFail"},
+    {"id": "unblock"},
+    {"id": "drop"},
+    {"id": "split"}
+  ],
+  "transitions": [
+    {"from": "open", "event": "claim", "to": "claimed"},
+    {"from": "open", "event": "block", "to": "blocked"},
+    {"from": "open", "event": "drop", "to": "dropped"},
+    {"from": "open", "event": "split", "to": "split"},
+    {"from": "claimed", "event": "submit", "to": "submitted"},
+    {"from": "claimed", "event": "release", "to": "open"},
+    {"from": "claimed", "event": "block", "to": "blocked"},
+    {"from": "submitted", "event": "verify-pass", "to": "done"},
+    {"from": "submitted", "event": "verify-fail", "to": "claimed"},
+    {"from": "blocked", "event": "unblock", "to": "open"},
+    {"from": "blocked", "event": "drop", "to": "dropped"},
+    {"from": "blocked", "event": "split", "to": "split"}
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 6,
+  "kind": "temporal",
+  "flowId": "gct.baseline.diff-intent.lifecycle.api",
+  "domain": "baseline",
+  "description": "A durable diff intent is admitted pending and settles once from Test Genie owned execution and comparison evidence; exact replay is idempotent and a terminal intent cannot reopen.",
+  "model": {"module":"BaselineDiffIntentLifecycle","seed":"2026121001","maxSteps":4,"traceCount":4,"verify":{"invariants":["TypeOK","TerminalClosure","IllegalTransitionsPreserveState"]}},
+  "states": [
+    {"id":"absent","quint":"Absent","initial":true},
+    {"id":"pending","quint":"Pending"},
+    {"id":"ready","quint":"Ready","terminal":true},
+    {"id":"failed","quint":"Failed","terminal":true}
+  ],
+  "events": [
+    {"id":"begin","quint":"Begin"},
+    {"id":"settle_ready","quint":"SettleReady"},
+    {"id":"settle_failed","quint":"SettleFailed"},
+    {"id":"restore_ready","quint":"RestoreReady"},
+    {"id":"restore_failed","quint":"RestoreFailed"}
+  ],
+  "transitionDefaults": {"invalid":{"to":"self","wantError":true},"terminal":{"to":"self","wantError":true}},
+  "transitions": [
+    {"from":"absent","event":"begin","to":"pending"},
+    {"from":"absent","event":"restore_ready","to":"ready"},
+    {"from":"absent","event":"restore_failed","to":"failed"},
+    {"from":"pending","event":"begin","to":"pending"},
+    {"from":"pending","event":"settle_ready","to":"ready"},
+    {"from":"pending","event":"settle_failed","to":"failed"},
+    {"from":"ready","event":"settle_ready","to":"ready"},
+    {"from":"failed","event":"settle_failed","to":"failed"}
+  ],
+  "invariants": [
+    {"id":"type_ok","quint":"TypeOK","description":"Diff intent state and events stay in their finite domains."},
+    {"id":"terminal_closure","quint":"TerminalClosure","description":"Ready and failed intents cannot be reopened or changed to another outcome."},
+    {"id":"illegal_transitions_preserve_state","quint":"IllegalTransitionsPreserveState","description":"Rejected intent settlement leaves the durable status unchanged."}
+  ],
+  "traces": [
+    {"name":"diff_settles_ready","initial":"absent","steps":[{"event":"begin","want":"pending","wantError":false},{"event":"settle_ready","want":"ready","wantError":false},{"event":"settle_ready","want":"ready","wantError":false}]},
+    {"name":"diff_failure_is_terminal","initial":"absent","steps":[{"event":"begin","want":"pending","wantError":false},{"event":"settle_failed","want":"failed","wantError":false},{"event":"settle_ready","want":"failed","wantError":true}]},
+    {"name":"legacy_ready_intent_restores","initial":"absent","steps":[{"event":"restore_ready","want":"ready","wantError":false}]},
+    {"name":"legacy_failed_intent_restores","initial":"absent","steps":[{"event":"restore_failed","want":"failed","wantError":false}]}
+  ],
+  "runtime": {"go":{"package":"flow","statusType":"Status","eventType":"Event","constantPrefix":"DiffIntentLifecycle"}},
+  "replay": {"transition":{"function":"TransitionDiffIntentLifecycle","stateType":"State","statusField":"Status"}}
+}

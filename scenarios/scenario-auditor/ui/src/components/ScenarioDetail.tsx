@@ -1,3 +1,4 @@
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { 
@@ -11,8 +12,8 @@ import {
 } from 'lucide-react'
 import { format } from 'date-fns'
 import { apiService } from '../services/api'
-import { Card } from './common/Card'
-import { Badge } from './common/Badge'
+import { Card } from "@vrooli/react-component-library/Card/1"
+import { Badge } from './common/BadgeAdapter'
 
 export default function ScenarioDetail() {
   const { id } = useParams<{ id: string }>()
@@ -54,12 +55,12 @@ export default function ScenarioDetail() {
       <div className="text-center py-12">
         <AlertCircle className="h-12 w-12 text-danger-500 mx-auto mb-3" />
         <p className="text-lg font-medium text-dark-900">Scenario not found</p>
-        <button
+        <RclButton
           onClick={() => navigate('/')}
           className="mt-4 text-primary-600 hover:text-primary-700 font-medium"
         >
           Return to Dashboard
-        </button>
+        </RclButton>
       </div>
     )
   }
@@ -69,12 +70,12 @@ export default function ScenarioDetail() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
-          <button
+          <RclButton
             onClick={() => navigate('/')}
             className="flex items-center justify-center rounded-lg bg-dark-100 p-2 text-dark-700 hover:bg-dark-200 transition-colors"
           >
             <ArrowLeft className="h-5 w-5" />
-          </button>
+          </RclButton>
           <div>
             <h1 className="text-2xl font-bold text-dark-900">{scenario.name}</h1>
             <p className="text-dark-500 mt-1">{scenario.description}</p>
@@ -93,7 +94,7 @@ export default function ScenarioDetail() {
 
       {/* Stats */}
       <div className="grid gap-4 md:grid-cols-4">
-        <Card padding="sm" className="text-center">
+        <Card padding="comfortable" className="text-center">
           <div className="flex items-center justify-center mb-2">
             <Activity className="h-8 w-8 text-primary-500" />
           </div>
@@ -101,7 +102,7 @@ export default function ScenarioDetail() {
           <p className="text-sm text-dark-500">Health Score</p>
         </Card>
         
-        <Card padding="sm" className="text-center">
+        <Card padding="comfortable" className="text-center">
           <div className="flex items-center justify-center mb-2">
             <GitBranch className="h-8 w-8 text-primary-500" />
           </div>
@@ -109,7 +110,7 @@ export default function ScenarioDetail() {
           <p className="text-sm text-dark-500">Endpoints</p>
         </Card>
         
-        <Card padding="sm" className="text-center">
+        <Card padding="comfortable" className="text-center">
           <div className="flex items-center justify-center mb-2">
             <Shield className="h-8 w-8 text-warning-500" />
           </div>
@@ -117,7 +118,7 @@ export default function ScenarioDetail() {
           <p className="text-sm text-dark-500">Vulnerabilities</p>
         </Card>
         
-        <Card padding="sm" className="text-center">
+        <Card padding="comfortable" className="text-center">
           <div className="flex items-center justify-center mb-2">
             <Clock className="h-8 w-8 text-primary-500" />
           </div>
@@ -133,7 +134,7 @@ export default function ScenarioDetail() {
       {/* Main Content */}
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Health Details */}
-        <Card className="lg:col-span-2">
+        <Card padding="spacious" className="lg:col-span-2">
           <h2 className="text-lg font-semibold text-dark-900 mb-4">Health Details</h2>
           
           {health ? (
@@ -193,7 +194,7 @@ export default function ScenarioDetail() {
         </Card>
 
         {/* Vulnerabilities Summary */}
-        <Card>
+        <Card padding="spacious">
           <h2 className="text-lg font-semibold text-dark-900 mb-4">Security Summary</h2>
           
           {vulnerabilities && vulnerabilities.length > 0 ? (
@@ -248,7 +249,7 @@ export default function ScenarioDetail() {
 
       {/* Metadata */}
       {scenario.metadata && Object.keys(scenario.metadata).length > 0 && (
-        <Card>
+        <Card padding="spacious">
           <h2 className="text-lg font-semibold text-dark-900 mb-4">Metadata</h2>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {Object.entries(scenario.metadata).map(([key, value]) => (

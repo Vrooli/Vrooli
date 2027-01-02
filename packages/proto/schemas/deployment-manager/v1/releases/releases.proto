@@ -1,0 +1,182 @@
+syntax = "proto3";
+package vrooli.deployment_manager.v1.releases;
+
+import "deployment-manager/v1/releases/contracts.proto";
+import "test-genie/v1/validation/validation.proto";
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+import "buf/validate/validate.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/deployment-manager/v1/releases;releasesv1";
+service ReleasesService {
+  rpc List(ListReleasesRequest) returns (ListReleasesResponse);
+  rpc Get(GetReleaseRequest) returns (GetReleaseResponse);
+  rpc GetOperation(GetReleaseOperationRequest) returns (GetReleaseOperationResponse);
+  // ListOperationsByProfile indexes persisted operation identities only. Each
+  // returned ID is read through GetOperation for the canonical standing.
+  rpc ListOperationsByProfile(ListReleaseOperationsByProfileRequest) returns (ListReleaseOperationsByProfileResponse);
+  rpc ResumeCloudOperation(ResumeCloudOperationRequest) returns (GetReleaseOperationResponse);
+  // Read the original order after a lost reply. This may save a verified
+  // refusal or reservation but cannot order, enroll, deploy or retire.
+  rpc CheckStagingOrder(CheckStagingOrderRequest) returns (GetReleaseOperationResponse);
+  // Resolve one enrolled server during an authorized staging handoff.
+  // This read cannot allocate, enroll, renew, release or change credentials.
+  rpc ResolveStagingTarget(ResolveStagingTargetRequest) returns (ResolveStagingTargetResponse);
+  rpc ResumeCloudVerification(ResumeCloudVerificationRequest) returns (GetReleaseOperationResponse);
+  // An operator closes a verified deployment whose immutable readiness proof
+  // has changed. This never promotes a review or changes the deployed server.
+  rpc CloseUnapprovedCloudRelease(CloseUnapprovedCloudReleaseRequest) returns (GetReleaseOperationResponse);
+  // Read current service health for a settled deployment. This cannot resume
+  // verification, change the release verdict or start recovery.
+  rpc ObserveCloudHealth(ObserveCloudHealthRequest) returns (ObserveCloudHealthResponse);
+  // Records the exact operation-bound teardown decision without implying an
+  // external effect absent typed Compute Manager readback.
+  rpc RequestCloudTeardown(RequestCloudTeardownRequest) returns (GetReleaseOperationResponse);
+  // Persists a lease-renewal standing; unsupported CM renewals remain blocked.
+  rpc RequestCloudLeaseRenewal(RequestCloudLeaseRenewalRequest) returns (GetReleaseOperationResponse);
+  // ReconcileCloudRecoveryOperation reads a human-started S2C rollback by the
+  // DM-owned stable recovery key (or the exact owner operation ID already
+  // attached). It never starts or retries a recovery effect.
+  rpc ReconcileCloudRecoveryOperation(ReconcileCloudRecoveryOperationRequest) returns (GetReleaseOperationResponse);
+  rpc Dossier(GetReleaseDossierRequest) returns (GetReleaseDossierResponse);
+  rpc Reverify(ReverifyReleaseRequest) returns (ReverifyReleaseResponse);
+  rpc Reconcile(ReconcileReleaseRequest) returns (ReconcileReleaseResponse);
+  rpc Recover(RecoverReleaseRequest) returns (RecoverReleaseResponse);
+  rpc Start(StartReleaseRequest) returns (StartReleaseResponse);
+  rpc RegisterCandidate(RegisterCandidateRequest) returns (RegisterCandidateResponse);
+  // Save a validated intent before the long, independently resumable signing call.
+  rpc ReserveCandidateIntent(CreateCandidateIntentRequest) returns (GetCandidateIntentResponse);
+  rpc CreateCandidateIntent(CreateCandidateIntentRequest) returns (CreateCandidateIntentResponse);
+  rpc GetCandidateIntent(GetCandidateIntentRequest) returns (GetCandidateIntentResponse);
+  rpc GetCandidatePreparationContext(GetCandidatePreparationContextRequest) returns (GetCandidatePreparationContextResponse);
+  // Starts or reattaches to durable pre-review evidence production for this exact finalized candidate.
+  rpc StartCandidateQualification(StartCandidateQualificationRequest) returns (StartCandidateQualificationResponse);
+  // Reads the canonical durable Test Genie receipt by its owner-issued ID.
+  rpc GetCandidateQualification(GetCandidateQualificationRequest) returns (GetCandidateQualificationResponse);
+  rpc WaitCandidateQualification(WaitCandidateQualificationRequest) returns (WaitCandidateQualificationResponse);
+  // Registers an immutable destination for a reviewed cloud release. This
+  // only writes release metadata. It cannot spend, deploy or change DNS.
+  rpc PrepareCloudDestination(PrepareCloudDestinationRequest) returns (PrepareCloudDestinationResponse);
+  rpc RegisterDestinationRevision(RegisterDestinationRevisionRequest)
+      returns (RegisterDestinationRevisionResponse);
+  rpc RecordClientUpdateReceipt(RecordClientUpdateReceiptRequest)
+      returns (RecordClientUpdateReceiptResponse);
+}
+
+message StartCandidateQualificationRequest {
+  string candidate_id = 1 [(buf.validate.field).string.min_len = 1];
+  string candidate_intent_id = 2 [(buf.validate.field).string.min_len = 1];
+}
+message StartCandidateQualificationResponse {
+  string candidate_id = 1;
+  string candidate_intent_id = 2;
+  vrooli.test_genie.v1.validation.ValidationReceipt receipt = 3 [(buf.validate.field).required = true];
+}
+message GetCandidateQualificationRequest {
+  string receipt_id = 1 [(buf.validate.field).string.min_len = 1];
+}
+message GetCandidateQualificationResponse {
+  vrooli.test_genie.v1.validation.ValidationReceipt receipt = 1 [(buf.validate.field).required = true];
+}
+message WaitCandidateQualificationRequest {
+  string receipt_id = 1 [(buf.validate.field).string.min_len = 1];
+  string wait_id = 2 [(buf.validate.field).string.min_len = 1];
+  google.protobuf.Duration timeout = 3;
+  uint64 after_revision = 4;
+}
+message WaitCandidateQualificationResponse {
+  vrooli.test_genie.v1.validation.ValidationReceipt receipt = 1 [(buf.validate.field).required = true];
+  bool timed_out = 2;
+  bool wait_cancelled = 3;
+}
+
+message RegisterCandidateRequest {
+  Candidate candidate = 1 [(buf.validate.field).required = true];
+}
+
+message RegisterCandidateResponse {
+  CandidateRecord candidate = 1 [(buf.validate.field).required = true];
+}
+
+message CreateCandidateIntentRequest {
+  CandidateIntent intent = 1 [(buf.validate.field).required = true];
+}
+message CreateCandidateIntentResponse {
+  CandidateIntentRecord candidate_intent = 1 [(buf.validate.field).required = true];
+  CandidateRecord candidate = 2 [(buf.validate.field).required = true];
+}
+message GetCandidateIntentRequest {
+  string candidate_intent_id = 1 [(buf.validate.field).string.min_len = 1];
+}
+message GetCandidateIntentResponse {
+  CandidateIntentRecord candidate_intent = 1 [(buf.validate.field).required = true];
+  // Present only after successful immutable finalization.
+  CandidateRecord candidate = 2;
+}
+message GetCandidatePreparationContextRequest {
+  string profile_id = 1 [(buf.validate.field).string.min_len = 1];
+}
+message GetCandidatePreparationContextResponse {
+  CandidatePreparationContext context = 1 [(buf.validate.field).required = true];
+}
+
+message RegisterDestinationRevisionRequest {
+  DestinationRevision revision = 1 [(buf.validate.field).required = true];
+}
+
+message RegisterDestinationRevisionResponse {
+  DestinationRevisionRecord destination = 1 [(buf.validate.field).required = true];
+}
+
+message RecordClientUpdateReceiptRequest {
+  string release_id = 1 [(buf.validate.field).string.min_len = 1];
+  ClientUpdateReceipt receipt = 2 [(buf.validate.field).required = true];
+}
+
+message RecordClientUpdateReceiptResponse {
+  string release_id = 1 [(buf.validate.field).string.min_len = 1];
+  bool accepted = 2;
+}
+
+message PrepareCloudDestinationRequest {
+  string profile_id = 1 [(buf.validate.field).string.min_len = 1];
+  uint32 expected_profile_version = 2 [(buf.validate.field).uint32.gt = 0];
+  string environment = 3 [(buf.validate.field).string.min_len = 1];
+  // Supply both existing identities or a permitted acquisition region.
+  string deployment_id = 4;
+  string target_id = 5;
+  string acquire_region = 6;
+}
+
+message PrepareCloudDestinationResponse {
+  DestinationRevisionRecord destination = 1 [(buf.validate.field).required = true];
+  string cloud_manifest_json = 2;
+}
+
+message CheckStagingOrderRequest {
+  string operation_id = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+message CloseUnapprovedCloudReleaseRequest {
+  string operation_id = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+message ObserveCloudHealthRequest {
+  string operation_id = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+// One fresh Scenario-to-Cloud sample compared with the original deployment
+// receipt. The observed and expected digests identify the serving bundle.
+message ObserveCloudHealthResponse {
+  string operation_id = 1;
+  string release_id = 2;
+  string profile_id = 3;
+  string deployment_id = 4;
+  bool healthy = 5;
+  google.protobuf.Timestamp observed_at = 6 [(buf.validate.field).required = true];
+  string observed_release_digest = 7;
+  string tls_status = 8;
+  string reason_code = 9;
+  string details = 10;
+  string expected_release_digest = 11;
+}

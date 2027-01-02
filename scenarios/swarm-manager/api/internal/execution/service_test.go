@@ -9,9 +9,15 @@ import (
 	"strings"
 	"testing"
 
+	"swarm-manager/internal/transitionrun"
+
 	"swarm-manager/internal/agentmanager"
 	"swarm-manager/internal/handoff"
+	"swarm-manager/internal/planclient"
 	"swarm-manager/internal/promptmanager"
+
+	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/plan-manager/v1/shared"
+	"google.golang.org/protobuf/types/known/structpb"
 )
 
 // stubPolicyProvider implements PolicyProvider for tests.
@@ -25,17 +31,184 @@ func (s *stubPolicyProvider) LoadPolicy() (Policy, error) {
 
 type stubAgentService struct {
 	spawnCalls int
-	spawnErr   error
+}
+
+type stubPhasedPlanWorkflow struct {
+	start        agentmanager.WorkflowStart
+	startErr     error
+	invocation   agentmanager.Invocation
+	startCalls   int
+	completion   agentmanager.InvocationCompletion
+	collectErr   error
+	collectCalls int
+	approveCalls int
+	cancelCalls  int
+	cancelHook   func(string) error
+	progress     agentmanager.WorkflowProgress
+	progressErr  error
+}
+
+type stubConclusionWorkflow struct {
+	start        agentmanager.WorkflowStart
+	startErr     error
+	invocation   agentmanager.Invocation
+	startCalls   int
+	completion   agentmanager.InvocationCompletion
+	collectErr   error
+	collectCalls int
+}
+
+func (s *stubConclusionWorkflow) StartWorkflow(_ context.Context, invocation agentmanager.Invocation) (agentmanager.WorkflowStart, error) {
+	s.startCalls++
+	s.invocation = invocation
+	if s.startErr != nil {
+		return agentmanager.WorkflowStart{}, s.startErr
+	}
+	if s.start.ExecutionID == "" {
+		return agentmanager.WorkflowStart{ExecutionID: "conclusion-1", RunID: "run-c", DefinitionDigest: "sha256:conclusion"}, nil
+	}
+	return s.start, nil
+}
+
+func (s *stubConclusionWorkflow) CollectWorkflow(context.Context, string) (agentmanager.InvocationCompletion, error) {
+	s.collectCalls++
+	return s.completion, s.collectErr
+}
+
+func (s *stubPhasedPlanWorkflow) StartWorkflow(_ context.Context, invocation agentmanager.Invocation) (agentmanager.WorkflowStart, error) {
+	s.startCalls++
+	s.invocation = invocation
+	if s.startErr != nil {
+		return agentmanager.WorkflowStart{}, s.startErr
+	}
+	if s.start.ExecutionID == "" && s.start.DefinitionDigest == "" && s.start.RunID == "" {
+		return agentmanager.WorkflowStart{ExecutionID: "wfx-1", RunID: "run-1", DefinitionDigest: "sha256:def", ApprovalDigest: invocation.ApprovalDigest, GrantDigest: invocation.GrantDigest}, nil
+	}
+	return s.start, nil
+}
+
+func (s *stubPhasedPlanWorkflow) CollectWorkflow(_ context.Context, _ string) (agentmanager.InvocationCompletion, error) {
+	s.collectCalls++
+	return s.completion, s.collectErr
+}
+
+func (s *stubPhasedPlanWorkflow) GetWorkflowProgress(_ context.Context, _ string) (agentmanager.WorkflowProgress, error) {
+	return s.progress, s.progressErr
+}
+
+func TestWorkflowProgressReadsAgentManagerTraceWithoutPersistingIt(t *testing.T) {
+	workflow := &stubPhasedPlanWorkflow{progress: agentmanager.WorkflowProgress{CurrentNode: "slice", SliceCount: 2, Turns: 7, CostUSD: 0.42, EdgeTraversals: map[string]int32{"slice->review": 2}, UpdatedAt: "2026-07-22T12:00:00Z"}}
+	service, _, started, _ := setupPhasedPlanExecution(t, "progress-plan")
+	service.phasedPlanWorkflow = workflow
+	progress, err := service.WorkflowProgress(context.Background(), started.ExecutionID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if progress.CurrentNode != "slice" || progress.SliceCount != 2 || progress.Turns != 7 {
+		t.Fatalf("progress=%+v", progress)
+	}
+	stored, err := service.Get(context.Background(), started.ExecutionID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stored.OpExecutionID != "" {
+		t.Fatalf("ordinary workflow must not duplicate the runner-owned correlation: %+v", stored)
+	}
+	correlation, err := service.CorrelationForExecution(context.Background(), stored.ExecutionID)
+	if err != nil || correlation.ExecutionID != "wfx-1" {
+		t.Fatalf("live progress/review lost runner-owned execution correlation: %+v err=%v", correlation, err)
+	}
+}
+
+func (s *stubPhasedPlanWorkflow) SignalWorkflow(context.Context, string, string, *structpb.Value, string) error {
+	s.approveCalls++
+	return nil
+}
+
+func (s *stubPhasedPlanWorkflow) CancelWorkflow(_ context.Context, _ string, key string, _ string) error {
+	s.cancelCalls++
+	if s.cancelHook != nil {
+		return s.cancelHook(key)
+	}
+	return nil
 }
 
 func (s *stubAgentService) IsEnabled() bool { return true }
 
-func (s *stubAgentService) SpawnBacklog(_ context.Context, _ agentmanager.BacklogSpawnRequest) (agentmanager.RunResult, error) {
-	s.spawnCalls++
-	if s.spawnErr != nil {
-		return agentmanager.RunResult{}, s.spawnErr
+type snapshotAgentService struct {
+	stubAgentService
+	runStateCalls int
+}
+
+func testPlanRenderer() *fakeMarkdownRenderer {
+	return &fakeMarkdownRenderer{result: planclient.RenderMarkdownResult{
+		Markdown: "# Rendered implementation plan\n\nTest plan content.", QualityStatus: "pass",
+		Plan: &sharedv1.Plan{ContentHash: "sha256:test-plan"},
+	}}
+}
+
+func TestPlanAcceptanceAllowsQualityPassNeverStartedPlan(t *testing.T) {
+	item := backlogItem{
+		Kind: "execute", Name: "first-start", Title: "First start",
+		PlanRef: &planRef{Provider: planRefProviderPlanManager, PlanID: "plan-1", Slug: "plan-1", Role: planRefRoleExecutionSpec},
 	}
-	return agentmanager.RunResult{TaskID: "task-1", RunID: "run-1"}, nil
+	item.PlanAcceptance = &planAcceptance{
+		Actor: "operator", PlanContentHash: "sha256:first-start",
+		SubjectVersion: executionPlanAcceptanceSubjectVersion(item),
+	}
+	renderer := &fakeMarkdownRenderer{result: planclient.RenderMarkdownResult{
+		Markdown: "# First start", QualityStatus: "pass",
+		Plan: &sharedv1.Plan{Id: "plan-1", ContentHash: "sha256:first-start", Status: sharedv1.PlanStatus_PLAN_STATUS_DRAFT},
+	}}
+	svc := NewService(ServiceConfig{
+		TransitionRegistry: testTransitionRegistry(t), DataRoot: t.TempDir(), PlanRenderer: renderer,
+	})
+	if blocker := svc.planAcceptanceBlockingReason(context.Background(), item); blocker.Code != "" {
+		t.Fatalf("never-started quality-pass plan blocked: %+v", blocker)
+	}
+}
+
+func (s *snapshotAgentService) GetRunState(_ context.Context, _ string) (agentmanager.RunState, error) {
+	s.runStateCalls++
+	return agentmanager.RunState{Status: "completed", FinishedAt: "2026-05-14T00:00:00Z"}, nil
+}
+
+func TestListSnapshotDoesNotProcessActiveExecutions(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	agent := &snapshotAgentService{}
+	svc := NewService(ServiceConfig{
+		TransitionRegistry: testTransitionRegistry(t),
+		DataRoot:           root,
+		StorePath:          filepath.Join(root, ".vrooli", "execution-runs.json"),
+		PlanRenderer:       testPlanRenderer(),
+		AgentService:       agent,
+	})
+	if err := svc.store.Save([]Record{{
+		ExecutionID: "exec-1",
+		BacklogKind: "execute",
+		BacklogName: "slow-graph",
+		Status:      StatusRunning,
+		RunID:       "run-1",
+		CreatedAt:   "2026-05-14T00:00:00Z",
+	}}); err != nil {
+		t.Fatalf("save executions: %v", err)
+	}
+
+	records, err := svc.ListSnapshot(context.Background(), ListFilters{})
+	if err != nil {
+		t.Fatalf("ListSnapshot: %v", err)
+	}
+	if len(records) != 1 {
+		t.Fatalf("ListSnapshot returned %d records, want 1", len(records))
+	}
+	if records[0].Status != StatusRunning {
+		t.Fatalf("snapshot status = %q, want persisted running", records[0].Status)
+	}
+	if agent.runStateCalls != 0 {
+		t.Fatalf("ListSnapshot called GetRunState %d times, want 0", agent.runStateCalls)
+	}
 }
 
 func TestQueueAndStartManualExecution(t *testing.T) {
@@ -48,15 +221,18 @@ func TestQueueAndStartManualExecution(t *testing.T) {
 		"priority":    3,
 		"tags":        []string{},
 	})
-	mustWriteDeliverableFile(t, root, "idea", "test-idea")
 
 	agent := &stubAgentService{}
 	service := NewService(ServiceConfig{
-		RootDir:      root,
-		StorePath:    filepath.Join(root, ".vrooli", "execution-runs.json"),
-		AgentService: agent,
-		PromptClient: &promptmanager.MockClient{Result: "test prompt"},
+		DataRoot:           root,
+		StorePath:          filepath.Join(root, ".vrooli", "execution-runs.json"),
+		PlanRenderer:       testPlanRenderer(),
+		AgentService:       agent,
+		PromptClient:       &promptmanager.MockClient{Result: "test prompt"},
+		TransitionRegistry: testTransitionRegistry(t),
 	})
+	workflow := &stubPhasedPlanWorkflow{}
+	service.SetPhasedPlanWorkflow(workflow)
 
 	record, err := service.QueueBacklog(context.Background(), CreateRequest{
 		BacklogKind: "idea",
@@ -69,6 +245,10 @@ func TestQueueAndStartManualExecution(t *testing.T) {
 	if record.Status != StatusPending {
 		t.Fatalf("expected pending status, got %s", record.Status)
 	}
+	if strings.TrimSpace(record.QueuedAt) == "" {
+		t.Fatal("expected QueuedAt to be set on enqueue")
+	}
+	queuedAt := record.QueuedAt
 
 	storedItem := mustLoadBacklogItem(t, filepath.Join(root, "ideas", "test-idea", "spec.json"))
 	if storedItem["status"] != "queued" {
@@ -82,42 +262,36 @@ func TestQueueAndStartManualExecution(t *testing.T) {
 	if started.Status != StatusStarting {
 		t.Fatalf("expected starting status, got %s", started.Status)
 	}
-	if started.TaskID != "task-1" || started.RunID != "run-1" {
-		t.Fatalf("expected task/run IDs set, got task=%s run=%s", started.TaskID, started.RunID)
+	if started.QueuedAt != queuedAt {
+		t.Fatalf("expected QueuedAt preserved through start: got %q want %q", started.QueuedAt, queuedAt)
 	}
-	if started.PromptTrace == nil {
-		t.Fatal("expected prompt trace to be captured")
+	// A plan-backed item starts the bounded data-defined workflow. The consumer
+	// keeps the workflow execution and immutable frontier correlations.
+	if started.RunID != "run-1" {
+		t.Fatalf("expected run id from operation start, got %q", started.RunID)
 	}
-	if started.PromptTrace.Purpose != "process" {
-		t.Fatalf("expected purpose 'process', got %q", started.PromptTrace.Purpose)
+	if correlation := workflowCorrelationFor(t, service, started); correlation.ExecutionID != "wfx-1" || started.TaskID != "wfx-1" {
+		t.Fatalf("expected journal workflow execution and task ref, got correlation=%q task=%q", correlation.ExecutionID, started.TaskID)
 	}
-	if !strings.Contains(started.PromptTrace.Prompt, "<execution-context>") {
-		t.Fatal("expected prompt to contain <execution-context> tag")
+	if agent.spawnCalls != 0 {
+		t.Fatalf("expected no direct spawn for a plan-backed item, got %d", agent.spawnCalls)
 	}
-	if !strings.Contains(started.PromptTrace.Prompt, "<implementation-plan path=\"plan.md\">") {
-		t.Fatal("expected prompt to contain implementation plan tag")
+	if workflow.startCalls != 1 {
+		t.Fatalf("expected 1 workflow start, got %d", workflow.startCalls)
 	}
-	if !strings.Contains(started.PromptTrace.Prompt, "Manually created plan for testing") {
-		t.Fatal("expected prompt to contain plan.md content")
+	input, _ := workflow.invocation.Input.AsInterface().(map[string]any)
+	plan, _ := input["plan"].(map[string]any)
+	consumer, _ := input["consumer"].(map[string]any)
+	if plan["reference"] != "test-plan-test-idea" {
+		t.Fatalf("expected plan handle from the item plan_ref, got %#v", plan["reference"])
 	}
-	if !strings.Contains(started.PromptTrace.Prompt, "<idea-handoff>") {
-		t.Fatal("expected prompt to contain idea handoff metadata")
-	}
-	for _, handoffFile := range []string{
-		filepath.Join(root, "ideas", "test-idea", "handoff", "brief.md"),
-		filepath.Join(root, "ideas", "test-idea", "handoff", "manifest.json"),
-		filepath.Join(root, "ideas", "test-idea", "handoff", "source-index.json"),
-	} {
-		if _, err := os.Stat(handoffFile); err != nil {
-			t.Fatalf("expected handoff file %s to exist: %v", handoffFile, err)
-		}
-	}
-	if agent.spawnCalls != 1 {
-		t.Fatalf("expected 1 spawn call, got %d", agent.spawnCalls)
+	if plan["frontierDigest"] == "" || consumer["entityVersion"] == "" {
+		t.Fatal("expected immutable workflow frontier correlations")
 	}
 }
 
-func TestQueueAndStartManualExecution_ResearchUsesConclusionDeliverable(t *testing.T) {
+// TestQueueAndStartManualExecution_ResearchRequiresPlan proves a
+func TestQueueAndStartManualExecution_ResearchRequiresCanonicalPlan(t *testing.T) {
 	root := t.TempDir()
 	mustWriteBacklogItem(t, root, "research", "test-research", map[string]any{
 		"name":        "test-research",
@@ -127,37 +301,21 @@ func TestQueueAndStartManualExecution_ResearchUsesConclusionDeliverable(t *testi
 		"priority":    3,
 		"tags":        []string{},
 	})
-	mustWriteDeliverableFile(t, root, "research", "test-research")
-
-	agent := &stubAgentService{}
 	service := NewService(ServiceConfig{
-		RootDir:      root,
-		StorePath:    filepath.Join(root, ".vrooli", "execution-runs.json"),
-		AgentService: agent,
-		PromptClient: &promptmanager.MockClient{Result: "test prompt"},
+		TransitionRegistry: testTransitionRegistry(t),
+		DataRoot:           root,
+		StorePath:          filepath.Join(root, ".vrooli", "execution-runs.json"),
+		PlanRenderer:       testPlanRenderer(),
+		AgentService:       &stubAgentService{},
+		PromptClient:       &promptmanager.MockClient{Result: "test prompt"},
 	})
-
-	record, err := service.QueueBacklog(context.Background(), CreateRequest{
+	_, err := service.QueueBacklog(context.Background(), CreateRequest{
 		BacklogKind: "research",
 		BacklogName: "test-research",
 		Mode:        ModeManual,
 	})
-	if err != nil {
-		t.Fatalf("QueueBacklog error: %v", err)
-	}
-
-	started, err := service.Start(context.Background(), record.ExecutionID)
-	if err != nil {
-		t.Fatalf("Start error: %v", err)
-	}
-	if started.PromptTrace == nil {
-		t.Fatal("expected prompt trace to be captured")
-	}
-	if !strings.Contains(started.PromptTrace.Prompt, "<research-conclusion path=\"conclusion.md\">") {
-		t.Fatal("expected prompt to contain research conclusion tag")
-	}
-	if !strings.Contains(started.PromptTrace.Prompt, "Manually created conclusion for testing") {
-		t.Fatal("expected prompt to contain conclusion.md content")
+	if err == nil || !strings.Contains(err.Error(), "plan_ref") {
+		t.Fatalf("QueueBacklog error = %v, want canonical plan guard", err)
 	}
 }
 
@@ -171,11 +329,12 @@ func TestQueueBacklog_UsesPolicyDefaultsWhenModeMissing(t *testing.T) {
 		"priority":    3,
 		"tags":        []string{},
 	})
-	mustWriteDeliverableFile(t, root, "idea", "policy-idea")
 
 	service := NewService(ServiceConfig{
-		RootDir:   root,
-		StorePath: filepath.Join(root, ".vrooli", "execution-runs.json"),
+		TransitionRegistry: testTransitionRegistry(t),
+		DataRoot:           root,
+		StorePath:          filepath.Join(root, ".vrooli", "execution-runs.json"),
+		PlanRenderer:       testPlanRenderer(),
 		PolicyProvider: &stubPolicyProvider{policy: Policy{
 			DefaultMode: ModeManual,
 		}},
@@ -208,11 +367,12 @@ func TestQueueBacklog_AllowsArchivedIdeas(t *testing.T) {
 		"tags":        []string{},
 		"archived_at": "2025-01-01T00:00:00Z",
 	})
-	mustWriteDeliverableFile(t, root, "idea", "archived-idea")
 
 	service := NewService(ServiceConfig{
-		RootDir:   root,
-		StorePath: filepath.Join(root, ".vrooli", "execution-runs.json"),
+		TransitionRegistry: testTransitionRegistry(t),
+		DataRoot:           root,
+		StorePath:          filepath.Join(root, ".vrooli", "execution-runs.json"),
+		PlanRenderer:       testPlanRenderer(),
 	})
 
 	record, err := service.QueueBacklog(context.Background(), CreateRequest{
@@ -239,14 +399,15 @@ func TestQueueBacklog_YOLORollsBackWhenSpawnFails(t *testing.T) {
 		"tags":        []string{},
 		"archived_at": "2025-01-01T00:00:00Z",
 	})
-	mustWriteDeliverableFile(t, root, "idea", "rollback-idea")
 
-	agent := &stubAgentService{spawnErr: errors.New("spawn failed")}
+	workflow := &stubPhasedPlanWorkflow{startErr: errors.New("workflow start failed")}
 	service := NewService(ServiceConfig{
-		RootDir:      root,
-		StorePath:    filepath.Join(root, ".vrooli", "execution-runs.json"),
-		AgentService: agent,
-		PromptClient: &promptmanager.MockClient{Result: "test prompt"},
+		TransitionRegistry: testTransitionRegistry(t),
+		DataRoot:           root,
+		StorePath:          filepath.Join(root, ".vrooli", "execution-runs.json"),
+		PlanRenderer:       testPlanRenderer(),
+		PhasedPlanWorkflow: workflow,
+		PromptClient:       &promptmanager.MockClient{Result: "test prompt"},
 	})
 
 	_, err := service.QueueBacklog(context.Background(), CreateRequest{
@@ -269,91 +430,43 @@ func TestQueueBacklog_YOLORollsBackWhenSpawnFails(t *testing.T) {
 	}
 }
 
-func TestCancel_RestoresArchivedIdeaStatus(t *testing.T) {
-	root := t.TempDir()
-	mustWriteBacklogItem(t, root, "idea", "archived-cancel", map[string]any{
-		"name":          "archived-cancel",
-		"title":         "Archived Cancel",
-		"description":   "desc",
-		"status":        "ready",
-		"priority":      3,
-		"tags":          []string{},
-		"archived_at":   "2025-01-01T00:00:00Z",
-		"archiveReason": "scenario deleted with archive=true",
-	})
-	mustWriteDeliverableFile(t, root, "idea", "archived-cancel")
-
-	service := NewService(ServiceConfig{
-		RootDir:   root,
-		StorePath: filepath.Join(root, ".vrooli", "execution-runs.json"),
-	})
-
-	record, err := service.QueueBacklog(context.Background(), CreateRequest{
-		BacklogKind: "idea",
-		BacklogName: "archived-cancel",
-		Mode:        ModeManual,
-	})
-	if err != nil {
-		t.Fatalf("QueueBacklog error: %v", err)
-	}
-
-	_, err = service.Cancel(context.Background(), record.ExecutionID)
-	if err != nil {
-		t.Fatalf("Cancel error: %v", err)
-	}
-
-	storedItem := mustLoadBacklogItem(t, filepath.Join(root, "ideas", "archived-cancel", "spec.json"))
-	if storedItem["status"] != "ready" {
-		t.Fatalf("expected ready status after cancel, got %#v", storedItem["status"])
-	}
-	if storedItem["archived_at"] != "2025-01-01T00:00:00Z" {
-		t.Fatalf("expected archived_at preserved, got %#v", storedItem["archived_at"])
-	}
-	if storedItem["archiveReason"] != "scenario deleted with archive=true" {
-		t.Fatalf("expected archive metadata preserved, got %#v", storedItem["archiveReason"])
-	}
-}
-
-func TestCancel_RestoresArchivedStatusAfterForcedQueue(t *testing.T) {
-	root := t.TempDir()
-	mustWriteBacklogItem(t, root, "idea", "archived-cancel-forced", map[string]any{
-		"name":          "archived-cancel-forced",
-		"title":         "Archived Cancel Forced",
-		"description":   "desc",
-		"status":        "ready",
-		"priority":      3,
-		"tags":          []string{},
-		"archived_at":   "2025-01-01T00:00:00Z",
-		"archiveReason": "scenario deleted with archive=true",
-	})
-	mustWriteDeliverableFile(t, root, "idea", "archived-cancel-forced")
-
-	service := NewService(ServiceConfig{
-		RootDir:   root,
-		StorePath: filepath.Join(root, ".vrooli", "execution-runs.json"),
-	})
-
-	record, err := service.QueueBacklog(context.Background(), CreateRequest{
-		BacklogKind: "idea",
-		BacklogName: "archived-cancel-forced",
-		Mode:        ModeManual,
-		Force:       true,
-	})
-	if err != nil {
-		t.Fatalf("QueueBacklog error: %v", err)
-	}
-
-	_, err = service.Cancel(context.Background(), record.ExecutionID)
-	if err != nil {
-		t.Fatalf("Cancel error: %v", err)
-	}
-
-	storedItem := mustLoadBacklogItem(t, filepath.Join(root, "ideas", "archived-cancel-forced", "spec.json"))
-	if storedItem["status"] != "ready" {
-		t.Fatalf("expected ready status after cancel, got %#v", storedItem["status"])
-	}
-	if storedItem["archived_at"] != "2025-01-01T00:00:00Z" {
-		t.Fatalf("expected archived_at preserved after cancel, got %#v", storedItem["archived_at"])
+func TestCancel_RestoresArchivedStatus(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		force bool
+	}{
+		{name: "ordinary queue"},
+		{name: "forced queue", force: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			name := "archived-cancel"
+			if tc.force {
+				name += "-forced"
+			}
+			mustWriteBacklogItem(t, root, "idea", name, map[string]any{
+				"name": name, "title": "Archived Cancel", "description": "desc",
+				"status": "ready", "priority": 3, "tags": []string{},
+				"archived_at": "2025-01-01T00:00:00Z", "archiveReason": "scenario deleted with archive=true",
+			})
+			service := NewService(ServiceConfig{
+				TransitionRegistry: testTransitionRegistry(t), DataRoot: root,
+				StorePath: filepath.Join(root, ".vrooli", "execution-runs.json"), PlanRenderer: testPlanRenderer(),
+			})
+			record, err := service.QueueBacklog(context.Background(), CreateRequest{
+				BacklogKind: "idea", BacklogName: name, Mode: ModeManual, Force: tc.force,
+			})
+			if err != nil {
+				t.Fatalf("QueueBacklog error: %v", err)
+			}
+			if _, err := service.Cancel(context.Background(), record.ExecutionID); err != nil {
+				t.Fatalf("Cancel error: %v", err)
+			}
+			stored := mustLoadBacklogItem(t, filepath.Join(root, "ideas", name, "spec.json"))
+			if stored["status"] != "ready" || stored["archived_at"] != "2025-01-01T00:00:00Z" || stored["archiveReason"] != "scenario deleted with archive=true" {
+				t.Fatalf("cancel must restore literal archived status and metadata, got %#v", stored)
+			}
+		})
 	}
 }
 
@@ -367,11 +480,12 @@ func TestCancel_ReturnsErrorWhenRestoreFails(t *testing.T) {
 		"priority":    3,
 		"tags":        []string{},
 	})
-	mustWriteDeliverableFile(t, root, "idea", "cancel-restore-error")
 
 	service := NewService(ServiceConfig{
-		RootDir:   root,
-		StorePath: filepath.Join(root, ".vrooli", "execution-runs.json"),
+		TransitionRegistry: testTransitionRegistry(t),
+		DataRoot:           root,
+		StorePath:          filepath.Join(root, ".vrooli", "execution-runs.json"),
+		PlanRenderer:       testPlanRenderer(),
 	})
 
 	record, err := service.QueueBacklog(context.Background(), CreateRequest{
@@ -414,43 +528,39 @@ func mustWriteBacklogItem(t *testing.T, root, kind, name string, payload map[str
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatalf("mkdir backlog item: %v", err)
 	}
+	if kind != "research" {
+		if _, ok := payload["plan_ref"]; !ok {
+			payload["plan_ref"] = map[string]any{
+				"provider": "plan-manager",
+				"plan_id":  "test-plan-" + name,
+				"slug":     "test-plan-" + name,
+				"role":     "execution_spec",
+			}
+		}
+		if _, ok := payload["plan_acceptance"]; !ok {
+			raw, err := json.Marshal(payload)
+			if err != nil {
+				t.Fatalf("marshal acceptance fixture: %v", err)
+			}
+			var item backlogItem
+			if err := json.Unmarshal(raw, &item); err != nil {
+				t.Fatalf("decode acceptance fixture: %v", err)
+			}
+			item.Name = name
+			item.Kind = kind
+			payload["plan_acceptance"] = map[string]any{
+				"actor": "test", "accepted_at": "2026-01-01T00:00:00Z",
+				"plan_content_hash": "sha256:test-plan",
+				"subject_version":   executionPlanAcceptanceSubjectVersion(item),
+			}
+		}
+	}
 	bytes, err := json.Marshal(payload)
 	if err != nil {
 		t.Fatalf("marshal payload: %v", err)
 	}
 	if err := os.WriteFile(filepath.Join(dir, "spec.json"), bytes, 0o644); err != nil {
 		t.Fatalf("write spec.json: %v", err)
-	}
-}
-
-// mustWriteDeliverableFile creates the primary workshop artifact in the item
-// directory so that workshop readiness preflight passes (deliverable exists
-// with no rounds = manually created artifact).
-func mustWriteDeliverableFile(t *testing.T, root, kind, name string) {
-	t.Helper()
-	kindDir := "ideas"
-	deliverablePath := "plan.md"
-	switch kind {
-	case "research":
-		kindDir = "research"
-		deliverablePath = "conclusion.md"
-	case "fix":
-		kindDir = "fix"
-	case "execute":
-		kindDir = "execute"
-	case "chore":
-		kindDir = "chore"
-	}
-	dir := filepath.Join(root, kindDir, name)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		t.Fatalf("mkdir for deliverable: %v", err)
-	}
-	content := "# Plan\nManually created plan for testing."
-	if deliverablePath == "conclusion.md" {
-		content = "# Conclusion\nManually created conclusion for testing."
-	}
-	if err := os.WriteFile(filepath.Join(dir, deliverablePath), []byte(content), 0o644); err != nil {
-		t.Fatalf("write %s: %v", deliverablePath, err)
 	}
 }
 
@@ -465,49 +575,6 @@ func mustLoadBacklogItem(t *testing.T, path string) map[string]any {
 		t.Fatalf("unmarshal %s: %v", path, err)
 	}
 	return value
-}
-
-func TestMapRunStatus_DirectMappings(t *testing.T) {
-	tests := []struct {
-		input    string
-		errorMsg string
-		want     Status
-		wantMsg  string
-	}{
-		{"pending", "", StatusStarting, ""},
-		{"starting", "", StatusStarting, ""},
-		{"running", "", StatusRunning, ""},
-		{"needs_review", "", StatusNeedsReview, ""},
-		{"complete", "", StatusCompleted, ""},
-		{"failed", "boom", StatusFailed, "boom"},
-		{"failed", "", StatusFailed, "agent-manager run failed"},
-		{"cancelled", "", StatusCanceled, ""},
-		{"unspecified", "", StatusRunning, ""},
-		{"RUNNING", "", StatusRunning, ""},
-		{"unknown-value", "", StatusRunning, ""},
-	}
-	for _, tc := range tests {
-		tracker := &runTracker{}
-		got, msg := mapRunStatus(tc.input, tc.errorMsg, tracker, 5)
-		if got != tc.want {
-			t.Errorf("mapRunStatus(%q, %q): got %s, want %s", tc.input, tc.errorMsg, got, tc.want)
-		}
-		if msg != tc.wantMsg {
-			t.Errorf("mapRunStatus(%q, %q): msg got %q, want %q", tc.input, tc.errorMsg, msg, tc.wantMsg)
-		}
-	}
-}
-
-type stubInspector struct {
-	state agentmanager.RunState
-	err   error
-}
-
-func (s *stubInspector) GetRunState(_ context.Context, _ string) (agentmanager.RunState, error) {
-	if s.err != nil {
-		return agentmanager.RunState{}, s.err
-	}
-	return s.state, nil
 }
 
 type stubStopper struct {
@@ -530,17 +597,20 @@ func TestCancel_StartingExecution(t *testing.T) {
 		"priority":    3,
 		"tags":        []string{},
 	})
-	mustWriteDeliverableFile(t, root, "idea", "starting-cancel")
 
 	stopper := &stubStopper{}
 	agent := &stubAgentService{}
 	service := NewService(ServiceConfig{
-		RootDir:      root,
-		StorePath:    filepath.Join(root, ".vrooli", "execution-runs.json"),
-		AgentService: agent,
-		PromptClient: &promptmanager.MockClient{Result: "test prompt"},
+		DataRoot:           root,
+		StorePath:          filepath.Join(root, ".vrooli", "execution-runs.json"),
+		PlanRenderer:       testPlanRenderer(),
+		AgentService:       agent,
+		PromptClient:       &promptmanager.MockClient{Result: "test prompt"},
+		TransitionRegistry: testTransitionRegistry(t),
 	})
 	service.stopper = stopper
+	workflow := &stubPhasedPlanWorkflow{}
+	service.SetPhasedPlanWorkflow(workflow)
 
 	record, err := service.QueueBacklog(context.Background(), CreateRequest{
 		BacklogKind: "idea",
@@ -562,11 +632,61 @@ func TestCancel_StartingExecution(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Cancel error: %v", err)
 	}
-	if canceled.Status != StatusCanceled {
-		t.Fatalf("expected canceled, got %s", canceled.Status)
+	if canceled.Status != StatusCancelling {
+		t.Fatalf("expected cancelling until terminal accounting, got %s", canceled.Status)
 	}
-	if stopper.stopCalls != 1 {
-		t.Fatalf("expected 1 StopRun call, got %d", stopper.stopCalls)
+	if state := transitionApplyStateFor(t, service, workflowCorrelationFor(t, service, canceled).ExecutionID); state == transitionrun.ApplyStateComplete {
+		t.Fatalf("workflow cancellation must retain unresolved accounting, got %q", state)
+	}
+	if stopper.stopCalls != 0 {
+		t.Fatalf("workflow-owned cancellation must not stop a child run directly, got %d", stopper.stopCalls)
+	}
+	if workflow.cancelCalls != 1 {
+		t.Fatalf("expected 1 workflow cancellation, got %d", workflow.cancelCalls)
+	}
+}
+
+func TestStart_EmptyWorkflowExecutionIDFailsCleanly(t *testing.T) {
+	root := t.TempDir()
+	mustWriteBacklogItem(t, root, "idea", "norunid-item", map[string]any{
+		"name": "norunid-item", "title": "No Run", "description": "d",
+		"status": "backlog", "priority": 3, "tags": []string{},
+	})
+
+	agent := &stubAgentService{}
+	service := NewService(ServiceConfig{
+		DataRoot:           root,
+		StorePath:          filepath.Join(root, ".vrooli", "execution-runs.json"),
+		PlanRenderer:       testPlanRenderer(),
+		AgentService:       agent,
+		PromptClient:       &promptmanager.MockClient{Result: "p"},
+		TransitionRegistry: testTransitionRegistry(t),
+	})
+	workflow := &stubPhasedPlanWorkflow{start: agentmanager.WorkflowStart{DefinitionDigest: "sha256:def"}}
+	service.SetPhasedPlanWorkflow(workflow)
+
+	rec, err := service.QueueBacklog(context.Background(), CreateRequest{BacklogKind: "idea", BacklogName: "norunid-item", Mode: ModeManual})
+	if err != nil {
+		t.Fatalf("queue: %v", err)
+	}
+	if _, startErr := service.Start(context.Background(), rec.ExecutionID); startErr == nil {
+		t.Fatal("expected a start error when the workflow returns no execution id")
+	}
+	records, err := service.store.Load()
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	var got *Record
+	for i := range records {
+		if records[i].ExecutionID == rec.ExecutionID {
+			got = &records[i]
+		}
+	}
+	if got == nil {
+		t.Fatal("record disappeared")
+	}
+	if got.Status != StatusPending {
+		t.Fatalf("record must stay pending/retryable, got %s", got.Status)
 	}
 }
 
@@ -580,17 +700,20 @@ func TestCancel_NeedsReviewExecution(t *testing.T) {
 		"priority":    3,
 		"tags":        []string{},
 	})
-	mustWriteDeliverableFile(t, root, "idea", "review-cancel")
 
 	stopper := &stubStopper{}
 	agent := &stubAgentService{}
 	service := NewService(ServiceConfig{
-		RootDir:      root,
-		StorePath:    filepath.Join(root, ".vrooli", "execution-runs.json"),
-		AgentService: agent,
-		PromptClient: &promptmanager.MockClient{Result: "test prompt"},
+		DataRoot:           root,
+		StorePath:          filepath.Join(root, ".vrooli", "execution-runs.json"),
+		PlanRenderer:       testPlanRenderer(),
+		AgentService:       agent,
+		PromptClient:       &promptmanager.MockClient{Result: "test prompt"},
+		TransitionRegistry: testTransitionRegistry(t),
 	})
 	service.stopper = stopper
+	workflow := &stubPhasedPlanWorkflow{}
+	service.SetPhasedPlanWorkflow(workflow)
 
 	record, err := service.QueueBacklog(context.Background(), CreateRequest{
 		BacklogKind: "idea",
@@ -614,8 +737,8 @@ func TestCancel_NeedsReviewExecution(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Cancel error: %v", err)
 	}
-	if canceled.Status != StatusCanceled {
-		t.Fatalf("expected canceled, got %s", canceled.Status)
+	if canceled.Status != StatusCancelling {
+		t.Fatalf("expected cancelling until terminal accounting, got %s", canceled.Status)
 	}
 }
 
@@ -637,135 +760,6 @@ func TestMigrateRecords_OrphanedRunning(t *testing.T) {
 	}
 	if migrated[2].Status != StatusCompleted {
 		t.Fatalf("expected completed to stay completed, got %s", migrated[2].Status)
-	}
-}
-
-// TestRefreshRunning_FailedRunSetsBacklogFailed verifies that when an agent-manager
-// run transitions to "failed", the backlog item status is set to "failed" (not
-// silently reverted to its previous status).
-func TestRefreshRunning_FailedRunSetsBacklogFailed(t *testing.T) {
-	root := t.TempDir()
-	storePath := filepath.Join(root, ".vrooli", "execution-runs.json")
-
-	mustWriteBacklogItem(t, root, "idea", "fail-status", map[string]any{
-		"name":        "fail-status",
-		"title":       "Fail Status",
-		"description": "desc",
-		"status":      "in_progress",
-		"priority":    3,
-		"tags":        []string{},
-	})
-
-	// Seed an execution record that looks like a running execution.
-	store := NewStore(storePath)
-	if err := store.Save([]Record{{
-		ExecutionID:    "exec-fail-1",
-		BacklogKind:    "idea",
-		BacklogName:    "fail-status",
-		PreviousStatus: "backlog",
-		Status:         StatusRunning,
-		Mode:           ModeManual,
-		RunID:          "run-fail-1",
-		CreatedAt:      "2026-01-28T00:00:00Z",
-		UpdatedAt:      "2026-01-28T00:00:00Z",
-	}}); err != nil {
-		t.Fatalf("save seed record: %v", err)
-	}
-
-	// Inspector returns "failed" for the run.
-	inspector := &stubInspector{
-		state: agentmanager.RunState{
-			RunID:      "run-fail-1",
-			Status:     "failed",
-			ErrorMsg:   "agent crashed",
-			FinishedAt: "2026-01-28T01:00:00Z",
-		},
-	}
-
-	service := NewService(ServiceConfig{
-		RootDir:   root,
-		StorePath: storePath,
-	})
-	service.inspector = inspector
-
-	// List triggers refreshRunningLocked which should detect the failed run.
-	records, err := service.List(context.Background(), ListFilters{})
-	if err != nil {
-		t.Fatalf("List error: %v", err)
-	}
-	if len(records) != 1 {
-		t.Fatalf("expected 1 record, got %d", len(records))
-	}
-	if records[0].Status != StatusFailed {
-		t.Fatalf("expected execution status failed, got %s", records[0].Status)
-	}
-
-	// Verify the backlog item was set to "failed" (not reverted to "backlog").
-	storedItem := mustLoadBacklogItem(t, filepath.Join(root, "ideas", "fail-status", "spec.json"))
-	if storedItem["status"] != "failed" {
-		t.Fatalf("expected backlog status 'failed', got %#v", storedItem["status"])
-	}
-}
-
-// TestRefreshRunning_CanceledRunRestoresBacklogStatus verifies that when a run
-// is canceled, the backlog item status is restored to its previous status.
-func TestRefreshRunning_CanceledRunRestoresBacklogStatus(t *testing.T) {
-	root := t.TempDir()
-	storePath := filepath.Join(root, ".vrooli", "execution-runs.json")
-
-	mustWriteBacklogItem(t, root, "idea", "cancel-restore", map[string]any{
-		"name":        "cancel-restore",
-		"title":       "Cancel Restore",
-		"description": "desc",
-		"status":      "in_progress",
-		"priority":    3,
-		"tags":        []string{},
-	})
-
-	store := NewStore(storePath)
-	if err := store.Save([]Record{{
-		ExecutionID:    "exec-cancel-1",
-		BacklogKind:    "idea",
-		BacklogName:    "cancel-restore",
-		PreviousStatus: "ready",
-		Status:         StatusRunning,
-		Mode:           ModeManual,
-		RunID:          "run-cancel-1",
-		CreatedAt:      "2026-01-28T00:00:00Z",
-		UpdatedAt:      "2026-01-28T00:00:00Z",
-	}}); err != nil {
-		t.Fatalf("save seed record: %v", err)
-	}
-
-	inspector := &stubInspector{
-		state: agentmanager.RunState{
-			RunID:      "run-cancel-1",
-			Status:     "cancelled",
-			FinishedAt: "2026-01-28T01:00:00Z",
-		},
-	}
-
-	service := NewService(ServiceConfig{
-		RootDir:   root,
-		StorePath: storePath,
-	})
-	service.inspector = inspector
-
-	records, err := service.List(context.Background(), ListFilters{})
-	if err != nil {
-		t.Fatalf("List error: %v", err)
-	}
-	if len(records) != 1 {
-		t.Fatalf("expected 1 record, got %d", len(records))
-	}
-	if records[0].Status != StatusCanceled {
-		t.Fatalf("expected execution status canceled, got %s", records[0].Status)
-	}
-
-	// Verify the backlog item was restored to previous status "ready" (not "failed").
-	storedItem := mustLoadBacklogItem(t, filepath.Join(root, "ideas", "cancel-restore", "spec.json"))
-	if storedItem["status"] != "ready" {
-		t.Fatalf("expected backlog status 'ready', got %#v", storedItem["status"])
 	}
 }
 
@@ -962,7 +956,8 @@ func TestTriggerReview_CompletedExecution(t *testing.T) {
 	}
 
 	svc := &Service{
-		rootDir:        dir,
+		dataRoot:       dir,
+		repoRoot:       dir,
 		store:          store,
 		reviewClient:   &stubReviewClient{triggerJobID: "job-new"},
 		policyProvider: &defaultPolicyProvider{},
@@ -1006,7 +1001,8 @@ func TestTriggerReview_WrongStatus(t *testing.T) {
 			}
 
 			svc := &Service{
-				rootDir:        dir,
+				dataRoot:       dir,
+				repoRoot:       dir,
 				store:          store,
 				reviewClient:   &stubReviewClient{triggerJobID: "job-x"},
 				policyProvider: &defaultPolicyProvider{},
@@ -1037,31 +1033,6 @@ func TestTriggerReview_MissingExecution(t *testing.T) {
 	}
 }
 
-func TestRecordToProto_MapsLegacyReviewFieldsIntoFinalization(t *testing.T) {
-	record := Record{
-		ExecutionID:            "exec-new-fields",
-		BacklogKind:            "execute",
-		BacklogName:            "test",
-		Status:                 StatusCompleted,
-		Mode:                   ModeYOLO,
-		LegacyReviewSkipReason: "GCT unavailable: connection refused",
-		LegacyReviewStartedAt:  "2026-03-24T10:00:00Z",
-		CreatedAt:              "2026-03-24T00:00:00Z",
-		UpdatedAt:              "2026-03-24T01:00:00Z",
-	}
-	pb := recordToProto(record)
-
-	if pb.Finalization == nil {
-		t.Fatal("expected finalization to be synthesized")
-	}
-	if pb.Finalization.SkipReason == nil || *pb.Finalization.SkipReason != "GCT unavailable: connection refused" {
-		t.Fatalf("expected skip reason to be mapped, got %v", pb.Finalization.SkipReason)
-	}
-	if pb.Finalization.StartedAt == nil || *pb.Finalization.StartedAt != "2026-03-24T10:00:00Z" {
-		t.Fatalf("expected started_at to be mapped, got %v", pb.Finalization.StartedAt)
-	}
-}
-
 func TestRecordToProto_OmitsEmptyFinalization(t *testing.T) {
 	record := Record{
 		ExecutionID: "exec-empty-fields",
@@ -1081,217 +1052,74 @@ func TestRecordToProto_OmitsEmptyFinalization(t *testing.T) {
 
 // --- buildExecutionPrompt tests ---
 
-func TestBuildExecutionPrompt_ProcessRun(t *testing.T) {
-	prompt := buildExecutionPrompt(executionPromptParams{
-		Kind:               "idea",
-		Name:               "video-studio",
-		Title:              "Video Studio",
-		ItemFolder:         "/path/to/ideas/video-studio",
-		RunType:            "process",
-		DeliverablePath:    "plan.md",
-		DeliverableContent: "# Plan\nBuild a video editor.",
-		IdeaHandoff: &handoff.Package{
-			Dir:             "/path/to/ideas/video-studio/handoff",
-			BriefPath:       "/path/to/ideas/video-studio/handoff/brief.md",
-			ManifestPath:    "/path/to/ideas/video-studio/handoff/manifest.json",
-			SourceIndexPath: "/path/to/ideas/video-studio/handoff/source-index.json",
-			BriefMarkdown:   "# Idea Execution Handoff\n",
+func TestBuildExecutionPrompt_Contracts(t *testing.T) {
+	cases := []struct {
+		name   string
+		params executionPromptParams
+		want   []string
+		absent []string
+	}{
+		{
+			name: "process run with handoff",
+			params: executionPromptParams{
+				Kind: "idea", Name: "video-studio", Title: "Video Studio", ItemFolder: "/path/to/ideas/video-studio",
+				RunType: "process", DeliverablePath: "plan-manager:video-studio", DeliverableContent: "# Plan\nBuild a video editor.",
+				IdeaHandoff: &handoff.Package{Dir: "/path/to/ideas/video-studio/handoff", BriefPath: "/path/to/ideas/video-studio/handoff/brief.md", ManifestPath: "/path/to/ideas/video-studio/handoff/manifest.json", SourceIndexPath: "/path/to/ideas/video-studio/handoff/source-index.json", BriefMarkdown: "# Idea Execution Handoff\n"},
+			},
+			want:   []string{"<execution-context>", "</execution-context>", "Backlog item: idea/video-studio", "Title: Video Studio", "Item folder: /path/to/ideas/video-studio", "Run type: process", "<implementation-plan path=\"plan-manager:video-studio\">", "</implementation-plan>", "Build a video editor.", "<idea-handoff>", "<idea-handoff-brief path=\"/path/to/ideas/video-studio/handoff/brief.md\">", "Execute the next bounded plan slice through the declared swarm-manager workflow"},
+			absent: []string{"<review-feedback>", "<follow-up-context>"},
 		},
-	})
-
-	// Execution context tag present with metadata.
-	if !strings.Contains(prompt, "<execution-context>") || !strings.Contains(prompt, "</execution-context>") {
-		t.Error("missing execution-context tags")
+		{
+			name:   "fixup review feedback",
+			params: executionPromptParams{Kind: "fix", Name: "login-crash", Title: "Fix Login Crash", ItemFolder: "/path/to/fix/login-crash", RunType: "fixup", DeliverablePath: "plan-manager:login-crash", DeliverableContent: "# Plan\nFix the nil pointer.", ReviewFeedback: "Tests still failing.\n- test_coverage (red): Missing edge case test"},
+			want:   []string{"Run type: fixup", "<review-feedback>", "</review-feedback>", "Tests still failing.", "Missing edge case test", "<implementation-plan path=\"plan-manager:login-crash\">", "Fix the nil pointer."},
+		},
+		{
+			name:   "follow-up note",
+			params: executionPromptParams{Kind: "execute", Name: "dependency-update", Title: "Update Dependencies", ItemFolder: "/path/to/execute/dependency-update", RunType: "followup", DeliverablePath: "plan-manager:dependency-update", DeliverableContent: "# Plan\nUpdate all Go deps.", FollowUpNote: "Focus on the swarm-manager scenario only."},
+			want:   []string{"Run type: followup", "<follow-up-context>", "Focus on the swarm-manager scenario only.", "Update all Go deps."},
+		},
+		{
+			name:   "no plan",
+			params: executionPromptParams{Kind: "chore", Name: "cleanup", Title: "Clean Up", ItemFolder: "/path/to/chore/cleanup", RunType: "process"},
+			want:   []string{"<execution-context>"},
+			absent: []string{"<implementation-plan path="},
+		},
+		{
+			name:   "empty optional sections",
+			params: executionPromptParams{Kind: "idea", Name: "test", ItemFolder: "/tmp/test", RunType: "process", DeliverablePath: "plan-manager:test", DeliverableContent: "plan content", FollowUpNote: "   "},
+			absent: []string{"<review-feedback>", "<follow-up-context>"},
+		},
+		{
+			name:   "no title",
+			params: executionPromptParams{Kind: "fix", Name: "bug", ItemFolder: "/tmp/fix/bug", RunType: "process", DeliverablePath: "plan-manager:bug", DeliverableContent: "fix it"},
+			absent: []string{"Title:"},
+		},
+		{
+			name:   "suggested skills",
+			params: executionPromptParams{Kind: "execute", Name: "refactor-api", Title: "Refactor API", ItemFolder: "/tmp/execute/refactor-api", RunType: "process", DeliverablePath: "plan-manager:refactor-api", DeliverableContent: "# Plan\nRefactor.", SuggestedSkills: []string{"refactor", "architecture-lenses"}},
+			want:   []string{"<suggested-skills>", "</suggested-skills>", "prompt-manager skill read refactor", "prompt-manager skill read architecture-lenses"},
+		},
+		{
+			name:   "no suggested skills",
+			params: executionPromptParams{Kind: "fix", Name: "bug-fix", ItemFolder: "/tmp/fix/bug-fix", RunType: "process", DeliverablePath: "plan-manager:bug-fix", DeliverableContent: "fix it"},
+			absent: []string{"<suggested-skills>"},
+		},
 	}
-	if !strings.Contains(prompt, "Backlog item: idea/video-studio") {
-		t.Error("missing backlog item line")
-	}
-	if !strings.Contains(prompt, "Title: Video Studio") {
-		t.Error("missing title line")
-	}
-	if !strings.Contains(prompt, "Item folder: /path/to/ideas/video-studio") {
-		t.Error("missing item folder line")
-	}
-	if !strings.Contains(prompt, "Run type: process") {
-		t.Error("missing run type line")
-	}
-
-	// Plan tag present with content.
-	if !strings.Contains(prompt, "<implementation-plan path=\"plan.md\">") || !strings.Contains(prompt, "</implementation-plan>") {
-		t.Error("missing implementation-plan tags")
-	}
-	if !strings.Contains(prompt, "Build a video editor.") {
-		t.Error("missing plan content")
-	}
-	if !strings.Contains(prompt, "<idea-handoff>") || !strings.Contains(prompt, "<idea-handoff-brief path=\"/path/to/ideas/video-studio/handoff/brief.md\">") {
-		t.Error("missing idea handoff tags")
-	}
-	if !strings.Contains(prompt, "Use brief.md as the ecosystem-manager task notes") {
-		t.Error("missing downstream handoff instruction")
-	}
-
-	// No review or follow-up tags for a process run.
-	if strings.Contains(prompt, "<review-feedback>") {
-		t.Error("process run should not have review-feedback tag")
-	}
-	if strings.Contains(prompt, "<follow-up-context>") {
-		t.Error("process run should not have follow-up-context tag")
-	}
-}
-
-func TestBuildExecutionPrompt_FixupRun(t *testing.T) {
-	prompt := buildExecutionPrompt(executionPromptParams{
-		Kind:               "fix",
-		Name:               "login-crash",
-		Title:              "Fix Login Crash",
-		ItemFolder:         "/path/to/fix/login-crash",
-		RunType:            "fixup",
-		DeliverablePath:    "plan.md",
-		DeliverableContent: "# Plan\nFix the nil pointer.",
-		ReviewFeedback:     "Tests still failing.\n- test_coverage (red): Missing edge case test",
-	})
-
-	if !strings.Contains(prompt, "Run type: fixup") {
-		t.Error("missing fixup run type")
-	}
-
-	// Review feedback tag present.
-	if !strings.Contains(prompt, "<review-feedback>") || !strings.Contains(prompt, "</review-feedback>") {
-		t.Error("missing review-feedback tags")
-	}
-	if !strings.Contains(prompt, "Tests still failing.") {
-		t.Error("missing review summary in prompt")
-	}
-	if !strings.Contains(prompt, "Missing edge case test") {
-		t.Error("missing review dimension detail")
-	}
-
-	// Plan still included.
-	if !strings.Contains(prompt, "<implementation-plan path=\"plan.md\">") {
-		t.Error("fixup run should still include implementation plan")
-	}
-	if !strings.Contains(prompt, "Fix the nil pointer.") {
-		t.Error("missing plan content in fixup prompt")
-	}
-}
-
-func TestBuildExecutionPrompt_FollowUpRun(t *testing.T) {
-	prompt := buildExecutionPrompt(executionPromptParams{
-		Kind:               "execute",
-		Name:               "dependency-update",
-		Title:              "Update Dependencies",
-		ItemFolder:         "/path/to/execute/dependency-update",
-		RunType:            "followup",
-		DeliverablePath:    "plan.md",
-		DeliverableContent: "# Plan\nUpdate all Go deps.",
-		FollowUpNote:       "Focus on the swarm-manager scenario only.",
-	})
-
-	if !strings.Contains(prompt, "Run type: followup") {
-		t.Error("missing followup run type")
-	}
-
-	// Follow-up context tag present.
-	if !strings.Contains(prompt, "<follow-up-context>") || !strings.Contains(prompt, "</follow-up-context>") {
-		t.Error("missing follow-up-context tags")
-	}
-	if !strings.Contains(prompt, "Focus on the swarm-manager scenario only.") {
-		t.Error("missing follow-up note content")
-	}
-
-	// Plan still included.
-	if !strings.Contains(prompt, "Update all Go deps.") {
-		t.Error("missing plan content")
-	}
-}
-
-func TestBuildExecutionPrompt_NoPlan(t *testing.T) {
-	prompt := buildExecutionPrompt(executionPromptParams{
-		Kind:       "chore",
-		Name:       "cleanup",
-		Title:      "Clean Up",
-		ItemFolder: "/path/to/chore/cleanup",
-		RunType:    "process",
-	})
-
-	if !strings.Contains(prompt, "<execution-context>") {
-		t.Error("should still have execution context")
-	}
-	if strings.Contains(prompt, "<implementation-plan>") {
-		t.Error("should not have implementation-plan tag when plan is empty")
-	}
-}
-
-func TestBuildExecutionPrompt_EmptyOptionalSections(t *testing.T) {
-	prompt := buildExecutionPrompt(executionPromptParams{
-		Kind:               "idea",
-		Name:               "test",
-		ItemFolder:         "/tmp/test",
-		RunType:            "process",
-		DeliverablePath:    "plan.md",
-		DeliverableContent: "plan content",
-		ReviewFeedback:     "",
-		FollowUpNote:       "   ",
-	})
-
-	if strings.Contains(prompt, "<review-feedback>") {
-		t.Error("empty review feedback should not produce tag")
-	}
-	if strings.Contains(prompt, "<follow-up-context>") {
-		t.Error("whitespace-only follow-up note should not produce tag")
-	}
-}
-
-func TestBuildExecutionPrompt_NoTitle(t *testing.T) {
-	prompt := buildExecutionPrompt(executionPromptParams{
-		Kind:               "fix",
-		Name:               "bug",
-		ItemFolder:         "/tmp/fix/bug",
-		RunType:            "process",
-		DeliverablePath:    "plan.md",
-		DeliverableContent: "fix it",
-	})
-
-	if strings.Contains(prompt, "Title:") {
-		t.Error("should not include Title line when title is empty")
-	}
-}
-
-func TestBuildExecutionPrompt_SuggestedSkills(t *testing.T) {
-	prompt := buildExecutionPrompt(executionPromptParams{
-		Kind:               "execute",
-		Name:               "refactor-api",
-		Title:              "Refactor API",
-		ItemFolder:         "/tmp/execute/refactor-api",
-		RunType:            "process",
-		DeliverablePath:    "plan.md",
-		DeliverableContent: "# Plan\nRefactor.",
-		SuggestedSkills:    []string{"refactor", "screaming-architecture-audit"},
-	})
-
-	if !strings.Contains(prompt, "<suggested-skills>") || !strings.Contains(prompt, "</suggested-skills>") {
-		t.Error("missing suggested-skills tags")
-	}
-	if !strings.Contains(prompt, "prompt-manager skill read refactor") {
-		t.Error("missing refactor skill in suggested-skills")
-	}
-	if !strings.Contains(prompt, "prompt-manager skill read screaming-architecture-audit") {
-		t.Error("missing screaming-architecture-audit skill in suggested-skills")
-	}
-}
-
-func TestBuildExecutionPrompt_NoSuggestedSkills(t *testing.T) {
-	prompt := buildExecutionPrompt(executionPromptParams{
-		Kind:               "fix",
-		Name:               "bug-fix",
-		ItemFolder:         "/tmp/fix/bug-fix",
-		RunType:            "process",
-		DeliverablePath:    "plan.md",
-		DeliverableContent: "fix it",
-	})
-
-	if strings.Contains(prompt, "<suggested-skills>") {
-		t.Error("should not include suggested-skills when none provided")
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			prompt := buildExecutionPrompt(tc.params)
+			for _, fragment := range tc.want {
+				if !strings.Contains(prompt, fragment) {
+					t.Errorf("prompt missing %q", fragment)
+				}
+			}
+			for _, fragment := range tc.absent {
+				if strings.Contains(prompt, fragment) {
+					t.Errorf("prompt unexpectedly contains %q", fragment)
+				}
+			}
+		})
 	}
 }
 

@@ -12,12 +12,14 @@
 // ---------------------------------------------------------------------------
 
 /**
- * Blue ring + glow that works on both light and dark backgrounds.
+ * Theme-aware focus ring for spatial navigation.
  *
  * - `[data-spatial-active]` on `<html>` hides the browser cursor.
  * - `[data-spatial-focus="true"]` highlights the focused element.
  * - The `*:focus` rule suppresses the browser's default focus outline while
  *   spatial mode is active so only our ring is visible.
+ * - Hosts can provide `--spatial-focus-outline`, `--spatial-focus-outline-offset`,
+ *   and `--spatial-focus-halo`; the ring color follows their `--color-focus` token.
  */
 export const DEFAULT_SPATIAL_FOCUS_CSS = `
 [data-spatial-active] {
@@ -25,9 +27,9 @@ export const DEFAULT_SPATIAL_FOCUS_CSS = `
 }
 
 [data-spatial-focus="true"] {
-  outline: 2px solid #60a5fa !important;
-  outline-offset: 2px;
-  box-shadow: 0 0 0 4px rgba(96, 165, 250, 0.3);
+  outline: var(--spatial-focus-outline, 3px solid var(--color-focus, Highlight)) !important;
+  outline-offset: var(--spatial-focus-outline-offset, 3px);
+  box-shadow: var(--spatial-focus-halo, 0 0 0 2px Canvas);
 }
 
 [data-spatial-active] *:focus {

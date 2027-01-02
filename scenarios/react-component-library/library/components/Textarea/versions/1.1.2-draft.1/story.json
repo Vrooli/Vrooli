@@ -1,0 +1,88 @@
+{
+  "args": {
+    "fields": []
+  },
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {},
+      "expect": [
+        {
+          "kind": "visible",
+          "selector": "[data-rcl-textarea]"
+        }
+      ],
+      "id": "default",
+      "name": "Default",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "aria-invalid": "true",
+        "aria-label": "Incident notes",
+        "defaultValue": "A required note is incomplete"
+      },
+      "expect": [
+        {
+          "attribute": "aria-invalid",
+          "kind": "attribute",
+          "selector": "[data-rcl-textarea]",
+          "value": "true"
+        },
+        {
+          "kind": "role",
+          "name": "Incident notes",
+          "role": "textbox"
+        }
+      ],
+      "id": "invalid-state",
+      "name": "Invalid field state",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "aria-label": "Captured evidence",
+        "defaultValue": "Read-only content",
+        "readOnly": true
+      },
+      "expect": [
+        {
+          "attribute": "readonly",
+          "kind": "attribute",
+          "selector": "[data-rcl-textarea]",
+          "value": ""
+        },
+        {
+          "attribute": "value",
+          "kind": "attribute",
+          "selector": "[data-rcl-textarea]",
+          "value": "Read-only content"
+        }
+      ],
+      "id": "read-only",
+      "name": "Read-only evidence",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "aria-label": "Unavailable note",
+        "disabled": true
+      },
+      "expect": [
+        {
+          "attribute": "disabled",
+          "kind": "attribute",
+          "selector": "[data-rcl-textarea]",
+          "value": ""
+        }
+      ],
+      "id": "disabled",
+      "name": "Disabled input",
+      "role": "boundary"
+    }
+  ]
+}

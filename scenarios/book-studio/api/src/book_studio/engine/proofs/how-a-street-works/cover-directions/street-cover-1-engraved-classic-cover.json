@@ -1,0 +1,140 @@
+{
+  "variant": 1,
+  "role": "cover",
+  "title": "How a Street Works",
+  "subject": "a fine engraved street cross-section with a leafy street tree, a lamp post, paving stones, a rain garden and a small shopfront",
+  "style_id": "engraved-classic-cover",
+  "style_name": "Engraved Classic Cover",
+  "summary": "Fine steel-engraving / etching precision with restrained antique palette.",
+  "medium": "either",
+  "aesthetic_refs": [
+    "surfaces-materials-finishes#surfaces-materials-finishes-contour-lines",
+    "poster-look-fusions#poster-look-fusions-old-masters-oil-c-1400-1700",
+    "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+  ],
+  "form": {
+    "palette": {
+      "option": "oxblood-gold",
+      "prompt": "oxblood ink with muted antique gold on cream",
+      "source": "random"
+    },
+    "composition": {
+      "option": "architectural-frame",
+      "prompt": "a fine architectural or botanical frame with a central quiet field",
+      "source": "random"
+    },
+    "surface": {
+      "option": "clean-engraving",
+      "prompt": "clean archival plate impression with minimal aging",
+      "source": "random"
+    }
+  },
+  "form_axis_sources": {
+    "palette": "random",
+    "composition": "random",
+    "surface": "random"
+  },
+  "prompt": "Standalone illustration artwork only: one visual scene, never a poster, mockup or typographic layout. Do not draw any writing, lettering, signage, labels, banners or letter-like marks anywhere. Wordless illustration of a fine engraved street cross-section with a leafy street tree, a lamp post, paving stones, a rain garden and a small shopfront. Fine steel engraving and etching, precise crosshatching and stipple, restrained sepia/ink palette on antique paper, elegant central vignette or architectural/cabinet-of-curiosities framing, luxurious classic print feel. oxblood ink with muted antique gold on cream a fine architectural or botanical frame with a central quiet field clean archival plate impression with minimal aging Reserve an uncluttered calm open area with calm paper; no lettering or text-like ornaments. Use intricate craftsmanship as texture, not clutter: one main engraved subject, a symmetric or balanced frame, and a calm open area. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type.",
+  "negative": "photo, 3d render, neon, flat vector clipart, random clutter, dense detail behind title field, typography, letters, numbers, logo, watermark, signature, border, words, letters, title text, author name, typography",
+  "route": {
+    "id": "image-tools-ai",
+    "name": "Image Tools (local AI image generation)",
+    "why": "One command; hardware-aware selection picks the best installed fitting model; durable recipe generates, upscales and print_preps in one route; provenance and prompt/seed are retained.",
+    "owner": "scenarios/image-tools",
+    "model_policy": {
+      "operation": "text_to_image",
+      "selection": "installed_best_fit",
+      "rationale": "image-tools selector ranks GPU-fit quality-tier models above CPU fallbacks; query the live selector rather than hardcoding a checkpoint. Presets use model:auto so they inherit this choice.",
+      "reference_defaults": [
+        {
+          "when": "16GB NVIDIA GPU + installed quality tier",
+          "expected": "flux-2-klein-4b",
+          "why": "Apache-2.0, installed, recommended verdict, 4-step generation"
+        },
+        {
+          "when": "no GPU / CPU fallback",
+          "expected": "sd-1.5",
+          "why": "CPU-capable seeded default"
+        }
+      ],
+      "verify_command": "image-tools models select text_to_image --json"
+    },
+    "fallback_route": "programmatic-vector"
+  },
+  "post_routes": [
+    "live-type-composition",
+    "deterministic-ops"
+  ],
+  "image_tools": {
+    "preset_id": "book_art_cover",
+    "command": [
+      "image-tools",
+      "ai",
+      "book-art-cover",
+      "--prompt",
+      "Standalone illustration artwork only: one visual scene, never a poster, mockup or typographic layout. Do not draw any writing, lettering, signage, labels, banners or letter-like marks anywhere. Wordless illustration of a fine engraved street cross-section with a leafy street tree, a lamp post, paving stones, a rain garden and a small shopfront. Fine steel engraving and etching, precise crosshatching and stipple, restrained sepia/ink palette on antique paper, elegant central vignette or architectural/cabinet-of-curiosities framing, luxurious classic print feel. oxblood ink with muted antique gold on cream a fine architectural or botanical frame with a central quiet field clean archival plate impression with minimal aging Reserve an uncluttered calm open area with calm paper; no lettering or text-like ornaments. Use intricate craftsmanship as texture, not clutter: one main engraved subject, a symmetric or balanced frame, and a calm open area. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type.",
+      "--negative",
+      "photo, 3d render, neon, flat vector clipart, random clutter, dense detail behind title field, typography, letters, numbers, logo, watermark, signature, border, words, letters, title text, author name, typography",
+      "--width",
+      "1184",
+      "--height",
+      "1536",
+      "--seed",
+      "681708181",
+      "--width-in",
+      "8.5",
+      "--height-in",
+      "11",
+      "--wait",
+      "--out",
+      "out/engraved-classic-cover-v1.png"
+    ],
+    "shell_preview": "image-tools ai book-art-cover --prompt \"Standalone illustration artwork only: one visual scene, never a poster, mockup or typographic layout. Do not draw any writing, lettering, signage, labels, banners or letter-like marks anywhere. Wordless illustration of a fine engraved street cross-section with a leafy street tree, a lamp post, paving stones, a rain garden and a small shopfront. Fine steel engraving and etching, precise crosshatching and stipple, restrained sepia/ink palette on antique paper, elegant central vignette or architectural/cabinet-of-curiosities framing, luxurious classic print feel. oxblood ink with muted antique gold on cream a fine architectural or botanical frame with a central quiet field clean archival plate impression with minimal aging Reserve an uncluttered calm open area with calm paper; no lettering or text-like ornaments. Use intricate craftsmanship as texture, not clutter: one main engraved subject, a symmetric or balanced frame, and a calm open area. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type.\" --negative \"photo, 3d render, neon, flat vector clipart, random clutter, dense detail behind title field, typography, letters, numbers, logo, watermark, signature, border, words, letters, title text, author name, typography\" --width 1184 --height 1536 --seed 681708181 --width-in 8.5 --height-in 11 --wait --out out/engraved-classic-cover-v1.png",
+    "model_selection": "auto (resolved by image-tools models select text_to_image)"
+  },
+  "output": {
+    "width_px": 1184,
+    "height_px": 1536,
+    "dpi": 300,
+    "print_box_in": {
+      "width": 8.5,
+      "height": 11
+    },
+    "placement": "cover",
+    "live_type": "compose separately with book-studio live-type-composition using packages/design-fonts"
+  },
+  "provenance": {
+    "style_source": "packages/asset-generation/styles",
+    "prompt_sha256": "0b2fdba195e5232ca9e9e6f8dd4154b366443fa73b867843b0fdc19df9205943",
+    "negative_sha256": "0ceaa6563de685de855f5a05339be1244d1a47dc970febe972d13e05c96329f8",
+    "seed": 681708181,
+    "aesthetic_refs": [
+      "surfaces-materials-finishes#surfaces-materials-finishes-contour-lines",
+      "poster-look-fusions#poster-look-fusions-old-masters-oil-c-1400-1700",
+      "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+    ],
+    "retain": [
+      "prompt",
+      "negative",
+      "model",
+      "seed",
+      "width_px",
+      "height_px",
+      "output_sha256",
+      "rights"
+    ]
+  },
+  "checks": [
+    "thumbnail-title-legibility",
+    "engraving-detail-discipline",
+    "no-lettering-in-art"
+  ],
+  "evidence": [
+    "design-intelligence L12 surfaces#contour-lines",
+    "book-interiors 01/cover-title-is-art",
+    "design-intelligence L14 cover contrast"
+  ],
+  "defaults_why": "Generate multiple complete cover directions by default using distinct styles; art route follows the style medium and tool availability, and live type is always composed separately.",
+  "book_type": "illustrated-nonfiction",
+  "job_name": "scover1"
+}

@@ -1,0 +1,467 @@
+
+/* Prices: three cards. The middle one wears the app you pick; the last one is the valley itself. */
+/* Leave the pricing heading below the fixed navigation on /#plans. */
+:where(.nx) .cost {
+  scroll-margin-top:88px;
+}
+:where(.nx) .cost header {
+  display:flex;
+  justify-content:space-between;
+  align-items:end;
+  gap:24px;
+  flex-wrap:wrap;
+}
+:where(.nx) .cycle {
+  display:flex;
+  background:#eee4ca;
+  border-radius:16px;
+  padding:5px;
+}
+:where(.nx) .cycle button {
+  border:0;
+  background:none;
+  min-height:46px;
+  padding:0 18px;
+  border-radius:12px;
+  font-weight:700;
+  transition:background .2s;
+}
+:where(.nx) .cycle [aria-pressed=true] {
+  background:#fff;
+  box-shadow:0 2px 8px #1c2f3d26;
+}
+:where(.nx) .cycle em {
+  font-style:normal;
+  color:#17684f;
+  margin-left:4px;
+}
+:where(.nx) .offers {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) minmax(0,1.6fr);
+  gap:18px;
+  margin-top:44px;
+  align-items:stretch;
+}
+:where(.nx) .offer {
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  min-height:560px;
+  padding:28px clamp(20px,2vw,32px) 28px;
+  border-radius:26px;
+  background:#fffdf6;
+  color:#1c2f3d;
+  overflow:hidden;
+  transition:background .45s,color .45s,border-radius .45s,transform .3s,box-shadow .3s;
+  box-shadow:0 1px 0 #e3dabf,0 18px 40px #1c2f3d14;
+}
+:where(.nx) .offer:hover {
+  transform:translateY(-5px);
+  box-shadow:0 1px 0 #e3dabf,0 34px 60px #1c2f3d26;
+}
+:where(.nx) .offer h3 {
+  font-size:24px;
+  line-height:1.2;
+  font-weight:760;
+  letter-spacing:-.02em;
+}
+:where(.nx) .amount {
+  margin-top:26px;
+  min-height:112px;
+}
+:where(.nx) .amount b {
+  display:block;
+  font-size:clamp(64px,6.4vw,100px);
+  line-height:1;
+  font-weight:760;
+  letter-spacing:-.06em;
+  font-variant-numeric:tabular-nums;
+}
+:where(.nx) .amount>span {
+  display:block;
+  margin-top:4px;
+  font-size:17px;
+  font-weight:600;
+  opacity:.78;
+}
+:where(.nx) .dg {
+  display:inline-block;
+  height:1em;
+  overflow:hidden;
+  vertical-align:top;
+}
+:where(.nx) .dg i {
+  display:block;
+  font-style:normal;
+  transform:translateY(calc(var(--d)*-1em));
+  transition:transform .7s cubic-bezier(.3,1.25,.4,1);
+}
+:where(.nx) .dg u {
+  display:block;
+  height:1em;
+  line-height:1;
+  text-decoration:none;
+}
+:where(.nx) .offer ul {
+  list-style:none;
+  margin:24px 0 26px;
+  padding:0;
+  display:grid;
+  gap:11px;
+  font-size:18px;
+  line-height:1.35;
+  font-weight:560;
+}
+:where(.nx) .offer .download-waitlist {
+  margin:0 0 20px;
+  font-size:17px;
+  line-height:1.35;
+  font-weight:600;
+}
+:where(.nx) .offer li {
+  display:grid;
+  grid-template-columns:20px 1fr;
+  gap:11px;
+}
+:where(.nx) .offer li::before {
+  content:"";
+  width:18px;
+  height:18px;
+  margin-top:3px;
+  background:var(--tick,#17684f);
+  -webkit-mask:var(--check) center/contain no-repeat;
+  mask:var(--check) center/contain no-repeat;
+  --check:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 12.8 5.2 5.2L20 6.8'/%3E%3C/svg%3E");
+}
+:where(.nx) .btn {
+  margin-top:auto;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:11px;
+  min-height:58px;
+  border-radius:14px;
+  font-size:19px;
+  font-weight:760;
+  text-decoration:none;
+  transition:background .2s,color .3s,border-radius .4s,transform .15s;
+}
+:where(.nx) .btn:active {
+  transform:scale(.98);
+}
+:where(.nx) .free .btn {
+  background:#1c2f3d;
+  color:#fff;
+}
+:where(.nx) .free .btn:hover {
+  background:#2c475a;
+}
+:where(.nx) .pickapp {
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:6px;
+  margin-top:18px;
+}
+:where(.nx) .pickapp button {
+  display:grid;
+  justify-items:center;
+  gap:5px;
+  min-height:72px;
+  padding:9px 2px 7px;
+  border:2px solid transparent;
+  border-radius:calc(var(--r,14px));
+  background:color-mix(in srgb,currentColor 8%,transparent);
+  font-size:15px;
+  font-weight:700;
+  transition:border-color .2s,background .2s;
+}
+:where(.nx) .pickapp img {
+  width:30px;
+  height:30px;
+  border-radius:7px;
+}
+:where(.nx) .pickapp [aria-checked=true] {
+  border-color:var(--on);
+}
+:where(.nx) .one .amount {
+  margin-top:16px;
+}
+:where(.nx) .one {
+  --on:#d6ff3f;
+  --tick:#d6ff3f;
+}
+:where(.nx) .one[data-app=aquila] {
+  background:#0a1f3c;
+  color:#e8f0fb;
+  font-family:NightJakarta,sans-serif;
+}
+:where(.nx) .one[data-app=vega] {
+  --on:#5ce9d3;
+  --tick:#5ce9d3;
+  --r:4px;
+  background:#0a121d;
+  color:#eaf2f7;
+  font-family:NightArchivo,sans-serif;
+  border-radius:6px;
+}
+:where(.nx) .one[data-app=worlds] {
+  --on:#22334a;
+  --tick:#1b7a83;
+  --r:18px;
+  background:#8bdff0;
+  color:#22334a;
+  font-family:NightNunito,sans-serif;
+  border-radius:38px;
+}
+:where(.nx) .one[data-app=worlds] b,
+:where(.nx) .one[data-app=worlds] h3 {
+  font-family:NightBaloo,sans-serif;
+  font-weight:800;
+}
+:where(.nx) .one .btn {
+  background:var(--on);
+  color:#14230a;
+  border-radius:var(--r,14px);
+}
+:where(.nx) .one[data-app=worlds] .btn {
+  color:#fff;
+  border-radius:32px;
+}
+:where(.nx) .one[data-app=vega] .btn {
+  color:#04211c;
+}
+:where(.nx) .all {
+  background:#0c1834;
+  color:#fff;
+  --tick:#ffd47c;
+}
+:where(.nx) .all canvas {
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+}
+:where(.nx) .all::after {
+  content:"";
+  position:absolute;
+  inset:0;
+  background:linear-gradient(90deg,#0a1530b8,#0a153060 56%,transparent 80%);
+}
+:where(.nx) .all .in {
+  position:relative;
+  z-index:1;
+  display:flex;
+  flex-direction:column;
+  flex:1;
+}
+:where(.nx) .all h3 {
+  display:flex;
+  align-items:center;
+  gap:14px;
+  font-size:clamp(26px,2.3vw,34px);
+}
+:where(.nx) .trio {
+  display:flex;
+}
+:where(.nx) .trio img {
+  width:34px;
+  height:34px;
+  border-radius:9px;
+  margin-left:-7px;
+  box-shadow:0 0 0 3px #101f42;
+  background:#101f42;
+}
+:where(.nx) .all .amount b {
+  font-size:clamp(84px,9.4vw,148px);
+}
+:where(.nx) .all .amount {
+  margin-top:18px;
+  min-height:150px;
+}
+:where(.nx) .size {
+  position:relative;
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  margin-top:22px;
+  background:#ffffff1c;
+  border-radius:14px;
+  padding:5px;
+  max-width:520px;
+}
+:where(.nx) .size button {
+  position:relative;
+  border:0;
+  background:none;
+  color:#fff;
+  min-height:46px;
+  padding:0 4px;
+  font-weight:700;
+  font-size:16px;
+  transition:color .25s;
+  white-space:nowrap;
+}
+:where(.nx) .size [aria-checked=true] {
+  color:#221a0c;
+}
+:where(.nx) .thumb {
+  position:absolute;
+  left:5px;
+  top:5px;
+  bottom:5px;
+  width:calc((100% - 10px)/4);
+  border-radius:10px;
+  background:#ffd47c;
+  transform:translateX(calc(var(--at,0)*100%));
+  transition:transform .45s cubic-bezier(.3,1.3,.4,1);
+}
+:where(.nx) .all .btn {
+  background:#ffd47c;
+  color:#221a0c;
+  max-width:520px;
+  width:100%;
+}
+:where(.nx) .all .btn:hover {
+  background:#ffe2a4;
+}
+:where(.nx) .topup {
+  margin-top:26px;
+  font-size:18px;
+  font-weight:600;
+  color:#3b4d55;
+}
+
+/* The price line on each app's page. */
+:where(.nx) .fare {
+  display:grid;
+  grid-template-columns:repeat(var(--n,3),minmax(0,1fr));
+  gap:1px;
+  background:var(--rule);
+  border:1px solid var(--rule);
+  border-radius:var(--fr,20px);
+  overflow:hidden;
+}
+:where(.nx) .fare a {
+  display:flex;
+  flex-direction:column;
+  gap:3px;
+  padding:24px clamp(18px,2.4vw,34px);
+  background:var(--face);
+  text-decoration:none;
+  transition:background .2s;
+}
+:where(.nx) .fare a:hover {
+  background:var(--hover);
+}
+:where(.nx) .fare b {
+  font-size:clamp(40px,4.4vw,70px);
+  line-height:1;
+  letter-spacing:-.05em;
+}
+:where(.nx) .fare span {
+  font-size:18px;
+  font-weight:600;
+}
+:where(.nx) .fare small {
+  font-size:16px;
+  opacity:.8;
+}
+@media(max-width:1000px) {
+  :where(.nx) .offers {
+    grid-template-columns:1fr 1fr;
+  }
+  :where(.nx) .all {
+    grid-column:1/-1;
+    grid-row:1;
+  }
+  :where(.nx) .offer {
+    min-height:500px;
+  }
+}
+@media(max-width:640px) {
+  :where(.nx) .offers {
+    grid-template-columns:1fr;
+    gap:12px;
+    margin-top:28px;
+  }
+  :where(.nx) .offer {
+    min-height:0;
+    padding:22px 18px 18px;
+  }
+  :where(.nx) .offer ul {
+    margin:18px 0 22px;
+  }
+  :where(.nx) .all {
+    grid-row:auto;
+  }
+  :where(.nx) .one {
+    order:2;
+  }
+  :where(.nx) .all {
+    order:3;
+  }
+  :where(.nx) .amount {
+    margin-top:12px;
+    min-height:88px;
+  }
+  :where(.nx) .all .amount {
+    min-height:122px;
+  }
+  :where(.nx) .all .amount b {
+    font-size:92px;
+  }
+  :where(.nx) .all::after {
+    background:linear-gradient(#0a1530b0,#0a1530d9);
+  }
+  :where(.nx) .size button {
+    font-size:14.5px;
+    letter-spacing:-.01em;
+  }
+  :where(.nx) .cycle {
+    width:100%;
+  }
+  :where(.nx) .cycle button {
+    flex:1;
+  }
+  :where(.nx) .fare {
+    grid-template-columns:1fr;
+  }
+  :where(.nx) .fare a {
+    padding:18px 20px;
+    display:grid;
+    grid-template-columns:auto 1fr;
+    gap:0 16px;
+    align-items:center;
+  }
+  :where(.nx) .fare b {
+    grid-row:1/3;
+    min-width:2.1em;
+  }
+}
+@media(max-width:350px) {
+  :where(.nx) .size button {
+    font-size:13.5px;
+  }
+}
+@media(max-width:640px) {
+  :where(.nx) .size {
+    grid-template-columns:1fr 1fr;
+  }
+  :where(.nx) .size button {
+    font-size:16px;
+  }
+  :where(.nx) .thumb {
+    bottom:auto;
+    height:46px;
+    width:calc((100% - 10px)/2);
+    transform:translate(calc(var(--ax,0)*100%),calc(var(--ay,0)*100%));
+  }
+}
+
+/* Keep the full annual charge on one line, including the thousands separator. */
+:where(.nx) .all .amount[data-yearly] {
+  container-type:inline-size;
+}
+:where(.nx) .all .amount[data-yearly] b {
+  font-size:min(26cqi, 122px);
+  white-space:nowrap;
+}

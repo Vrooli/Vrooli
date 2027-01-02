@@ -1,0 +1,26 @@
+{
+  "_metadata": {
+    "schema_version": "1.0.0",
+    "module": "webhook-callbacks"
+  },
+  "requirements": [
+    {
+      "id": "IMG-P1-006",
+      "title": "External notifications",
+      "status": "planned",
+      "prd_ref": "OT-P1-006",
+      "category": "feature",
+      "description": "Expose signed callbacks if a subscribing application requires push delivery. Today callers follow a job ID.",
+      "validation": [
+        {
+          "type": "manual",
+          "ref": "docs/internal/PROGRESS.md",
+          "phase": "business",
+          "status": "planned",
+          "notes": "Expose signed callbacks if a subscribing application requires push delivery. Today callers follow a job ID."
+        }
+      ],
+      "criticality": "P1"
+    }
+  ]
+}

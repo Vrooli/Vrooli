@@ -1,0 +1,573 @@
+/* Keep the desk compact. The guide is a separate, operable surface. */
+header {
+  min-height: 60px;
+}
+header .expand {
+  font-size: 13px;
+  background: var(--raised);
+}
+.launch {
+  margin: 21px 0 16px;
+}
+.launch h1 {
+  font-size: clamp(32px, 3.2vw, 52px);
+  margin-bottom: 7px;
+}
+.launch p {
+  font-size: 14px;
+}
+.launch .tag {
+  display: none;
+}
+.motionbar,
+.transport,
+.modes {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.motionbar {
+  margin: 12px 0;
+  justify-content: space-between;
+  gap: 8px;
+}
+.modes {
+  background: var(--panel);
+  padding: 4px;
+  border-radius: 11px;
+}
+.modes button,
+.transport button {
+  font-size: 13px;
+  padding: 9px 13px;
+}
+.modes button {
+  border: 0;
+}
+.transport button:first-child {
+  border: 0;
+  text-transform: none;
+  color: var(--blue);
+  background: none;
+}
+button:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+.stage {
+  padding: 12px 22px;
+  min-height: 0;
+}
+.rack {
+  position: static;
+}
+.spec {
+  max-width: 722px;
+}
+.mast {
+  padding-block: 0.6cqw;
+}
+.writing {
+  padding-block: 2.1cqw;
+}
+.title {
+  font-size: min(var(--scale), 7.1cqw);
+  margin: 0.6cqw 0 1cqw;
+}
+.desc {
+  font-size: clamp(13px, 2.25cqw, 17px);
+  max-width: 54ch;
+}
+.facts {
+  margin-top: 1.6cqw;
+  padding-top: 1.5cqw;
+  font-size: clamp(13px, 2cqw, 16px);
+}
+.route {
+  padding-bottom: 1.7cqw;
+}
+.route button {
+  min-height: 44px;
+}
+.sheet .mast button {
+  min-width: 106px;
+}
+.sheet .mast button svg:only-child {
+  vertical-align: middle;
+}
+.landscape {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  min-width: 0;
+}
+.outgoing {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+.weather {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.bird,
+.ripple,
+.star {
+  position: absolute;
+  opacity: 0;
+  display: block;
+}
+.bird {
+  left: 21%;
+  width: 3.2cqw;
+}
+.bird svg {
+  width: 100%;
+}
+.bird:nth-child(2) {
+  left: 17%;
+  width: 2.3cqw;
+}
+.bird:last-child {
+  left: 25%;
+  width: 1.9cqw;
+}
+.star {
+  height: 1cqw;
+  width: 1cqw;
+  background: #fffbd5;
+  clip-path: polygon(
+    50% 0,
+    60% 40%,
+    100% 50%,
+    60% 60%,
+    50% 100%,
+    40% 60%,
+    0% 50%,
+    40% 40%
+  );
+}
+.ripple {
+  width: 4cqw;
+  height: 1px;
+  background: #fff4cb;
+  border-radius: 50%;
+  box-shadow: 1cqw 3px 0 #ffffffb0;
+}
+.profile {
+  color: var(--ink);
+  padding: 0 var(--pad) 1.5cqw;
+}
+.profile-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  gap: 6px;
+  border-top: 1px solid var(--hair);
+  font-size: clamp(12px, 2cqw, 15px);
+  flex-wrap: wrap;
+}
+.profile-head b {
+  letter-spacing: -0.025em;
+}
+.profile-head output {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.92em;
+}
+.sheet .run {
+  border: 0;
+  color: var(--ink);
+  font-size: clamp(12px, 1.9cqw, 14px);
+  padding: 7px;
+  min-width: 110px;
+}
+.track {
+  position: relative;
+  height: clamp(48px, 9cqw, 76px);
+  background: linear-gradient(90deg, var(--hair) 1px, transparent 1px) 0 0/25%
+    100%;
+}
+.track svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.track input {
+  opacity: 0;
+  cursor: ew-resize;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  margin: 0;
+  touch-action: pan-y;
+}
+.track:focus-within {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+.cursor {
+  position: absolute;
+  width: 13px;
+  height: 13px;
+  transform: translate(-50%, -50%);
+  border: 2px solid var(--ink);
+  border-radius: 100%;
+  box-shadow: 0 0 0 3px var(--paper);
+  background: var(--sun);
+  pointer-events: none;
+}
+.sheet:focus-within button:focus-visible {
+  outline: 3px solid var(--sun);
+  outline-offset: 1px;
+}
+#s0 .plate img {
+  aspect-ratio: 2.9;
+}
+.toolbar,
+.bottom {
+  padding: 8px 13px;
+}
+.controlhead {
+  padding: 10px 16px;
+}
+.fields .field {
+  margin: 9px 0;
+}
+.fields select {
+  min-height: 44px;
+}
+.group > button {
+  padding-block: 10px;
+}
+.group small {
+  max-width: 40ch;
+}
+.atlas .grid {
+  display: block;
+}
+.atlas .controls,
+.atlas .rack > .bottom,
+.atlas .hint,
+.atlas .launch,
+.atlas .toolbar {
+  display: none;
+}
+.atlas main {
+  max-width: 1330px;
+}
+.atlas .rack {
+  border: none;
+  background: none;
+}
+.atlas .stage {
+  padding: 0;
+  background: transparent;
+}
+.atlas .stage:before {
+  display: none;
+}
+.atlas .spec {
+  max-width: 1200px;
+}
+.atlas .sheet {
+  --pad: 3cqw !important;
+}
+.atlas .mast {
+  padding-block: 0.7cqw;
+  font-size: clamp(17px, 2cqw, 24px);
+}
+.atlas .mast svg {
+  max-width: 36px;
+}
+.atlas .scene {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  align-items: stretch;
+}
+.atlas .landscape {
+  min-height: 34cqw;
+}
+.atlas .plate,
+.atlas .art,
+.atlas .plate img {
+  height: 100%;
+  object-fit: cover;
+}
+.atlas .plate {
+  position: absolute;
+  inset: 0;
+}
+.atlas .writing {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 3cqw;
+}
+.atlas .byline {
+  font-size: clamp(10px, 1.3cqw, 14px);
+}
+.atlas .title {
+  font-size: clamp(35px, 5.5cqw, 72px);
+  margin: 2cqw 0;
+  text-wrap: balance;
+}
+.atlas .facts {
+  font-size: clamp(13px, 1.55cqw, 20px);
+}
+.atlas .facts svg {
+  display: none;
+}
+.atlas .desc {
+  font-size: clamp(15px, 1.75cqw, 21px);
+}
+.atlas .route {
+  padding-block: 1.4cqw;
+}
+.atlas .profile {
+  padding-bottom: 2cqw;
+}
+.atlas .motionbar {
+  margin: 20px 0;
+}
+.atlas .mast button {
+  font-size: 14px;
+}
+.atlas .sheet .route button {
+  font-size: clamp(14px, 1.55cqw, 19px);
+}
+@container (max-width:480px) {
+  .profile-head {
+    font-size: 12px;
+    gap: 2px;
+  }
+  .sheet .run {
+    min-width: 70px;
+    padding-inline: 3px;
+  }
+  .sheet .mast button {
+    min-width: 72px;
+  }
+  .profile-head b {
+    max-width: 28%;
+  }
+  .profile-head output {
+    font-size: 11px;
+  }
+  .route {
+    gap: 3px;
+  }
+  .sheet .route button {
+    padding-inline: 4px;
+  }
+}
+@media (max-width: 930px) {
+  header span {
+    display: none;
+  }
+  .motionbar {
+    gap: 3px;
+  }
+  .stage {
+    padding: 10px;
+  }
+  .launch {
+    margin: 12px 0;
+  }
+  .launch p {
+    max-width: 50ch;
+  }
+  .launch .research {
+    gap: 4px;
+  }
+  .toolbar,
+  .bottom {
+    padding: 7px;
+  }
+  .controls {
+    min-width: 0;
+  }
+}
+@media (max-width: 800px) {
+  header {
+    justify-content: space-between;
+    gap: 4px;
+  }
+  header nav {
+    order: 3;
+  }
+  header .expand {
+    margin-left: auto;
+  }
+  .modes {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0;
+    padding: 2px;
+  }
+  .modes button {
+    font-size: clamp(10px, 2.9vw, 13px);
+    padding: 4px 1px;
+  }
+  .motionbar {
+    justify-content: center;
+    margin: 9px 0;
+  }
+  .transport {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .transport button {
+    padding: 6px 10px;
+  }
+  .launch h1 {
+    font-size: 31px;
+  }
+  .launch {
+    gap: 8px;
+  }
+  .atlas .scene {
+    display: flex;
+    flex-direction: column;
+  }
+  .atlas .landscape {
+    min-height: 48cqw;
+  }
+  .atlas .title {
+    margin: 1cqw 0;
+    font-size: 8cqw;
+  }
+  .atlas .desc {
+    font-size: 14px;
+  }
+  .atlas .motionbar {
+    margin: 8px 0;
+  }
+  .atlas .facts {
+    font-size: 14px;
+  }
+  .atlas .sheet .route button {
+    font-size: 12px;
+  }
+  #s0 .plate img {
+    aspect-ratio: 2.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+.relief {
+  position: absolute;
+  inset: 0;
+  background-color: #e5e5ce;
+  background-image:
+    linear-gradient(#53695215 1px, transparent 1px),
+    linear-gradient(90deg, #53695215 1px, transparent 1px);
+  background-size: 25px 25px;
+  overflow: hidden;
+  z-index: 3;
+}
+.relief svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.relief small {
+  position: absolute;
+  bottom: 5px;
+  left: 10px;
+  font-size: 11px;
+  color: #173831;
+  background: #ece9d4dc;
+  padding: 2px 5px;
+  border-radius: 3px;
+}
+.sheet .map-toggle {
+  position: absolute;
+  right: 12px;
+  bottom: 10px;
+  z-index: 4;
+  border-radius: 24px;
+  background: #112c29ed;
+  border: 1px solid #fff8;
+  color: #fff;
+  min-width: 92px;
+  font-size: 13px;
+  box-shadow: 0 1px 8px #112c2922;
+}
+.sheet .map-toggle:hover,
+.sheet .map-toggle[aria-pressed="true"] {
+  background: #fff9e8;
+  color: #142f2d;
+  border: 1px solid #12332e57;
+}
+.reading {
+  font-size: 0.94em;
+  font-variant-numeric: tabular-nums;
+}
+@container (max-width:480px) {
+  .sheet .map-toggle {
+    right: 5px;
+    bottom: 5px;
+    min-width: 68px;
+    font-size: 11px;
+  }
+  .reading {
+    font-size: 11px;
+  }
+  .profile-head {
+    font-size: 11px;
+  }
+  .profile-head .run {
+    font-size: 11px;
+  }
+}
+.locks {
+  padding: 13px 18px;
+  border-bottom: 1px solid var(--line);
+  background: var(--raised);
+}
+.locks label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  font-weight: 600;
+}
+.locks select {
+  max-width: 100%;
+  font-size: 13px;
+  background: var(--panel);
+}
+.locks p {
+  font-size: 12px;
+  margin: 5px 0 0;
+}
+.profile-head .reading {
+  font-variant-numeric: tabular-nums;
+}
+.evidence {
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 13px;
+  text-underline-offset: 4px;
+  padding-block: 10px;
+}
+.evidence:hover {
+  color: var(--blue);
+}
+dialog a {
+  color: var(--blue);
+}

@@ -1,0 +1,140 @@
+package accounts
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"net/mail"
+	"strings"
+	"time"
+
+	"github.com/vrooli/api-core/identity"
+)
+
+var ErrSendGrant = errors.New("send grant unavailable")
+
+type SendGrantDB interface {
+	SQLExecutor
+	TransactionDB
+}
+type PrimarySenderVerifier interface {
+	PrimarySender(context.Context, string) (string, error)
+}
+type PrimarySenderVerifierFunc func(context.Context, string) (string, error)
+
+func (f PrimarySenderVerifierFunc) PrimarySender(ctx context.Context, binding string) (string, error) {
+	return f(ctx, binding)
+}
+
+type SendGrantManager struct {
+	DB       SendGrantDB
+	Bindings BindingResolver
+	Verifier PrimarySenderVerifier
+	Now      func() time.Time
+}
+
+// Grant explicitly authorizes the independent human owner.
+// The Gmail primary address is verified through the provider, while the Hub
+// binding separately attests the owner, account and Gmail send scope.
+func (m SendGrantManager) Grant(ctx context.Context, accountID, confirmedAddress string, expires time.Time) error {
+	if m.DB == nil || m.Bindings == nil || m.Verifier == nil || m.Now == nil || !validConnectionID(accountID) {
+		return ErrSendGrant
+	}
+	now := m.Now()
+	if !expires.After(now) || expires.After(now.Add(30*24*time.Hour)) {
+		return ErrSendGrant
+	}
+	p, err := m.owner(ctx, accountID, now)
+	if err != nil {
+		return ErrSendGrant
+	}
+	policy := BindingAwareGrants{Local: NewSQLGrantReader(m.DB), DB: m.DB, Bindings: m.Bindings}
+	snapshot, err := policy.grantableAccount(ctx, p, accountID, true)
+	if err != nil || snapshot.Account.Provider != "gmail" || snapshot.Account.ID != accountID || snapshot.Account.Address != confirmedAddress {
+		return ErrSendGrant
+	}
+	account := snapshot.Account
+	parsed, err := mail.ParseAddress(confirmedAddress)
+	if err != nil || parsed.Address != confirmedAddress {
+		return ErrSendGrant
+	}
+	owner, connection, binding, current := snapshot.Owner, snapshot.Connection, snapshot.BindingID, snapshot.HubBinding
+	verified, err := m.Verifier.PrimarySender(ctx, binding)
+	if err != nil || !strings.EqualFold(verified, confirmedAddress) {
+		return ErrSendGrant
+	}
+	currentAgain, err := m.Bindings.Resolve(ctx, owner, connection, binding)
+	if err != nil || currentAgain != current {
+		return ErrSendGrant
+	}
+	attestationExpiry := now.Add(24 * time.Hour)
+	if expires.Before(attestationExpiry) {
+		attestationExpiry = expires
+	}
+	tx, err := m.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return ErrSendGrant
+	}
+	defer tx.Rollback()
+	// Rebind removes grants and aliases in the same database transaction.
+	var liveOwner, liveConnection, liveBinding string
+	if err = tx.QueryRowContext(ctx, `SELECT owner_subject,connection_id,binding_id FROM mail_account_bindings WHERE account_id=?`, accountID).Scan(&liveOwner, &liveConnection, &liveBinding); err != nil || liveOwner != owner || liveConnection != connection || liveBinding != binding {
+		return ErrSendGrant
+	}
+	latest, err := scanAccount(tx.QueryRowContext(ctx, `SELECT id,provider,provider_account_id,binding_id,display_name,address FROM mail_accounts WHERE id=?`, accountID))
+	if err != nil || latest != account {
+		return ErrSendGrant
+	}
+	now = m.Now()
+	if !expires.After(now) || !attestationExpiry.After(now) {
+		return ErrSendGrant
+	}
+	if _, err = m.owner(ctx, accountID, now); err != nil {
+		return ErrSendGrant
+	}
+	var currentReadGrant int
+	if err = tx.QueryRowContext(ctx, `SELECT 1 FROM mail_account_read_grants WHERE account_id=? AND actor_kind=? AND actor_source=? AND actor_issuer=? AND actor_subject=? AND expires_at_unix>?`, accountID, string(p.Kind), string(p.Source), p.Issuer, p.Subject, now.Unix()).Scan(&currentReadGrant); err != nil {
+		return ErrSendGrant
+	}
+	result, err := tx.ExecContext(ctx, `INSERT INTO mail_account_send_grants (account_id,owner_subject,actor_kind,actor_source,actor_issuer,actor_subject,expires_at_unix) VALUES (?,?,?,?,?,?,?) ON CONFLICT (account_id,owner_subject,actor_kind,actor_source,actor_issuer,actor_subject) DO UPDATE SET expires_at_unix=excluded.expires_at_unix WHERE mail_account_send_grants.expires_at_unix=excluded.expires_at_unix`, accountID, owner, string(p.Kind), string(p.Source), p.Issuer, p.Subject, expires.Unix())
+	if err != nil {
+		return ErrSendGrant
+	}
+	n, err := result.RowsAffected()
+	if err != nil || n != 1 {
+		return ErrSendGrant
+	}
+	if _, err = tx.ExecContext(ctx, `INSERT INTO mail_verified_sender_aliases (account_id,binding_id,address,verified_at_unix,expires_at_unix) VALUES (?,?,?,?,?) ON CONFLICT (account_id,binding_id,address) DO UPDATE SET verified_at_unix=excluded.verified_at_unix,expires_at_unix=excluded.expires_at_unix`, accountID, binding, account.Address, now.Unix(), attestationExpiry.Unix()); err != nil {
+		return ErrSendGrant
+	}
+	if err = tx.Commit(); err != nil {
+		return ErrSendGrant
+	}
+	return nil
+}
+func (m SendGrantManager) owner(ctx context.Context, accountID string, now time.Time) (identity.Principal, error) {
+	return grantOwner(ctx, accountID, now, "mail.account.grant_send")
+}
+func grantOwner(ctx context.Context, accountID string, now time.Time, operation string) (identity.Principal, error) {
+	p, err := requireIndependentOwnerOperation(ctx, now, operation, "vrooli-mail:account/"+accountID)
+	if err != nil {
+		return identity.Principal{}, ErrSendGrant
+	}
+	return p, nil
+}
+
+// Revoke removes the human owner's send grant.
+func (m SendGrantManager) Revoke(ctx context.Context, accountID string) error {
+	if m.DB == nil || m.Now == nil || !validConnectionID(accountID) {
+		return ErrSendGrant
+	}
+	p, err := m.owner(ctx, accountID, m.Now())
+	if err != nil {
+		return ErrSendGrant
+	}
+	_, err = m.DB.ExecContext(ctx, `DELETE FROM mail_account_send_grants WHERE account_id=? AND owner_subject=? AND actor_kind=? AND actor_source=? AND actor_issuer=? AND actor_subject=? AND EXISTS (SELECT 1 FROM mail_account_bindings WHERE account_id=? AND owner_subject=?)`, accountID, p.OwnerSubject(), string(p.Kind), string(p.Source), p.Issuer, p.Subject, accountID, p.OwnerSubject())
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return ErrSendGrant
+	}
+	return nil
+}

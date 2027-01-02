@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vrooli.local/schemas/video-adapter.schema.json",
+  "title": "Video technology adapter",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "id", "name", "kind", "owner_type", "owner", "description", "capabilities", "inputs", "outputs", "aspect_ratios", "deterministic_seed", "source_project_export", "render_receipts", "cost", "status", "notes"],
+  "properties": {
+    "schema": { "const": "vrooli.video.adapter/v1" },
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+    "name": { "type": "string", "minLength": 1 },
+    "kind": { "enum": ["compositor", "renderer", "capture", "game-production", "script", "audio", "asset", "design", "library"] },
+    "owner_type": { "enum": ["scenario", "tool", "package", "external", "local"] },
+    "owner": { "type": "string", "minLength": 1 },
+    "description": { "type": "string", "minLength": 10 },
+    "capabilities": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+    "inputs": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+    "outputs": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+    "aspect_ratios": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+    "deterministic_seed": { "type": "boolean" },
+    "source_project_export": { "type": "boolean" },
+    "render_receipts": { "type": "boolean" },
+    "cost": { "type": "string" },
+    "status": { "enum": ["available", "supported", "planned", "retired"] },
+    "notes": { "type": "string" }
+  }
+}

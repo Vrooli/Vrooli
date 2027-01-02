@@ -1,0 +1,106 @@
+.vb label {
+  display: grid;
+  gap: 6px;
+  font-weight: 550;
+  min-width: 0;
+}
+.vb textarea {
+  display: block;
+  width: 100%;
+  font-weight: 400;
+  line-height: 1.5;
+  resize: vertical;
+  min-width: 0;
+}
+.vb .vlfields > div:last-child {
+  grid-column: auto;
+}
+.vb .vlfields .pick {
+  width: 100%;
+  justify-content: space-between;
+}
+.vb .eyebrow:not(.row *) {
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+  margin-top: 6px;
+}
+.vb #vlprompt {
+  background: var(--bg);
+  padding: 18px;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+  max-height: clamp(200px, 54vh, 690px);
+  color: #d6d8df;
+  scrollbar-color: var(--line) transparent;
+}
+.vbtrial {
+  border-left: 2px solid var(--accent);
+  padding-left: 12px;
+}
+.vb .row {
+  flex-wrap: wrap;
+}
+.vb .vlmini span {
+  flex: 1;
+}
+@media (max-height: 640px) {
+  .vb .vlsticky {
+    position: static;
+  }
+}
+.vb details,
+.vbrefs > * {
+  min-width: 0;
+}
+.vb summary {
+  cursor: pointer;
+  font-weight: 550;
+}
+.vbrefs {
+  margin-top: 12px;
+}
+.vbrefs :is(input, select) {
+  width: 100%;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px;
+  font: inherit;
+}
+.pendingBriefs {
+  margin: 20px 0;
+}
+.pendingBriefs details {
+  border-bottom: 1px solid var(--line);
+  padding: 14px 0;
+  overflow-wrap: anywhere;
+}
+.pendingBriefs summary {
+  cursor: pointer;
+  font-weight: 550;
+}
+.pendingBriefs small {
+  margin-left: 10px;
+}
+.pendingBriefs pre {
+  white-space: pre-wrap;
+  max-height: 50vh;
+  overflow: auto;
+  background: var(--bg);
+  padding: 16px;
+}
+.vbideas {
+  align-items: end;
+}
+.vbideas input {
+  width: 8em;
+  min-height: 44px;
+}
+.vbideas [hidden] {
+  display: none;
+}
+#vbIdeas {
+  display: grid;
+  gap: 8px;
+}

@@ -1,0 +1,40 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-journey",
+  "schemaVersion": "1.0.0",
+  "journey": {
+    "id": "converge-a-single-passage",
+    "title": "Compare classic alternatives",
+    "purpose": "Review a returned candidate set and decide which wording to keep.",
+    "prd_refs": [
+      "OT-P0-013",
+      "OT-P0-014"
+    ]
+  },
+  "steps": [
+    {
+      "page": "dashboard",
+      "state": "default",
+      "intent": "Open the generation tool.",
+      "via": "Variation Board"
+    },
+    {
+      "page": "variation-board",
+      "state": "default",
+      "intent": "Choose the profile and enter a subject.",
+      "via": "subject"
+    },
+    {
+      "page": "variation-board",
+      "state": "comparing",
+      "intent": "Read the returned candidate text and constraint notes before deciding.",
+      "via": "candidate"
+    },
+    {
+      "page": "variation-board",
+      "state": "success",
+      "intent": "Confirm that the requested session records a choice.",
+      "via": "Save this choice"
+    }
+  ]
+}

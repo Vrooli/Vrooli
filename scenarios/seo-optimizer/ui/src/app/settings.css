@@ -1,0 +1,57 @@
+.account8 [hidden] {
+  display: none;
+}
+.account8 .thumb,
+.portraits8 img {
+  object-fit: cover;
+}
+.account8 .find8 input,
+.account8 select,
+.account8 input {
+  min-width: 0;
+  max-width: 100%;
+}
+.account8 .find8 {
+  flex-direction: row;
+}
+.account8 .setRow8 b,
+.account8 .setRow8 small,
+.account8 .item small {
+  display: block;
+}
+.account8 .setRow8,
+.account8 .item {
+  align-items: center;
+}
+.account8 .setRow8:hover {
+  background: #e7f1e9;
+}
+.account8 .setRow8 svg,
+.account8 .badge {
+  flex: none;
+}
+.account8 .item[aria-pressed="true"] {
+  color: var(--teal);
+}
+.account8 .item[aria-pressed="true"] .badge {
+  background: #cfece1;
+}
+.account8 .item .status8 {
+  max-width: 30%;
+  text-align: right;
+}
+.account8 .setting-field {
+  display: grid;
+  gap: 6px;
+}
+.account8 .warn-action {
+  color: #a84120;
+}
+.account8 .side8,
+.account8 .body8,
+.account8 .grow {
+  min-width: 0;
+}
+.account8 .avatar8 {
+  flex: none;
+}

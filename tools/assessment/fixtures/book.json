@@ -1,0 +1,32 @@
+{
+  "about": "Book manuscript fixtures with a planted defect each, so a book critic can be calibrated without the operator. `planted` labels come from the shared book defect vocabulary the critic's brief cites; `calibrate.py` runs the critic over these and counts what it finds. The critic reads a text file, or a PDF proof through `pdftotext`.",
+  "aspect": "overall",
+  "vocabulary": ["unresolved_token", "too_short", "repeated_passage", "lorem_ipsum"],
+  "fixtures": [
+    {
+      "id": "clean",
+      "planted": [],
+      "text": "The morning the river froze, the whole valley went quiet. Mara walked the length of the towpath with her hands in her pockets, counting the boats that had not been pulled out in time. There were three. She knew each one by the sound its hull made against the ice.\n\nBy noon the sky had the flat colour of old pewter, and the first skaters appeared below the bridge. Mara watched them from the lock-keeper's window and decided, for the first time in eleven years, to stay.\n"
+    },
+    {
+      "id": "unresolved-token",
+      "planted": ["unresolved_token"],
+      "text": "The morning the river froze, the whole valley went quiet. Mara walked the length of the towpath with her hands in her pockets, counting the boats that had not been pulled out in time.\n\nBy noon the sky had the flat colour of old pewter, and the first skaters appeared below the bridge. __AUTHOR_NAME__ watched them and decided to stay.\n"
+    },
+    {
+      "id": "too-short",
+      "planted": ["too_short"],
+      "text": "The river froze. Mara stayed.\n"
+    },
+    {
+      "id": "repeated-passage",
+      "planted": ["repeated_passage"],
+      "text": "The river froze and the valley went quiet, and nobody knew what to do about the boats still tied below the bridge.\n\nThe river froze and the valley went quiet, and nobody knew what to do about the boats still tied below the bridge.\n\nThe river froze and the valley went quiet, and nobody knew what to do about the boats still tied below the bridge.\n"
+    },
+    {
+      "id": "lorem-ipsum",
+      "planted": ["lorem_ipsum"],
+      "text": "The morning the river froze, the whole valley went quiet. Mara walked the length of the towpath with her hands in her pockets, counting the boats that had not been pulled out in time.\n\nLorem ipsum dolor sit amet, consectetur adipiscing elit. By noon the first skaters appeared below the bridge and Mara decided to stay.\n"
+    }
+  ]
+}

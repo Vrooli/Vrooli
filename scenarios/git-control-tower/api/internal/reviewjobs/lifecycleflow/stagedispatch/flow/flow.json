@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 6,
+  "kind": "temporal",
+  "flowId": "git-control-tower.worktree-stage-dispatch-intent.api",
+  "domain": "reviewjobs",
+  "description": "Durable authorized stage-dispatch intent lifecycle, including expired-lease recovery and stale-worker settlement fencing.",
+  "model": {
+    "module": "WorktreeStageDispatchIntent",
+    "seed": "2026121001",
+    "maxSteps": 8,
+    "traceCount": 8,
+    "verify": { "invariants": ["TypeOK", "TerminalClosure", "IllegalTransitionsPreserveState", "SettledRequiresCurrentGeneration"] }
+  },
+  "states": [
+    { "id": "absent", "quint": "Absent", "initial": true },
+    { "id": "authorized", "quint": "Authorized" },
+    { "id": "dispatching", "quint": "Dispatching" },
+    { "id": "recovering", "quint": "Recovering" },
+    { "id": "retryable", "quint": "Retryable" },
+    { "id": "settled", "quint": "Settled", "terminal": true },
+    { "id": "stale", "quint": "Stale", "terminal": true }
+  ],
+  "events": [
+    { "id": "create_intent", "quint": "CreateIntent" },
+    { "id": "dispatch", "quint": "Dispatch" },
+    { "id": "lease_expired", "quint": "LeaseExpired" },
+    { "id": "takeover", "quint": "Takeover" },
+    { "id": "settle_current_generation", "quint": "SettleCurrentGeneration" },
+    { "id": "settle_stale_generation", "quint": "SettleStaleGeneration" },
+    { "id": "apply_failed", "quint": "ApplyFailed" },
+    { "id": "selection_mismatch", "quint": "SelectionMismatch" }
+  ],
+  "transitionDefaults": { "invalid": { "to": "self", "wantError": true }, "terminal": { "to": "self", "wantError": true } },
+  "transitions": [
+    { "from": "absent", "event": "create_intent", "to": "authorized" },
+    { "from": "authorized", "event": "dispatch", "to": "dispatching" },
+    { "from": "retryable", "event": "dispatch", "to": "dispatching" },
+    { "from": "dispatching", "event": "lease_expired", "to": "recovering" },
+    { "from": "recovering", "event": "takeover", "to": "dispatching" },
+    { "from": "dispatching", "event": "settle_current_generation", "to": "settled" },
+    { "from": "dispatching", "event": "settle_stale_generation", "to": "dispatching", "wantError": true },
+    { "from": "dispatching", "event": "apply_failed", "to": "retryable" },
+    { "from": "dispatching", "event": "selection_mismatch", "to": "stale" },
+    { "from": "retryable", "event": "selection_mismatch", "to": "stale" }
+  ],
+  "invariants": [
+    { "id": "type_ok", "quint": "TypeOK", "description": "Intent states and events remain inside the declared lifecycle." },
+    { "id": "terminal_closure", "quint": "TerminalClosure", "description": "Settled and stale intents cannot be reopened." },
+    { "id": "illegal_transitions_preserve_state", "quint": "IllegalTransitionsPreserveState", "description": "Rejected lifecycle events leave intent state unchanged." },
+    { "id": "settled_requires_current_generation", "quint": "SettledRequiresCurrentGeneration", "description": "Only the active dispatch generation may settle the intent; a stale worker result is rejected after takeover." }
+  ],
+  "traces": [
+    { "name": "create_dispatch_and_settle", "initial": "absent", "steps": [
+      { "event": "create_intent", "want": "authorized", "wantError": false },
+      { "event": "dispatch", "want": "dispatching", "wantError": false },
+      { "event": "settle_current_generation", "want": "settled", "wantError": false }
+    ] },
+    { "name": "expired_dispatch_is_recovered_and_taken_over", "initial": "absent", "steps": [
+      { "event": "create_intent", "want": "authorized", "wantError": false },
+      { "event": "dispatch", "want": "dispatching", "wantError": false },
+      { "event": "lease_expired", "want": "recovering", "wantError": false },
+      { "event": "takeover", "want": "dispatching", "wantError": false },
+      { "event": "settle_stale_generation", "want": "dispatching", "wantError": true },
+      { "event": "settle_current_generation", "want": "settled", "wantError": false }
+    ] },
+    { "name": "retryable_failure_can_be_redispatched", "initial": "absent", "steps": [
+      { "event": "create_intent", "want": "authorized", "wantError": false },
+      { "event": "dispatch", "want": "dispatching", "wantError": false },
+      { "event": "apply_failed", "want": "retryable", "wantError": false },
+      { "event": "dispatch", "want": "dispatching", "wantError": false },
+      { "event": "settle_current_generation", "want": "settled", "wantError": false }
+    ] },
+    { "name": "changed_selection_settles_stale", "initial": "absent", "steps": [
+      { "event": "create_intent", "want": "authorized", "wantError": false },
+      { "event": "dispatch", "want": "dispatching", "wantError": false },
+      { "event": "selection_mismatch", "want": "stale", "wantError": false },
+      { "event": "dispatch", "want": "stale", "wantError": true }
+    ] }
+  ],
+  "runtime": { "go": { "package": "flow", "statusType": "StageDispatchStatus", "eventType": "StageDispatchEvent", "constantPrefix": "StageDispatch" } },
+  "replay": { "transition": { "function": "TransitionStageDispatch", "stateType": "StageDispatchState", "statusField": "Status" } }
+}

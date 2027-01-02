@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920, initial-scale=1">
+<style>
+  html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:#f3eee3;color:#111815;font-family:Georgia,serif;}
+  #stage{position:relative;width:1920px;height:1080px;overflow:hidden;}
+  .rule{position:absolute;left:0;top:0;height:10px;background:#d85a2e;width:0;}
+  h1{position:absolute;left:112px;top:260px;margin:0;font-size:158px;line-height:.94;letter-spacing:-.045em;font-weight:560;}
+  em{color:#d85a2e;}
+  p{position:absolute;left:118px;top:620px;margin:0;font:480 36px/1.3 Arial,sans-serif;max-width:820px;}
+  .orb{position:absolute;right:90px;top:120px;width:430px;height:430px;border-radius:50%;
+    background:radial-gradient(circle at 38% 34%,#ffd2a1,#f1905e 38%,#d85a2e 70%,#9f3918);}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="orb"></div>
+  <div class="rule" id="rule"></div>
+  <h1><span id="line1">One idea,</span><br><em id="line2">in motion.</em></h1>
+  <p>Replace this starter with the production's style card, real product evidence and story beats.</p>
+</div>
+<script>
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+const easeOut = (x) => 1 - Math.pow(1 - clamp(x), 3);
+function renderAt(t) {
+  const p1 = easeOut(seg(t, 0, .7));
+  const p2 = easeOut(seg(t, .4, 1.2));
+  document.getElementById('line1').style.transform = `translateY(${(1 - p1) * 110}px)`;
+  document.getElementById('line2').style.transform = `translateY(${(1 - p2) * 110}px)`;
+  document.getElementById('rule').style.width = `${420 * easeOut(seg(t, .8, 1.8))}px`;
+  const orb = document.querySelector('.orb');
+  orb.style.transform = `translate(${Math.sin(t * .9) * 10}px, ${Math.cos(t * .7) * 10}px)`;
+  return true;
+}
+window.__renderAt = renderAt;
+renderAt(0);
+</script>
+</body>
+</html>

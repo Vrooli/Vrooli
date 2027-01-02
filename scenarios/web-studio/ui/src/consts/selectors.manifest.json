@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "selectors": {
+    "works.content": { "selector": "#worksGrid > .work-card:not([hidden]) > .wc-open, #libraryEmpty:not([hidden])" },
+    "works.views": { "selector": ".works-page .work-views" },
+    "works.filters": { "selector": "#libraryFilter" },
+    "works.count": { "selector": "#libraryCount" },
+    "reviews.desk": { "selector": ".review-desk" },
+    "reviews.filters": { "selector": ".review-page [aria-label='Filter reviews']" }
+  }
+}

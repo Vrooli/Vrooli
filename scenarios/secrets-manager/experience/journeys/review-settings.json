@@ -1,0 +1,35 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-journey",
+  "schemaVersion": "1.0.0",
+  "journey": {
+    "id": "review-settings",
+    "title": "Review account options",
+    "purpose": "Locate recovery and provider controls without changing credentials.",
+    "prd_refs": [
+      "OT-P0-006",
+      "OT-P0-010",
+      "OT-P0-012"
+    ]
+  },
+  "steps": [
+    {
+      "page": "settings",
+      "state": "default",
+      "intent": "Read the current authorization mode.",
+      "via": "Settings"
+    },
+    {
+      "page": "sources",
+      "state": "default",
+      "intent": "Review configured providers.",
+      "via": "Sources"
+    },
+    {
+      "page": "recovery",
+      "state": "default",
+      "intent": "Locate the bin and backup controls.",
+      "via": "direct route"
+    }
+  ]
+}

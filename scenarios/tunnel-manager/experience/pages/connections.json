@@ -1,0 +1,93 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "connections",
+    "title": "Connections",
+    "routes": [
+      "/connections"
+    ],
+    "purpose": "Check what is required to connect through a provider."
+  },
+  "priorities": [
+    {
+      "statement": "Identify missing setup before offering a provider operation."
+    }
+  ],
+  "states": [
+    {
+      "id": "loading",
+      "description": "Waiting for the first response."
+    },
+    {
+      "id": "ready",
+      "description": "Check what is required to connect through a provider."
+    },
+    {
+      "id": "partial",
+      "description": "Some checks are unavailable. Keep the remaining evidence visible."
+    },
+    {
+      "id": "request-error",
+      "description": "The request failed. Explain what could not be read."
+    }
+  ],
+  "regions": [
+    {
+      "id": "connections-results",
+      "purpose": "Check what is required to connect through a provider.",
+      "component": {
+        "library": {
+          "component": "experience-surface",
+          "version": "1.0.3"
+        }
+      },
+      "lifecycle": {
+        "kind": "async",
+        "states": [
+          "loading",
+          "ready",
+          "partial",
+          "error"
+        ]
+      }
+    }
+  ],
+  "elements": [
+    {
+      "id": "page",
+      "role": "region",
+      "name": "Connections"
+    }
+  ],
+  "claims": [
+    {
+      "id": "page-present",
+      "type": "element-present",
+      "statement": "Connections has a dedicated page region.",
+      "tier": "machine",
+      "elements": [
+        "page"
+      ]
+    },
+    {
+      "id": "evidence",
+      "type": "custom",
+      "statement": "Missing credentials cannot appear as a working connection.",
+      "tier": "manual"
+    }
+  ],
+  "bindings": {
+    "regions": {
+      "connections-results": {
+        "selector": "[data-experience-surface=\"connections-results\"]"
+      }
+    },
+    "elements": {
+      "page": {
+        "testid": "page-connections"
+      }
+    }
+  }
+}

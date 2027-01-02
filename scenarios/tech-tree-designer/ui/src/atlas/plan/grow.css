@@ -1,0 +1,36 @@
+.atlas-modal.wide.plan-grow{width:min(960px,96vw);background:var(--bg);overflow:hidden}
+.plan-grow .modal-heading .stack{flex-direction:column-reverse}
+.plan-grow .modal-heading .muted,.plan-preview article small{color:var(--accent);letter-spacing:.11em;text-transform:uppercase;font-size:10px;font-weight:650}
+.plan-grow form{height:min(740px,calc(92dvh - 84px))}
+.plan-grow-body{display:grid;grid-template-columns:35% minmax(0,1fr);min-height:0;flex:1}
+.plan-generation,.plan-preview{min-width:0;overflow:auto;padding:15px 22px;overscroll-behavior:contain}
+.plan-generation{background:var(--panel);border-right:1px solid var(--line);display:grid;align-content:start;gap:14px}
+.plan-generation details,.plan-generation .plan-check{line-height:1.5}
+.plan-generation .plan-check{min-height:30px}
+.plan-grow-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.plan-preview h3{flex:1}
+.plan-preview>.row{margin-bottom:18px}
+.plan-preview article{border-left:1px solid var(--line);margin-top:6px;padding:8px 0 8px 15px;overflow-wrap:anywhere}
+.plan-preview article label{display:flex;align-items:center;gap:11px;cursor:pointer}
+.plan-preview article label input{flex:none;width:18px;height:18px}
+.plan-preview article b{font-size:16px}
+.plan-preview article p,.plan-preview article del{display:block;margin:5px 0 0 29px}
+.plan-preview article del{color:var(--warn)}
+.plan-preview article textarea,.plan-preview article>input{width:100%;margin-top:8px;background:var(--panel)}
+.plan-preview article:has(input:not(:checked)[type=checkbox]){opacity:.6}
+.plan-exchange{border-block:1px solid var(--line);padding:12px 0}
+.plan-exchange .row{flex-wrap:wrap;margin:14px 0}
+.plan-exchange input[type=file]{font-size:12px;max-width:100%;width:100%}
+.plan-exchange pre{font-size:12px;background:var(--panel);padding:12px;border-radius:10px;overflow:auto}
+.plan-grow .plan-edit-footer span{font-size:12px;color:var(--muted)}
+.plan-grow .plan-edit-footer button{flex:none}
+@media(max-width:760px){
+  .atlas-modal.wide.plan-grow{width:100vw;max-height:100dvh}
+  .plan-grow .modal-heading{padding:10px 16px}
+  .plan-grow form{height:calc(100dvh - 76px - env(safe-area-inset-bottom));max-height:none}
+  .plan-grow-body{display:block;overflow:auto}
+  .plan-generation,.plan-preview{padding:15px 16px;overflow:visible}
+  .plan-generation{border:0}
+  .plan-grow .plan-edit-footer{padding:10px 15px}
+  .plan-preview article{padding-left:8px}
+}

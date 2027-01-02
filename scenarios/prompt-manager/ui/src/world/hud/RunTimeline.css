@@ -1,0 +1,24 @@
+.pm-timeline h3 button,
+.pm-timeline-controls {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.pm-timeline button { min-height: 44px; font-weight: 900; color: var(--ink); }
+.pm-timeline button:disabled { opacity: .5; }
+.pm-timeline-controls { gap: 4px; margin-block: 6px; font-size: 14px; }
+.pm-timeline li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  border-top: 1px solid var(--edge);
+  padding-block: 8px;
+  overflow-wrap: anywhere;
+}
+.pm-timeline li span, .pm-timeline small {
+  display: block;
+  color: var(--subtle);
+  font-variant-numeric: tabular-nums;
+}

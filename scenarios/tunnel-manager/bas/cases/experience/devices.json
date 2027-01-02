@@ -1,0 +1,109 @@
+{
+  "metadata": {
+    "name": "experience-devices",
+    "description": "Check the devices page and its settled result.",
+    "requirement": "UX-EXPERIENCE-DEVICES",
+    "version": "1",
+    "labels": {
+      "spec_entry_id": "devices",
+      "reset": "none",
+      "purpose": "experience-contract"
+    },
+    "execution_mode": "observer"
+  },
+  "settings": {
+    "viewport_width": 1280,
+    "viewport_height": 800
+  },
+  "nodes": [
+    {
+      "id": "navigate-devices",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "tunnel-manager",
+          "scenario_path": "/devices",
+          "wait_until": "NAVIGATE_WAIT_EVENT_DOMCONTENTLOADED",
+          "timeout_ms": 30000
+        },
+        "metadata": {
+          "label": "Navigate to devices"
+        }
+      }
+    },
+    {
+      "id": "wait-devices-page",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/pages.devices",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "Wait for the devices surface"
+        }
+      }
+    },
+    {
+      "id": "assert-devices-page",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/pages.devices",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "Devices did not render its bound page surface"
+        },
+        "metadata": {
+          "label": "Assert devices surface is visible"
+        }
+      }
+    },
+    {
+      "id": "assert-devices-region",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "metadata": {
+          "label": "Check the bound result region"
+        },
+        "assert": {
+          "selector": "[data-experience-surface=\"devices-results\"]",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "devices-results is missing"
+        }
+      }
+    },
+    {
+      "id": "wait-devices-loaded",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "[data-experience-surface=\"devices-results\"][data-experience-state=\"loading\"]",
+          "state": "WAIT_STATE_HIDDEN",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "Wait for the initial request to settle"
+        }
+      }
+    },
+    {
+      "id": "assert-devices-ready",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "metadata": {
+          "label": "Check inventory and activity loaded"
+        },
+        "assert": {
+          "selector": "[data-experience-surface=\"devices-results\"][data-experience-state=\"ready\"]",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "devices-results did not load its data"
+        }
+      }
+    }
+  ]
+}

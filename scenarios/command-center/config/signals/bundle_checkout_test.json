@@ -1,0 +1,24 @@
+{
+  "coverage": "NOW",
+  "description": "Stripe test subscription cohorts. Paid and reconciled stages require signed payment evidence and an accepted test-ledger posting. Provisioned subscriptions are counted separately. Refunds are unmeasured.",
+  "format": "integer",
+  "id": "bundle_checkout_test",
+  "kind": "funnel",
+  "label": "Business Suite · Test checkout",
+  "shape": "series",
+  "source": {
+    "binding": "scenario:landing-page-business-suite",
+    "contractVersion": "business-digest.v1",
+    "expectedUnit": "count",
+    "featureId": "commerce_funnel/test/business-suite",
+    "integrationId": "landing-page-business-suite",
+    "origin": "production",
+    "read": "/landing_page_business_suite.v1.BusinessDigestService/GetBusinessDigest?windowDays=30",
+    "select": "commerce_funnel/test/business-suite",
+    "selector": "commerce_funnel/test/business-suite",
+    "sourceTimePolicy": "producer_required",
+    "team": "monetization",
+    "ttlSeconds": 300
+  },
+  "unit": "count"
+}

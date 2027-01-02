@@ -1,0 +1,960 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "args": {
+    "fields": []
+  },
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "action": "publish the release",
+        "alternatives": "Save as a draft and ask a workspace owner to review it later.",
+        "certainty": "estimated",
+        "consequences": "The release will become visible to workspace members and cannot be silently rolled back.",
+        "defaultStatus": "default",
+        "density": "comfortable",
+        "description": "A human review is required before this external side effect can proceed.",
+        "disabled": false,
+        "expiresLabel": "Expires in 8 minutes",
+        "scope": "the current release only",
+        "status": "default",
+        "target": "Acme production workspace",
+        "title": "Review this action",
+        "urgency": "actionable"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Prompt",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Confirm the exact scope"
+        },
+        {
+          "kind": "role",
+          "name": "Approve publish the release",
+          "role": "button"
+        },
+        {
+          "kind": "text",
+          "value": "Expires in 8 minutes"
+        },
+        {
+          "attribute": "data-status",
+          "kind": "attribute",
+          "selector": "[data-testid='ai.approval-prompt']",
+          "value": "default"
+        },
+        {
+          "attribute": "data-density",
+          "kind": "attribute",
+          "selector": "[data-testid='ai.approval-prompt']",
+          "value": "comfortable"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Scoped request awaiting a decision",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "action": "publish the release",
+        "alternatives": "Save as a draft and ask a workspace owner to review it later.",
+        "certainty": "estimated",
+        "consequences": "The release will become visible to workspace members and cannot be silently rolled back.",
+        "defaultStatus": "submitting",
+        "density": "comfortable",
+        "description": "A human review is required before this external side effect can proceed.",
+        "disabled": false,
+        "expiresLabel": "Expires in 8 minutes",
+        "scope": "the current release only",
+        "status": "submitting",
+        "target": "Acme production workspace",
+        "title": "Review this action",
+        "urgency": "actionable"
+      },
+      "axis": "status",
+      "composition": {
+        "specimen": {
+          "export": "Prompt",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "submitting"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-status",
+          "kind": "attribute",
+          "selector": "[data-testid='ai.approval-prompt']",
+          "value": "submitting"
+        },
+        {
+          "kind": "text",
+          "value": "Awaiting approval"
+        }
+      ],
+      "id": "submitting",
+      "name": "Decision being recorded",
+      "role": "axis",
+      "states": [
+        "loading"
+      ]
+    },
+    {
+      "args": {
+        "action": "publish the release",
+        "alternatives": "Save as a draft and ask a workspace owner to review it later.",
+        "certainty": "estimated",
+        "consequences": "The release will become visible to workspace members and cannot be silently rolled back.",
+        "defaultStatus": "success",
+        "density": "comfortable",
+        "description": "A human review is required before this external side effect can proceed.",
+        "disabled": false,
+        "expiresLabel": "Expires in 8 minutes",
+        "scope": "the current release only",
+        "status": "success",
+        "target": "Acme production workspace",
+        "title": "Review this action",
+        "urgency": "actionable"
+      },
+      "axis": "status",
+      "composition": {
+        "specimen": {
+          "export": "Prompt",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "success"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-status",
+          "kind": "attribute",
+          "selector": "[data-testid='ai.approval-prompt']",
+          "value": "success"
+        },
+        {
+          "kind": "text",
+          "value": "Approval recorded"
+        }
+      ],
+      "id": "success",
+      "name": "Approval recorded",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "action": "publish the release",
+        "alternatives": "Save as a draft and ask a workspace owner to review it later.",
+        "certainty": "estimated",
+        "consequences": "The release will become visible to workspace members and cannot be silently rolled back.",
+        "defaultStatus": "denied",
+        "density": "comfortable",
+        "description": "A human review is required before this external side effect can proceed.",
+        "disabled": false,
+        "expiresLabel": "Expires in 8 minutes",
+        "scope": "the current release only",
+        "status": "denied",
+        "target": "Acme production workspace",
+        "title": "Review this action",
+        "urgency": "actionable"
+      },
+      "axis": "status",
+      "composition": {
+        "specimen": {
+          "export": "Prompt",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "denied"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-status",
+          "kind": "attribute",
+          "selector": "[data-testid='ai.approval-prompt']",
+          "value": "denied"
+        },
+        {
+          "kind": "text",
+          "value": "Request declined"
+        }
+      ],
+      "id": "denied",
+      "name": "Request declined",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "action": "publish the release",
+        "alternatives": "Save as a draft and ask a workspace owner to review it later.",
+        "certainty": "estimated",
+        "consequences": "The release will become visible to workspace members and cannot be silently rolled back.",
+        "defaultStatus": "expired",
+        "density": "comfortable",
+        "description": "A human review is required before this external side effect can proceed.",
+        "disabled": false,
+        "expiresLabel": "Expires in 8 minutes",
+        "scope": "the current release only",
+        "status": "expired",
+        "target": "Acme production workspace",
+        "title": "Review this action",
+        "urgency": "actionable"
+      },
+      "axis": "status",
+      "composition": {
+        "specimen": {
+          "export": "Prompt",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "expired"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-status",
+          "kind": "attribute",
+          "selector": "[data-testid='ai.approval-prompt']",
+          "value": "expired"
+        },
+        {
+          "kind": "text",
+          "value": "Request expired"
+        }
+      ],
+      "id": "expired",
+      "name": "Request expired",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "action": "publish the release",
+        "alternatives": "Save as a draft and ask a workspace owner to review it later.",
+        "certainty": "estimated",
+        "consequences": "The release will become visible to workspace members and cannot be silently rolled back.",
+        "defaultStatus": "request-error",
+        "density": "comfortable",
+        "description": "A human review is required before this external side effect can proceed.",
+        "disabled": false,
+        "expiresLabel": "Expires in 8 minutes",
+        "scope": "the current release only",
+        "status": "request-error",
+        "target": "Acme production workspace",
+        "title": "Review this action",
+        "urgency": "actionable"
+      },
+      "axis": "status",
+      "composition": {
+        "specimen": {
+          "export": "Prompt",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "request-error"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-status",
+          "kind": "attribute",
+          "selector": "[data-testid='ai.approval-prompt']",
+          "value": "request-error"
+        },
+        {
+          "kind": "role",
+          "role": "alert"
+        },
+        {
+          "kind": "role",
+          "name": "Retry approval",
+          "role": "button"
+        }
+      ],
+      "id": "request-error",
+      "name": "Recording failed with a retry",
+      "role": "axis",
+      "states": [
+        "error"
+      ]
+    },
+    {
+      "args": {
+        "action": "publish the release",
+        "alternatives": "Save as a draft and ask a workspace owner to review it later.",
+        "certainty": "estimated",
+        "consequences": "The release will become visible to workspace members and cannot be silently rolled back.",
+        "defaultStatus": "permission-denied",
+        "density": "comfortable",
+        "description": "A human review is required before this external side effect can proceed.",
+        "disabled": false,
+        "expiresLabel": "Expires in 8 minutes",
+        "scope": "the current release only",
+        "status": "permission-denied",
+        "target": "Acme production workspace",
+        "title": "Review this action",
+        "urgency": "actionable"
+      },
+      "axis": "status",
+      "composition": {
+        "specimen": {
+          "export": "Prompt",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "permission-denied"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-status",
+          "kind": "attribute",
+          "selector": "[data-testid='ai.approval-prompt']",
+          "value": "permission-denied"
+        },
+        {
+          "kind": "role",
+          "name": "Request access",
+          "role": "button"
+        }
+      ],
+      "id": "permission-denied",
+      "name": "Role cannot approve",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "action": "publish the release",
+        "alternatives": "Save as a draft and ask a workspace owner to review it later.",
+        "certainty": "estimated",
+        "consequences": "The release will become visible to workspace members and cannot be silently rolled back.",
+        "defaultStatus": "retry",
+        "density": "comfortable",
+        "description": "A human review is required before this external side effect can proceed.",
+        "disabled": false,
+        "expiresLabel": "Expires in 8 minutes",
+        "scope": "the current release only",
+        "status": "retry",
+        "target": "Acme production workspace",
+        "title": "Review this action",
+        "urgency": "actionable"
+      },
+      "axis": "status",
+      "composition": {
+        "specimen": {
+          "export": "Prompt",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "retry"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-status",
+          "kind": "attribute",
+          "selector": "[data-testid='ai.approval-prompt']",
+          "value": "retry"
+        },
+        {
+          "kind": "role",
+          "name": "Retry approval",
+          "role": "button"
+        }
+      ],
+      "id": "retry",
+      "name": "Transport recovery",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "action": "publish the release",
+        "alternatives": "Save as a draft and ask a workspace owner to review it later.",
+        "certainty": "estimated",
+        "consequences": "The release will become visible to workspace members and cannot be silently rolled back.",
+        "density": "compact",
+        "description": "A human review is required before this external side effect can proceed.",
+        "disabled": false,
+        "expiresLabel": "Expires in 8 minutes",
+        "scope": "the current release only",
+        "status": "default",
+        "target": "Acme production workspace",
+        "title": "Review this action",
+        "urgency": "actionable"
+      },
+      "axis": "density",
+      "composition": {
+        "specimen": {
+          "export": "Prompt",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "density": [
+          "compact"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-density",
+          "kind": "attribute",
+          "selector": "[data-testid='ai.approval-prompt']",
+          "value": "compact"
+        }
+      ],
+      "id": "compact",
+      "name": "Compact density",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "action": "publish the release",
+        "alternatives": "Save as a draft and ask a workspace owner to review it later.",
+        "certainty": "confirmed",
+        "consequences": "The release will become visible to workspace members and cannot be silently rolled back.",
+        "defaultStatus": "default",
+        "density": "comfortable",
+        "description": "A human review is required before this external side effect can proceed.",
+        "disabled": false,
+        "expiresLabel": "Expires in 8 minutes",
+        "scope": "the current release only",
+        "status": "default",
+        "target": "Acme production workspace",
+        "title": "Review this action",
+        "urgency": "actionable"
+      },
+      "axis": "certainty",
+      "composition": {
+        "specimen": {
+          "export": "Prompt",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "certainty": [
+          "confirmed"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Confirm the exact scope"
+        },
+        {
+          "attribute": "data-certainty",
+          "kind": "attribute",
+          "selector": "[data-rcl-status-indicator]",
+          "value": "confirmed"
+        }
+      ],
+      "id": "certainty-confirmed",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Certainty Confirmed",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "action": "publish the release",
+        "alternatives": "Save as a draft and ask a workspace owner to review it later.",
+        "certainty": "observed",
+        "consequences": "The release will become visible to workspace members and cannot be silently rolled back.",
+        "defaultStatus": "default",
+        "density": "comfortable",
+        "description": "A human review is required before this external side effect can proceed.",
+        "disabled": false,
+        "expiresLabel": "Expires in 8 minutes",
+        "scope": "the current release only",
+        "status": "default",
+        "target": "Acme production workspace",
+        "title": "Review this action",
+        "urgency": "actionable"
+      },
+      "axis": "certainty",
+      "composition": {
+        "specimen": {
+          "export": "Prompt",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "certainty": [
+          "observed"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Confirm the exact scope"
+        },
+        {
+          "attribute": "data-certainty",
+          "kind": "attribute",
+          "selector": "[data-rcl-status-indicator]",
+          "value": "observed"
+        }
+      ],
+      "id": "certainty-observed",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Certainty Observed",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "action": "publish the release",
+        "alternatives": "Save as a draft and ask a workspace owner to review it later.",
+        "certainty": "predicted",
+        "consequences": "The release will become visible to workspace members and cannot be silently rolled back.",
+        "defaultStatus": "default",
+        "density": "comfortable",
+        "description": "A human review is required before this external side effect can proceed.",
+        "disabled": false,
+        "expiresLabel": "Expires in 8 minutes",
+        "scope": "the current release only",
+        "status": "default",
+        "target": "Acme production workspace",
+        "title": "Review this action",
+        "urgency": "actionable"
+      },
+      "axis": "certainty",
+      "composition": {
+        "specimen": {
+          "export": "Prompt",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "certainty": [
+          "predicted"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Confirm the exact scope"
+        },
+        {
+          "attribute": "data-certainty",
+          "kind": "attribute",
+          "selector": "[data-rcl-status-indicator]",
+          "value": "predicted"
+        }
+      ],
+      "id": "certainty-predicted",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Certainty Predicted",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "action": "publish the release",
+        "alternatives": "Save as a draft and ask a workspace owner to review it later.",
+        "certainty": "scheduled",
+        "consequences": "The release will become visible to workspace members and cannot be silently rolled back.",
+        "defaultStatus": "default",
+        "density": "comfortable",
+        "description": "A human review is required before this external side effect can proceed.",
+        "disabled": false,
+        "expiresLabel": "Expires in 8 minutes",
+        "scope": "the current release only",
+        "status": "default",
+        "target": "Acme production workspace",
+        "title": "Review this action",
+        "urgency": "actionable"
+      },
+      "axis": "certainty",
+      "composition": {
+        "specimen": {
+          "export": "Prompt",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "certainty": [
+          "scheduled"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Confirm the exact scope"
+        },
+        {
+          "attribute": "data-certainty",
+          "kind": "attribute",
+          "selector": "[data-rcl-status-indicator]",
+          "value": "scheduled"
+        }
+      ],
+      "id": "certainty-scheduled",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Certainty Scheduled",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "action": "publish the release",
+        "alternatives": "Save as a draft and ask a workspace owner to review it later.",
+        "certainty": "estimated",
+        "consequences": "The release will become visible to workspace members and cannot be silently rolled back.",
+        "defaultStatus": "default",
+        "density": "comfortable",
+        "description": "A human review is required before this external side effect can proceed.",
+        "disabled": false,
+        "expiresLabel": "Expires in 8 minutes",
+        "scope": "the current release only",
+        "status": "default",
+        "target": "Acme production workspace",
+        "title": "Review this action",
+        "urgency": "ambient"
+      },
+      "axis": "urgency",
+      "composition": {
+        "specimen": {
+          "export": "Prompt",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "urgency": [
+          "ambient"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Confirm the exact scope"
+        },
+        {
+          "attribute": "data-urgency",
+          "kind": "attribute",
+          "selector": "[data-rcl-status-indicator]",
+          "value": "ambient"
+        }
+      ],
+      "id": "urgency-ambient",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Urgency Ambient",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "action": "publish the release",
+        "alternatives": "Save as a draft and ask a workspace owner to review it later.",
+        "certainty": "estimated",
+        "consequences": "The release will become visible to workspace members and cannot be silently rolled back.",
+        "defaultStatus": "default",
+        "density": "comfortable",
+        "description": "A human review is required before this external side effect can proceed.",
+        "disabled": false,
+        "expiresLabel": "Expires in 8 minutes",
+        "scope": "the current release only",
+        "status": "default",
+        "target": "Acme production workspace",
+        "title": "Review this action",
+        "urgency": "critical"
+      },
+      "axis": "urgency",
+      "composition": {
+        "specimen": {
+          "export": "Prompt",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "urgency": [
+          "critical"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Confirm the exact scope"
+        },
+        {
+          "attribute": "data-urgency",
+          "kind": "attribute",
+          "selector": "[data-rcl-status-indicator]",
+          "value": "critical"
+        }
+      ],
+      "id": "urgency-critical",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Urgency Critical",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "action": "publish the release",
+        "alternatives": "Save as a draft and ask a workspace owner to review it later.",
+        "certainty": "estimated",
+        "consequences": "The release will become visible to workspace members and cannot be silently rolled back.",
+        "defaultStatus": "default",
+        "density": "comfortable",
+        "description": "A human review is required before this external side effect can proceed.",
+        "disabled": false,
+        "expiresLabel": "Expires in 8 minutes",
+        "scope": "the current release only",
+        "status": "default",
+        "target": "Acme production workspace",
+        "title": "Review this action",
+        "urgency": "informational"
+      },
+      "axis": "urgency",
+      "composition": {
+        "specimen": {
+          "export": "Prompt",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "urgency": [
+          "informational"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Confirm the exact scope"
+        },
+        {
+          "attribute": "data-urgency",
+          "kind": "attribute",
+          "selector": "[data-rcl-status-indicator]",
+          "value": "informational"
+        }
+      ],
+      "id": "urgency-informational",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Urgency Informational",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "action": "publish the release",
+        "alternatives": "Save as a draft and ask a workspace owner to review it later.",
+        "certainty": "estimated",
+        "consequences": "The release will become visible to workspace members and cannot be silently rolled back.",
+        "density": "comfortable",
+        "description": "A human review is required before this external side effect can proceed.",
+        "disabled": false,
+        "expiresLabel": "Expires in 8 minutes",
+        "scope": "the current release only",
+        "target": "Acme production workspace",
+        "title": "Review this action",
+        "urgency": "actionable"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Prompt",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Approval recorded"
+        },
+        {
+          "attribute": "data-status",
+          "kind": "attribute",
+          "selector": "[data-testid='ai.approval-prompt']",
+          "value": "success"
+        }
+      ],
+      "id": "interactive",
+      "interactions": [
+        {
+          "kind": "settle"
+        },
+        {
+          "kind": "click",
+          "target": {
+            "name": "Approve publish the release",
+            "role": "button"
+          }
+        },
+        {
+          "kind": "waitFor",
+          "text": "Approval recorded"
+        }
+      ],
+      "name": "Approve moves through submitting to approved",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "action": "publish the release",
+        "alternatives": "Save as a draft and ask a workspace owner to review it later.",
+        "certainty": "estimated",
+        "consequences": "The release will become visible to workspace members and cannot be silently rolled back.",
+        "density": "comfortable",
+        "description": "A human review is required before this external side effect can proceed.",
+        "disabled": true,
+        "expiresLabel": "Expires in 8 minutes",
+        "scope": "the current release only",
+        "status": "default",
+        "target": "Acme production workspace",
+        "title": "Review this action",
+        "urgency": "actionable"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Prompt",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Approve publish the release",
+          "role": "button"
+        }
+      ],
+      "id": "disabled",
+      "name": "Decision unavailable",
+      "role": "boundary",
+      "states": [
+        "disabled"
+      ]
+    },
+    {
+      "args": {
+        "action": "publish the release",
+        "alternatives": "",
+        "certainty": "estimated",
+        "consequences": "",
+        "density": "comfortable",
+        "description": "",
+        "disabled": false,
+        "expiresLabel": "",
+        "scope": "the current release only",
+        "status": "default",
+        "target": "Acme production workspace",
+        "title": "Review this action",
+        "urgency": "actionable"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Prompt",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Confirm the exact scope"
+        },
+        {
+          "kind": "role",
+          "name": "Approve publish the release",
+          "role": "button"
+        }
+      ],
+      "id": "empty",
+      "name": "Only the exact scope",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "action": "publish the release",
+        "alternatives": "Save as a draft and ask a workspace owner to review it later.",
+        "certainty": "estimated",
+        "consequences": "Confirm the exact scope of this release publication and its attached evidence before continuing with the rollout to every workspace. Confirm the exact scope of this release publication and its attached evidence before continuing with the rollout to every workspace.",
+        "density": "comfortable",
+        "description": "A human review is required before this external side effect can proceed.",
+        "disabled": false,
+        "expiresLabel": "Expires in 8 minutes",
+        "scope": "the current release only",
+        "status": "default",
+        "target": "Acme production workspace",
+        "title": "Confirm the exact scope of this release publication and its attached evidence before continuing with the rollout to every workspace",
+        "urgency": "actionable"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Prompt",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Confirm the exact scope of this release publication and its attached evidence before continuing with the rollout to every workspace"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='ai.approval-prompt']"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long title and consequences wrap",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "ApprovalPrompt"
+}

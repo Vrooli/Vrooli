@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>__WORK_TITLE__</title>
+<!-- One section per card, each answered Approve / Change / Drop with an optional note.
+     This is the entry template for a review the Hub delivers with a section_review form;
+     a section left alone takes the default the packet states (usually approve).
+     Replace the sample sections and keep the section ids stable so answers map back exactly. -->
+<style>
+/* studio-base v1 — shared by all Web Studio entry templates. Keep byte-identical across templates (cli/init_test.go checks it). */
+:root{
+  --bg:#f7f8fa; --surface:#ffffff; --surface-2:#f1f3f7; --ink:#0f172a; --ink-2:#475569; --muted:#64748b;
+  --line:#e2e8f0; --line-2:#cbd5e1; --accent:#2563eb; --accent-ink:#ffffff; --accent-soft:#dbeafe;
+  --ok:#15803d; --warn:#b45309; --danger:#b91c1c; --radius:8px; --radius-sm:6px;
+  --shadow:0 1px 2px rgba(15,23,42,.05),0 8px 24px rgba(15,23,42,.06);
+  --font:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0b1020; --surface:#111827; --surface-2:#0f172a; --ink:#e5e7eb; --ink-2:#cbd5e1; --muted:#94a3b8;
+  --line:#1f2937; --line-2:#334155; --accent:#3b82f6; --accent-ink:#0b1020; --accent-soft:#1e3a8a;
+  --ok:#4ade80; --warn:#fbbf24; --danger:#f87171;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 28px rgba(0,0,0,.35);
+}}
+html{color-scheme:light dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--font);-webkit-font-smoothing:antialiased}
+h1,h2,h3{letter-spacing:0;text-wrap:balance}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.08;font-weight:700;margin:.4em 0 .2em}
+h2{font-size:20px;line-height:1.25;font-weight:650;margin:0 0 6px}
+p{margin:0;color:var(--ink-2);max-width:66ch}
+small{font-size:13px;color:var(--muted)}
+.kicker{font:600 12px/1.4 var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+a{color:var(--accent)}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border:1px solid var(--line-2);border-radius:var(--radius);background:var(--surface);color:var(--ink);font:600 14px var(--font);cursor:pointer;text-decoration:none}
+.btn:hover{border-color:var(--accent)}
+.btn[aria-pressed=true],.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border:1px solid var(--line-2);border-radius:999px;font:600 12px var(--mono);color:var(--muted)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* /studio-base */
+main{width:min(940px,93%);margin:clamp(24px,5vw,60px) auto;padding-bottom:120px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-bottom:14px;border-bottom:1px solid var(--line)}
+section{display:grid;grid-template-columns:200px 1fr;gap:18px;padding:18px 0;border-bottom:1px solid var(--line)}
+section .shot{aspect-ratio:4/3;background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius);display:grid;place-items:center;color:var(--muted);font:600 12px var(--mono)}
+section .body{min-width:0}
+.controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.controls button[data-verdict=approve][aria-pressed=true]{background:var(--ok);border-color:var(--ok);color:#fff}
+.controls button[data-verdict=change][aria-pressed=true]{background:var(--warn);border-color:var(--warn);color:#fff}
+.controls button[data-verdict=drop][aria-pressed=true]{background:var(--danger);border-color:var(--danger);color:#fff}
+textarea{width:100%;margin-top:10px;min-height:56px;padding:10px 12px;border:1px solid var(--line-2);border-radius:var(--radius);background:var(--surface);color:var(--ink);font:14px var(--font);resize:vertical}
+.tally{position:fixed;left:0;right:0;bottom:0;display:flex;gap:14px;justify-content:center;flex-wrap:wrap;padding:12px 16px;background:var(--surface);border-top:1px solid var(--line)}
+.tally .chip b{color:var(--ink)}
+@media(max-width:600px){section{grid-template-columns:1fr}.tally{justify-content:space-between}}
+</style>
+</head>
+<body>
+<main>
+<div class="top"><span class="kicker">Web Studio · section review</span><span class="chip">3 sections</span></div>
+<h1>__WORK_TITLE__</h1>
+<p>Approve, change or drop each section. Leave one alone to keep the default. Add a note when you want a change.</p>
+
+<section data-id="header">
+  <div class="shot">Header</div>
+  <div class="body">
+    <h2>Header &amp; navigation</h2>
+    <p>A single action row; the account menu moves behind an avatar.</p>
+    <div class="controls" role="group" aria-label="Header verdict">
+      <button class="btn" data-verdict="approve" aria-pressed="true">Approve</button>
+      <button class="btn" data-verdict="change" aria-pressed="false">Change</button>
+      <button class="btn" data-verdict="drop" aria-pressed="false">Drop</button>
+    </div>
+    <textarea aria-label="Header note" placeholder="Optional note"></textarea>
+  </div>
+</section>
+
+<section data-id="hero">
+  <div class="shot">Hero</div>
+  <div class="body">
+    <h2>Hero</h2>
+    <p>The primary task leads; the illustration stays but shrinks.</p>
+    <div class="controls" role="group" aria-label="Hero verdict">
+      <button class="btn" data-verdict="approve" aria-pressed="false">Approve</button>
+      <button class="btn" data-verdict="change" aria-pressed="false">Change</button>
+      <button class="btn" data-verdict="drop" aria-pressed="false">Drop</button>
+    </div>
+    <textarea aria-label="Hero note" placeholder="Optional note"></textarea>
+  </div>
+</section>
+
+<section data-id="footer">
+  <div class="shot">Footer</div>
+  <div class="body">
+    <h2>Footer</h2>
+    <p>Unchanged from today.</p>
+    <div class="controls" role="group" aria-label="Footer verdict">
+      <button class="btn" data-verdict="approve" aria-pressed="false">Approve</button>
+      <button class="btn" data-verdict="change" aria-pressed="false">Change</button>
+      <button class="btn" data-verdict="drop" aria-pressed="false">Drop</button>
+    </div>
+    <textarea aria-label="Footer note" placeholder="Optional note"></textarea>
+  </div>
+</section>
+
+<div class="tally" aria-live="polite">
+  <span class="chip">approved <b id="n-approve">0</b></span>
+  <span class="chip">to change <b id="n-change">0</b></span>
+  <span class="chip">to drop <b id="n-drop">0</b></span>
+  <span class="chip">left alone <b id="n-none">3</b></span>
+</div>
+</main>
+<script>
+function tally() {
+  const counts = {approve: 0, change: 0, drop: 0, none: 0};
+  document.querySelectorAll('section').forEach(section => {
+    const on = section.querySelector('.controls button[aria-pressed=true]');
+    counts[on ? on.dataset.verdict : 'none'] += 1;
+  });
+  for (const key of ['approve', 'change', 'drop', 'none']) {
+    document.querySelector('#n-' + key).textContent = counts[key];
+  }
+}
+document.querySelectorAll('section').forEach(section => {
+  section.querySelectorAll('.controls button').forEach(button => {
+    button.onclick = () => {
+      const picked = button.getAttribute('aria-pressed') === 'true';
+      section.querySelectorAll('.controls button').forEach(item => item.setAttribute('aria-pressed', 'false'));
+      button.setAttribute('aria-pressed', String(!picked));
+      tally();
+    };
+  });
+});
+tally();
+</script>
+</body>
+</html>

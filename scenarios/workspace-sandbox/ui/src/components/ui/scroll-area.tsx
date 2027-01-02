@@ -11,7 +11,10 @@ export function ScrollArea({ className, maxHeight = "100%", style, ...props }: S
         "overflow-auto scrollbar-thin scrollbar-thumb-slate-700 scrollbar-track-transparent",
         className
       )}
-      style={{ maxHeight, ...style }}
+      style={{
+        maxHeight: maxHeight,
+        ...style,
+      }}
       {...props}
     />
   );

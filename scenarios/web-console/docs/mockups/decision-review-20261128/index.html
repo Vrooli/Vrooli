@@ -1,0 +1,2461 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Review the v6 outreach — Research Desk</title>
+<style>
+  @font-face{
+    font-family:"Plus Jakarta Sans";
+    font-style:normal;
+    font-weight:400 800;
+    font-display:swap;
+    src:url("plus-jakarta-sans-latin.woff2") format("woff2");
+  }
+  @font-face{
+    font-family:"Plus Jakarta Sans";
+    font-style:normal;
+    font-weight:400 800;
+    font-display:swap;
+    src:url("plus-jakarta-sans-latin-ext.woff2") format("woff2");
+    unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF;
+  }
+
+  /* Daylight, adapted for the decision reader. Light is the designed default. */
+  :root{
+    --canvas:#f3f4f6;
+    --surface:#ffffff;
+    --surface-raised:#ffffff;
+    --surface-muted:#f2f4f7;
+    --ink:#0f1115;
+    --ink-soft:#374151;
+    --muted:#5f6774;
+    --line:#e9ebef;
+    --line-soft:#f1f2f4;
+
+    --blue:#1b6bff;
+    --blue-strong:#0f5bea;
+    --blue-ink:#ffffff;
+    --blue-soft:#e9f0ff;
+
+    --lime:#d8f84c;
+    --lime-ink:#3a4300;
+
+    --green:#16a34a;
+    --green-ink:#0f6b34;
+    --green-soft:#e6f7ee;
+
+    --amber:#f59e0b;
+    --amber-ink:#92540a;
+    --amber-soft:#fff4e5;
+
+    --red:#ef4444;
+    --red-ink:#b42323;
+    --red-soft:#feecec;
+
+    --lav:#f2e9ff;
+    --lav-ink:#6d28d9;
+    --peach:#ffe9d9;
+    --peach-ink:#a5540b;
+    --mint:#e6f7ee;
+    --mint-ink:#137a3b;
+
+    /* the one saturated block */
+    --hero-from:#2a7bff;
+    --hero-mid:#1b6bff;
+    --hero-to:#0c59e8;
+    --hero-ink:#ffffff;
+    --hero-muted:rgba(255,255,255,.82);
+    --hero-line:rgba(255,255,255,.17);
+    --hero-panel:rgba(3,18,52,.14);
+
+    --diff:rgba(245,158,11,.26);
+    --diff-line:rgba(180,110,0,.32);
+
+    --shadow:0 1px 2px rgba(15,23,42,.04),0 12px 30px rgba(15,23,42,.05);
+    --shadow-float:0 4px 12px rgba(15,23,42,.06),0 16px 36px rgba(15,23,42,.08);
+    --shadow-hero:0 16px 34px rgba(27,107,255,.24);
+    --shadow-modal:0 8px 24px rgba(15,23,42,.1),0 32px 80px rgba(15,23,42,.16);
+
+    --radius:26px;
+    --radius-lg:28px;
+    --pill:999px;
+    --font:"Plus Jakarta Sans","Manrope",ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+    --mono:ui-monospace,"SF Mono","JetBrains Mono",Consolas,monospace;
+    --ease:cubic-bezier(.22,.7,.24,1);
+    --safe-b:env(safe-area-inset-bottom,0px);
+  }
+
+  :root[data-theme="dark"]{
+    --canvas:#0b0d12;
+    --surface:#151821;
+    --surface-raised:#1a1e29;
+    --surface-muted:#1c2130;
+    --ink:#f5f7fa;
+    --ink-soft:#d5dae4;
+    --muted:#9aa4b5;
+    --line:#262c3a;
+    --line-soft:#202533;
+
+    --blue:#6aa0ff;
+    --blue-strong:#8ab6ff;
+    --blue-ink:#071223;
+    --blue-soft:#17233d;
+
+    --lime:#d8f84c;
+    --lime-ink:#22280a;
+
+    --green:#34d27b;
+    --green-ink:#7ff0b0;
+    --green-soft:#12281d;
+
+    --amber:#fbbf24;
+    --amber-ink:#ffd77a;
+    --amber-soft:#2c2311;
+
+    --red:#ff7b7b;
+    --red-ink:#ffb3b3;
+    --red-soft:#2e1719;
+
+    --lav:#241c34;
+    --lav-ink:#c4a7ff;
+    --peach:#2e241c;
+    --peach-ink:#ffbf8a;
+    --mint:#14251c;
+    --mint-ink:#7fe3ac;
+
+    --hero-from:#1a53bd;
+    --hero-mid:#123f92;
+    --hero-to:#0a2c68;
+    --hero-muted:rgba(255,255,255,.8);
+    --hero-line:rgba(255,255,255,.18);
+    --hero-panel:rgba(0,0,0,.22);
+
+    --diff:rgba(251,191,36,.19);
+    --diff-line:rgba(251,191,36,.4);
+
+    --shadow:0 1px 2px rgba(0,0,0,.35),0 14px 34px rgba(0,0,0,.22);
+    --shadow-float:0 8px 24px rgba(0,0,0,.35),0 24px 54px rgba(0,0,0,.28);
+    --shadow-hero:0 16px 34px rgba(0,0,0,.35);
+    --shadow-modal:0 8px 24px rgba(0,0,0,.4),0 40px 90px rgba(0,0,0,.5);
+  }
+
+  *,*::before,*::after{box-sizing:border-box}
+  html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+  body{
+    margin:0;
+    background:var(--canvas);
+    color:var(--ink);
+    font-family:var(--font);
+    font-size:15px;
+    line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+    text-rendering:optimizeLegibility;
+    min-height:100vh;
+  }
+  body.locked{overflow:hidden}
+  ::selection{background:color-mix(in srgb,var(--blue) 24%,transparent)}
+  a{color:inherit;text-decoration:none}
+  button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+  button:disabled{cursor:default}
+  svg{display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .icon{width:18px;height:18px;flex:none}
+  .icon.sm{width:15px;height:15px}
+  .icon.lg{width:22px;height:22px}
+  img{max-width:100%}
+  p,h1,h2,h3,h4{margin:0}
+  ul{margin:0;padding:0;list-style:none}
+  :focus-visible{outline:3px solid color-mix(in srgb,var(--blue) 72%,white);outline-offset:2px}
+  .skip{position:absolute;left:12px;top:-60px;z-index:200;background:var(--ink);color:var(--surface);padding:10px 14px;border-radius:12px;font-size:13px;font-weight:600}
+  .skip:focus{top:12px}
+  .page{width:100%;max-width:1240px;margin-inline:auto;padding-inline:24px}
+  .visually-hidden{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+
+  .dot{width:7px;height:7px;border-radius:50%;display:inline-block;flex:none;background:var(--muted)}
+  .dot.green{background:var(--green)}
+  .dot.amber{background:var(--amber)}
+  .dot.red{background:var(--red)}
+  .dot.blue{background:var(--blue)}
+  .dot.lime{background:var(--lime)}
+  .dot.grey{background:#c3c8d0}
+  .dot.big{width:9px;height:9px}
+
+  .pill{display:inline-flex;align-items:center;gap:7px;border-radius:var(--pill);padding:7px 11px;font-size:11.5px;font-weight:600;background:var(--surface);color:var(--ink-soft);box-shadow:0 1px 2px rgba(15,23,42,.04);white-space:nowrap}
+  .pill.ghost{background:var(--surface-muted);box-shadow:none;color:var(--muted)}
+  .pill.mint{background:var(--mint);color:var(--mint-ink)}
+  .pill.blue{background:var(--blue-soft);color:var(--blue-strong)}
+  .pill.amber{background:var(--amber-soft);color:var(--amber-ink)}
+  .pill.red{background:var(--red-soft);color:var(--red-ink)}
+  .pill.lav{background:var(--lav);color:var(--lav-ink)}
+  .pill.peach{background:var(--peach);color:var(--peach-ink)}
+  .pill.ink{background:var(--ink);color:var(--surface)}
+
+  .icon-tile{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;flex:none;background:var(--surface-muted);color:var(--ink-soft)}
+  .icon-tile.sm{width:34px;height:34px;border-radius:11px}
+  .icon-tile.lg{width:52px;height:52px;border-radius:17px}
+  .icon-tile.blue{background:var(--blue-soft);color:var(--blue-strong)}
+  .icon-tile.lav{background:var(--lav);color:var(--lav-ink)}
+  .icon-tile.peach{background:var(--peach);color:var(--peach-ink)}
+  .icon-tile.mint{background:var(--mint);color:var(--mint-ink)}
+  .icon-tile.amber{background:var(--amber-soft);color:var(--amber-ink)}
+  .icon-tile.red{background:var(--red-soft);color:var(--red-ink)}
+  .icon-tile.ink{background:var(--ink);color:var(--surface)}
+  .icon-tile.lime{background:var(--lime);color:var(--lime-ink)}
+
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:var(--pill);font-size:13px;font-weight:700;letter-spacing:-.01em;background:var(--surface-muted);color:var(--ink);transition:transform .16s var(--ease),background .16s var(--ease),box-shadow .16s var(--ease);white-space:nowrap}
+  .btn:hover{background:color-mix(in srgb,var(--surface-muted) 70%,var(--ink) 6%)}
+  .btn:active{transform:translateY(1px)}
+  .btn.ink{background:var(--ink);color:var(--surface);box-shadow:0 6px 16px rgba(15,23,42,.14)}
+  :root[data-theme="dark"] .btn.ink{color:#0b0d12}
+  .btn.ink:hover{background:color-mix(in srgb,var(--ink) 86%,var(--surface))}
+  .btn.blue{background:var(--blue);color:#fff;box-shadow:0 8px 20px rgba(27,107,255,.24)}
+  .btn.blue:hover{background:var(--blue-strong)}
+  .btn.white{background:#fff;color:#0f1115;box-shadow:0 6px 16px rgba(3,18,52,.16)}
+  .btn.white:hover{background:#f5f7fb}
+  .btn.ghost{background:transparent;box-shadow:none;color:var(--muted);font-weight:600}
+  .btn.ghost:hover{background:var(--surface-muted);color:var(--ink)}
+  .btn.sm{min-height:36px;padding:0 14px;font-size:12px}
+  .btn.full{width:100%}
+  .textlink{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:650;color:var(--blue-strong);border-radius:6px}
+  .textlink:hover{text-decoration:underline}
+  :root[data-theme="dark"] .textlink{color:var(--blue)}
+
+  /* ── floating top bar ─────────────────────────────────────────── */
+  .topnav{
+    margin-top:18px;display:flex;align-items:center;gap:12px;min-height:62px;
+    background:var(--surface);border-radius:22px;padding:10px 12px;box-shadow:var(--shadow)
+  }
+  .round{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--surface-muted);color:var(--ink-soft);flex:none;transition:background .16s var(--ease),color .16s var(--ease),transform .16s var(--ease)}
+  .round:hover{background:color-mix(in srgb,var(--surface-muted) 76%,var(--ink) 8%);color:var(--ink)}
+  .round:active{transform:translateY(1px)}
+  .brand{display:flex;align-items:center;gap:10px;min-width:0}
+  .brandmark{width:40px;height:40px;border-radius:13px;background:linear-gradient(150deg,#2d7bff,#0c59e8);color:#fff;display:grid;place-items:center;flex:none;box-shadow:0 6px 14px rgba(27,107,255,.24)}
+  .brandmark .icon{width:20px;height:20px}
+  .brandtext{display:flex;flex-direction:column;min-width:0;line-height:1.15}
+  .brandtext b{font-size:13px;font-weight:750;letter-spacing:-.02em;white-space:nowrap}
+  .brandtext span{font-size:10.5px;color:var(--muted);font-weight:600;margin-top:2px}
+  .duepill{display:inline-flex;align-items:center;gap:7px;background:var(--amber-soft);color:var(--amber-ink);border-radius:var(--pill);padding:8px 11px;font-size:11px;font-weight:700;white-space:nowrap}
+  .nav-right{margin-left:auto;display:flex;align-items:center;gap:8px}
+  .avatar{width:40px;height:40px;border-radius:50%;background:var(--lav);color:var(--lav-ink);display:grid;place-items:center;font-size:11.5px;font-weight:800;flex:none}
+  .menu{position:relative}
+  .menu > summary{list-style:none;cursor:pointer}
+  .menu > summary::-webkit-details-marker{display:none}
+  .menu-panel{position:absolute;right:0;top:calc(100% + 8px);z-index:80;width:230px;background:var(--surface);border-radius:18px;box-shadow:var(--shadow-modal);padding:7px;animation:pop .16s var(--ease)}
+  .menu-item{width:100%;display:flex;align-items:center;gap:10px;padding:10px 11px;border-radius:11px;font-size:12.5px;font-weight:600;text-align:left;color:var(--ink-soft)}
+  .menu-item:hover{background:var(--surface-muted);color:var(--ink)}
+  .menu-item .icon{color:var(--muted)}
+  .menu-item[hidden]{display:none}
+  .menu-sep{height:1px;background:var(--line-soft);margin:5px 8px}
+
+  /* ── hero ─────────────────────────────────────────────────────── */
+  .hero{padding-top:46px;padding-bottom:8px}
+  .hero-grid{display:grid;grid-template-columns:minmax(0,1fr) 318px;gap:48px;align-items:start}
+  .kicker{display:flex;align-items:center;gap:9px;font-size:10.5px;font-weight:750;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+  .kicker .bar{width:26px;height:2px;border-radius:2px;background:var(--blue)}
+  .kicker .sep{width:3px;height:3px;border-radius:50%;background:#c3c8d0}
+  h1{margin-top:16px;font-size:clamp(40px,5.7vw,64px);line-height:.98;letter-spacing:-.055em;font-weight:750;max-width:15ch;text-wrap:balance}
+  h1 em{font-style:normal;color:var(--blue)}
+  .dek{margin-top:17px;font-size:17px;line-height:1.52;color:var(--ink-soft);max-width:52ch}
+  .metarow{display:flex;flex-wrap:wrap;gap:7px;margin-top:20px}
+  .metarow .pill{box-shadow:none;background:var(--surface-muted);color:var(--ink-soft)}
+  .metarow .due{background:var(--amber-soft);color:var(--amber-ink)}
+  .metarow .pill .icon{color:var(--muted)}
+  .metarow .due .icon{color:var(--amber-ink)}
+  .return{margin-top:22px;display:flex;align-items:flex-start;gap:13px;background:var(--peach);border-radius:22px;padding:14px 16px;max-width:660px}
+  .return .icon-tile{background:rgba(255,255,255,.55);color:var(--peach-ink);width:38px;height:38px;border-radius:12px}
+  :root[data-theme="dark"] .return .icon-tile{background:rgba(255,255,255,.06)}
+  .return p{font-size:12.5px;line-height:1.55;color:var(--ink-soft);padding-top:2px}
+  .return .ret-short{display:none}
+  .return b{color:var(--ink);font-weight:750}
+  .return a{display:inline-flex;align-items:center;gap:3px;font-weight:700;color:var(--peach-ink);white-space:nowrap}
+  .return a:hover{text-decoration:underline}
+  .return .ret-copy{flex:1;min-width:0}
+
+  .hero-card{background:var(--surface);border-radius:var(--radius-lg);padding:19px;box-shadow:var(--shadow);position:relative;overflow:hidden}
+  .hero-card::after{content:"";position:absolute;width:120px;height:120px;border-radius:50%;border:1px solid var(--line-soft);right:-46px;top:-46px;box-shadow:0 0 0 20px rgba(15,23,42,.015),0 0 0 40px rgba(15,23,42,.01);pointer-events:none}
+  :root[data-theme="dark"] .hero-card::after{box-shadow:0 0 0 20px rgba(255,255,255,.02),0 0 0 40px rgba(255,255,255,.014)}
+  .hc-top{display:flex;align-items:center;gap:10px}
+  .hc-top .icon-tile{width:38px;height:38px;border-radius:12px}
+  .hc-top .hc-name{display:flex;flex-direction:column;line-height:1.2;min-width:0}
+  .hc-name b{font-size:12.5px;font-weight:750;letter-spacing:-.01em}
+  .hc-name span{font-size:10.5px;color:var(--muted);font-weight:600;margin-top:2px}
+  .hc-top .pill{margin-left:auto;padding:5px 9px;font-size:10px;background:var(--surface-muted);box-shadow:none;color:var(--muted)}
+  .hc-num{display:flex;align-items:baseline;gap:9px;margin-top:17px}
+  .hc-num b{font-size:46px;line-height:.9;font-weight:750;letter-spacing:-.06em;font-variant-numeric:tabular-nums}
+  .hc-num span{font-size:11.5px;line-height:1.3;color:var(--muted);font-weight:600;max-width:8ch}
+  .hc-track{height:6px;border-radius:var(--pill);background:var(--surface-muted);overflow:hidden;margin-top:13px}
+  .hc-track i{display:block;height:100%;border-radius:inherit;background:var(--blue);transition:width .45s var(--ease)}
+  .hc-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:15px;padding-top:14px;border-top:1px solid var(--line-soft)}
+  .hc-stats div{display:flex;flex-direction:column;gap:1px}
+  .hc-stats b{font-size:13px;font-weight:750;letter-spacing:-.01em}
+  .hc-stats span{font-size:9.5px;color:var(--muted);font-weight:600}
+  .hero-card .btn{margin-top:16px;min-height:42px;font-size:12px}
+  .hero-card .textlink{margin:11px auto 0;display:flex;justify-content:center;font-size:11px}
+
+  /* ── sticky segmented tabs ────────────────────────────────────── */
+  .tabs-wrap{position:sticky;top:0;z-index:35;padding:14px 0 10px;background:linear-gradient(to bottom,var(--canvas) 76%,color-mix(in srgb,var(--canvas) 0%,transparent));pointer-events:none}
+  .tabs-holder{display:flex;justify-content:flex-start}
+  .tabs{pointer-events:auto;display:inline-flex;align-items:center;gap:3px;background:var(--surface);border-radius:var(--pill);padding:5px;box-shadow:var(--shadow)}
+  .tab{display:inline-flex;align-items:center;gap:8px;min-height:38px;padding:0 15px;border-radius:var(--pill);font-size:12px;font-weight:700;color:var(--muted);transition:background .18s var(--ease),color .18s var(--ease),box-shadow .18s var(--ease);white-space:nowrap}
+  .tab:hover{color:var(--ink)}
+  .tab .tab-count{font-size:10.5px;font-weight:750;color:var(--muted);background:var(--surface-muted);border-radius:var(--pill);padding:2px 6px;font-variant-numeric:tabular-nums}
+  .tab .tab-count.done{background:var(--mint);color:var(--mint-ink)}
+  .tab[aria-selected="true"]{background:var(--ink);color:var(--surface);box-shadow:0 4px 12px rgba(15,23,42,.14)}
+  :root[data-theme="dark"] .tab[aria-selected="true"]{color:#0b0d12}
+  .tab[aria-selected="true"] .tab-count{background:rgba(255,255,255,.16);color:inherit}
+  :root[data-theme="dark"] .tab[aria-selected="true"] .tab-count{background:rgba(0,0,0,.14)}
+
+  /* ── layout ───────────────────────────────────────────────────── */
+  .main{padding-top:10px;padding-bottom:160px;min-height:60vh}
+  .focus{
+    position:relative;overflow:hidden;border-radius:var(--radius-lg);
+    padding:22px 24px;color:var(--hero-ink);
+    background:linear-gradient(145deg,var(--hero-from),var(--hero-mid) 55%,var(--hero-to));
+    box-shadow:var(--shadow-hero);
+  }
+  .focus::before{content:"";position:absolute;inset-block-start:-4.5rem;inset-inline-end:-4rem;width:12rem;height:12rem;border:1px solid var(--hero-line);border-radius:50%;box-shadow:0 0 0 2rem rgba(255,255,255,.045),0 0 0 4rem rgba(255,255,255,.03);pointer-events:none}
+  .focus > *{position:relative;z-index:1}
+  .focus-top{display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--hero-muted);font-size:10.5px;font-weight:750;letter-spacing:.095em;text-transform:uppercase}
+  .focus-top .fp{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--hero-line);background:var(--hero-panel);border-radius:var(--pill);padding:5px 9px;font-size:9.5px;letter-spacing:.075em;color:var(--hero-ink)}
+  .focus h2{margin-top:11px;font-size:24px;line-height:1.14;letter-spacing:-.04em;font-weight:750;max-width:26ch;text-wrap:balance}
+  .focus .focus-sub{margin-top:7px;font-size:12.5px;line-height:1.5;color:var(--hero-muted);max-width:64ch}
+  .focus-bar{height:4px;border-radius:var(--pill);background:rgba(255,255,255,.22);overflow:hidden;margin-top:15px}
+  .focus-bar i{display:block;height:100%;border-radius:inherit;background:var(--lime);transition:width .4s var(--ease)}
+  .focus-segs{display:flex;gap:1px;margin-top:14px;padding:2px;border-radius:5px;background:rgba(255,255,255,.1)}
+  .focus-segs i{height:6px;flex:1;border-radius:1px;background:rgba(255,255,255,.26);transition:background .2s var(--ease)}
+  .focus-segs i.approved{background:var(--lime)}
+  .focus-segs i.edited{background:#d8c8ff}
+  .focus-segs i.rejected{background:#ff9b9b}
+  .focus-meta{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:7px;font-size:10.5px;font-weight:600;color:var(--hero-muted)}
+  .focus-nav{display:flex;gap:6px;margin-top:12px;overflow-x:auto;scrollbar-width:none;padding-bottom:1px}
+  .focus-nav::-webkit-scrollbar{display:none}
+  .focus-nav button{display:inline-flex;align-items:center;gap:7px;min-height:32px;padding:0 11px;border-radius:var(--pill);border:1px solid var(--hero-line);background:var(--hero-panel);color:var(--hero-ink);font-size:10.5px;font-weight:650;white-space:nowrap;transition:background .18s var(--ease),color .18s var(--ease)}
+  .focus-nav button:hover{background:rgba(255,255,255,.16)}
+  .focus-nav button.on{background:#fff;border-color:#fff;color:#0f1115}
+  .focus-nav .fn-state{display:inline-grid;place-items:center;min-width:16px;height:16px;border-radius:50%;background:rgba(255,255,255,.2);font-size:8.5px;font-weight:800;padding:0 4px}
+  .focus-nav button.on .fn-state{background:var(--blue-soft);color:var(--blue-strong)}
+  .focus-nav .fn-state.done{background:var(--lime);color:var(--lime-ink)}
+  .focus-nav .fn-state.pend{display:none}
+  .fn-letter{font-weight:800}
+  .fn-sep{opacity:.55;margin:0 -2px}
+
+  .toolrow{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:18px 2px 10px}
+  .toolnote{font-size:11px;line-height:1.4;color:var(--muted);font-weight:600}
+  .toolnote b{color:var(--ink-soft);font-weight:700}
+
+  .diffcard{background:var(--surface);border-radius:24px;box-shadow:var(--shadow);padding:15px 17px;margin:16px 0}
+  .diffcard-head{display:flex;align-items:center;gap:10px}
+  .diffcard-head > div{min-width:0}
+  .diffcard-head .icon-tile{width:34px;height:34px;border-radius:11px}
+  .diffcard-head b{display:block;font-size:12px;font-weight:750;letter-spacing:-.01em}
+  .diffcard-head span{display:block;font-size:9.5px;color:var(--muted);font-weight:600;margin-top:1px;line-height:1.35}
+  .diffcard-head .switch{margin-left:auto;background:var(--surface-muted);box-shadow:none;flex:none}
+  .notes{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:13px;padding-top:13px;border-top:1px solid var(--line-soft)}
+  .dnote{display:flex;gap:7px;align-items:flex-start}
+  .dtag{flex:none;display:inline-grid;place-items:center;min-width:19px;height:18px;padding:0 4px;border-radius:5px;background:var(--surface-muted);color:var(--muted);font-size:8px;font-weight:800;margin-top:1px}
+  .dtag.x{background:var(--blue-soft);color:var(--blue-strong)}
+  .dtag.y{background:var(--lav);color:var(--lav-ink)}
+  .dnote p{font-size:10.5px;line-height:1.5;color:var(--ink-soft)}
+  .dnote p .ph{font-size:9.5px;padding:1px 3px}
+  .switch{display:inline-flex;align-items:center;gap:8px;min-height:34px;padding:0 11px 0 8px;border-radius:var(--pill);background:var(--surface);box-shadow:0 1px 2px rgba(15,23,42,.04);font-size:10.5px;font-weight:700;color:var(--ink-soft);white-space:nowrap}
+  .switch .track{width:30px;height:17px;border-radius:var(--pill);background:#d8dce3;position:relative;transition:background .18s var(--ease);flex:none}
+  :root[data-theme="dark"] .switch .track{background:#3a4152}
+  .switch .track::after{content:"";position:absolute;top:2px;left:2px;width:13px;height:13px;border-radius:50%;background:#fff;transition:transform .18s var(--ease),background .18s var(--ease);box-shadow:0 1px 2px rgba(0,0,0,.18)}
+  .switch[aria-pressed="true"] .track{background:var(--blue)}
+  .switch[aria-pressed="true"] .track::after{transform:translateX(13px);background:#fff}
+  .switch:hover{color:var(--ink)}
+
+  /* ── option cards ─────────────────────────────────────────────── */
+  .opt-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:stretch}
+  .opt{display:flex;flex-direction:column;background:var(--surface);border-radius:var(--radius);padding:20px 20px 18px;box-shadow:var(--shadow);transition:box-shadow .18s var(--ease),transform .18s var(--ease);position:relative}
+  .opt:hover{box-shadow:var(--shadow-float)}
+  .opt.sel{box-shadow:0 0 0 3px var(--blue),var(--shadow-float)}
+  .opt-head{display:flex;align-items:center;gap:10px}
+  .opt-head .icon-tile{width:36px;height:36px;border-radius:11px;font-size:14px;font-weight:800;letter-spacing:-.03em}
+  .opt-name{display:flex;flex-direction:column;line-height:1.2}
+  .opt-name b{font-size:12.5px;font-weight:750;letter-spacing:-.01em}
+  .opt-name span{font-size:10.5px;color:var(--muted);font-weight:600;margin-top:2px}
+  .opt-read{margin-left:auto;font-size:10px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
+  .opt-text{margin-top:16px;font-size:16px;line-height:1.7;color:var(--ink);letter-spacing:-.004em}
+  .opt-text .same{transition:opacity .2s var(--ease)}
+  .focusing .opt-text .same{opacity:.36}
+  .opt-text mark{background:var(--diff);color:inherit;border-radius:4px;padding:1px 2px;box-shadow:0 0 0 1px var(--diff-line);box-decoration-break:clone;-webkit-box-decoration-break:clone}
+  .ph{display:inline;background:var(--surface-muted);border-radius:5px;padding:1px 5px;font-size:.9em;font-weight:600;color:var(--ink-soft);box-shadow:inset 0 -1px 0 var(--line);white-space:nowrap}
+  .opt-foot{margin-top:auto;padding-top:18px}
+  .opt-btn{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border-radius:var(--pill);background:var(--surface-muted);color:var(--ink);font-size:12px;font-weight:750;transition:background .18s var(--ease),color .18s var(--ease)}
+  .opt-btn:hover{background:color-mix(in srgb,var(--surface-muted) 72%,var(--ink) 7%)}
+  .opt.sel .opt-btn{background:var(--ink);color:var(--surface)}
+  :root[data-theme="dark"] .opt.sel .opt-btn{color:#0b0d12}
+  .opt.sel .opt-btn:hover{background:color-mix(in srgb,var(--ink) 88%,var(--surface))}
+  .opt-btn .check{width:17px;height:17px;border-radius:50%;border:1.5px solid currentColor;display:grid;place-items:center;opacity:.55}
+  .opt.sel .opt-btn .check{opacity:1;background:var(--lime);border-color:var(--lime);color:var(--lime-ink)}
+  .opt-btn .check .icon{width:10px;height:10px;stroke-width:3}
+
+  .subchoice{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 0 0;padding:0 2px}
+  .subchoice .prompt{font-size:11px;color:var(--muted);font-weight:650}
+  .subchoice button{display:inline-flex;align-items:center;gap:7px;min-height:35px;padding:0 13px;border-radius:var(--pill);background:var(--surface);box-shadow:0 1px 2px rgba(15,23,42,.04);font-size:11px;font-weight:700;color:var(--ink-soft)}
+  .subchoice button:hover{box-shadow:var(--shadow)}
+  .subchoice button[aria-pressed="true"]{background:var(--ink);color:var(--surface);box-shadow:0 4px 12px rgba(15,23,42,.14)}
+  :root[data-theme="dark"] .subchoice button[aria-pressed="true"]{color:#0b0d12}
+  .subchoice .hint{font-size:10px;color:var(--muted);font-weight:600;margin-left:auto}
+
+  .rubric{background:var(--surface);border-radius:24px;box-shadow:var(--shadow);margin-top:14px;overflow:hidden}
+  .rubric-head{width:100%;display:flex;align-items:center;gap:10px;padding:14px 17px;text-align:left}
+  .rubric-head .rt{display:flex;flex-direction:column;gap:1px;min-width:0}
+  .rubric-head b{font-size:12px;font-weight:750;letter-spacing:-.01em}
+  .rubric-head span{font-size:10.5px;color:var(--muted);font-weight:600}
+  .rubric-head .chev{margin-left:auto;color:var(--muted);transition:transform .18s var(--ease)}
+  .rubric.open .rubric-head .chev{transform:rotate(180deg)}
+  .rubric-body{padding:0 17px 17px;border-top:1px solid var(--line-soft)}
+  .rubric-note{display:flex;gap:7px;align-items:flex-start;font-size:10.5px;line-height:1.45;color:var(--muted);padding:11px 0 13px}
+  .rubric-note .icon{width:14px;height:14px;margin-top:1px;flex:none}
+  .rrow{display:grid;grid-template-columns:154px 1fr;gap:12px;align-items:center;padding:9px 0;border-top:1px solid var(--line-soft)}
+  .rrow:first-of-type{border-top:0}
+  .rdim{display:flex;flex-direction:column;gap:1px}
+  .rdim b{font-size:11.5px;font-weight:700;color:var(--ink-soft)}
+  .rdim span{font-size:9.5px;color:var(--muted);font-weight:500}
+  .rscales{display:flex;gap:16px;flex-wrap:wrap}
+  .scale{display:flex;align-items:center;gap:4px}
+  .scale-tag{width:15px;font-size:9.5px;font-weight:800;color:var(--muted);text-align:center}
+  .scale.x .scale-tag{color:var(--blue-strong)}
+  .scale.y .scale-tag{color:var(--lav-ink)}
+  .scale button{width:26px;height:28px;border-radius:8px;background:var(--surface-muted);font-size:10.5px;font-weight:700;color:var(--muted);transition:background .14s var(--ease),color .14s var(--ease),transform .14s var(--ease)}
+  .scale button:hover{background:color-mix(in srgb,var(--surface-muted) 70%,var(--ink) 8%);color:var(--ink)}
+  .scale button:active{transform:scale(.94)}
+  .scale.x button.on{background:var(--blue);color:#fff}
+  .scale.y button.on{background:var(--lav-ink);color:#fff}
+  .rubric-clear{margin-top:12px;display:flex;justify-content:flex-end}
+  .rubric-clear button{font-size:10.5px;font-weight:650;color:var(--muted);padding:6px 9px;border-radius:8px}
+  .rubric-clear button:hover{background:var(--surface-muted);color:var(--ink)}
+
+  .pair-foot{display:flex;align-items:center;gap:14px;justify-content:space-between;margin-top:20px;flex-wrap:wrap}
+  .pair-foot .pf-note{display:flex;align-items:center;gap:8px;font-size:10.5px;color:var(--muted);font-weight:550;line-height:1.45;max-width:52ch}
+  .pair-foot .pf-note .icon{color:var(--muted)}
+  .pair-foot .pf-actions{display:flex;align-items:center;gap:8px;margin-left:auto}
+
+  .ready-card{display:flex;align-items:center;gap:14px;background:var(--surface);border-radius:24px;padding:16px 18px;box-shadow:var(--shadow);margin-top:16px}
+  .ready-card .icon-tile{background:var(--lime);color:var(--lime-ink)}
+  .ready-card b{display:block;font-size:13px;font-weight:750;letter-spacing:-.01em}
+  .ready-card span{display:block;font-size:10.5px;color:var(--muted);font-weight:600;margin-top:2px}
+  .ready-card .btn{margin-left:auto}
+
+  /* ── messages ─────────────────────────────────────────────────── */
+  .msg-layout{display:grid;grid-template-columns:266px minmax(0,1fr);gap:16px;align-items:start;margin-top:16px}
+  .navcard{background:var(--surface);border-radius:24px;padding:14px;box-shadow:var(--shadow);position:sticky;top:78px}
+  .navcard-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:1px 2px 10px}
+  .navcard-head b{font-size:11.5px;font-weight:750;letter-spacing:-.01em}
+  .navcard-head .switch{min-height:26px;padding:0 7px;font-size:9px;box-shadow:none;background:var(--surface-muted)}
+  .navcard-head .switch .track{width:24px;height:14px}
+  .navcard-head .switch .track::after{width:10px;height:10px}
+  .navcard-head .switch[aria-pressed="true"] .track::after{transform:translateX(10px)}
+  .filters{display:flex;flex-wrap:wrap;gap:4px;padding-bottom:11px}
+  .filter{display:inline-flex;align-items:center;gap:4px;min-height:27px;padding:0 8px;border-radius:var(--pill);font-size:9.5px;font-weight:700;color:var(--muted);background:var(--surface-muted)}
+  .filter:hover{color:var(--ink)}
+  .filter[aria-pressed="true"]{background:var(--ink);color:var(--surface)}
+  :root[data-theme="dark"] .filter[aria-pressed="true"]{color:#0b0d12}
+  .filter .n{font-size:8.5px;opacity:.75;font-variant-numeric:tabular-nums}
+  .mgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+  .mtile{position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;aspect-ratio:1.08;border-radius:11px;padding:7px;background:var(--surface-muted);color:var(--muted);font-size:9.5px;font-weight:750;transition:background .16s var(--ease),color .16s var(--ease),transform .16s var(--ease);overflow:hidden}
+  .mtile:hover{transform:translateY(-1px);background:color-mix(in srgb,var(--surface-muted) 78%,var(--ink) 7%)}
+  .mtile .sdot{width:6px;height:6px;border-radius:50%;background:color-mix(in srgb,var(--muted) 55%,transparent)}
+  .mtile.pending{background:var(--surface-muted)}
+  .mtile.approved{background:var(--mint);color:var(--mint-ink)}
+  .mtile.approved .sdot{background:var(--green)}
+  .mtile.edited{background:var(--blue-soft);color:var(--blue-strong)}
+  .mtile.edited .sdot{background:var(--blue)}
+  .mtile.rejected{background:var(--red-soft);color:var(--red-ink)}
+  .mtile.rejected .sdot{background:var(--red)}
+  .mtile.active{background:var(--ink);color:var(--surface);box-shadow:0 4px 12px rgba(15,23,42,.16)}
+  :root[data-theme="dark"] .mtile.active{color:#0b0d12}
+  .mtile.active .sdot{background:var(--lime)}
+  .mtile.out{opacity:.3}
+  .mtile.out:hover{opacity:.72}
+  .mtile .flagmark{position:absolute;top:5px;right:5px;color:var(--amber-ink)}
+  .mtile .flagmark .icon{width:9px;height:9px;stroke-width:2.4}
+  .legend{display:flex;flex-wrap:wrap;gap:7px;padding-top:11px;margin-top:11px;border-top:1px solid var(--line-soft);font-size:9px;font-weight:600;color:var(--muted)}
+  .legend span{display:inline-flex;align-items:center;gap:4px}
+
+  .msgcard{background:var(--surface);border-radius:var(--radius-lg);box-shadow:var(--shadow);position:relative;overflow:hidden}
+  .msg-head{display:flex;align-items:center;gap:10px;padding:16px 20px 13px;border-bottom:1px solid var(--line-soft);flex-wrap:wrap}
+  .msgnum{display:inline-flex;align-items:center;justify-content:center;min-width:38px;height:30px;padding:0 8px;border-radius:9px;background:var(--surface-muted);color:var(--ink-soft);font-size:11px;font-weight:800;letter-spacing:.01em;font-variant-numeric:tabular-nums}
+  .msghead-copy{display:flex;flex-direction:column;gap:1px;min-width:0}
+  .msghead-copy b{font-size:12.5px;font-weight:750;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .msghead-copy span{font-size:10px;color:var(--muted);font-weight:600}
+  .msg-head .status{margin-left:2px}
+  .msg-tools{margin-left:auto;display:flex;align-items:center;gap:6px}
+  .msg-tools .switch{min-height:30px;padding:0 8px;font-size:9.5px;background:var(--surface-muted);box-shadow:none}
+  .msg-tools .switch[aria-pressed="true"]{background:var(--blue-soft);color:var(--blue-strong)}
+  .msg-tools .switch .track{width:26px;height:15px}
+  .msg-tools .switch .track::after{width:11px;height:11px}
+  .msg-tools .switch[aria-pressed="true"] .track::after{transform:translateX(11px)}
+  .arrownav{display:flex;gap:4px}
+  .arrownav button{width:32px;height:32px;border-radius:50%;background:var(--surface-muted);color:var(--ink-soft);display:grid;place-items:center}
+  .arrownav button:hover{background:color-mix(in srgb,var(--surface-muted) 75%,var(--ink) 8%)}
+  .arrownav button:disabled{opacity:.35}
+  .msg-body-wrap{padding:24px 28px 26px}
+  .to-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:17px}
+  .to-row .lbl{font-size:9.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-right:2px}
+  .to-chip{display:inline-flex;align-items:center;gap:4px;background:var(--surface-muted);border-radius:7px;padding:3px 7px;font-size:10px;font-weight:650;color:var(--ink-soft);white-space:nowrap}
+  .to-chip .icon{width:10px;height:10px;color:var(--muted)}
+  .msg-text{font-size:16.5px;line-height:1.72;color:var(--ink);max-width:64ch;letter-spacing:-.002em}
+  .msg-text .ph{background:var(--blue-soft);color:var(--blue-strong);box-shadow:none;padding:1px 5px;font-size:.88em}
+  .msg-text .ph.sample{background:var(--mint);color:var(--mint-ink);box-shadow:none;border-bottom:1px dashed var(--mint-ink)}
+  .sample-note{display:inline-flex;align-items:center;gap:5px;margin-top:16px;font-size:10px;font-weight:600;color:var(--muted)}
+  .sample-note .icon{width:12px;height:12px}
+  .msg-actions{display:flex;align-items:center;gap:7px;padding:14px 20px;border-top:1px solid var(--line-soft);background:color-mix(in srgb,var(--surface) 86%,var(--surface-muted))}
+  .act{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:0 10px;border-radius:var(--pill);background:var(--surface-muted);color:var(--ink-soft);font-size:11.5px;font-weight:750;transition:background .16s var(--ease),color .16s var(--ease),transform .16s var(--ease)}
+  .act:hover{background:color-mix(in srgb,var(--surface-muted) 74%,var(--ink) 7%);color:var(--ink)}
+  .act:active{transform:translateY(1px)}
+  .act .icon{width:15px;height:15px}
+  .act .kbd{font-family:var(--mono);font-size:8.5px;font-weight:600;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:1px 3px;background:var(--surface);line-height:1.2}
+  .act.approve.on{background:var(--mint);color:var(--mint-ink)}
+  .act.approve.on .kbd{border-color:color-mix(in srgb,var(--green) 25%,transparent);background:transparent;color:inherit}
+  .act.edit.on{background:var(--blue-soft);color:var(--blue-strong)}
+  .act.reject.on{background:var(--red-soft);color:var(--red-ink)}
+  .flagbtn{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--surface-muted);color:var(--muted);flex:none}
+  .flagbtn:hover{color:var(--ink);background:color-mix(in srgb,var(--surface-muted) 74%,var(--ink) 7%)}
+  .flagbtn.on{background:var(--amber-soft);color:var(--amber-ink)}
+  .flagbtn .icon{width:16px;height:16px}
+  .msg-subpanel{padding:13px 20px 16px;border-top:1px solid var(--line-soft);background:var(--surface-muted)}
+  .reason-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .reason-row .lbl{display:inline-flex;align-items:center;gap:6px;font-size:10px;font-weight:750;color:var(--ink-soft);margin-right:3px}
+  .reason-row button{min-height:29px;padding:0 10px;border-radius:var(--pill);background:var(--surface);font-size:9.5px;font-weight:700;color:var(--muted)}
+  .reason-row button:hover{color:var(--ink)}
+  .reason-row button[aria-pressed="true"]{background:var(--red-soft);color:var(--red-ink)}
+  .flag-note{display:flex;align-items:center;gap:7px;font-size:10px;font-weight:650;color:var(--amber-ink)}
+  .flag-note button{font-size:10px;font-weight:750;text-decoration:underline;color:inherit}
+
+  .editor{padding:18px 22px 20px}
+  .editor-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:9px}
+  .editor-head b{font-size:11px;font-weight:750}
+  .editor-head span{font-size:9.5px;color:var(--muted);font-weight:600}
+  .editor textarea{width:100%;min-height:240px;border:0;border-radius:16px;background:var(--surface-muted);color:var(--ink);padding:14px 15px;font-family:var(--font);font-size:15px;line-height:1.65;resize:vertical}
+  .editor textarea:focus{outline:3px solid color-mix(in srgb,var(--blue) 40%,transparent);outline-offset:1px}
+  .lint{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:9px;font-size:9.5px;font-weight:650;color:var(--muted)}
+  .lint .ph{font-size:9px;padding:1px 4px}
+  .lint .ok{display:inline-flex;align-items:center;gap:4px;color:var(--mint-ink)}
+  .lint .warn{display:inline-flex;align-items:center;gap:4px;color:var(--amber-ink)}
+  .editor-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;flex-wrap:wrap}
+  .editor-foot .count{font-size:9.5px;color:var(--muted);font-weight:600}
+  .editor-foot .btns{display:flex;gap:7px;margin-left:auto}
+  .original{margin-top:11px;background:var(--surface-muted);border-radius:12px;padding:10px 12px;font-size:11px;line-height:1.55;color:var(--muted)}
+  .original summary{cursor:pointer;font-weight:700;color:var(--ink-soft);font-size:10px}
+  .original p{margin-top:6px}
+
+  .mobile-strip{display:none}
+  .empty{background:var(--surface);border-radius:var(--radius-lg);padding:38px 24px;box-shadow:var(--shadow);text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px}
+  .empty .icon-tile{width:58px;height:58px;border-radius:19px}
+  .empty b{font-size:16px;font-weight:750;letter-spacing:-.02em}
+  .empty p{font-size:12px;color:var(--muted);max-width:38ch;line-height:1.55}
+
+  .promise{background:var(--surface);border-radius:24px;box-shadow:var(--shadow);padding:16px 18px;margin-top:16px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .promise .big{font-size:42px;font-weight:750;letter-spacing:-.06em;line-height:1;font-variant-numeric:tabular-nums}
+  .promise .copy b{display:block;font-size:12.5px;font-weight:750}
+  .promise .copy span{display:block;font-size:10.5px;color:var(--muted);font-weight:600;margin-top:2px}
+  .promise .bar{flex:1 1 160px;min-width:130px;display:flex;gap:3px}
+  .promise .bar i{height:8px;flex:1;border-radius:2px;background:var(--surface-muted)}
+  .promise .bar i.approved{background:var(--green)}
+  .promise .bar i.edited{background:var(--blue)}
+  .promise .bar i.rejected{background:var(--red)}
+  .promise .btn{margin-left:auto}
+
+  /* ── brief ────────────────────────────────────────────────────── */
+  .brief{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+  .bcard{background:var(--surface);border-radius:var(--radius-lg);padding:22px;box-shadow:var(--shadow)}
+  .bcard.span2{grid-column:1/-1}
+  .bcard.peach{background:var(--peach)}
+  .bcard.lav{background:var(--lav)}
+  .bcard.mint{background:var(--mint)}
+  .bcard.blue{background:var(--blue-soft)}
+  .bcard-head{display:flex;align-items:flex-start;gap:11px;margin-bottom:13px}
+  .bcard-head .icon-tile{width:38px;height:38px;border-radius:12px;background:var(--surface);color:var(--ink-soft)}
+  .bcard-head .icon-tile.blue{background:var(--blue-soft);color:var(--blue-strong)}
+  .bcard.peach .icon-tile{color:var(--peach-ink)}
+  .bcard.lav .icon-tile{color:var(--lav-ink)}
+  .bcard.mint .icon-tile{color:var(--mint-ink)}
+  .bcard.blue .icon-tile{color:var(--blue-strong)}
+  .bcard h2{font-size:19px;line-height:1.18;letter-spacing:-.03em;font-weight:750}
+  .bcard .sub{font-size:10.5px;color:var(--muted);font-weight:600;margin-top:3px}
+  .bcard p{font-size:12.5px;line-height:1.62;color:var(--ink-soft)}
+  .bcard p + p{margin-top:9px}
+  .bcard .quote{font-size:16px;line-height:1.5;letter-spacing:-.02em;font-weight:650;color:var(--ink);max-width:62ch}
+  .bcard .quote::before{content:"“";color:var(--blue);font-size:1.4em;line-height:0;vertical-align:-.14em;margin-right:2px}
+  .bcard .quote::after{content:"”";color:var(--blue);font-size:1.4em;line-height:0;vertical-align:-.14em;margin-left:2px}
+  .checklist{display:flex;flex-direction:column;gap:11px}
+  .checklist li{display:flex;align-items:flex-start;gap:9px;font-size:12px;line-height:1.5;color:var(--ink-soft)}
+  .checklist .tick{width:20px;height:20px;border-radius:50%;background:var(--mint);color:var(--mint-ink);display:grid;place-items:center;flex:none;margin-top:0}
+  .checklist .tick .icon{width:11px;height:11px;stroke-width:2.6}
+  .checklist b{color:var(--ink);font-weight:700}
+  .rules{display:flex;flex-direction:column;gap:13px}
+  .rule{display:flex;align-items:flex-start;gap:10px}
+  .rule .dot{margin-top:6px}
+  .rule b{display:block;font-size:11.5px;font-weight:750;letter-spacing:-.01em}
+  .rule span{display:block;font-size:10.5px;line-height:1.5;color:var(--muted);margin-top:2px}
+  .steps{display:flex;flex-direction:column;gap:0}
+  .step{display:flex;gap:11px;position:relative;padding-bottom:15px}
+  .step:last-child{padding-bottom:0}
+  .step::before{content:"";position:absolute;left:11px;top:24px;bottom:2px;width:1px;background:var(--line)}
+  .step:last-child::before{display:none}
+  .step .n{width:23px;height:23px;border-radius:50%;background:var(--ink);color:var(--surface);display:grid;place-items:center;font-size:9.5px;font-weight:800;flex:none;position:relative;z-index:1}
+  :root[data-theme="dark"] .step .n{color:#0b0d12}
+  .step b{display:block;font-size:11.5px;font-weight:750;margin-top:3px}
+  .step span{display:block;font-size:10.5px;line-height:1.5;color:var(--muted);margin-top:2px}
+  .facts{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px 18px}
+  .fact span{display:block;font-size:9px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+  .fact b{display:block;font-size:12px;font-weight:700;margin-top:4px;line-height:1.4}
+  .bcard .bcta{margin-top:16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .bcard .bcta .btn{min-height:38px}
+
+  /* ── dock ─────────────────────────────────────────────────────── */
+  .dock-wrap{position:fixed;left:0;right:0;bottom:0;z-index:60;pointer-events:none;padding:0 24px calc(16px + var(--safe-b))}
+  .dock{pointer-events:auto;max-width:980px;margin-inline:auto;display:flex;align-items:center;gap:13px;background:var(--surface);border-radius:22px;box-shadow:var(--shadow-float);padding:9px 10px 9px 14px;min-height:64px}
+  .ring{position:relative;width:42px;height:42px;flex:none}
+  .ring svg{width:42px;height:42px;transform:rotate(-90deg)}
+  .ring .bgc{stroke:var(--surface-muted)}
+  .ring .fgc{stroke:var(--blue);stroke-linecap:round;transition:stroke-dashoffset .45s var(--ease)}
+  .ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:9px;font-weight:800;color:var(--ink-soft);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+  .dock-copy{display:flex;flex-direction:column;gap:1px;min-width:0;overflow:hidden}
+  .dock-copy b{font-size:12.5px;font-weight:750;letter-spacing:-.01em;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dock-copy span{display:block;font-size:9.5px;font-weight:600;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dock-copy .saved{color:var(--muted)}
+  .dock-undo{font-weight:750;color:var(--blue-strong);text-decoration:underline;text-underline-offset:2px;margin-left:2px}
+  :root[data-theme="dark"] .dock-undo{color:var(--blue)}
+  .dock-ready{display:inline-flex;align-items:center;gap:5px;color:var(--green-ink)}
+  .dock-ready .dot{background:var(--green)}
+  .dock-actions{margin-left:auto;display:flex;align-items:center;gap:7px}
+  .dock .btn{min-height:44px;font-size:12px;padding:0 17px}
+  .dock .btn.ink .icon{width:15px;height:15px}
+  .dock .btn.ready{background:var(--ink);color:var(--surface);box-shadow:0 8px 22px rgba(15,23,42,.2)}
+  .dock .btn.ready .lime-dot{width:7px;height:7px;border-radius:50%;background:var(--lime);box-shadow:0 0 0 3px rgba(216,248,76,.18)}
+
+  /* ── overlay, sheets, toast ───────────────────────────────────── */
+  .overlay{position:fixed;inset:0;z-index:100;background:rgba(15,23,42,.34);backdrop-filter:blur(6px);display:grid;place-items:center;padding:20px;animation:fade .18s var(--ease)}
+  :root[data-theme="dark"] .overlay{background:rgba(0,0,0,.55)}
+  .sheet{width:min(566px,100%);max-height:90dvh;overflow:auto;background:var(--surface);border-radius:32px;padding:26px;box-shadow:var(--shadow-modal);position:relative;animation:sheetIn .24s var(--ease)}
+  .sheet-close{position:absolute;right:16px;top:16px;width:34px;height:34px;border-radius:50%;background:var(--surface-muted);color:var(--muted);display:grid;place-items:center}
+  .sheet-close:hover{color:var(--ink)}
+  .sheet-kicker{font-size:9.5px;font-weight:800;letter-spacing:.11em;text-transform:uppercase;color:var(--muted)}
+  .sheet h2{margin-top:8px;font-size:27px;line-height:1.08;letter-spacing:-.045em;font-weight:750;max-width:20ch;text-wrap:balance}
+  .sheet .sheet-sub{margin-top:9px;font-size:12px;line-height:1.55;color:var(--muted);max-width:44ch}
+  .sheet .sheet-hero{display:flex;align-items:center;gap:13px;background:var(--surface-muted);border-radius:20px;padding:14px 15px;margin-top:18px}
+  .sheet .sheet-hero .big{font-size:34px;font-weight:750;letter-spacing:-.055em;line-height:1;font-variant-numeric:tabular-nums}
+  .sheet .ring b{font-size:8px;letter-spacing:-.04em}
+  .sheet .sheet-hero .cap{font-size:9.5px;font-weight:600;color:var(--muted);margin-top:4px}
+  .sheet .sheet-hero .spacer{flex:1}
+  .sheet .sheet-hero .pill{box-shadow:none;background:var(--surface)}
+  .sheet .check-block{background:var(--surface-muted);border-radius:20px;padding:14px 15px;margin-top:10px}
+  .check-row{display:flex;align-items:center;gap:10px}
+  .check-section + .check-section{margin-top:11px;padding-top:11px;border-top:1px solid var(--line-soft)}
+  .check-row .icon-tile{width:34px;height:34px;border-radius:11px}
+  .check-row .cr-copy{min-width:0;flex:1}
+  .check-row .cr-copy b{display:block;font-size:11.5px;font-weight:750}
+  .check-row .cr-copy span{display:block;font-size:9.5px;color:var(--muted);margin-top:2px;font-weight:600}
+  .check-row .cr-val{font-size:10.5px;font-weight:750;color:var(--muted);white-space:nowrap}
+  .check-row .cr-val.ok{color:var(--green-ink)}
+  .mini-pairs{display:flex;gap:4px;margin-top:8px;flex-wrap:wrap}
+  .mini-pairs span{display:inline-flex;align-items:center;gap:3px;background:var(--surface);border-radius:6px;padding:3px 6px;font-size:9px;font-weight:700;color:var(--muted)}
+  .mini-pairs .mini-label{background:transparent;padding:0 2px 0 0;color:var(--muted);font-weight:600}
+  .mini-pairs span b{color:var(--ink);font-weight:800}
+  .mini-bar{display:flex;gap:3px;margin-top:9px}
+  .mini-bar i{height:7px;flex:1;border-radius:2px;background:var(--surface)}
+  .mini-bar i.approved{background:var(--green)}
+  .mini-bar i.edited{background:var(--blue)}
+  .mini-bar i.rejected{background:var(--red)}
+  .sheet .notice{display:flex;gap:9px;align-items:flex-start;background:var(--amber-soft);border-radius:16px;padding:11px 12px;margin-top:12px;font-size:10.5px;line-height:1.5;color:var(--amber-ink);font-weight:600}
+  .sheet .notice .icon{width:15px;height:15px;flex:none;margin-top:1px}
+  .field{display:block;margin-top:16px}
+  .field .flabel{display:flex;align-items:center;gap:7px;font-size:10.5px;font-weight:750;margin-bottom:7px}
+  .field .flabel em{font-style:normal;font-weight:700;color:var(--muted);background:var(--surface-muted);border-radius:var(--pill);padding:2px 6px;font-size:8.5px}
+  .field textarea{width:100%;min-height:82px;border:0;border-radius:15px;background:var(--surface-muted);padding:12px 13px;font-family:var(--font);font-size:12px;line-height:1.55;color:var(--ink);resize:vertical}
+  .field textarea::placeholder{color:var(--muted);opacity:.8}
+  .sheet-foot{display:flex;align-items:center;gap:8px;justify-content:flex-end;margin-top:20px;flex-wrap:wrap}
+  .sheet-foot .btn{min-height:44px;font-size:12px}
+  .sheet .fineprint{font-size:9.5px;line-height:1.5;color:var(--muted);margin-top:12px}
+
+  .success-mark{width:62px;height:62px;border-radius:50%;background:var(--blue);color:#fff;display:grid;place-items:center;margin:4px auto 0;box-shadow:0 12px 28px rgba(27,107,255,.28);animation:pop .4s var(--ease)}
+  .success-mark .icon{width:28px;height:28px;stroke-width:2.4}
+  .success-wrap{text-align:center}
+  .success-wrap h2{margin:14px auto 0;max-width:18ch}
+  .success-wrap .sheet-sub{margin-inline:auto}
+  .success-summary{display:flex;gap:7px;justify-content:center;flex-wrap:wrap;margin-top:16px}
+  .success-summary .pill{box-shadow:none;background:var(--surface-muted);font-size:10px}
+  .next-steps{text-align:left;background:var(--surface-muted);border-radius:20px;padding:15px 16px;margin-top:18px;display:flex;flex-direction:column;gap:11px}
+  .next-steps li{display:flex;gap:9px;align-items:flex-start;font-size:10.5px;line-height:1.5;color:var(--muted);font-weight:550}
+  .next-steps li b{color:var(--ink);font-weight:700}
+  .next-steps .n{width:18px;height:18px;border-radius:50%;background:var(--surface);color:var(--ink-soft);display:grid;place-items:center;font-size:8.5px;font-weight:800;flex:none}
+  .success-note{margin-top:14px;font-size:10px;line-height:1.55;color:var(--muted)}
+  .success-note b{color:var(--ink-soft)}
+
+  .defer-grid{display:grid;gap:7px;margin-top:16px}
+  .defer-opt{display:flex;align-items:center;gap:11px;padding:11px 12px;border-radius:15px;background:var(--surface-muted);text-align:left}
+  .defer-opt:hover{background:color-mix(in srgb,var(--surface-muted) 72%,var(--ink) 6%)}
+  .defer-opt .icon-tile{width:32px;height:32px;border-radius:10px;background:var(--surface)}
+  .defer-opt b{display:block;font-size:11.5px;font-weight:750}
+  .defer-opt span{display:block;font-size:9.5px;color:var(--muted);font-weight:600;margin-top:1px}
+  .keys{display:flex;flex-direction:column;gap:0;margin-top:16px}
+  .krow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--line-soft);font-size:11px;color:var(--ink-soft);font-weight:550}
+  .krow:first-child{border-top:0}
+  .krow kbd{font-family:var(--mono);font-size:9.5px;font-weight:600;background:var(--surface-muted);border-radius:6px;padding:3px 6px;color:var(--ink-soft);border:1px solid var(--line)}
+
+  .toasts{position:fixed;left:0;right:0;bottom:calc(96px + var(--safe-b));z-index:120;display:flex;justify-content:center;pointer-events:none;padding:0 16px}
+  .toast{pointer-events:auto;display:flex;align-items:center;gap:14px;background:var(--ink);color:var(--surface);border-radius:var(--pill);padding:10px 15px;font-size:11.5px;font-weight:650;box-shadow:0 14px 34px rgba(15,23,42,.28);animation:toastIn .22s var(--ease);max-width:92vw}
+  :root[data-theme="dark"] .toast{background:var(--surface-raised);color:var(--ink);border:1px solid var(--line)}
+  .toast button{font-size:11px;font-weight:800;color:var(--lime);text-decoration:none;white-space:nowrap}
+  .toast button:hover{text-decoration:underline}
+  .toast .tcheck{display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--lime);color:var(--lime-ink);flex:none}
+  .toast .tcheck .icon{width:10px;height:10px;stroke-width:3}
+
+  @keyframes fade{from{opacity:0}to{opacity:1}}
+  @keyframes sheetIn{from{opacity:0;transform:translateY(12px) scale(.985)}to{opacity:1;transform:none}}
+  @keyframes toastIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  @keyframes pop{0%{transform:scale(.7);opacity:0}70%{transform:scale(1.04)}100%{transform:scale(1);opacity:1}}
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}
+  }
+
+  /* ── responsive ───────────────────────────────────────────────── */
+  @media (max-width:1080px){
+    .hero-grid{grid-template-columns:minmax(0,1fr) 292px;gap:32px}
+    .msg-layout{grid-template-columns:238px minmax(0,1fr)}
+    .mgrid{grid-template-columns:repeat(4,1fr)}
+    .rp-opt{grid-template-columns:1fr 1fr}
+  }
+  @media (max-width:940px){
+    .hero-grid{grid-template-columns:1fr;gap:24px}
+    .hero-card{max-width:520px}
+    .brief{grid-template-columns:1fr}
+    .bcard.span2{grid-column:auto}
+    .msg-layout{grid-template-columns:1fr}
+    .navcard{display:none}
+    .mobile-strip{display:block;margin-top:14px;background:var(--surface);border-radius:22px;padding:12px;box-shadow:var(--shadow)}
+    .filters-strip{display:flex;flex-wrap:wrap;gap:4px;padding-bottom:9px}
+    .strip-tiles{display:flex;gap:5px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px;
+      mask-image:linear-gradient(to right,#000 92%,transparent);-webkit-mask-image:linear-gradient(to right,#000 92%,transparent)}
+    .strip-tiles::-webkit-scrollbar{display:none}
+    .strip-tiles .mtile{flex:0 0 44px;aspect-ratio:1;padding:6px;font-size:9px}
+    .facts{grid-template-columns:1fr 1fr}
+  }
+  @media (max-width:720px){
+    .page{padding-inline:16px}
+    .topnav{margin-top:12px;min-height:58px;padding:9px 10px;border-radius:19px;gap:9px}
+    .brandtext span{display:none}
+    .duepill{padding:7px 9px;font-size:10px}
+    .duepill .long{display:none}
+    .nav-right .round:nth-of-type(2){display:none}
+    .avatar{width:36px;height:36px}
+    .hero{padding-top:32px}
+    h1{font-size:clamp(38px,10.6vw,48px);max-width:14ch}
+    .dek{font-size:15.5px}
+    .hero-card{display:none}
+    .return{padding:12px 13px;gap:10px;margin-top:16px}
+    .return .icon-tile{width:34px;height:34px;border-radius:10px}
+    .return p{font-size:11.5px}
+    .return .ret-desc{display:none}
+    .return .ret-short{display:inline}
+    .return .ret-link{width:100%;padding-left:44px;padding-top:2px}
+    .tabs-wrap{padding-top:10px}
+    .tabs{width:100%;display:grid;grid-template-columns:1fr 1fr 1fr}
+    .tab{justify-content:center;padding:0 8px;font-size:11px;gap:5px;min-height:36px}
+    .tab .tab-count{font-size:9.5px;padding:2px 5px}
+    .main{padding-top:6px;padding-bottom:150px}
+    .focus{padding:17px 17px 16px;border-radius:24px}
+    .focus h2{font-size:20px;max-width:24ch}
+    .focus-sub{font-size:11.5px!important}
+    .focus-top{font-size:9px}
+    .focus-top .fp{font-size:8.5px;padding:4px 7px}
+    .focus-nav{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;overflow:visible;margin-top:10px}
+    .focus-nav button{font-size:9.5px;min-height:30px;padding:0 6px;gap:6px;justify-content:center}
+    .focus-nav .fn-topic,.focus-nav .fn-sep{display:none}
+    .focus-nav .fn-letter{font-size:11px}
+    .focus-nav .fn-state{min-width:15px;height:15px;font-size:8px}
+    .notes{grid-template-columns:1fr;gap:9px}
+    .diffcard{padding:13px 14px;margin:12px 0}
+    .diffcard-head span{font-size:9px}
+    .diffcard-head .switch{font-size:9px;padding:0 8px}
+    .toolrow{margin-top:14px}
+    .toolnote{font-size:10px;max-width:60%}
+    .switch{font-size:9.5px;min-height:31px}
+    .opt-grid{grid-template-columns:1fr;gap:12px}
+    .opt{padding:17px 17px 15px;border-radius:22px}
+    .opt-text{font-size:15px;line-height:1.66}
+    .subchoice{gap:7px}
+    .subchoice .hint{display:none}
+    .rubric{margin-top:12px;border-radius:20px}
+    .rubric-head{padding:12px 14px}
+    .rubric-body{padding:0 14px 14px}
+    .rrow{grid-template-columns:1fr;gap:7px;padding:10px 0}
+    .rdim span{max-width:42ch}
+    .rscales{flex-direction:column;gap:6px;width:100%}
+    .scale{width:100%}
+    .scale button{flex:1;width:auto;height:36px;font-size:11.5px}
+    .scale-tag{width:22px;font-size:10.5px}
+    .pair-foot{gap:10px}
+    .pair-foot .pf-actions{width:100%}
+    .pair-foot .pf-actions .btn{flex:1}
+    .ready-card{flex-wrap:wrap}
+    .ready-card .btn{margin-left:0;width:100%}
+    .msgcard{border-radius:24px}
+    .msg-head{padding:13px 15px 11px}
+    .msg-tools{margin-left:0;width:100%;justify-content:space-between}
+    .msg-body-wrap{padding:18px 17px 20px}
+    .msg-text{font-size:15.5px;line-height:1.68}
+    .msg-actions{padding:11px 12px;gap:5px;flex-wrap:nowrap}
+    .act{min-height:42px;font-size:10.5px;padding:0 5px;flex:1;min-width:0}
+    .act .kbd{display:none}
+    .flagbtn{width:42px;height:42px}
+    .msg-subpanel{padding:12px 15px 14px}
+    .editor{padding:15px}
+    .editor textarea{min-height:210px;font-size:14px}
+    .mobile-strip{margin-top:12px;border-radius:20px;padding:10px}
+    .promise{padding:14px;border-radius:20px}
+    .promise .big{font-size:36px}
+    .promise .btn{width:100%;margin-left:0}
+    .promise .bar{flex-basis:100%}
+    .brief{gap:12px}
+    .bcard{padding:17px;border-radius:22px}
+    .bcard h2{font-size:17px}
+    .bcard .quote{font-size:14.5px}
+    .facts{grid-template-columns:1fr 1fr;gap:12px}
+    .dock-wrap{padding:0;bottom:0}
+    .dock{max-width:none;border-radius:24px 24px 0 0;padding:10px 14px calc(10px + var(--safe-b));min-height:70px;box-shadow:0 -8px 30px rgba(15,23,42,.08)}
+    .dock .ring{width:38px;height:38px}
+    .dock .ring svg{width:38px;height:38px}
+    .dock-copy b{font-size:11.5px}
+    .dock-copy span{font-size:8.5px}
+    .dock-actions .ghost{display:none}
+    .dock .btn{min-height:44px;font-size:11.5px;padding:0 14px}
+    .overlay{padding:0;place-items:end}
+    .sheet{width:100%;max-height:92dvh;border-radius:30px 30px 0 0;padding:22px 18px calc(20px + var(--safe-b))}
+    .sheet h2{font-size:24px}
+    .sheet-foot{position:sticky;bottom:0;background:var(--surface);padding-top:8px}
+    .sheet-foot .btn{flex:1}
+    .toasts{bottom:calc(92px + var(--safe-b))}
+    .facts{grid-template-columns:1fr 1fr}
+    .mgrid{grid-template-columns:repeat(4,1fr)}
+  }
+  @media (max-width:420px){
+    .brandtext b{max-width:104px;overflow:hidden;text-overflow:ellipsis}
+    .duepill{display:none}
+    .hero h1{font-size:40px}
+    .metarow .pill{font-size:10.5px;padding:6px 9px}
+    .metarow .pill .icon{width:13px;height:13px}
+    .metarow .copy-only{display:none}
+    .focus-top .fp{display:none}
+    .rscales{justify-content:space-between;gap:4px}
+    .scale button{width:25px}
+    .facts{grid-template-columns:1fr}
+    .msg-tools .switch{padding:0 8px}
+    .msg-tools .switch .lbl{font-size:9px}
+    .act{font-size:10px;gap:4px}
+    .act .icon{width:13px;height:13px}
+  }
+  @media (max-width:360px){
+    .dock-copy b{font-size:10.5px}
+    .dock-copy span{font-size:8px}
+    .dock .ring{width:34px;height:34px}
+    .dock .ring svg{width:34px;height:34px}
+    .dock .btn{font-size:11px;padding:0 12px}
+  }
+
+  /* print: a readable record */
+  @media print{
+    .topnav,.tabs-wrap,.dock-wrap,.toasts,.hero-card,.return .ret-link,.toolrow,.opt-btn,.subchoice,.pair-foot,.msg-actions,.mobile-strip,.navcard,.overlay{display:none!important}
+    body{background:#fff}
+    .focus{color:#000;background:#fff;box-shadow:none;border:1px solid #ddd}
+    .focus h2,.focus .focus-sub,.focus-meta,.focus-top{color:#000}
+    .main{padding:0}
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#workspace">Skip to the review</a>
+
+<header class="topnav page">
+  <a class="round" href="#" data-action="back" aria-label="Back to inbox" data-icon="back"></a>
+  <div class="brand">
+    <span class="brandmark" data-icon="decision"></span>
+    <span class="brandtext"><b>Research Desk</b><span>Decision · SCRYR v6</span></span>
+  </div>
+  <span class="duepill"><i class="dot amber"></i><span class="long">Due </span>26h ago</span>
+  <div class="nav-right">
+    <button class="round" data-action="theme" aria-label="Switch appearance" id="theme-btn"></button>
+    <button class="round" data-action="shortcuts" aria-label="Keyboard shortcuts" data-icon="help"></button>
+    <details class="menu" id="menu">
+      <summary class="round" aria-label="More options" data-icon="more"></summary>
+      <div class="menu-panel">
+        <button class="menu-item" id="menu-defer" data-action="defer-open"><span data-icon="clock"></span>Defer review</button>
+        <button class="menu-item" data-action="theme"><span data-icon="theme"></span><span id="theme-menu-label">Switch to dark</span></button>
+        <button class="menu-item" data-action="shortcuts"><span data-icon="command"></span>Keyboard shortcuts</button>
+        <div class="menu-sep"></div>
+        <button class="menu-item" data-action="demo"><span data-icon="sparkle"></span>Fill demo answers</button>
+        <button class="menu-item" data-action="reset"><span data-icon="undo"></span>Reset prototype</button>
+      </div>
+    </details>
+    <span class="avatar" aria-hidden="true">MA</span>
+  </div>
+</header>
+
+<section class="hero page">
+  <div class="hero-grid">
+    <div class="hero-copy">
+      <div class="kicker"><span class="bar"></span><span>Decision</span><span class="sep"></span><span>Research Desk</span><span class="sep"></span><span>SCRYR v6</span></div>
+      <h1>Review the <em>v6 outreach</em>.</h1>
+      <p class="dek">Four blind head-to-heads, then a disposition on all twenty final messages. Pick the strongest copy; sending is a separate decision.</p>
+      <div class="metarow">
+        <span class="pill due"><span data-icon="clock"></span>Due 26h ago</span>
+        <span class="pill"><span data-icon="sparkle"></span>~10 min</span>
+        <span class="pill"><span data-icon="list"></span>24 responses</span>
+        <span class="pill copy-only"><span data-icon="lock"></span>Copy review only</span>
+      </div>
+      <div class="return">
+        <span class="icon-tile peach" data-icon="undo"></span>
+        <div class="ret-copy"><p><b>Returned for v6.</b> <span class="ret-desc">The v5 package was withdrawn. v6 normalizes merge fields and adds the outline when a recipient asks for one.</span><span class="ret-short">The v5 package was withdrawn; v6 fixes the merge fields.</span> <a href="#" data-action="tab" data-tab="brief">What changed</a></p></div>
+      </div>
+    </div>
+    <aside class="hero-card" id="hero-card" aria-label="Review progress"></aside>
+  </div>
+</section>
+
+<div class="tabs-wrap">
+  <div class="page tabs-holder">
+    <div class="tabs" id="tabs" role="tablist" aria-label="Decision sections"></div>
+  </div>
+</div>
+
+<main class="main page" id="workspace">
+  <div id="view" role="tabpanel"></div>
+</main>
+
+<div class="dock-wrap">
+  <div class="dock" id="dock"></div>
+</div>
+
+<div id="overlay"></div>
+<div class="toasts" id="toasts" aria-live="polite" aria-atomic="true"></div>
+
+<script>
+/* ────────────────────────────────────────────────────────────────
+   Data — this specific decision, v6
+   ──────────────────────────────────────────────────────────────── */
+const SAMPLE = {
+  first_name: "Dana",
+  company: "Northline Plumbing",
+  town: "Eastside",
+  trade: "plumbing"
+};
+
+const PAIRS = [
+  {
+    id: "A",
+    topic: "Diagnostic — attribution",
+    x: "Hi [Name] — quick question: when an inquiry comes from a postcard, referral, or other local promotion, is it easy to tell which source brought it in? I'm trying to learn whether that is useful to contractors or already handled well.",
+    y: "Hi {{first_name}} — When an estimate request comes from a postcard, referral or search at {{company}}, can you usually tell which source brought it? I am developing a proposal for a small neighbourhood campaign with a proposed response page and inquiry handoff. The campaign has not been demonstrated, and no leads are promised.",
+    notes: [
+      { tag: "y", text: "Names {{company}} and the trigger — an estimate request — where X asks an open question." },
+      { tag: "y", text: "Adds the proposal context: a response page and inquiry handoff." },
+      { tag: "both", text: "Y adds a no-leads disclaimer; X makes no claim. X uses [Name]; Y uses {{first_name}}." }
+    ]
+  },
+  {
+    id: "B",
+    topic: "Proof — local example",
+    x: "Three east-side contractors let us trace their last 40 estimate requests. Most could name the postcard or referral that started the conversation, but none could say which version of it worked. I wrote up the method on one page. Want a copy?",
+    y: "Three east-side contractors let us trace their last 40 estimate requests. Most could name the postcard or referral that started the conversation. I wrote up the method on one page, including the two questions that did most of the work. Want a copy?",
+    notes: [
+      { tag: "x", text: "X says none could name which version worked; Y drops that claim." },
+      { tag: "y", text: "Y adds “including the two questions that did most of the work.”" },
+      { tag: "both", text: "The opening evidence and the final ask are identical." }
+    ]
+  },
+  {
+    id: "C",
+    topic: "Offer — response page",
+    x: "I built a one-page response site for a neighbourhood campaign: the homeowner lands on it from a postcard, sees the offer, and can send an estimate request straight to you. No account, no dashboard. I can mock it up with your services as a sample — no charge and no commitment. Would that be useful?",
+    y: "I built a one-page response site for a neighbourhood campaign: postcard in, offer, estimate request straight to you. No account or dashboard. I can mock it up with your services as a sample. If it is not useful, you can say so and I will not follow up. Would that be useful?",
+    notes: [
+      { tag: "y", text: "Y cuts the setup into a list: postcard in, offer, request out." },
+      { tag: "y", text: "Y adds a clean exit: “If it is not useful, say so and I will not follow up.”" },
+      { tag: "both", text: "Both promise a sample with no charge and no commitment." }
+    ]
+  },
+  {
+    id: "D",
+    topic: "Partner — referral",
+    x: "We are looking for one contractor per trade to be the named partner on a small east-side campaign. You would get the inquiry handoff and first look at the response page copy. There is no cost to be listed. Would you be open to a 15-minute call this week?",
+    y: "We are looking for one contractor per trade to be the named partner on a small east-side campaign. You would get the inquiry handoff and first look at the response page copy. No cost to be listed, and no obligation to take the work. If it is a fit, I can send the one-page outline instead of a call. Would that be easier?",
+    notes: [
+      { tag: "y", text: "Y adds “no obligation to take the work.”" },
+      { tag: "y", text: "Y offers the one-page outline instead of a 15-minute call." },
+      { tag: "x", text: "X asks for the call and does not offer the outline." }
+    ]
+  }
+];
+
+const MESSAGES = [
+  { id: "E1", strategy: "Diagnostic", text: "Hi {{first_name}} — quick question: when an estimate request comes from a postcard or referral, can you usually tell which one brought it in? I am mapping how {{town}} contractors handle this. No pitch — just trying to learn what is already working." },
+  { id: "E2", strategy: "Diagnostic", text: "Hi {{first_name}} — when someone mentions a postcard or a neighbour's referral at {{company}}, do you ask how they found you? I am testing a short attribution question for a local campaign and would value your read on whether it feels natural." },
+  { id: "E3", strategy: "Diagnostic", text: "Hi {{first_name}} — is it easy to tell whether a new inquiry came from a postcard, a referral, or search? I am developing a small {{town}} campaign and want to avoid asking contractors for data they do not already keep." },
+  { id: "E4", strategy: "Diagnostic", text: "Hi {{first_name}} — one question for {{company}}: when a homeowner says they saw a postcard, do you know which drop it came from? I am trying to learn whether that distinction matters in practice." },
+  { id: "E5", strategy: "Proof", text: "Three {{town}} contractors let us trace their last 40 estimate requests. Most could name the postcard or referral that started the conversation. I wrote up the method on one page, including the two questions that did most of the work. Want a copy?" },
+  { id: "E6", strategy: "Proof", text: "We asked 12 homeowners how they found their contractor. Seven named a neighbour or a postcard before they named search. I put the interview notes into a one-page summary for {{company}} — happy to send it, no call needed." },
+  { id: "E7", strategy: "Proof", text: "Our east-side postcard test produced a 9% response rate and every lead was traceable to a specific drop. I can send the one-page breakdown if that would be useful to {{company}}." },
+  { id: "E8", strategy: "Proof", text: "A contractor in {{town}} told us they had been counting a postcard as 'word of mouth' for two years. We built a five-minute way to separate the two. I can send the template — no strings." },
+  { id: "E9", strategy: "Offer", text: "I built a one-page response site for a neighbourhood campaign: postcard in, offer, estimate request straight to {{company}}. No account or dashboard. I can mock it up with your services as a sample. If it is not useful, say so and I will not follow up." },
+  { id: "E10", strategy: "Offer", text: "The response page is deliberately boring: one offer, one form, one handoff to {{company}}. No login and no monthly fee. I can show you a sample built with your services before you decide anything." },
+  { id: "E11", strategy: "Offer", text: "Homeowners who get a postcard usually search the business name instead of visiting the URL. A one-page response site fixes that by keeping the offer and the form in one place. I can mock up {{company}}'s version this week." },
+  { id: "E12", strategy: "Offer", text: "We can put a sample response page together for {{company}} using your current services and service area. You would see exactly what a homeowner sees after the postcard. No commitment to run anything." },
+  { id: "E13", strategy: "Partner", text: "We are looking for one contractor per trade to be the named partner on a small {{town}} campaign. You would get the inquiry handoff and first look at the response page copy. No cost to be listed, and no obligation to take the work. Want the one-page outline?" },
+  { id: "E14", strategy: "Partner", text: "I am keeping the partner list to one plumber, one electrician, and one roofer. {{company}} came up twice when I asked who does good work on the east side. Would a one-page outline be useful before we talk?" },
+  { id: "E15", strategy: "Partner", text: "Partner slot for the {{town}} campaign: named listing, inquiry handoff, and copy review. It is free to be listed and there is no exclusivity clause. I can send the outline or answer questions here — whichever is easier." },
+  { id: "E16", strategy: "Partner", text: "If the campaign runs, {{company}} would be the first call for {{trade}} inquiries in the east-side zone. I am not asking for a commitment yet; I am asking whether the handoff process is worth a look." },
+  { id: "E17", strategy: "Direct", text: "Hi {{first_name}} — I have a one-page outline for a small {{town}} campaign and a question about how {{company}} handles inquiry handoff. Is that worth 15 minutes, or would you rather I send the outline first?" },
+  { id: "E18", strategy: "Direct", text: "Hi {{first_name}} — should I send the one-page outline for {{company}}, or would you rather I close the loop here? Either answer is useful; I do not want to keep landing in your inbox." },
+  { id: "E19", strategy: "Direct", text: "Hi {{first_name}} — last note from me on this. The outline is one page, the campaign is small, and there is no cost to look. If the timing is wrong, tell me and I will check back after the holidays." },
+  { id: "E20", strategy: "Direct", text: "Hi {{first_name}} — I am closing the partner list for the {{town}} campaign on Friday. If {{company}} wants the outline before then, reply 'send it' and I will put it over. If not, no follow-up." }
+];
+
+const REASONS = ["Too pushy", "Unclear", "Off-target", "Factual risk"];
+const FILTERS = [
+  ["all", "All"],
+  ["pending", "Open"],
+  ["approved", "Approved"],
+  ["edited", "Edited"],
+  ["rejected", "Rejected"],
+  ["flagged", "Flagged"]
+];
+
+/* ────────────────────────────────────────────────────────────────
+   Icons
+   ──────────────────────────────────────────────────────────────── */
+const P = (d, extra = "") => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" ${extra}>${d}</svg>`;
+const ICONS = {
+  back: P('<path d="M15 18l-6-6 6-6"/>'),
+  decision: P('<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/>'),
+  more: '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none"/></svg>',
+  theme: P('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
+  sun: P('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
+  moon: P('<path d="M20.5 14.2A8.5 8.5 0 019.8 3.5 8.5 8.5 0 1020.5 14.2z"/>'),
+  help: P('<circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.6 2.6 0 015-1c0 1.6-2.6 1.8-2.6 3.6"/><path d="M12 17h.01"/>'),
+  command: P('<rect x="3" y="6" width="18" height="12" rx="3"/><path d="M7 10h.01M11 10h.01M15 10h.01M7 14h6"/>'),
+  sparkle: P('<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/>'),
+  undo: P('<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 010 10h-3"/>'),
+  clock: P('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
+  list: P('<path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>'),
+  lock: P('<rect x="4.5" y="10" width="15" height="10" rx="2"/><path d="M8 10V7a4 4 0 018 0v3"/>'),
+  arrow: P('<path d="M5 12h14M13 6l6 6-6 6"/>'),
+  check: P('<path d="M20 6L9 17l-5-5"/>'),
+  x: P('<path d="M18 6L6 18M6 6l12 12"/>'),
+  edit: P('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/>'),
+  flag: P('<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/>'),
+  eye: P('<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="2.6"/>'),
+  chevL: P('<path d="M15 18l-6-6 6-6"/>'),
+  chevR: P('<path d="M9 18l6-6-6-6"/>'),
+  chevD: P('<path d="M6 9l6 6 6-6"/>'),
+  info: P('<circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/>'),
+  user: P('<circle cx="12" cy="8" r="3.2"/><path d="M5 20a7 7 0 0114 0"/>'),
+  calendar: P('<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/>'),
+  send: P('<path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/>'),
+  copy: P('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/>'),
+  grid: P('<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>'),
+  sliders: P('<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>'),
+  layers: P('<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 12l9 5 9-5M3 16l9 5 9-5"/>'),
+  inbox: P('<path d="M4 4h16l2 10v5a2 2 0 01-2 2H4a2 2 0 01-2-2v-5z"/><path d="M2 14h6l2 3h4l2-3h6"/>'),
+  rotate: P('<path d="M3 12a9 9 0 109-9 9.7 9.7 0 00-6.7 2.7L3 8"/><path d="M3 3v5h5"/>'),
+  plus: P('<path d="M12 5v14M5 12h14"/>'),
+  quote: P('<path d="M9 7H5a2 2 0 00-2 2v3a2 2 0 002 2h2v1a3 3 0 01-3 3M19 7h-4a2 2 0 00-2 2v3a2 2 0 002 2h2v1a3 3 0 01-3 3"/>')
+};
+function icon(name, cls = "") {
+  const svg = ICONS[name] || "";
+  return cls ? svg.replace('class="icon"', `class="icon ${cls}"`) : svg;
+}
+function hydrateIcons(root = document) {
+  root.querySelectorAll("[data-icon]").forEach((el) => {
+    el.innerHTML = icon(el.dataset.icon);
+    el.removeAttribute("data-icon");
+  });
+}
+
+/* ────────────────────────────────────────────────────────────────
+   State
+   ──────────────────────────────────────────────────────────────── */
+const STORE = "scryr-decision-review-v6-v1";
+const DIMENSIONS = [
+  ["truth", "Truth", "Accurate and verifiable"],
+  ["clarity", "Clarity", "Clear on first read"],
+  ["relevance", "Relevance", "Fits their situation"],
+  ["pressure", "Pressure", "1 calm · 5 pushy"]
+];
+
+function freshState() {
+  const ratings = () => ({ truth: 0, clarity: 0, relevance: 0, pressure: 0 });
+  return {
+    theme: "light",
+    tab: "compare",
+    pair: "A",
+    pairs: Object.fromEntries(PAIRS.map((p) => [p.id, { choice: null, ratings: { x: ratings(), y: ratings() } }])),
+    messages: Object.fromEntries(MESSAGES.map((m) => [m.id, { status: "pending", body: null, flag: false, reason: "" }])),
+    filter: "all",
+    activeId: "E1",
+    sample: false,
+    focus: false,
+    auto: true,
+    rateOpen: false,
+    note: "",
+    submitted: false,
+    editing: null,
+    draft: "",
+    activity: ""
+  };
+}
+
+function loadState() {
+  const defaults = freshState();
+  let raw = null;
+  try { raw = JSON.parse(localStorage.getItem(STORE) || "null"); } catch { raw = null; }
+  if (!raw || typeof raw !== "object") return defaults;
+  const s = { ...defaults, ...raw };
+  s.theme = raw.theme === "dark" ? "dark" : "light";
+  s.tab = ["compare", "messages", "brief"].includes(raw.tab) ? raw.tab : "compare";
+  s.pair = PAIRS.some((p) => p.id === raw.pair) ? raw.pair : "A";
+  s.filter = FILTERS.some(([id]) => id === raw.filter) ? raw.filter : "all";
+  s.activeId = MESSAGES.some((m) => m.id === raw.activeId) ? raw.activeId : "E1";
+  s.pairs = Object.fromEntries(PAIRS.map((p) => {
+    const saved = raw.pairs && raw.pairs[p.id] ? raw.pairs[p.id] : {};
+    const base = defaults.pairs[p.id];
+    return [p.id, {
+      choice: ["x", "y", "equal", "neither"].includes(saved.choice) ? saved.choice : null,
+      ratings: {
+        x: { ...base.ratings.x, ...(saved.ratings && saved.ratings.x ? saved.ratings.x : {}) },
+        y: { ...base.ratings.y, ...(saved.ratings && saved.ratings.y ? saved.ratings.y : {}) }
+      }
+    }];
+  }));
+  s.messages = Object.fromEntries(MESSAGES.map((m) => {
+    const saved = raw.messages && raw.messages[m.id] ? raw.messages[m.id] : {};
+    return [m.id, {
+      status: ["pending", "approved", "edited", "rejected"].includes(saved.status) ? saved.status : "pending",
+      body: typeof saved.body === "string" ? saved.body : null,
+      flag: Boolean(saved.flag),
+      reason: typeof saved.reason === "string" ? saved.reason : ""
+    }];
+  }));
+  s.focus = raw.focus === true;
+  s.auto = raw.auto !== false;
+  s.sample = Boolean(raw.sample);
+  s.rateOpen = Boolean(raw.rateOpen);
+  s.note = typeof raw.note === "string" ? raw.note : "";
+  s.submitted = Boolean(raw.submitted);
+  s.activity = "";
+  return s;
+}
+
+let state = loadState();
+let focusSelector = null;
+let focusEditor = false;
+let toastTimer = null;
+let lastAction = null;
+
+function persist() {
+  try {
+    const { theme, tab, pair, pairs, messages, filter, activeId, sample, focus, auto, rateOpen, note, submitted } = state;
+    localStorage.setItem(STORE, JSON.stringify({ theme, tab, pair, pairs, messages, filter, activeId, sample, focus, auto, rateOpen, note, submitted }));
+  } catch { /* the prototype still works without storage */ }
+}
+
+/* ────────────────────────────────────────────────────────────────
+   Small helpers
+   ──────────────────────────────────────────────────────────────── */
+function esc(s) {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+function fmtToken(tok) {
+  return esc(tok).replace(/\{\{([a-z_]+)\}\}/g, (m, k) => `<span class="ph" title="Merge field: ${k}">${m}</span>`);
+}
+function fmtText(text) {
+  return esc(text).replace(/\{\{([a-z_]+)\}\}/g, (m, k) => `<span class="ph" title="Merge field: ${k}">${m}</span>`);
+}
+function wordCount(s) { return s.trim().split(/\s+/).filter(Boolean).length; }
+function readTime(words) { return Math.max(6, Math.round(words / 3.5)) + "s"; }
+function choiceLabel(c) {
+  return { x: "Option X", y: "Option Y", equal: "About equal", neither: "Neither is ready" }[c] || "Undecided";
+}
+function choiceGlyph(c) { return { x: "X", y: "Y", equal: "=", neither: "–" }[c] || ""; }
+function pairDone() { return PAIRS.filter((p) => state.pairs[p.id].choice).length; }
+function msgDone() { return MESSAGES.filter((m) => state.messages[m.id].status !== "pending").length; }
+function completed() { return pairDone() + msgDone(); }
+function msgCounts() {
+  const c = { approved: 0, edited: 0, rejected: 0, pending: 0, flagged: 0 };
+  MESSAGES.forEach((m) => {
+    const s = state.messages[m.id];
+    c[s.status]++;
+    if (s.flag) c.flagged++;
+  });
+  return c;
+}
+function approvalRate() {
+  if (msgDone() !== 20) return null;
+  const c = msgCounts();
+  return Math.round(((c.approved + c.edited) / 20) * 100);
+}
+function currentMessage() { return MESSAGES.find((m) => m.id === state.activeId) || MESSAGES[0]; }
+function statusMeta(status) {
+  return {
+    pending: { label: "Pending", pill: "ghost", dot: "grey" },
+    approved: { label: "Approved", pill: "mint", dot: "green" },
+    edited: { label: "Edited", pill: "blue", dot: "blue" },
+    rejected: { label: "Rejected", pill: "red", dot: "red" }
+  }[status];
+}
+function ringHTML(done, total, size = 42) {
+  const p = total ? done / total : 0;
+  const r = 17, c = 2 * Math.PI * r;
+  return `<span class="ring" style="width:${size}px;height:${size}px" aria-hidden="true">
+    <svg viewBox="0 0 42 42" width="${size}" height="${size}"><circle class="bgc" cx="21" cy="21" r="${r}" fill="none" stroke-width="3.4"/><circle class="fgc" cx="21" cy="21" r="${r}" fill="none" stroke-width="3.4" stroke-dasharray="${c.toFixed(2)}" stroke-dashoffset="${(c * (1 - p)).toFixed(2)}"/></svg>
+    <b>${done}/${total}</b></span>`;
+}
+function saveNote(msg) {
+  const el = document.getElementById("saved-label");
+  if (el) el.textContent = msg;
+}
+
+/* ────────────────────────────────────────────────────────────────
+   A word diff that is worth looking at
+   ──────────────────────────────────────────────────────────────── */
+function wordDiff(a, b) {
+  const A = a.split(/(\s+)/), B = b.split(/(\s+)/);
+  const n = A.length, m = B.length;
+  const dp = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) {
+    for (let j = m - 1; j >= 0; j--) {
+      dp[i][j] = A[i].toLowerCase() === B[j].toLowerCase()
+        ? dp[i + 1][j + 1] + 1
+        : Math.max(dp[i + 1][j], dp[i][j + 1]);
+    }
+  }
+  const ops = [];
+  let i = 0, j = 0;
+  while (i < n && j < m) {
+    if (A[i].toLowerCase() === B[j].toLowerCase()) { ops.push(["=", A[i]]); i++; j++; }
+    else if (dp[i + 1][j] >= dp[i][j + 1]) { ops.push(["-", A[i]]); i++; }
+    else { ops.push(["+", B[j]]); j++; }
+  }
+  while (i < n) ops.push(["-", A[i++]]);
+  while (j < m) ops.push(["+", B[j++]]);
+  return ops;
+}
+function diffSide(ops, side) {
+  const allow = side === "x" ? ["=", "-"] : ["=", "+"];
+  let out = "", buf = "", cls = "";
+  const flush = () => {
+    if (!buf) return;
+    out += cls === "same" ? `<span class="same">${buf}</span>` : `<mark class="diff">${buf}</mark>`;
+    buf = "";
+  };
+  for (const [t, tok] of ops) {
+    if (!allow.includes(t)) continue;
+    const next = t === "=" ? "same" : "diff";
+    if (next !== cls) { flush(); cls = next; }
+    buf += fmtToken(tok);
+  }
+  flush();
+  return out;
+}
+
+/* ────────────────────────────────────────────────────────────────
+   Render — chrome
+   ──────────────────────────────────────────────────────────────── */
+function renderTabs() {
+  const pd = pairDone(), md = msgDone();
+  const tabs = [
+    ["compare", "Compare", `${pd}/4`, pd === 4],
+    ["messages", "Messages", `${md}/20`, md === 20],
+    ["brief", "Brief", "", false]
+  ];
+  const el = document.getElementById("tabs");
+  el.innerHTML = tabs.map(([id, label, count, done]) => `
+    <button class="tab" role="tab" aria-selected="${state.tab === id}" aria-controls="workspace" data-action="tab" data-tab="${id}">
+      ${label}${count ? `<span class="tab-count ${done ? "done" : ""}">${count}</span>` : ""}
+    </button>`).join("");
+}
+
+function renderHero() {
+  const done = completed();
+  const pct = Math.round((done / 24) * 100);
+  const firstPair = PAIRS.find((p) => !state.pairs[p.id].choice);
+  const firstMsg = MESSAGES.find((m) => state.messages[m.id].status === "pending");
+  let cta = "Start with pair A", action = "start";
+  if (done === 24) { cta = state.submitted ? "View recorded review" : "Review your answers"; action = state.submitted ? "submitted-open" : "submit-open"; }
+  else if (firstPair) { cta = done ? `Resume pair ${firstPair.id}` : "Start with pair A"; }
+  else if (firstMsg) { cta = "Review the 20 messages"; }
+  const mins = Math.max(1, Math.round((24 - done) * 0.4));
+  document.getElementById("hero-card").innerHTML = `
+    <div class="hc-top">
+      <span class="icon-tile blue">${icon("layers")}</span>
+      <span class="hc-name"><b>Review deck</b><span>SCRYR · v6 · blind copy</span></span>
+      <span class="pill">${pct}%</span>
+    </div>
+    <div class="hc-num"><b>${done}</b><span>of 24 reviewed</span></div>
+    <div class="hc-track" aria-hidden="true"><i style="width:${(done / 24) * 100}%"></i></div>
+    <div class="hc-stats">
+      <div><b>${pairDone()}/4</b><span>blind pairs</span></div>
+      <div><b>${msgDone()}/20</b><span>messages</span></div>
+      <div><b>~${mins}</b><span>min left</span></div>
+    </div>
+    <button class="btn ink full" data-action="${action}">${cta} ${icon("arrow")}</button>
+    <button class="textlink" data-action="tab" data-tab="brief">Read the brief ${icon("arrow", "sm")}</button>`;
+}
+
+function renderDock() {
+  const done = completed();
+  const ready = done === 24;
+  const submitted = state.submitted;
+  const compact = window.matchMedia && window.matchMedia("(max-width: 420px)").matches;
+  const label = submitted
+    ? "Review recorded"
+    : state.activity
+      ? `${esc(state.activity)}${lastAction ? ' · <button class="dock-undo" data-action="undo-activity">Undo</button>' : ""}`
+      : ready
+        ? '<span class="dock-ready"><i class="dot"></i>Ready to record</span>'
+        : compact ? "Saved" : "Saved just now · autosave";
+  document.getElementById("dock").innerHTML = `
+    ${ringHTML(done, 24, 42)}
+    <div class="dock-copy">
+      <b>${done} of 24 reviewed</b>
+      <span id="saved-label" aria-live="polite">${label}</span>
+    </div>
+    <div class="dock-actions">
+      ${!submitted ? `<button class="btn ghost" data-action="defer-open">Defer</button>` : ""}
+      <button class="btn ink ${ready ? "ready" : ""}" data-action="${submitted ? "submitted-open" : "submit-open"}">
+        ${ready && !submitted ? '<span class="lime-dot"></span>' : ""}${submitted ? icon("check") : ""}${submitted ? "Recorded" : "Review & submit"}${!submitted ? " " + icon("arrow") : ""}
+      </button>
+    </div>`;
+}
+
+function applyThemeButton() {
+  const btn = document.getElementById("theme-btn");
+  if (btn) {
+    btn.innerHTML = icon(state.theme === "dark" ? "sun" : "moon");
+    btn.setAttribute("aria-label", state.theme === "dark" ? "Switch to light appearance" : "Switch to dark appearance");
+  }
+  const label = document.getElementById("theme-menu-label");
+  if (label) label.textContent = state.theme === "dark" ? "Switch to light" : "Switch to dark";
+}
+
+function applyTheme() {
+  document.documentElement.dataset.theme = state.theme;
+  document.querySelector('meta[name="color-scheme"]').setAttribute("content", state.theme === "dark" ? "dark" : "light");
+  applyThemeButton();
+}
+
+/* ────────────────────────────────────────────────────────────────
+   Render — compare
+   ──────────────────────────────────────────────────────────────── */
+function compareView() {
+  const p = PAIRS.find((x) => x.id === state.pair) || PAIRS[0];
+  const st = state.pairs[p.id];
+  const idx = PAIRS.indexOf(p);
+  const decided = pairDone();
+  const ops = wordDiff(p.x, p.y);
+  const changed = ops.filter(([t]) => t !== "=").length;
+  const xWc = wordCount(p.x), yWc = wordCount(p.y);
+  const ratings = ["x", "y"].reduce((n, side) => n + DIMENSIONS.filter(([d]) => st.ratings[side][d] > 0).length, 0);
+  const [topic, detail] = p.topic.split(" — ");
+  const nextOpen = PAIRS.some((q) => q.id !== p.id && !state.pairs[q.id].choice);
+
+  const nav = PAIRS.map((q, i) => {
+    const done = state.pairs[q.id].choice;
+    return `<button class="${q.id === p.id ? "on" : ""}" data-action="pair" data-id="${q.id}" aria-label="Pair ${q.id}: ${q.topic}${done ? ", decided " + choiceLabel(done) : ", undecided"}">
+      <span class="fn-letter">${q.id}</span><span class="fn-sep">·</span><span class="fn-topic">${q.topic.split(" — ")[0]}</span>
+      <span class="fn-state ${done ? "done" : "pend"}">${done ? choiceGlyph(done) : ""}</span>
+    </button>`;
+  }).join("");
+
+  return `
+    <section class="focus" aria-labelledby="pair-title">
+      <div class="focus-top">
+        <span>Pair ${p.id} of 4</span>
+        <span class="fp">${icon("lock")} Blind · labels hidden</span>
+      </div>
+      <h2 id="pair-title">${topic} <span style="opacity:.72">— ${detail}</span></h2>
+      <p class="focus-sub">Both messages are v6 drafts. Choose the stronger first send to a contractor who has never heard from you.</p>
+      <div class="focus-bar" aria-hidden="true"><i style="width:${(decided / 4) * 100}%"></i></div>
+      <div class="focus-meta"><span>${decided} of 4 pairs decided</span><span>Judge the copy, not the label.</span></div>
+      <div class="focus-nav" role="group" aria-label="Choose a pair">${nav}</div>
+    </section>
+
+    <section class="diffcard" aria-labelledby="diff-title">
+      <div class="diffcard-head">
+        <span class="icon-tile sm">${icon("sliders")}</span>
+        <div><b id="diff-title">What differs</b><span>${changed} changed words · neutral notes, not a recommendation</span></div>
+        <button class="switch" data-action="focus" aria-pressed="${state.focus}"><span class="track" aria-hidden="true"></span>Highlight words</button>
+      </div>
+      <div class="notes">
+        ${p.notes.map((n) => `<div class="dnote"><span class="dtag ${n.tag}">${n.tag === "both" ? "Both" : n.tag.toUpperCase()}</span><p>${fmtText(n.text)}</p></div>`).join("")}
+      </div>
+    </section>
+
+    <div class="${state.focus ? "focusing" : ""}">
+      <div class="opt-grid">
+        <article class="opt x ${st.choice === "x" ? "sel" : ""}">
+          <div class="opt-head">
+            <span class="icon-tile blue">X</span>
+            <span class="opt-name"><b>Option X</b><span>Draft · ${xWc} words</span></span>
+            <span class="opt-read">~${readTime(xWc)}</span>
+          </div>
+          <div class="opt-text">${state.focus ? diffSide(ops, "x") : fmtText(p.x)}</div>
+          <div class="opt-foot">
+            <button class="opt-btn" data-action="choice" data-id="${p.id}" data-choice="x" aria-pressed="${st.choice === "x"}">
+              <span class="check">${st.choice === "x" ? icon("check") : ""}</span>${st.choice === "x" ? "Option X chosen" : "Choose X"}
+            </button>
+          </div>
+        </article>
+        <article class="opt y ${st.choice === "y" ? "sel" : ""}">
+          <div class="opt-head">
+            <span class="icon-tile lav">Y</span>
+            <span class="opt-name"><b>Option Y</b><span>Draft · ${yWc} words</span></span>
+            <span class="opt-read">~${readTime(yWc)}</span>
+          </div>
+          <div class="opt-text">${state.focus ? diffSide(ops, "y") : fmtText(p.y)}</div>
+          <div class="opt-foot">
+            <button class="opt-btn" data-action="choice" data-id="${p.id}" data-choice="y" aria-pressed="${st.choice === "y"}">
+              <span class="check">${st.choice === "y" ? icon("check") : ""}</span>${st.choice === "y" ? "Option Y chosen" : "Choose Y"}
+            </button>
+          </div>
+        </article>
+      </div>
+    </div>
+
+    <div class="subchoice">
+      <span class="prompt">Can't split them?</span>
+      <button data-action="choice" data-id="${p.id}" data-choice="equal" aria-pressed="${st.choice === "equal"}">${icon("sliders", "sm")} About equal</button>
+      <button data-action="choice" data-id="${p.id}" data-choice="neither" aria-pressed="${st.choice === "neither"}">${icon("x", "sm")} Neither is ready</button>
+      <span class="hint">Keys 1–4</span>
+    </div>
+
+    <section class="rubric ${state.rateOpen ? "open" : ""}" aria-label="Optional rubric ratings">
+      <button class="rubric-head" data-action="rate-toggle" aria-expanded="${state.rateOpen}">
+        <span class="icon-tile sm">${icon("sliders")}</span>
+        <span class="rt"><b>Rate the copy</b><span>Optional · ${ratings ? `${ratings} rating${ratings === 1 ? "" : "s"} added` : "4 dimensions, 1–5"}</span></span>
+        <span class="chev">${icon("chevD")}</span>
+      </button>
+      ${state.rateOpen ? `
+      <div class="rubric-body">
+        <div class="rubric-note">${icon("info")}<span>Rate each option independently. Pressure runs from calm (1) to pushy (5), so lower is better.</span></div>
+        ${DIMENSIONS.map(([dim, label, desc]) => `
+          <div class="rrow">
+            <div class="rdim"><b>${label}</b><span>${desc}</span></div>
+            <div class="rscales">
+              ${["x", "y"].map((side) => `
+                <div class="scale ${side}">
+                  <span class="scale-tag">${side.toUpperCase()}</span>
+                  ${[1, 2, 3, 4, 5].map((v) => `
+                    <button class="${st.ratings[side][dim] === v ? "on" : ""}" data-action="rate" data-id="${p.id}" data-side="${side}" data-dim="${dim}" data-val="${v}" aria-label="${label} for Option ${side.toUpperCase()}: ${v} of 5" aria-pressed="${st.ratings[side][dim] === v}">${v}</button>`).join("")}
+                </div>`).join("")}
+            </div>
+          </div>`).join("")}
+        ${ratings ? `<div class="rubric-clear"><button data-action="clear-ratings">Clear ratings for this pair</button></div>` : ""}
+      </div>` : ""}
+    </section>
+
+    <div class="pair-foot">
+      <div class="pf-note">${icon("lock")}<span>X and Y stay unlabeled to keep the comparison blind. Your choice saves as you go.</span></div>
+      <div class="pf-actions">
+        <button class="btn ghost sm" data-action="tab" data-tab="messages">Message queue</button>
+        <button class="btn ink" data-action="next-pair">${decided === 4 || !nextOpen ? "Message queue" : "Next pair"} ${icon("arrow")}</button>
+      </div>
+    </div>
+
+    ${decided === 4 ? `
+    <div class="ready-card">
+      <span class="icon-tile">${icon("check")}</span>
+      <div><b>All four pairs decided</b><span>Next: a disposition on all twenty final messages.</span></div>
+      <button class="btn ink" data-action="tab" data-tab="messages">Review messages ${icon("arrow")}</button>
+    </div>` : ""}
+  `;
+}
+
+/* ────────────────────────────────────────────────────────────────
+   Render — messages
+   ──────────────────────────────────────────────────────────────── */
+function filteredMessages() {
+  return MESSAGES.filter((m) => {
+    const s = state.messages[m.id];
+    if (state.filter === "all") return true;
+    if (state.filter === "flagged") return s.flag;
+    return s.status === state.filter;
+  });
+}
+function inFilter(m) {
+  const s = state.messages[m.id];
+  if (state.filter === "all") return true;
+  if (state.filter === "flagged") return s.flag;
+  return s.status === state.filter;
+}
+function filterChips() {
+  const c = msgCounts();
+  return FILTERS.map(([id, label]) => {
+    const n = id === "all" ? 20 : id === "flagged" ? c.flagged : c[id];
+    return `<button class="filter" data-action="filter" data-filter="${id}" aria-pressed="${state.filter === id}">${label} <span class="n">${n}</span></button>`;
+  }).join("");
+}
+function msgTiles() {
+  return MESSAGES.map((m) => {
+    const s = state.messages[m.id];
+    const active = m.id === state.activeId;
+    return `<button class="mtile ${s.status} ${active ? "active" : ""} ${inFilter(m) ? "" : "out"}" data-action="select" data-id="${m.id}" aria-label="${m.id}, ${statusMeta(s.status).label}${s.flag ? ", flagged" : ""}" aria-current="${active ? "true" : "false"}">
+      <span>${m.id}</span><span class="sdot" aria-hidden="true"></span>${s.flag ? `<span class="flagmark">${icon("flag")}</span>` : ""}
+    </button>`;
+  }).join("");
+}
+function lintHTML(text) {
+  const keys = [...new Set([...text.matchAll(/\{\{([a-z_]+)\}\}/g)].map((m) => m[1]))];
+  const unknown = keys.filter((k) => !SAMPLE[k]);
+  const chips = keys.map((k) => `<span class="ph">{{${k}}}</span>`).join(" ");
+  return `${chips || "<span>No merge fields</span>"} ${unknown.length ? `<span class="warn">${icon("info")} Unknown: ${unknown.map((k) => `{{${k}}}`).join(", ")}</span>` : `<span class="ok">${icon("check")} All merge fields recognized</span>`}`;
+}
+function renderMsgText(text) {
+  return esc(text).replace(/\{\{([a-z_]+)\}\}/g, (m, k) => {
+    if (!state.sample) return `<span class="ph" title="Merge field: {{${k}}}">${m}</span>`;
+    const v = SAMPLE[k];
+    return v ? `<span class="ph sample" title="{{${k}}} replaced with ${esc(v)}">${esc(v)}</span>` : `<span class="ph" title="Unknown merge field">${m}</span>`;
+  });
+}
+function toChips(text) {
+  const keys = [...new Set([...text.matchAll(/\{\{([a-z_]+)\}\}/g)].map((m) => m[1]))];
+  if (!keys.length) return `<span class="to-chip">No merge fields</span>`;
+  return keys.map((k) => `<span class="to-chip">${icon("user")}${state.sample && SAMPLE[k] ? esc(SAMPLE[k]) : `{{${k}}}`}</span>`).join("");
+}
+function messageCareer(index) {
+  return `<span class="arrownav">
+    <button data-action="msg-prev" aria-label="Previous message" ${index === 0 ? "disabled" : ""}>${icon("chevL")}</button>
+    <button data-action="msg-next" aria-label="Next message" ${index === MESSAGES.length - 1 ? "disabled" : ""}>${icon("chevR")}</button>
+  </span>`;
+}
+
+function messagesView() {
+  const c = msgCounts();
+  const done = msgDone();
+  const rate = approvalRate();
+  const filtered = filteredMessages();
+  const active = currentMessage();
+  const st = state.messages[active.id];
+  const meta = statusMeta(st.status);
+  const idx = MESSAGES.indexOf(active);
+  const mtext = st.body ?? active.text;
+  const editing = state.editing === active.id;
+  const editorText = editing ? (state.draft || "") : mtext;
+
+  const focus = filtered.length ? `
+    <section class="focus" aria-labelledby="msg-title">
+      <div class="focus-top"><span>Message ${idx + 1} of 20</span><span class="fp">${icon("lock")} Final v6</span></div>
+      <h2 id="msg-title">${active.id} <span style="opacity:.72">— ${active.strategy}</span></h2>
+      <p class="focus-sub">Read it as a contractor would. Then approve it, edit it, or reject it.</p>
+      <div class="focus-segs" aria-hidden="true">${MESSAGES.map((m) => `<i class="${state.messages[m.id].status}"></i>`).join("")}</div>
+      <div class="focus-meta"><span>${done} of 20 dispositioned</span><span>${c.approved} approved · ${c.edited} edited · ${c.rejected} rejected</span></div>
+    </section>` : `
+    <section class="focus" aria-labelledby="msg-title">
+      <div class="focus-top"><span>Message review</span><span class="fp">${icon("lock")} Final v6</span></div>
+      <h2 id="msg-title">Nothing in this view yet.</h2>
+      <p class="focus-sub">No messages match the current filter. The other dispositions are still saved.</p>
+      <div class="focus-segs" aria-hidden="true">${MESSAGES.map((m) => `<i class="${state.messages[m.id].status}"></i>`).join("")}</div>
+      <div class="focus-meta"><span>${done} of 20 dispositioned</span><span>${c.approved} approved · ${c.edited} edited · ${c.rejected} rejected</span></div>
+    </section>`;
+
+  const mobile = `
+    <div class="mobile-strip">
+      <div class="navcard-head"><b>20 messages</b><button class="switch" data-action="auto" aria-pressed="${state.auto}"><span class="track" aria-hidden="true"></span>Auto-next</button></div>
+      <div class="filters-strip">${filterChips()}</div>
+      <div class="strip-tiles">${msgTiles()}</div>
+    </div>`;
+
+  const nav = `
+    <aside class="navcard" aria-label="Message navigator">
+      <div class="navcard-head"><b>20 messages</b><button class="switch" data-action="auto" aria-pressed="${state.auto}"><span class="track" aria-hidden="true"></span>Auto-next</button></div>
+      <div class="filters">${filterChips()}</div>
+      <div class="mgrid">${msgTiles()}</div>
+      <div class="legend">
+        <span><i class="dot green"></i>Approved</span><span><i class="dot blue"></i>Edited</span><span><i class="dot red"></i>Rejected</span><span><i class="dot grey"></i>Open</span>
+      </div>
+    </aside>`;
+
+  const editor = `
+    <div class="editor">
+      <div class="editor-head"><b>Edit ${active.id}</b><span>Merge fields are preserved</span></div>
+      <textarea id="edit-area" aria-label="Edit message ${active.id}">${esc(editorText)}</textarea>
+      <div class="lint" id="edit-lint">${lintHTML(editorText)}</div>
+      <div class="editor-foot">
+        <span class="count" id="edit-count">${wordCount(editorText)} words</span>
+        <div class="btns"><button class="btn ghost sm" data-action="edit-cancel">Cancel</button><button class="btn ink sm" data-action="edit-save">Save & next</button></div>
+      </div>
+      <details class="original"><summary>Original text</summary><p>${esc(active.text)}</p></details>
+    </div>`;
+
+  const actions = `
+    <div class="msg-actions">
+      <button class="act approve ${st.status === "approved" ? "on" : ""}" data-action="status" data-id="${active.id}" data-status="approved" aria-pressed="${st.status === "approved"}">${icon("check")}Approve <kbd class="kbd">A</kbd></button>
+      <button class="act edit ${st.status === "edited" ? "on" : ""}" data-action="edit-start" data-id="${active.id}" aria-pressed="${st.status === "edited"}">${icon("edit")}Edit <kbd class="kbd">E</kbd></button>
+      <button class="act reject ${st.status === "rejected" ? "on" : ""}" data-action="status" data-id="${active.id}" data-status="rejected" aria-pressed="${st.status === "rejected"}">${icon("x")}Reject <kbd class="kbd">R</kbd></button>
+      <button class="flagbtn ${st.flag ? "on" : ""}" data-action="flag" data-id="${active.id}" aria-label="${st.flag ? "Clear flag" : "Flag for the team"}" aria-pressed="${st.flag}">${icon("flag")}</button>
+    </div>
+    ${st.status === "rejected" || st.flag ? `<div class="msg-subpanel">
+      ${st.status === "rejected" ? `<div class="reason-row"><span class="lbl"><i class="dot red"></i>Why? <span style="font-weight:600;color:var(--muted)">Optional</span></span>${REASONS.map((r) => `<button data-action="reason" data-id="${active.id}" data-reason="${r}" aria-pressed="${st.reason === r}">${r}</button>`).join("")}</div>` : ""}
+      ${st.flag ? `<div class="flag-note" style="${st.status === "rejected" ? "margin-top:10px" : ""}">${icon("flag")} Flagged for the team <button data-action="flag" data-id="${active.id}">Clear flag</button></div>` : ""}
+    </div>` : ""}`;
+
+  const card = filtered.length ? `
+    <article class="msgcard" aria-labelledby="msg-title">
+      <div class="msg-head">
+        <span class="msgnum">${active.id}</span>
+        <span class="msghead-copy"><b>${active.strategy}</b><span>Final v6 · message ${idx + 1} of 20</span></span>
+        <span class="status pill ${meta.pill}"><i class="dot ${meta.dot}"></i>${meta.label}</span>
+        <div class="msg-tools">
+          <button class="switch" data-action="sample" aria-pressed="${state.sample}">${icon("eye", "sm")}<span class="lbl">Sample data</span></button>
+          ${messageCareer(idx)}
+        </div>
+      </div>
+      ${editing ? editor : `
+      <div class="msg-body-wrap">
+        <div class="to-row"><span class="lbl">To</span>${toChips(editorText)}</div>
+        <div class="msg-text">${renderMsgText(editorText)}</div>
+        ${state.sample ? `<span class="sample-note">${icon("eye")} Preview only. The stored merge fields are unchanged.</span>` : ""}
+      </div>
+      ${actions}`}
+    </article>` : "";
+
+  const empty = !filtered.length ? `
+    <div class="empty">
+      <span class="icon-tile lav">${icon("inbox")}</span>
+      <b>No ${state.filter === "flagged" ? "flagged" : state.filter} messages</b>
+      <p>${state.filter === "flagged" ? "Flag a message to mark it for the team. It still needs an approve, edit, or reject disposition." : `Nothing is ${state.filter} right now. Switch the filter to see the whole set.`}</p>
+      <button class="btn ink sm" data-action="filter" data-filter="all">Show all 20</button>
+    </div>` : "";
+
+  const promise = done === 20 ? `
+    <div class="promise">
+      <span class="icon-tile lime">${icon("check")}</span>
+      <div class="copy"><b>All 20 messages dispositioned</b><span>Approval rate is locked for this version.</span></div>
+      <div class="big">${rate}%</div>
+      <div class="bar" aria-hidden="true">${MESSAGES.map((m) => `<i class="${state.messages[m.id].status}"></i>`).join("")}</div>
+      <button class="btn ink" data-action="submit-open">Record review ${icon("arrow")}</button>
+    </div>` : "";
+
+  return `${focus}${promise}${mobile}<div class="msg-layout">${nav}<div>${card}${empty}</div></div>`;
+}
+
+/* ────────────────────────────────────────────────────────────────
+   Render — brief
+   ──────────────────────────────────────────────────────────────── */
+function briefView() {
+  return `
+    <div class="brief">
+      <section class="bcard span2">
+        <div class="bcard-head"><span class="icon-tile blue">${icon("help")}</span><div><h2>The ask</h2><span class="sub">The original question, kept verbatim</span></div></div>
+        <p class="quote">Review four message comparisons and 20 sample SCRYR outreach messages?</p>
+        <p style="margin-top:12px">Four blind pairs decide the strongest opener. Then every one of the twenty final messages needs an explicit disposition. The approval rate closes only when all twenty have one.</p>
+        <div class="bcta">
+          <button class="btn ink" data-action="start">${pairDone() ? "Resume the pairs" : "Start with pair A"} ${icon("arrow")}</button>
+          <button class="btn ghost" data-action="tab" data-tab="messages">Open the message queue</button>
+        </div>
+      </section>
+
+      <section class="bcard peach">
+        <div class="bcard-head"><span class="icon-tile">${icon("undo")}</span><div><h2>Why this came back</h2><span class="sub">v5 → v6</span></div></div>
+        <p>The earlier package and its version-five reviews were withdrawn. This card is for the corrected version-six messages.</p>
+        <p>No decision above is reused. You are only being asked for the corrected copy. Once each item has a response, the team can close the v6 review.</p>
+      </section>
+
+      <section class="bcard">
+        <div class="bcard-head"><span class="icon-tile mint">${icon("sparkle")}</span><div><h2>What changed in v6</h2><span class="sub">Four fixes, not a rewrite</span></div></div>
+        <ul class="checklist">
+          <li><span class="tick">${icon("check")}</span><div><b>One merge-field convention.</b> <span style="color:var(--muted)">{{first_name}}, {{company}}, and {{town}} replace the mixed bracket styles.</span></div></li>
+          <li><span class="tick">${icon("check")}</span><div><b>The outline is offered when asked for.</b> No message claims the recipient already has it.</div></li>
+          <li><span class="tick">${icon("check")}</span><div><b>A pressure pass.</b> “No obligation”, “say no”, and “no leads promised” now appear where they belong.</div></li>
+          <li><span class="tick">${icon("check")}</span><div><b>Copy only.</b> No send, no list upload, no spend.</div></li>
+        </ul>
+      </section>
+
+      <section class="bcard">
+        <div class="bcard-head"><span class="icon-tile lav">${icon("lock")}</span><div><h2>Rules of the road</h2><span class="sub">What this review does and does not decide</span></div></div>
+        <div class="rules">
+          <div class="rule"><i class="dot blue"></i><div><b>Blind pairs</b><span>X and Y stay unlabeled until the review is recorded. Judge the copy, not the version.</span></div></div>
+          <div class="rule"><i class="dot amber"></i><div><b>Approval rate locks at 20 of 20</b><span>Approved and edited count toward approval. Rejected does not. A partial review leaves the rate open.</span></div></div>
+          <div class="rule"><i class="dot green"></i><div><b>Copy review only</b><span>Sending, list upload, and spend all require a separate approval.</span></div></div>
+          <div class="rule"><i class="dot red"></i><div><b>If silent, defer</b><span>The request was due Nov 27, 2026 at 18:49. Deferring leaves both measures open.</span></div></div>
+        </div>
+      </section>
+
+      <section class="bcard blue">
+        <div class="bcard-head"><span class="icon-tile">${icon("arrow")}</span><div><h2>After you record</h2><span class="sub">Three steps, no hidden send</span></div></div>
+        <div class="steps">
+          <div class="step"><span class="n">1</span><div><b>Research Desk reconciles</b><span>Your pairs, dispositions, edits, flags, and note land together as one review.</span></div></div>
+          <div class="step"><span class="n">2</span><div><b>You get the locked summary</b><span>The approval rate and any open items are returned with the receipt.</span></div></div>
+          <div class="step"><span class="n">3</span><div><b>Outreach is decided separately</b><span>A copy approval is not a send approval. That is a second, explicit decision.</span></div></div>
+        </div>
+      </section>
+
+      <section class="bcard span2">
+        <div class="bcard-head"><span class="icon-tile">${icon("info")}</span><div><h2>Decision facts</h2><span class="sub">Everything the reader needs cold</span></div></div>
+        <div class="facts">
+          <div class="fact"><span>Requested by</span><b>Research Desk</b></div>
+          <div class="fact"><span>Version</span><b>v6 · corrected</b></div>
+          <div class="fact"><span>Scope</span><b>4 blind pairs · 20 messages</b></div>
+          <div class="fact"><span>Due</span><b>Nov 27, 2026 · 18:49</b></div>
+          <div class="fact"><span>Effort</span><b>About 10 minutes</b></div>
+          <div class="fact"><span>Channel</span><b>Email · copy only</b></div>
+          <div class="fact"><span>Reference</span><b>SCRYR · v6</b></div>
+          <div class="fact"><span>Approval rule</span><b>20 explicit dispositions</b></div>
+          <div class="fact"><span>Outreach</span><b>Separate approval required</b></div>
+        </div>
+      </section>
+    </div>`;
+}
+
+/* ────────────────────────────────────────────────────────────────
+   Main render
+   ──────────────────────────────────────────────────────────────── */
+function renderView() {
+  const view = document.getElementById("view");
+  if (state.tab === "compare") view.innerHTML = compareView();
+  else if (state.tab === "messages") view.innerHTML = messagesView();
+  else view.innerHTML = briefView();
+  hydrateIcons(view);
+}
+
+function render() {
+  renderTabs();
+  renderHero();
+  renderView();
+  renderDock();
+  applyThemeButton();
+  const menuDefer = document.getElementById("menu-defer");
+  if (menuDefer) menuDefer.hidden = state.submitted;
+  hydrateIcons();
+  if (focusSelector) {
+    const el = document.querySelector(focusSelector);
+    if (el) { try { el.focus({ preventScroll: true }); } catch { el.focus(); } }
+    focusSelector = null;
+  }
+  if (state.editing && focusEditor) {
+    const ta = document.getElementById("edit-area");
+    if (ta) {
+      ta.focus({ preventScroll: true });
+      ta.setSelectionRange(ta.value.length, ta.value.length);
+    }
+    focusEditor = false;
+  }
+}
+
+/* ────────────────────────────────────────────────────────────────
+   Toasts
+   ──────────────────────────────────────────────────────────────── */
+function report(text, undo = null) {
+  state.activity = text;
+  lastAction = undo;
+}
+function ensureDraft() {
+  if (!state.submitted) return;
+  state.submitted = false;
+  state.activity = "Review reopened";
+  lastAction = null;
+}
+function clearToasts() {
+  clearTimeout(toastTimer);
+  const wrap = document.getElementById("toasts");
+  if (wrap) wrap.innerHTML = "";
+}
+function toast(message, action = null) {
+  const wrap = document.getElementById("toasts");
+  clearTimeout(toastTimer);
+  wrap.innerHTML = `<div class="toast" role="status"><span class="tcheck">${icon("check")}</span><span>${message}</span>${action ? `<button type="button" data-toast-action>${action.label}</button>` : ""}</div>`;
+  const btn = wrap.querySelector("[data-toast-action]");
+  if (btn && action) {
+    btn.addEventListener("click", () => {
+      wrap.innerHTML = "";
+      action.fn();
+    });
+  }
+  toastTimer = setTimeout(() => { wrap.innerHTML = ""; }, 5200);
+}
+
+/* ────────────────────────────────────────────────────────────────
+   Navigation + compare actions
+   ──────────────────────────────────────────────────────────────── */
+function scrollToTabs() {
+  const tabs = document.querySelector(".tabs-wrap");
+  const main = document.getElementById("workspace");
+  if (!tabs || !main) return;
+  const h = tabs.offsetHeight;
+  const top = main.getBoundingClientRect().top + window.scrollY;
+  window.scrollTo({ top: Math.max(0, top - h - 8), behavior: "smooth" });
+}
+function setTab(tab, opts = {}) {
+  if (!["compare", "messages", "brief"].includes(tab)) return;
+  if (tab !== state.tab) { state.activity = ""; lastAction = null; }
+  state.tab = tab;
+  clearToasts();
+  persist();
+  render();
+  if (opts.scroll !== false) scrollToTabs();
+}
+function setPair(id) {
+  if (!PAIRS.some((p) => p.id === id)) return;
+  state.pair = id;
+  persist();
+  render();
+}
+function setChoice(pairId, choice) {
+  const st = state.pairs[pairId];
+  if (!st) return;
+  ensureDraft();
+  const next = st.choice === choice ? null : choice;
+  st.choice = next;
+  persist();
+  focusSelector = `[data-action="choice"][data-id="${pairId}"][data-choice="${choice}"]`;
+  render();
+  if (next && pairDone() === 4) {
+    toast("All four pairs decided", { label: "Review messages", fn: () => setTab("messages") });
+  }
+}
+function nextPair() {
+  if (pairDone() === 4) { setTab("messages"); return; }
+  const idx = PAIRS.findIndex((p) => p.id === state.pair);
+  for (let k = 1; k < PAIRS.length; k++) {
+    const cand = PAIRS[(idx + k) % PAIRS.length];
+    if (!state.pairs[cand.id].choice) { setPair(cand.id); scrollToTabs(); return; }
+  }
+  setTab("messages");
+}
+function setRating(pairId, side, dim, val) {
+  const st = state.pairs[pairId];
+  if (!st) return;
+  ensureDraft();
+  st.ratings[side][dim] = st.ratings[side][dim] === val ? 0 : val;
+  persist();
+  focusSelector = `[data-action="rate"][data-id="${pairId}"][data-side="${side}"][data-dim="${dim}"][data-val="${val}"]`;
+  render();
+}
+
+/* ────────────────────────────────────────────────────────────────
+   Message actions
+   ──────────────────────────────────────────────────────────────── */
+function setActive(id) {
+  if (!MESSAGES.some((m) => m.id === id)) return;
+  state.activeId = id;
+  state.editing = null;
+  if (!inFilter(currentMessage())) state.filter = "all";
+  persist();
+  render();
+}
+function advanceAfter(id) {
+  if (!state.auto) return false;
+  if (!["all", "pending"].includes(state.filter)) return false;
+  const ids = MESSAGES.map((m) => m.id);
+  const start = ids.indexOf(id);
+  for (let k = 1; k <= ids.length; k++) {
+    const cand = ids[(start + k) % ids.length];
+    if (state.messages[cand].status === "pending") {
+      state.activeId = cand;
+      focusSelector = `[data-action="status"][data-id="${cand}"][data-status="approved"]`;
+      return true;
+    }
+  }
+  return false;
+}
+function setStatus(id, status) {
+  const m = state.messages[id];
+  if (!m || m.status === status) return;
+  ensureDraft();
+  const prev = { status: m.status, reason: m.reason };
+  m.status = status;
+  if (status !== "rejected") m.reason = "";
+  state.editing = null;
+  const advanced = status === "rejected" ? false : advanceAfter(id);
+  if (!advanced) state.activeId = id;
+  persist();
+  if (!advanced) focusSelector = `[data-action="status"][data-id="${id}"][data-status="${status}"]`;
+  report(`${id} ${status}`, () => {
+    m.status = prev.status;
+    m.reason = prev.reason;
+    state.activeId = id;
+    state.filter = "all";
+    state.activity = "";
+    persist();
+    render();
+  });
+  render();
+}
+function startEdit(id) {
+  const m = MESSAGES.find((x) => x.id === id);
+  if (!m) return;
+  state.activeId = id;
+  state.editing = id;
+  state.draft = state.messages[id].body ?? m.text;
+  focusEditor = true;
+  persist();
+  render();
+}
+function cancelEdit() {
+  state.editing = null;
+  state.draft = "";
+  render();
+}
+function saveEdit() {
+  const id = state.editing;
+  if (!id) return;
+  const m = state.messages[id];
+  const text = (state.draft || "").trim();
+  if (!text) { toast("An empty message cannot be saved"); return; }
+  ensureDraft();
+  const prev = { body: m.body, status: m.status };
+  m.body = text;
+  m.status = "edited";
+  state.editing = null;
+  const advanced = advanceAfter(id);
+  if (!advanced) state.activeId = id;
+  report(`${id} edited`, () => {
+    m.body = prev.body;
+    m.status = prev.status;
+    state.activeId = id;
+    state.filter = "all";
+    state.activity = "";
+    persist();
+    render();
+  });
+  persist();
+  render();
+}
+function toggleFlag(id) {
+  const m = state.messages[id];
+  if (!m) return;
+  ensureDraft();
+  const before = m.flag;
+  m.flag = !m.flag;
+  persist();
+  report(m.flag ? `${id} flagged for the team` : `${id} flag cleared`, () => {
+    m.flag = before;
+    state.activity = "";
+    persist();
+    render();
+  });
+  render();
+}
+function setReason(id, reason) {
+  const m = state.messages[id];
+  if (!m) return;
+  ensureDraft();
+  m.reason = m.reason === reason ? "" : reason;
+  persist();
+  render();
+}
+function moveMessage(dir) {
+  const idx = MESSAGES.findIndex((m) => m.id === state.activeId);
+  const next = Math.max(0, Math.min(MESSAGES.length - 1, idx + dir));
+  if (next === idx) return;
+  state.activeId = MESSAGES[next].id;
+  state.editing = null;
+  if (!inFilter(currentMessage())) state.filter = "all";
+  persist();
+  render();
+}
+function setFilter(filter) {
+  state.filter = filter;
+  state.editing = null;
+  const first = filteredMessages()[0];
+  if (first) state.activeId = first.id;
+  persist();
+  focusSelector = `[data-action="filter"][data-filter="${filter}"]`;
+  render();
+}
+
+/* ────────────────────────────────────────────────────────────────
+   Modals
+   ──────────────────────────────────────────────────────────────── */
+function closeModal() {
+  state.modal = null;
+  document.getElementById("overlay").innerHTML = "";
+  document.body.classList.remove("locked");
+  const last = state.submitted ? '[data-action="submitted-open"]' : '[data-action="submit-open"]';
+  const el = document.querySelector(last);
+  if (el) el.focus();
+}
+function openModal(kind) {
+  state.modal = kind;
+  document.body.classList.add("locked");
+  clearTimeout(toastTimer);
+  const toasts = document.getElementById("toasts");
+  if (toasts) toasts.innerHTML = "";
+  renderModal();
+}
+function modalShell(inner) {
+  return `<div class="overlay" data-action="modal-close"><div class="sheet" role="dialog" aria-modal="true" aria-label="Review submission">${inner}</div></div>`;
+}
+function miniBarHTML() {
+  return `<div class="mini-bar" aria-hidden="true">${MESSAGES.map((m) => `<i class="${state.messages[m.id].status}"></i>`).join("")}</div>`;
+}
+function pairMiniHTML() {
+  return PAIRS.map((p) => `<span>${p.id} <b>${state.pairs[p.id].choice ? choiceGlyph(state.pairs[p.id].choice) : "—"}</b></span>`).join("");
+}
+function submitSheet() {
+  const done = completed();
+  const ready = done === 24;
+  const empty = done === 0;
+  const c = msgCounts();
+  const rate = approvalRate();
+  return modalShell(`
+    <button class="sheet-close" data-action="modal-close" aria-label="Close">${icon("x")}</button>
+    <div class="sheet-kicker">Record review</div>
+    <h2>${ready ? "Everything is reviewed." : empty ? "Nothing to record yet." : "Record what you have?"}</h2>
+    <p class="sheet-sub">${ready ? "One review, sent to Research Desk. This records copy decisions only — it does not approve outreach." : empty ? "Answer at least one pair or message first. Your progress saves as you go." : `${24 - done} item${24 - done === 1 ? "" : "s"} are still open. You can record a partial review; the approval rate stays open until all 20 messages have a disposition.`}</p>
+    <div class="sheet-hero">
+      ${ringHTML(done, 24, 54)}
+      <div><div style="font-size:13px;font-weight:750">${done} of 24 answered</div><div class="cap">${pairDone()}/4 pairs · ${msgDone()}/20 messages</div></div>
+      <span class="spacer"></span>
+      <span class="pill ${ready ? "mint" : "amber"}">${ready ? "Ready" : empty ? "Open" : "Partial"}</span>
+    </div>
+    <div class="check-block">
+      <div class="check-section">
+        <div class="check-row">
+          <span class="icon-tile blue">${icon("layers")}</span>
+          <span class="cr-copy"><b>Blind pairs</b><span>${pairDone()} of 4 decided</span></span>
+          <span class="cr-val ${pairDone() === 4 ? "ok" : ""}">${pairDone()}/4</span>
+        </div>
+        <div class="mini-pairs"><span class="mini-label">Your call</span>${pairMiniHTML()}</div>
+      </div>
+      <div class="check-section">
+        <div class="check-row">
+          <span class="icon-tile mint">${icon("list")}</span>
+          <span class="cr-copy"><b>Message dispositions</b><span>Approval rate locks at 20 of 20${rate !== null ? ` · ${rate}% approved` : ""}</span></span>
+          <span class="cr-val ${msgDone() === 20 ? "ok" : ""}">${msgDone()}/20</span>
+        </div>
+        ${miniBarHTML()}
+        <div class="mini-pairs" style="margin-top:9px">
+          <span><i class="dot green"></i> ${c.approved} approved</span>
+          <span><i class="dot blue"></i> ${c.edited} edited</span>
+          <span><i class="dot red"></i> ${c.rejected} rejected</span>
+          <span><i class="dot grey"></i> ${c.pending} open</span>
+        </div>
+      </div>
+    </div>
+    ${!ready && !empty ? `<div class="notice">${icon("info")}<span>Recording now is honest but incomplete. The desk will see exactly what is still open. The approval rate will not close.</span></div>` : ""}
+    ${!empty ? `<label class="field" for="review-note">
+      <span class="flabel">Note for Research Desk <em>Optional</em></span>
+      <textarea id="review-note" placeholder="Anything the summary cannot capture?">${esc(state.note)}</textarea>
+    </label>` : ""}
+    <p class="fineprint">Your edits are included. Nothing is sent to recipients. A copy approval is not a send approval.</p>
+    <div class="sheet-foot">
+      ${empty ? `
+        <button class="btn ghost" data-action="defer-open">Defer review</button>
+        <button class="btn ink" data-action="modal-start">Start reviewing ${icon("arrow")}</button>` : `
+        <button class="btn ghost" data-action="modal-close">Keep reviewing</button>
+        <button class="btn ink" data-action="submit-confirm">${ready ? "Record review" : "Record partial review"} ${icon("arrow")}</button>`}
+    </div>`);
+}
+function successSheet() {
+  const done = completed();
+  const ready = done === 24;
+  const c = msgCounts();
+  const rate = approvalRate();
+  return modalShell(`
+    <button class="sheet-close" data-action="modal-close" aria-label="Close">${icon("x")}</button>
+    <div class="success-wrap">
+      <div class="success-mark">${icon("check")}</div>
+      <h2>${ready ? "Review recorded." : "Partial review recorded."}</h2>
+      <p class="sheet-sub">Research Desk has your ${done} ${done === 1 ? "response" : "responses"}.${ready ? " Copy only — recipients have not been contacted." : ` ${24 - done} items are still open.`}</p>
+      <div class="success-summary">
+        <span class="pill">${pairDone()}/4 pairs</span>
+        <span class="pill">${msgDone()}/20 messages</span>
+        <span class="pill ${msgDone() === 20 ? "mint" : "amber"}">${rate !== null ? `${rate}% approval` : "Approval open"}</span>
+        <span class="pill">${c.flagged} flagged</span>
+      </div>
+    </div>
+    <ul class="next-steps">
+      <li><span class="n">1</span><div><b>Reconciliation</b> — the desk merges your pairs, dispositions, edits, flags, and note into one review.</div></li>
+      <li><span class="n">2</span><div><b>Receipt</b> — you get the locked summary and any items that stayed open.</div></li>
+      <li><span class="n">3</span><div><b>Outreach</b> — approving copy does not approve sending. That remains a separate decision.</div></li>
+    </ul>
+    ${state.note.trim() ? `<div class="success-note"><b>Your note:</b> ${esc(state.note.trim())}</div>` : ""}
+    <p class="success-note">${msgDone() === 20 ? `Approval rate ${rate}%: approved and edited count; rejected does not.` : "The approval rate stays open until all 20 messages have a disposition."}</p>
+    <div class="sheet-foot">
+      <button class="btn ghost" data-action="copy-summary">${icon("copy")} Copy summary</button>
+      <button class="btn ink" data-action="modal-close">Done</button>
+    </div>`);
+}
+function deferSheet() {
+  return modalShell(`
+    <button class="sheet-close" data-action="modal-close" aria-label="Close">${icon("x")}</button>
+    <div class="sheet-kicker">Defer</div>
+    <h2>Bring it back when?</h2>
+    <p class="sheet-sub">Deferring leaves both the pairs and the approval rate open. Nothing is recorded.</p>
+    <div class="defer-grid">
+      <button class="defer-opt" data-action="defer-pick" data-when="Sun, Nov 29 · 9:00"><span class="icon-tile blue">${icon("clock")}</span><span><b>Tomorrow morning</b><span>Sun, Nov 29 · 9:00</span></span></button>
+      <button class="defer-opt" data-action="defer-pick" data-when="Mon, Nov 30 · 9:00"><span class="icon-tile lav">${icon("calendar")}</span><span><b>Monday morning</b><span>Mon, Nov 30 · 9:00</span></span></button>
+      <button class="defer-opt" data-action="defer-pick" data-when="Mon, Dec 7 · 9:00"><span class="icon-tile">${icon("calendar")}</span><span><b>Next week</b><span>Mon, Dec 7 · 9:00</span></span></button>
+    </div>
+    <div class="sheet-foot"><button class="btn ghost" data-action="modal-close">Keep reviewing</button></div>`);
+}
+function shortcutsSheet() {
+  return modalShell(`
+    <button class="sheet-close" data-action="modal-close" aria-label="Close">${icon("x")}</button>
+    <div class="sheet-kicker">Keyboard</div>
+    <h2>Move without the mouse.</h2>
+    <p class="sheet-sub">Shortcuts pause while you are typing.</p>
+    <div class="keys">
+      <div class="krow"><span>Choose Option X / Y in a pair</span><span><kbd>1</kbd> <kbd>2</kbd></span></div>
+      <div class="krow"><span>Mark a pair equal / neither</span><span><kbd>3</kbd> <kbd>4</kbd></span></div>
+      <div class="krow"><span>Previous / next item</span><span><kbd>←</kbd> <kbd>→</kbd></span></div>
+      <div class="krow"><span>Approve a message</span><kbd>A</kbd></div>
+      <div class="krow"><span>Edit a message</span><kbd>E</kbd></div>
+      <div class="krow"><span>Reject a message</span><kbd>R</kbd></div>
+      <div class="krow"><span>Flag a message</span><kbd>F</kbd></div>
+      <div class="krow"><span>This sheet</span><kbd>?</kbd></div>
+      <div class="krow"><span>Close a sheet or the editor</span><kbd>Esc</kbd></div>
+    </div>
+    <div class="sheet-foot"><button class="btn ink" data-action="modal-close">Got it</button></div>`);
+}
+function renderModal() {
+  const root = document.getElementById("overlay");
+  if (!state.modal) { root.innerHTML = ""; document.body.classList.remove("locked"); return; }
+  let html = "";
+  if (state.modal === "submit") {
+    html = state.submitted ? successSheet() : submitSheet();
+  } else if (state.modal === "success") html = successSheet();
+  else if (state.modal === "defer") html = deferSheet();
+  else if (state.modal === "shortcuts") html = shortcutsSheet();
+  root.innerHTML = html;
+  hydrateIcons(root);
+  const note = document.getElementById("review-note");
+  if (note) {
+    note.addEventListener("input", () => {
+      state.note = note.value;
+      persist();
+    });
+  }
+  const close = root.querySelector(".sheet-close");
+  if (close) setTimeout(() => close.focus({ preventScroll: true }), 30);
+}
+
+/* ────────────────────────────────────────────────────────────────
+   Summary + utility actions
+   ──────────────────────────────────────────────────────────────── */
+function summaryText() {
+  const c = msgCounts();
+  const rate = approvalRate();
+  const lines = [
+    "# SCRYR v6 review",
+    "",
+    `Recorded: ${new Date().toLocaleString()}`,
+    `Pairs: ${PAIRS.map((p) => `${p.id} — ${choiceLabel(state.pairs[p.id].choice)}`).join("\n       ")}`,
+    `Messages: ${c.approved} approved · ${c.edited} edited · ${c.rejected} rejected · ${c.pending} open`,
+    `Approval: ${rate === null ? "open (needs 20/20 dispositions)" : `${rate}%`}`,
+    `Flags: ${c.flagged}`
+  ];
+  const edits = MESSAGES.filter((m) => state.messages[m.id].status === "edited");
+  if (edits.length) lines.push("", "Edits:", ...edits.map((m) => `- ${m.id}: ${state.messages[m.id].body || m.text}`));
+  const rejected = MESSAGES.filter((m) => state.messages[m.id].status === "rejected");
+  if (rejected.length) lines.push("", "Rejections:", ...rejected.map((m) => `- ${m.id}${state.messages[m.id].reason ? `: ${state.messages[m.id].reason}` : ""}`));
+  if (state.note.trim()) lines.push("", `Note: ${state.note.trim()}`);
+  return lines.join("\n");
+}
+function copyText(text) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    return navigator.clipboard.writeText(text).then(() => true).catch(() => fallbackCopy(text));
+  }
+  return Promise.resolve(fallbackCopy(text));
+}
+function fallbackCopy(text) {
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand("copy");
+    ta.remove();
+    return true;
+  } catch { return false; }
+}
+function fillDemo() {
+  const choices = { A: "y", B: "x", C: "equal", D: "y" };
+  PAIRS.forEach((p) => { state.pairs[p.id].choice = choices[p.id]; });
+  const editedBodies = {
+    E3: "Hi {{first_name}} — is it easy to tell whether a new inquiry came from a postcard, a referral, or search? I am developing a small {{town}} campaign and want to keep this useful, not another data request.",
+    E9: "I built a one-page response site for a neighbourhood campaign: postcard in, offer, estimate request straight to {{company}}. No account or dashboard. I can mock it up with your services as a sample. If it is not useful, tell me and I will close the loop.",
+    E15: "Partner slot for the {{town}} campaign: named listing, inquiry handoff, and copy review. It is free to be listed and there is no exclusivity clause. I can send the outline or answer questions here — whichever is easier, no call needed."
+  };
+  const statuses = { E1: "approved", E2: "approved", E3: "edited", E4: "approved", E5: "approved", E6: "approved", E7: "rejected", E8: "approved", E9: "edited", E10: "approved", E11: "approved", E12: "approved", E13: "approved", E14: "approved", E15: "edited", E16: "approved", E17: "approved", E18: "approved", E19: "rejected", E20: "rejected" };
+  MESSAGES.forEach((m) => {
+    const s = state.messages[m.id];
+    s.status = statuses[m.id] || "pending";
+    s.body = editedBodies[m.id] || null;
+    s.flag = m.id === "E7" || m.id === "E19";
+    s.reason = m.id === "E7" ? "Factual risk" : m.id === "E19" ? "Too pushy" : m.id === "E20" ? "Off-target" : "";
+  });
+  state.filter = "all";
+  state.activeId = "E1";
+  state.tab = "messages";
+  state.editing = null;
+  state.submitted = false;
+  state.activity = "Demo answers filled";
+  lastAction = null;
+  persist();
+  render();
+  scrollToTabs();
+}
+function resetPrototype() {
+  const theme = state.theme;
+  state = freshState();
+  state.theme = theme;
+  state.activity = "Prototype reset";
+  lastAction = null;
+  persist();
+  render();
+}
+function goHome() {
+  state.activity = "";
+  lastAction = null;
+  const firstPair = PAIRS.find((p) => !state.pairs[p.id].choice);
+  const firstMsg = MESSAGES.find((m) => state.messages[m.id].status === "pending");
+  if (completed() === 24) { openModal("submit"); return; }
+  if (firstPair) {
+    state.tab = "compare";
+    state.pair = firstPair.id;
+  } else if (firstMsg) {
+    state.tab = "messages";
+    state.activeId = firstMsg.id;
+  }
+  persist();
+  render();
+  scrollToTabs();
+}
+
+/* ────────────────────────────────────────────────────────────────
+   Events
+   ──────────────────────────────────────────────────────────────── */
+document.addEventListener("click", (e) => {
+  const el = e.target.closest("[data-action]");
+  if (!el) {
+    const menu = document.getElementById("menu");
+    if (menu && menu.open && !menu.contains(e.target)) menu.open = false;
+    return;
+  }
+  const action = el.dataset.action;
+  const menu = document.getElementById("menu");
+  if (menu && menu.open) menu.open = false;
+  if (el.tagName === "A" || (el.tagName === "BUTTON" && el.getAttribute("type") !== "submit")) e.preventDefault();
+
+  if (action === "modal-close") {
+    if (el.classList.contains("overlay") && e.target !== el) return;
+    closeModal();
+    return;
+  }
+
+  switch (action) {
+    case "back":
+      toast("The inbox is outside this prototype — the review is the whole surface here.");
+      break;
+    case "theme": {
+      state.theme = state.theme === "dark" ? "light" : "dark";
+      persist();
+      applyTheme();
+      break;
+    }
+    case "tab":
+      setTab(el.dataset.tab);
+      break;
+    case "pair":
+      setPair(el.dataset.id);
+      break;
+    case "choice":
+      setChoice(el.dataset.id, el.dataset.choice);
+      break;
+    case "next-pair":
+      nextPair();
+      break;
+    case "rate-toggle":
+      state.rateOpen = !state.rateOpen;
+      persist();
+      focusSelector = '[data-action="rate-toggle"]';
+      render();
+      break;
+    case "rate":
+      setRating(el.dataset.id, el.dataset.side, el.dataset.dim, Number(el.dataset.val));
+      break;
+    case "clear-ratings": {
+      ensureDraft();
+      const st = state.pairs[state.pair];
+      ["x", "y"].forEach((side) => DIMENSIONS.forEach(([d]) => { st.ratings[side][d] = 0; }));
+      persist();
+      render();
+      break;
+    }
+    case "focus":
+      state.focus = !state.focus;
+      persist();
+      render();
+      break;
+    case "filter":
+      setFilter(el.dataset.filter);
+      break;
+    case "select":
+      setActive(el.dataset.id);
+      break;
+    case "status":
+      setStatus(el.dataset.id, el.dataset.status);
+      break;
+    case "edit-start":
+      startEdit(el.dataset.id);
+      break;
+    case "edit-cancel":
+      cancelEdit();
+      break;
+    case "edit-save":
+      saveEdit();
+      break;
+    case "flag":
+      toggleFlag(el.dataset.id);
+      break;
+    case "reason":
+      setReason(el.dataset.id, el.dataset.reason);
+      break;
+    case "sample":
+      state.sample = !state.sample;
+      persist();
+      render();
+      break;
+    case "auto":
+      state.auto = !state.auto;
+      persist();
+      render();
+      break;
+    case "msg-prev":
+      moveMessage(-1);
+      break;
+    case "msg-next":
+      moveMessage(1);
+      break;
+    case "start":
+      goHome();
+      break;
+    case "submit-open":
+      openModal("submit");
+      break;
+    case "submitted-open":
+      openModal("success");
+      break;
+    case "submit-confirm":
+      state.submitted = true;
+      persist();
+      render();
+      state.modal = "success";
+      renderModal();
+      break;
+    case "modal-start":
+      closeModal();
+      goHome();
+      break;
+    case "copy-summary":
+      copyText(summaryText()).then((ok) => {
+        if (ok) {
+          const btn = document.querySelector('[data-action="copy-summary"]');
+          if (btn) btn.innerHTML = `${icon("check")} Copied`;
+        } else {
+          toast("Could not copy — select the text instead");
+        }
+      });
+      break;
+    case "undo-activity":
+      if (lastAction) {
+        const fn = lastAction;
+        lastAction = null;
+        state.activity = "";
+        fn();
+      }
+      break;
+    case "defer-open":
+      if (state.submitted) { toast("This review is already recorded"); break; }
+      openModal("defer");
+      break;
+    case "defer-pick":
+      closeModal();
+      state.activity = `Deferred · ${el.dataset.when.split(" · ")[0]}`;
+      lastAction = null;
+      renderDock();
+      break;
+    case "shortcuts":
+      openModal("shortcuts");
+      break;
+    case "demo":
+      fillDemo();
+      break;
+    case "reset":
+      resetPrototype();
+      break;
+    default:
+      break;
+  }
+});
+
+document.addEventListener("input", (e) => {
+  if (e.target.id === "edit-area") {
+    state.draft = e.target.value;
+    const count = document.getElementById("edit-count");
+    if (count) count.textContent = `${wordCount(state.draft)} words`;
+    const lint = document.getElementById("edit-lint");
+    if (lint) lint.innerHTML = lintHTML(state.draft);
+  }
+});
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    if (state.modal) { closeModal(); return; }
+    if (state.editing) { cancelEdit(); return; }
+    const menu = document.getElementById("menu");
+    if (menu && menu.open) { menu.open = false; return; }
+  }
+  if (state.modal) return;
+  const tag = (document.activeElement && document.activeElement.tagName) || "";
+  const typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || document.activeElement?.isContentEditable;
+  if (typing) return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+  if (e.key === "?") { e.preventDefault(); openModal("shortcuts"); return; }
+
+  if (state.tab === "compare") {
+    if (["1", "2", "3", "4"].includes(e.key)) {
+      e.preventDefault();
+      const c = { "1": "x", "2": "y", "3": "equal", "4": "neither" }[e.key];
+      setChoice(state.pair, c);
+      return;
+    }
+    if (e.key === "ArrowRight") { e.preventDefault(); nextPair(); return; }
+    if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      const idx = PAIRS.findIndex((p) => p.id === state.pair);
+      setPair(PAIRS[(idx - 1 + PAIRS.length) % PAIRS.length].id);
+      return;
+    }
+  }
+
+  if (state.tab === "messages") {
+    const key = e.key.toLowerCase();
+    if (key === "a") { e.preventDefault(); setStatus(state.activeId, "approved"); return; }
+    if (key === "e") { e.preventDefault(); startEdit(state.activeId); return; }
+    if (key === "r") { e.preventDefault(); setStatus(state.activeId, "rejected"); return; }
+    if (key === "f") { e.preventDefault(); toggleFlag(state.activeId); return; }
+    if (e.key === "ArrowRight") { e.preventDefault(); moveMessage(1); return; }
+    if (e.key === "ArrowLeft") { e.preventDefault(); moveMessage(-1); return; }
+  }
+});
+
+/* ────────────────────────────────────────────────────────────────
+   Boot
+   ──────────────────────────────────────────────────────────────── */
+applyTheme();
+hydrateIcons();
+render();
+
+</script>
+</body>
+</html>

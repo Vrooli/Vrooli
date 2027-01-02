@@ -39,15 +39,15 @@ export function SystemResources({ system }: SystemResourcesProps) {
           />
           {system.cpu.load_average && system.cpu.load_average.length > 0 && (
             <div className="flex items-center justify-between text-xs">
-              <span className="text-slate-500">Load Average:</span>
-              <span className="text-slate-300 font-mono">
+              <span className="text-[color:var(--color-neutral-slate-500)]">Load Average:</span>
+              <span className="text-[color:var(--color-neutral-slate-300)] font-mono">
                 {system.cpu.load_average.map((l) => l.toFixed(2)).join(" / ")}
               </span>
             </div>
           )}
           <div className="flex items-center justify-between text-xs">
-            <span className="text-slate-500">Cores:</span>
-            <span className="text-slate-300">{system.cpu.cores}</span>
+            <span className="text-[color:var(--color-neutral-slate-500)]">Cores:</span>
+            <span className="text-[color:var(--color-neutral-slate-300)]">{system.cpu.cores}</span>
           </div>
         </div>
       </ResourceCard>
@@ -66,14 +66,14 @@ export function SystemResources({ system }: SystemResourcesProps) {
             color={system.memory.usage_percent > 80 ? "red" : "emerald"}
           />
           <div className="flex items-center justify-between text-xs">
-            <span className="text-slate-500">Used:</span>
-            <span className="text-slate-300">
+            <span className="text-[color:var(--color-neutral-slate-500)]">Used:</span>
+            <span className="text-[color:var(--color-neutral-slate-300)]">
               {formatMB(system.memory.used_mb)} / {formatMB(system.memory.total_mb)}
             </span>
           </div>
           <div className="flex items-center justify-between text-xs">
-            <span className="text-slate-500">Free:</span>
-            <span className="text-slate-300">{formatMB(system.memory.free_mb)}</span>
+            <span className="text-[color:var(--color-neutral-slate-500)]">Free:</span>
+            <span className="text-[color:var(--color-neutral-slate-300)]">{formatMB(system.memory.free_mb)}</span>
           </div>
         </div>
       </ResourceCard>
@@ -92,14 +92,14 @@ export function SystemResources({ system }: SystemResourcesProps) {
             color={system.disk.usage_percent > 80 ? "red" : "purple"}
           />
           <div className="flex items-center justify-between text-xs">
-            <span className="text-slate-500">Used:</span>
-            <span className="text-slate-300">
+            <span className="text-[color:var(--color-neutral-slate-500)]">Used:</span>
+            <span className="text-[color:var(--color-neutral-slate-300)]">
               {system.disk.used_gb} GB / {system.disk.total_gb} GB
             </span>
           </div>
           <div className="flex items-center justify-between text-xs">
-            <span className="text-slate-500">Free:</span>
-            <span className="text-slate-300">{system.disk.free_gb} GB</span>
+            <span className="text-[color:var(--color-neutral-slate-500)]">Free:</span>
+            <span className="text-[color:var(--color-neutral-slate-300)]">{system.disk.free_gb} GB</span>
           </div>
         </div>
       </ResourceCard>
@@ -116,21 +116,21 @@ export function SystemResources({ system }: SystemResourcesProps) {
                 color={system.swap.usage_percent > 50 ? "amber" : "slate"}
               />
               <div className="flex items-center justify-between text-xs">
-                <span className="text-slate-500">Swap:</span>
-                <span className="text-slate-300">
+                <span className="text-[color:var(--color-neutral-slate-500)]">Swap:</span>
+                <span className="text-[color:var(--color-neutral-slate-300)]">
                   {system.swap.used_mb} MB / {system.swap.total_mb} MB
                 </span>
               </div>
             </>
           ) : (
             <div className="flex items-center justify-between text-xs">
-              <span className="text-slate-500">Swap:</span>
-              <span className="text-slate-400">Not configured</span>
+              <span className="text-[color:var(--color-neutral-slate-500)]">Swap:</span>
+              <span className="text-[color:var(--color-neutral-slate-400)]">Not configured</span>
             </div>
           )}
           <div className="flex items-center justify-between text-xs">
-            <span className="text-slate-500">Uptime:</span>
-            <span className="text-slate-300">{formatUptime(system.uptime_seconds)}</span>
+            <span className="text-[color:var(--color-neutral-slate-500)]">Uptime:</span>
+            <span className="text-[color:var(--color-neutral-slate-300)]">{formatUptime(system.uptime_seconds)}</span>
           </div>
         </div>
       </ResourceCard>
@@ -144,14 +144,14 @@ export function SystemResources({ system }: SystemResourcesProps) {
         <div className="space-y-3">
           {/* Connection Status */}
           <div className="flex items-center justify-between">
-            <span className="text-xs text-slate-500">Connection:</span>
+            <span className="text-xs text-[color:var(--color-neutral-slate-500)]">Connection:</span>
             {system.ssh.connected ? (
-              <span className="inline-flex items-center gap-1 text-xs text-emerald-400">
+              <span className="inline-flex items-center gap-1 text-xs text-[color:var(--color-success-emerald-400)]">
                 <CheckCircle2 className="h-3 w-3" />
                 Connected
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1 text-xs text-red-400">
+              <span className="inline-flex items-center gap-1 text-xs text-[color:var(--color-danger-red-400)]">
                 <XCircle className="h-3 w-3" />
                 Disconnected
               </span>
@@ -160,19 +160,19 @@ export function SystemResources({ system }: SystemResourcesProps) {
 
           {/* Key Authorization Status */}
           <div className="flex items-center justify-between">
-            <span className="text-xs text-slate-500">Key authorization:</span>
+            <span className="text-xs text-[color:var(--color-neutral-slate-500)]">Key authorization:</span>
             {isKeyAuthorized ? (
-              <span className="inline-flex items-center gap-1 text-xs text-emerald-400">
+              <span className="inline-flex items-center gap-1 text-xs text-[color:var(--color-success-emerald-400)]">
                 <CheckCircle2 className="h-3 w-3" />
                 Authorized
               </span>
             ) : isKeyAuthUnknown ? (
-              <span className="inline-flex items-center gap-1 text-xs text-slate-300">
+              <span className="inline-flex items-center gap-1 text-xs text-[color:var(--color-neutral-slate-300)]">
                 <AlertTriangle className="h-3 w-3" />
                 Unknown
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1 text-xs text-amber-400">
+              <span className="inline-flex items-center gap-1 text-xs text-[color:var(--color-warning-amber-400)]">
                 <AlertTriangle className="h-3 w-3" />
                 Unauthorized
               </span>
@@ -180,15 +180,15 @@ export function SystemResources({ system }: SystemResourcesProps) {
           </div>
 
           <div className="flex items-center justify-between text-xs">
-            <span className="text-slate-500">Auth mode:</span>
-            <span className="text-slate-300 font-mono">{authMode}</span>
+            <span className="text-[color:var(--color-neutral-slate-500)]">Auth mode:</span>
+            <span className="text-[color:var(--color-neutral-slate-300)] font-mono">{authMode}</span>
           </div>
 
           {/* Key Path */}
           {system.ssh.key_path && (
             <div className="flex items-center justify-between text-xs">
-              <span className="text-slate-500">Key:</span>
-              <span className="text-slate-300 font-mono text-[10px] truncate max-w-[180px]" title={system.ssh.key_path}>
+              <span className="text-[color:var(--color-neutral-slate-500)]">Key:</span>
+              <span className="text-[color:var(--color-neutral-slate-300)] font-mono text-[10px] truncate max-w-[180px]" title={system.ssh.key_path}>
                 {system.ssh.key_path.split("/").pop()}
               </span>
             </div>
@@ -196,23 +196,23 @@ export function SystemResources({ system }: SystemResourcesProps) {
 
           {/* Error */}
           {system.ssh.error && (
-            <div className="text-xs text-red-400 mt-2">
+            <div className="text-xs text-[color:var(--color-danger-red-400)] mt-2">
               {system.ssh.error}
             </div>
           )}
 
           {/* Key auth guidance */}
           {system.ssh.connected && keyAuthState === "unauthorized" && (
-            <div className="mt-2 p-2 rounded bg-amber-500/10 border border-amber-500/20">
-              <p className="text-xs text-amber-400">
+            <div className="mt-2 p-2 rounded bg-[color:var(--color-warning-amber-500)]/10 border border-[color:var(--color-warning-amber-500)]/20">
+              <p className="text-xs text-[color:var(--color-warning-amber-400)]">
                 The configured SSH key is not in the VPS authorized_keys.
                 SSH may fail if the current session uses SSH agent.
               </p>
             </div>
           )}
           {system.ssh.connected && keyAuthState === "unknown" && (
-            <div className="mt-2 p-2 rounded bg-slate-500/10 border border-slate-500/20">
-              <p className="text-xs text-slate-300">
+            <div className="mt-2 p-2 rounded bg-[color:var(--color-neutral-slate-500)]/10 border border-[color:var(--color-neutral-slate-500)]/20">
+              <p className="text-xs text-[color:var(--color-neutral-slate-300)]">
                 Authorization is unknown because SSH auth is not pinned to an explicit deployment key.
               </p>
             </div>
@@ -232,14 +232,14 @@ interface ResourceCardProps {
 
 function ResourceCard({ icon: Icon, title, subtitle, children }: ResourceCardProps) {
   return (
-    <div className="border border-white/10 rounded-lg bg-slate-900/50 p-4">
+    <div className="border border-[color:var(--color-contrast-light)]/10 rounded-lg bg-[color:var(--color-neutral-slate-900)]/50 p-4">
       <div className="flex items-center gap-3 mb-4">
-        <div className="p-2 rounded-lg bg-slate-800">
-          <Icon className="h-5 w-5 text-slate-400" />
+        <div className="p-2 rounded-lg bg-[color:var(--color-neutral-slate-800)]">
+          <Icon className="h-5 w-5 text-[color:var(--color-neutral-slate-400)]" />
         </div>
         <div>
-          <h4 className="font-medium text-white">{title}</h4>
-          <p className="text-xs text-slate-500">{subtitle}</p>
+          <h4 className="font-medium text-[color:var(--color-contrast-light)]">{title}</h4>
+          <p className="text-xs text-[color:var(--color-neutral-slate-500)]">{subtitle}</p>
         </div>
       </div>
       {children}
@@ -258,24 +258,26 @@ function ProgressBar({ label, value, max, color }: ProgressBarProps) {
   const percentage = Math.min((value / max) * 100, 100);
 
   const colorClasses = {
-    blue: "bg-blue-500",
-    emerald: "bg-emerald-500",
-    purple: "bg-purple-500",
-    red: "bg-red-500",
-    amber: "bg-amber-500",
-    slate: "bg-slate-500",
+    blue: "bg-[color:var(--color-primary-blue-500)]",
+    emerald: "bg-[color:var(--color-success-emerald-500)]",
+    purple: "bg-[color:var(--color-accent-purple-500)]",
+    red: "bg-[color:var(--color-danger-red-500)]",
+    amber: "bg-[color:var(--color-warning-amber-500)]",
+    slate: "bg-[color:var(--color-neutral-slate-500)]",
   };
 
   return (
     <div>
       <div className="flex items-center justify-between text-xs mb-1">
-        <span className="text-slate-500">{label}</span>
-        <span className="text-slate-300">{value.toFixed(1)}%</span>
+        <span className="text-[color:var(--color-neutral-slate-500)]">{label}</span>
+        <span className="text-[color:var(--color-neutral-slate-300)]">{value.toFixed(1)}%</span>
       </div>
-      <div className="h-2 bg-slate-800 rounded-full overflow-hidden">
+      <div className="h-2 bg-[color:var(--color-neutral-slate-800)] rounded-full overflow-hidden">
         <div
           className={cn("h-full rounded-full transition-all", colorClasses[color])}
-          style={{ width: `${percentage}%` }}
+          style={{
+            width: `${percentage}%`,
+          }}
         />
       </div>
     </div>

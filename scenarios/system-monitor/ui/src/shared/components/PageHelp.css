@@ -1,0 +1,34 @@
+.page-help {
+  max-inline-size: min(26rem, calc(100vw - 1rem));
+  padding: 1rem 1.1rem;
+  color: var(--color-foreground);
+}
+.page-help__body { display: grid; gap: .65rem; }
+.page-help__body h2 {
+  margin: 0;
+  color: var(--color-text-heading);
+  font-size: 1.05rem;
+  line-height: 1.25;
+  letter-spacing: -.02em;
+}
+.page-help__body p {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: .86rem;
+  line-height: 1.5;
+}
+.page-help__lesson {
+  padding: .55rem .7rem;
+  border: 1px solid var(--color-border);
+  border-radius: .75rem;
+  background: var(--color-surface-muted);
+}
+.page-help__lesson strong {
+  display: block;
+  margin-block-end: .2rem;
+  color: var(--color-primary);
+  font-size: .8rem;
+  font-weight: 650;
+}
+.page-help__lesson p { font-size: .82rem; }
+.page-help__trigger { flex: 0 0 auto; }

@@ -1,0 +1,27 @@
+{
+  "_metadata": {
+    "schema_version": "1.0.0",
+    "module": "deferred-ops"
+  },
+  "requirements": [
+    {
+      "category": "feature",
+      "dependencies": [],
+      "description": "Compare pet training against reference-only generation on the same inputs before enabling it.",
+      "id": "IMG-P2-005",
+      "prd_ref": "OT-P2-005",
+      "status": "planned",
+      "title": "Learning a subject",
+      "validation": [
+        {
+          "type": "manual",
+          "ref": "docs/internal/PROGRESS.md",
+          "phase": "business",
+          "status": "planned",
+          "notes": "Compare pet training against reference-only generation on the same inputs before enabling it."
+        }
+      ],
+      "criticality": "P2"
+    }
+  ]
+}

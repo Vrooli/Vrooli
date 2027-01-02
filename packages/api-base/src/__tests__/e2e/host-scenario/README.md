@@ -30,7 +30,6 @@ host-scenario/
 **Provides**:
 - `setupTestEnvironment()`: Creates browser, servers, and test context
 - `cleanupTestEnvironment()`: Tears down test environment
-- `findAvailablePort()`: Finds available ports for test servers
 - `setupChildScenario()`: Creates child scenario server
 - `setupHostScenario()`: Creates host scenario server
 - `makeRequest()`: Helper for HTTP requests

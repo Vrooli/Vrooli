@@ -1,0 +1,92 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "document-workspace",
+    "title": "Document Workspace",
+    "purpose": "Create a document using a title and generation profile, then inspect its assembly.",
+    "prd_refs": [
+      "OT-P0-029",
+      "OT-P0-019",
+      "OT-P0-022"
+    ],
+    "routes": [
+      "/document"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "Start a document with a title and a profile."
+    },
+    {
+      "statement": "No assembled document is available yet."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "description": "Start a document with a title and a profile."
+    },
+    {
+      "id": "empty",
+      "description": "No assembled document is available yet."
+    },
+    {
+      "id": "loading",
+      "description": "Assembly is running."
+    },
+    {
+      "id": "success",
+      "description": "Read the assembled result."
+    }
+  ],
+  "elements": [
+    {
+      "id": "surface",
+      "role": "region",
+      "description": "Open the Document Workspace workspace."
+    },
+    {
+      "id": "title",
+      "role": "textbox",
+      "description": "Enter a document title."
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "surface": {
+        "testid": "page-document"
+      },
+      "title": {
+        "testid": "document-title"
+      }
+    }
+  },
+  "claims": [
+    {
+      "id": "show-surface",
+      "type": "element-present",
+      "tier": "machine",
+      "statement": "Open the Document Workspace workspace.",
+      "elements": [
+        "surface"
+      ],
+      "states": [
+        "default"
+      ]
+    },
+    {
+      "id": "show-title",
+      "type": "element-present",
+      "tier": "machine",
+      "statement": "Enter a document title.",
+      "elements": [
+        "title"
+      ],
+      "states": [
+        "default"
+      ]
+    }
+  ]
+}

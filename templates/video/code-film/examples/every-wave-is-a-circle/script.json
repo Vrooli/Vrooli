@@ -1,0 +1,32 @@
+{
+  "schema": "vrooli.video.episode-script/v1",
+  "topic": "every wave is a circle",
+  "voice": "voice.neutral.default",
+  "beats": {
+    "goal": {
+      "text": "Here is a point, moving in a perfect circle. That is all. Watch what happens when it leaves a trail, and then when we add one more circle.",
+      "voice": "voice.neutral.default",
+      "emotion": "calm"
+    },
+    "worked-example": {
+      "text": "One circle traces a sine wave — a smooth, endless rise and fall, the purest note in nature. Now add a second circle. It rides on the tip of the first, spinning exactly three times faster, and its radius is a third as big. The pen is no longer drawing a plain sine: the wave has grown a flatter top and steeper sides. Add a third circle, spinning five times faster, a fifth of the radius. Then seven, then nine, then eleven — each one smaller, each one faster. Watch the top of the wave. With every circle you add it flattens; the corners sharpen; the curve tightens toward a straight edge. Six circles, and the trace is almost a square wave — flat on top, flat on the bottom, with a fast cliff between them. And the trick never changes: each circle simply carries the next, and the pen at the very end draws the sum of them all.",
+      "voice": "voice.neutral.default",
+      "emotion": "warm"
+    },
+    "the-rule": {
+      "text": "There is a formula hiding inside this machine. Take a wave that flips between plus one and minus one — a square wave. Write it as a sum of pure sines: four over pi, sine of theta; plus four over three pi, sine of three theta; plus four over five pi, sine of five theta — and on forever, over every odd number, each term smaller than the one before. Look closely and the parts map onto the picture: each fraction is the radius of one circle, and each odd number is how fast that circle spins. So adding the waves and spinning the circles are the same act, written two ways.",
+      "voice": "voice.neutral.default",
+      "emotion": "neutral"
+    },
+    "practice-together": {
+      "text": "Why only odd numbers? Because a square wave has a symmetry: shift it by half a period and it flips upside down. Only the odd harmonics carry that same symmetry; the even ones would break it, so they cancel and vanish. Now notice something honest about this machine. The sum never quite reaches the corners. Near each jump the partial sums overshoot, then wobble back — ripples that run across the whole flat top. It is called the Gibbs phenomenon. Those ripples shrink as you add circles, but they never fully disappear at any finite number of terms; they crowd into a vanishingly thin band around each jump, and everywhere else the error falls toward zero. That is the price of building a sharp edge out of smooth waves. And the idea turns out to be enormous. Any repeating signal — a musical note, a radio pulse, one row of pixels in a picture — can be written as a sum of sines. The circles are the recipe; the wave is the dish.",
+      "voice": "voice.neutral.default",
+      "emotion": "warm"
+    },
+    "your-turn": {
+      "text": "So look again at the machine. Every rotation is a number; every radius is an amount. Stack enough circles and you can draw any repeating shape you like — a square, a sawtooth, your own voice. The idea goes back to Joseph Fourier, studying how heat flows through solid bodies; it took mathematicians a century to make it rigorous. And it does not stop at sound. Engineers send your voice down a phone by keeping the first few circles and throwing the rest away. The next time you hear a chord, remember — it is not one sound. It is a handful of circles, spinning together, and the music is the pen.",
+      "voice": "voice.neutral.default",
+      "emotion": "calm"
+    }
+  }
+}

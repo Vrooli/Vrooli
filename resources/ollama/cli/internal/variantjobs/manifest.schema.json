@@ -1,0 +1,1184 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vrooli.local/schemas/local-model-variant-lineage-v1.json",
+  "title": "Local model variant job record",
+  "description": "Durable record matching resources/ollama/cli/internal/variantjobs. Model artifacts and temporary weights are stored separately under owner admission.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "plan",
+    "plan_sha256",
+    "version",
+    "state",
+    "events",
+    "updated_at"
+  ],
+  "properties": {
+    "schema": {
+      "const": "local-model-variant-lineage/v1"
+    },
+    "plan": {
+      "$ref": "#/$defs/plan"
+    },
+    "plan_sha256": {
+      "$ref": "#/$defs/digest"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "state": {
+      "$ref": "#/$defs/state"
+    },
+    "lease_id": {
+      "type": "string"
+    },
+    "process_id": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "process_start": {
+      "type": "string"
+    },
+    "phase": {
+      "type": "string"
+    },
+    "completed_steps": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/stepResult"
+      }
+    },
+    "publication": {
+      "$ref": "#/$defs/publication"
+    },
+    "evaluation": {
+      "$ref": "#/$defs/evaluationResult"
+    },
+    "events": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/event"
+      }
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "state": {
+            "enum": [
+              "admitted",
+              "running",
+              "interrupted"
+            ]
+          }
+        },
+        "required": [
+          "state"
+        ]
+      },
+      "then": {
+        "required": [
+          "lease_id"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "state": {
+            "enum": [
+              "running",
+              "interrupted"
+            ]
+          }
+        },
+        "required": [
+          "state"
+        ]
+      },
+      "then": {
+        "required": [
+          "process_id",
+          "process_start"
+        ]
+      }
+    }
+  ],
+  "$defs": {
+    "digest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "runtimeDigest": {
+      "type": "string",
+      "pattern": "^(?:[a-f0-9]{64}|sha256:[a-f0-9]{64})$"
+    },
+    "revision": {
+      "type": "string",
+      "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64}|sha256:[a-f0-9]{64})$"
+    },
+    "state": {
+      "enum": [
+        "planned",
+        "admitted",
+        "running",
+        "interrupted",
+        "verified",
+        "published",
+        "evaluated",
+        "qualified",
+        "failed",
+        "cancelled"
+      ]
+    },
+    "file": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "sha256",
+        "bytes"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "revision",
+        "format",
+        "files"
+      ],
+      "properties": {
+        "source": {
+          "type": "string",
+          "minLength": 1
+        },
+        "revision": {
+          "$ref": "#/$defs/revision"
+        },
+        "format": {
+          "type": "string",
+          "minLength": 1
+        },
+        "architecture": {
+          "type": "string"
+        },
+        "files": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/file"
+          }
+        }
+      }
+    },
+    "bundle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "revision",
+        "files"
+      ],
+      "properties": {
+        "source": {
+          "type": "string",
+          "minLength": 1
+        },
+        "revision": {
+          "$ref": "#/$defs/revision"
+        },
+        "files": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/file"
+          }
+        }
+      }
+    },
+    "tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "revision",
+        "binary_sha256"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "revision": {
+          "$ref": "#/$defs/revision"
+        },
+        "binary_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "binary_bytes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "binary_path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_repo": {
+          "type": "string",
+          "minLength": 1
+        },
+        "build_options": {
+          "type": "string",
+          "minLength": 1
+        },
+        "build_receipt_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "build_receipt_sha256": {
+          "$ref": "#/$defs/digest"
+        }
+      }
+    },
+    "dataset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "revision",
+        "manifest_sha256",
+        "split",
+        "rights_ref",
+        "rights_sha256"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "revision": {
+          "$ref": "#/$defs/revision"
+        },
+        "manifest_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "split": {
+          "const": "train"
+        },
+        "rights_ref": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^/"
+        },
+        "rights_sha256": {
+          "$ref": "#/$defs/digest"
+        }
+      }
+    },
+    "step": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "operation",
+        "tool",
+        "input_sha256",
+        "config_sha256",
+        "seed",
+        "output_format"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "operation": {
+          "enum": [
+            "quantize",
+            "adapter_train",
+            "adapter_merge",
+            "export",
+            "distill"
+          ]
+        },
+        "tool": {
+          "$ref": "#/$defs/tool"
+        },
+        "input_sha256": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "config_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "data_revision": {
+          "$ref": "#/$defs/revision"
+        },
+        "data_manifest_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "data_split": {
+          "type": "string"
+        },
+        "output_format": {
+          "type": "string",
+          "minLength": 1
+        },
+        "variant_label": {
+          "type": "string"
+        }
+      }
+    },
+    "runtime": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "revision",
+        "binary_sha256",
+        "format",
+        "model_digest_kind"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "revision": {
+          "$ref": "#/$defs/revision"
+        },
+        "binary_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "format": {
+          "type": "string",
+          "minLength": 1
+        },
+        "model_digest_kind": {
+          "enum": [
+            "artifact_sha256",
+            "runtime_manifest_sha256"
+          ]
+        },
+        "required_runtime_receipts": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "build",
+              "process"
+            ]
+          }
+        }
+      }
+    },
+    "evaluationPin": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "suite_id",
+        "suite_revision",
+        "case_manifest_sha256",
+        "split",
+        "grader_revision"
+      ],
+      "properties": {
+        "suite_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "suite_revision": {
+          "$ref": "#/$defs/revision"
+        },
+        "case_manifest_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "split": {
+          "const": "heldout"
+        },
+        "grader_revision": {
+          "$ref": "#/$defs/revision"
+        }
+      }
+    },
+    "diskPath": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "role",
+        "peak_bytes"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "role": {
+          "type": "string",
+          "minLength": 1
+        },
+        "peak_bytes": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "distillation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "teacher_advantage_sha256",
+        "teacher_artifact",
+        "dataset_rights_ref",
+        "held_out_suite_sha256",
+        "teacher_rights_ref",
+        "teacher_rights_sha256"
+      ],
+      "properties": {
+        "teacher_advantage_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "teacher_artifact": {
+          "$ref": "#/$defs/artifact"
+        },
+        "dataset_rights_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "held_out_suite_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "teacher_rights_ref": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^/"
+        },
+        "teacher_rights_sha256": {
+          "$ref": "#/$defs/digest"
+        }
+      }
+    },
+    "plan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "job_id",
+        "role",
+        "experiment_id",
+        "arm_id",
+        "base",
+        "base_runtime_digest",
+        "base_runtime_build_input_sha256",
+        "base_runtime_artifact_sha256",
+        "base_runtime_artifact_bytes",
+        "base_runtime_build_receipt_ref",
+        "base_runtime_build_receipt_sha256",
+        "base_runtime_import_receipt_ref",
+        "base_runtime_import_receipt_sha256",
+        "tokenizer",
+        "chat_template",
+        "dataset",
+        "engine",
+        "runtimes",
+        "steps",
+        "evaluation",
+        "rights_ref",
+        "disk_paths",
+        "ram_peak_bytes",
+        "vram_peak_bytes",
+        "base_model_id",
+        "base_runtime_model_id",
+        "variant_model_id",
+        "artifact_path",
+        "rights_ref_sha256",
+        "base_runtime_identity_receipt_ref",
+        "base_runtime_identity_receipt_sha256",
+        "base_rights_ref",
+        "base_rights_sha256"
+      ],
+      "properties": {
+        "schema": {
+          "const": "local-model-variant-lineage/v1"
+        },
+        "job_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "role": {
+          "type": "string",
+          "minLength": 1
+        },
+        "experiment_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "arm_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "base": {
+          "$ref": "#/$defs/artifact"
+        },
+        "base_runtime_digest": {
+          "$ref": "#/$defs/runtimeDigest"
+        },
+        "base_runtime_build_input_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "base_runtime_artifact_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "base_runtime_artifact_bytes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "base_runtime_build_receipt_ref": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^/"
+        },
+        "base_runtime_build_receipt_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "base_runtime_import_receipt_ref": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^/"
+        },
+        "base_runtime_import_receipt_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "tokenizer": {
+          "$ref": "#/$defs/bundle"
+        },
+        "chat_template": {
+          "$ref": "#/$defs/bundle"
+        },
+        "dataset": {
+          "$ref": "#/$defs/dataset"
+        },
+        "engine": {
+          "$ref": "#/$defs/tool"
+        },
+        "runtimes": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/runtime"
+          }
+        },
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/step"
+          }
+        },
+        "adapter_target_modules": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "adapter_rank": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "base_target_shapes_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "evaluation": {
+          "$ref": "#/$defs/evaluationPin"
+        },
+        "rights_ref": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^/"
+        },
+        "disk_paths": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/diskPath"
+          }
+        },
+        "ram_peak_bytes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "vram_peak_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "distillation": {
+          "$ref": "#/$defs/distillation"
+        },
+        "base_model_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*(/[A-Za-z0-9][A-Za-z0-9._:-]*)*$"
+        },
+        "base_runtime_model_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*(/[A-Za-z0-9][A-Za-z0-9._:-]*)*$"
+        },
+        "variant_model_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*(/[A-Za-z0-9][A-Za-z0-9._:-]*)*$"
+        },
+        "artifact_path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "rights_ref_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "base_runtime_identity_receipt_ref": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^/"
+        },
+        "base_runtime_identity_receipt_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "base_rights_ref": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^/"
+        },
+        "base_rights_sha256": {
+          "$ref": "#/$defs/digest"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "steps": {
+                "contains": {
+                  "properties": {
+                    "operation": {
+                      "const": "adapter_train"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "adapter_target_modules",
+              "adapter_rank",
+              "base_target_shapes_sha256"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "steps": {
+                "contains": {
+                  "properties": {
+                    "operation": {
+                      "const": "distill"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "distillation"
+            ]
+          }
+        }
+      ]
+    },
+    "adapterBinding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "base_artifact_sha256",
+        "architecture",
+        "tokenizer_sha256",
+        "chat_template_sha256",
+        "target_modules",
+        "rank",
+        "target_tensor_shapes_sha256",
+        "adapter_config_sha256"
+      ],
+      "properties": {
+        "base_artifact_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "architecture": {
+          "type": "string"
+        },
+        "tokenizer_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "chat_template_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "target_modules": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "rank": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "target_tensor_shapes_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "adapter_config_sha256": {
+          "$ref": "#/$defs/digest"
+        }
+      }
+    },
+    "stepResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "step_id",
+        "output",
+        "completed_at",
+        "receipt_ref",
+        "receipt_sha256"
+      ],
+      "properties": {
+        "step_id": {
+          "type": "string"
+        },
+        "output": {
+          "$ref": "#/$defs/artifact"
+        },
+        "completed_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "receipt_ref": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^/"
+        },
+        "receipt_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "adapter_binding": {
+          "$ref": "#/$defs/adapterBinding"
+        }
+      }
+    },
+    "publication": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "artifact_sha256",
+        "artifact_bytes",
+        "import_status",
+        "runtime_name",
+        "runtime_revision",
+        "runtime_binary_sha256",
+        "runtime_format",
+        "runtime_model_id",
+        "runtime_model_digest",
+        "runtime_identity_receipt_ref",
+        "runtime_identity_receipt_sha256",
+        "disk_job_receipt_id",
+        "disk_job_status",
+        "import_receipt_ref",
+        "import_receipt_sha256",
+        "source_model_id",
+        "source_artifact_sha256",
+        "variant_model_id",
+        "artifact_path",
+        "artifact_receipt_ref",
+        "artifact_receipt_sha256",
+        "rights_ref",
+        "rights_ref_sha256",
+        "runtime_model_import_receipt_ref",
+        "runtime_model_import_receipt_sha256",
+        "runtime_model_receipt_ref",
+        "runtime_model_receipt_sha256",
+        "runtime_reservation_id",
+        "runtime_capacity_claim_id",
+        "runtime_capacity_requested_bytes",
+        "runtime_capacity_admitted_bytes",
+        "runtime_capacity_lease_expires_at"
+      ],
+      "properties": {
+        "artifact_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "artifact_bytes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "import_status": {
+          "const": "ready"
+        },
+        "runtime_name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "runtime_revision": {
+          "$ref": "#/$defs/revision"
+        },
+        "runtime_binary_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "runtime_format": {
+          "type": "string",
+          "minLength": 1
+        },
+        "runtime_model_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*(/[A-Za-z0-9][A-Za-z0-9._:-]*)*$"
+        },
+        "runtime_model_digest": {
+          "$ref": "#/$defs/runtimeDigest"
+        },
+        "runtime_identity_receipt_ref": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^/"
+        },
+        "runtime_identity_receipt_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "runtime_build_receipt_ref": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^/"
+        },
+        "runtime_build_receipt_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "runtime_process_receipt_ref": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^/"
+        },
+        "runtime_process_receipt_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "disk_job_receipt_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "disk_job_status": {
+          "const": "completed"
+        },
+        "import_receipt_ref": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^/"
+        },
+        "import_receipt_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "source_model_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*(/[A-Za-z0-9][A-Za-z0-9._:-]*)*$"
+        },
+        "source_artifact_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "variant_model_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*(/[A-Za-z0-9][A-Za-z0-9._:-]*)*$"
+        },
+        "artifact_path": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^/"
+        },
+        "artifact_receipt_ref": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^/"
+        },
+        "artifact_receipt_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "rights_ref": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^/"
+        },
+        "rights_ref_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "runtime_model_import_receipt_ref": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^/"
+        },
+        "runtime_model_import_receipt_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "runtime_model_receipt_ref": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^/"
+        },
+        "runtime_model_receipt_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "runtime_reservation_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "runtime_capacity_claim_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "runtime_capacity_requested_bytes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "runtime_capacity_admitted_bytes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "runtime_capacity_lease_expires_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "runtime_build_receipt_ref"
+            ]
+          },
+          "then": {
+            "required": [
+              "runtime_build_receipt_sha256"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "runtime_process_receipt_ref"
+            ]
+          },
+          "then": {
+            "required": [
+              "runtime_process_receipt_sha256"
+            ]
+          }
+        }
+      ]
+    },
+    "evaluationResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "role",
+        "suite_id",
+        "suite_revision",
+        "case_manifest_sha256",
+        "split",
+        "grader_revision",
+        "base_digest",
+        "base_artifact_sha256",
+        "base_runtime_receipt_ref",
+        "base_runtime_receipt_sha256",
+        "candidate_digest",
+        "candidate_artifact_sha256",
+        "candidate_runtime_receipt_ref",
+        "candidate_runtime_receipt_sha256",
+        "decision",
+        "metrics",
+        "receipt_ref",
+        "receipt_sha256"
+      ],
+      "properties": {
+        "role": {
+          "type": "string"
+        },
+        "suite_id": {
+          "type": "string"
+        },
+        "suite_revision": {
+          "$ref": "#/$defs/revision"
+        },
+        "case_manifest_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "split": {
+          "type": "string"
+        },
+        "grader_revision": {
+          "$ref": "#/$defs/revision"
+        },
+        "base_digest": {
+          "$ref": "#/$defs/runtimeDigest"
+        },
+        "base_artifact_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "base_runtime_receipt_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "base_runtime_receipt_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "candidate_digest": {
+          "$ref": "#/$defs/runtimeDigest"
+        },
+        "candidate_artifact_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "candidate_runtime_receipt_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "candidate_runtime_receipt_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "decision": {
+          "enum": [
+            "pass",
+            "fail",
+            "inconclusive"
+          ]
+        },
+        "metrics": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "number"
+          }
+        },
+        "receipt_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "receipt_sha256": {
+          "$ref": "#/$defs/digest"
+        }
+      }
+    },
+    "event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "at",
+        "from",
+        "to",
+        "phase"
+      ],
+      "properties": {
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "from": {
+          "type": "string"
+        },
+        "to": {
+          "$ref": "#/$defs/state"
+        },
+        "phase": {
+          "type": "string",
+          "minLength": 1
+        },
+        "receipt": {
+          "type": "string"
+        },
+        "receipt_sha256": {
+          "$ref": "#/$defs/digest"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "receipt"
+            ]
+          },
+          "then": {
+            "required": [
+              "receipt_sha256"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "to": {
+                "enum": [
+                  "admitted",
+                  "interrupted"
+                ]
+              }
+            },
+            "required": [
+              "to"
+            ]
+          },
+          "then": {
+            "required": [
+              "receipt",
+              "receipt_sha256"
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

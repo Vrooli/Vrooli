@@ -1,0 +1,41 @@
+{
+  "createdAt": "2026-12-16T00:00:00Z",
+  "description": "Apply the data-driven film-folder, stem, caption/overlay, loudness and craft-floor contract for whatever edit/review route the film uses; routes and tools remain substitutable.",
+  "entry": "SKILL.md",
+  "icon": "sliders-horizontal",
+  "id": "video-craft",
+  "kind": "skill",
+  "license": "CC-BY-4.0",
+  "modes": [
+    "practice"
+  ],
+  "name": "video-craft",
+  "origin": {
+    "kind": "authored"
+  },
+  "requires": {
+    "commands": [
+      "python3 tools/media-production/film.py",
+      "python3 tools/media-production/text_layers.py",
+      "node packages/video-floors/bin/rules.mjs"
+    ],
+    "scenarios": [
+      "prompt-manager",
+      "audio-tools",
+      "asset-studio"
+    ]
+  },
+  "revision": 1,
+  "schemaVersion": 1,
+  "status": "active",
+  "tags": [
+    "video",
+    "craft",
+    "film",
+    "audio",
+    "captions",
+    "overlays",
+    "quality"
+  ],
+  "updatedAt": "2026-12-16T00:00:00Z"
+}

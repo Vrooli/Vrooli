@@ -1,0 +1,31 @@
+{
+  "_metadata": {
+    "description": "P2 requirements from the Tool Sites PRD: additional profiles/tiers and reusable producer/qualification evidence.",
+    "module": "P2-targets",
+    "priority": "P2",
+    "prd_ref": "PRD.md",
+    "schema_version": "1.0.0"
+  },
+  "requirements": [
+    {
+      "id": "TS-P2-001",
+      "title": "Additional release profiles and supported deployment tiers",
+      "status": "planned",
+      "prd_ref": "OT-P2-001",
+      "criticality": "P2",
+      "description": "Additional site profiles or supported deployment tiers follow the same release, attribution and recovery contract without creating parallel owner state.",
+      "tags": ["deployment", "profiles"],
+      "validation": [{"type": "manual", "status": "planned", "notes": "Future scope; add concrete validation when an authorized tier is selected."}]
+    },
+    {
+      "id": "TS-P2-002",
+      "title": "Reusable producer and qualification evidence",
+      "status": "planned",
+      "prd_ref": "OT-P2-002",
+      "criticality": "P2",
+      "description": "Future producers and F20 recipient trials reuse the versioned release manifest and evidence surface instead of building another site generator or checkout owner.",
+      "tags": ["reuse", "qualification"],
+      "validation": [{"type": "manual", "status": "planned", "notes": "Future scope; add concrete validation after first-slice manifest is proven."}]
+    }
+  ]
+}

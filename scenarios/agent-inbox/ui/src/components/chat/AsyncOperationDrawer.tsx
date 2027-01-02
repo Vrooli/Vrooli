@@ -6,8 +6,9 @@
  */
 
 import { useState, useEffect, useCallback } from "react";
-import { X, ChevronRight } from "lucide-react";
-import { Button } from "../ui/button";
+import { ChevronRight } from "lucide-react";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { FullPageDrawer } from "@vrooli/react-component-library/FullPageDrawer/1";
 import type { AsyncStatusUpdate } from "../../hooks/useAsyncStatus";
 import { OperationDetail, HistoryList, formatToolName } from "./AsyncOperationParts";
 
@@ -61,32 +62,19 @@ export function AsyncOperationDrawer({
     return argumentsMap?.get(selectedOp.tool_call_id);
   };
 
-  if (!isOpen) return null;
-
   return (
-    <>
-      {/* Backdrop */}
-      <div className="fixed inset-0 bg-black/50 z-40" onClick={onClose} />
-
-      {/* Drawer */}
-      <div className="fixed right-0 top-0 bottom-0 w-96 max-w-full bg-slate-900 border-l border-slate-800 z-50 flex flex-col shadow-2xl">
-        {/* Header */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800">
-          <div className="flex items-center gap-2">
-            {selectedOp && (
-              <Button variant="ghost" size="sm" onClick={handleBack} className="h-7 px-2 text-slate-400 hover:text-slate-200">
-                <ChevronRight className="h-4 w-4 rotate-180" />
-              </Button>
-            )}
-            <h2 className="text-sm font-medium text-white">
-              {selectedOp ? formatToolName(selectedOp.tool_name) : "Operation History"}
-            </h2>
-          </div>
-          <Button variant="ghost" size="sm" onClick={onClose} className="h-7 w-7 p-0 text-slate-400 hover:text-slate-200">
-            <X className="h-4 w-4" />
-          </Button>
-        </div>
-
+    <FullPageDrawer
+      open={isOpen}
+      onOpenChange={(open) => { if (!open) onClose(); }}
+      title={selectedOp ? formatToolName(selectedOp.tool_name) : "Operation History"}
+      closeLabel="Close operation details"
+      headerActions={selectedOp ? (
+        <Button variant="ghost" size="xs" onClick={handleBack} className="h-7 px-2" shape="square" aria-label="Back to operation history">
+          <ChevronRight className="h-4 w-4 rotate-180" />
+        </Button>
+      ) : undefined}
+      contentPadding="none"
+    >
         {/* Content */}
         {selectedOp ? (
           <OperationDetail
@@ -105,7 +93,6 @@ export function AsyncOperationDrawer({
             onInsertReference={onInsertReference}
           />
         )}
-      </div>
-    </>
+    </FullPageDrawer>
   );
 }

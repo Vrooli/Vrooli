@@ -26,7 +26,7 @@ export function FileViewer({
 }: FileViewerProps) {
   if (!path) {
     return (
-      <div className="flex flex-col items-center justify-center h-48 text-slate-500">
+      <div className="flex flex-col items-center justify-center h-48 text-[color:var(--color-neutral-slate-500)]">
         <FileText className="h-12 w-12 mb-2 opacity-50" />
         <p className="text-sm">Select a file to view its contents</p>
       </div>
@@ -36,7 +36,7 @@ export function FileViewer({
   if (isLoading) {
     return (
       <div className="flex items-center justify-center h-48">
-        <Loader2 className="h-8 w-8 animate-spin text-blue-400" />
+        <Loader2 className="h-8 w-8 animate-spin text-[color:var(--color-primary-blue-400)]" />
       </div>
     );
   }
@@ -64,23 +64,23 @@ export function FileViewer({
     }
 
     return (
-      <div className="flex flex-col items-center justify-center h-48 text-slate-500">
-        <AlertCircle className="h-12 w-12 mb-2 text-red-400 opacity-70" />
-        <p className="text-sm font-medium text-red-400">{displayMessage}</p>
+      <div className="flex flex-col items-center justify-center h-48 text-[color:var(--color-neutral-slate-500)]">
+        <AlertCircle className="h-12 w-12 mb-2 text-[color:var(--color-danger-red-400)] opacity-70" />
+        <p className="text-sm font-medium text-[color:var(--color-danger-red-400)]">{displayMessage}</p>
         {hint && (
-          <p className="text-xs text-slate-500 mt-1 max-w-sm text-center">{hint}</p>
+          <p className="text-xs text-[color:var(--color-neutral-slate-500)] mt-1 max-w-sm text-center">{hint}</p>
         )}
-        <p className="text-xs text-slate-600 mt-2 font-mono">{path}</p>
+        <p className="text-xs text-[color:var(--color-neutral-slate-600)] mt-2 font-mono">{path}</p>
       </div>
     );
   }
 
   if (content === undefined) {
     return (
-      <div className="flex flex-col items-center justify-center h-48 text-slate-500">
+      <div className="flex flex-col items-center justify-center h-48 text-[color:var(--color-neutral-slate-500)]">
         <FileText className="h-12 w-12 mb-2 opacity-50" />
         <p className="text-sm">Unable to load file content</p>
-        <p className="text-xs text-slate-600 mt-1">Try selecting the file again</p>
+        <p className="text-xs text-[color:var(--color-neutral-slate-600)] mt-1">Try selecting the file again</p>
       </div>
     );
   }
@@ -94,19 +94,19 @@ export function FileViewer({
         {/* File info header */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-sm">
-            <span className="text-slate-400 truncate max-w-[200px]" title={path}>
+            <span className="text-[color:var(--color-neutral-slate-400)] truncate max-w-[200px]" title={path}>
               {filename}
             </span>
             {sizeBytes !== undefined && (
-              <span className="text-slate-600">
+              <span className="text-[color:var(--color-neutral-slate-600)]">
                 ({formatBytes(sizeBytes)})
               </span>
             )}
           </div>
         </div>
 
-        <div className="p-6 rounded-lg border border-slate-700 bg-slate-950 text-center">
-          <span className="text-slate-600 italic">Empty file</span>
+        <div className="p-6 rounded-lg border border-[color:var(--color-neutral-slate-700)] bg-[color:var(--color-neutral-slate-950)] text-center">
+          <span className="text-[color:var(--color-neutral-slate-600)] italic">Empty file</span>
         </div>
       </div>
     );
@@ -121,11 +121,11 @@ export function FileViewer({
       {/* File info header - only show path, size, and download; CodeBlock handles copy */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2 text-sm">
-          <span className="text-slate-400 truncate max-w-[300px]" title={path}>
+          <span className="text-[color:var(--color-neutral-slate-400)] truncate max-w-[300px]" title={path}>
             {path}
           </span>
           {sizeBytes !== undefined && (
-            <span className="text-slate-600">
+            <span className="text-[color:var(--color-neutral-slate-600)]">
               ({formatBytes(sizeBytes)})
             </span>
           )}
@@ -134,7 +134,7 @@ export function FileViewer({
 
       {/* Truncation warning */}
       {truncated && (
-        <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs">
+        <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-[color:var(--color-warning-amber-500)]/10 border border-[color:var(--color-warning-amber-500)]/30 text-[color:var(--color-warning-amber-400)] text-xs">
           <AlertTriangle className="h-4 w-4 flex-shrink-0" />
           <span>File truncated (showing first 1MB)</span>
         </div>
@@ -142,10 +142,10 @@ export function FileViewer({
 
       {/* Binary file warning */}
       {isBinaryIndicator ? (
-        <div className="flex flex-col items-center justify-center h-48 rounded-lg border border-slate-700 bg-slate-950 text-slate-500">
+        <div className="flex flex-col items-center justify-center h-48 rounded-lg border border-[color:var(--color-neutral-slate-700)] bg-[color:var(--color-neutral-slate-950)] text-[color:var(--color-neutral-slate-500)]">
           <FileText className="h-12 w-12 mb-2 opacity-50" />
           <p className="text-sm">{content}</p>
-          <p className="text-xs mt-2 text-slate-600">
+          <p className="text-xs mt-2 text-[color:var(--color-neutral-slate-600)]">
             Binary files cannot be previewed
           </p>
         </div>

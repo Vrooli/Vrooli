@@ -1,0 +1,507 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "retired": [
+    {
+      "id": "step",
+      "reason": "Rendered the default specimen unchanged under a step axis name; the default story already uses a 0.1 step and keyboard-step a 5 step.",
+      "replacedBy": "default"
+    },
+    {
+      "id": "loading",
+      "reason": "Slider has no loading prop; the story only disabled the control, which the disabled story renders.",
+      "replacedBy": "disabled"
+    },
+    {
+      "id": "error",
+      "reason": "Renamed invalid; the component's prop is invalid, not error.",
+      "replacedBy": "invalid"
+    },
+    {
+      "id": "one",
+      "reason": "A slider with min 0 and max 1 is not a collection of one; the story rendered an ordinary slider.",
+      "replacedBy": "default"
+    },
+    {
+      "id": "many",
+      "reason": "Renders ticks every step on a 0-100 track; the ticked story shows the ticks fixture and the component caps ticks at 200.",
+      "replacedBy": "ticked"
+    },
+    {
+      "id": "empty",
+      "reason": "Renamed bare, which renders the unlabelled control with aria-label.",
+      "replacedBy": "bare"
+    }
+  ],
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "defaultValue": 1,
+        "label": "Touch scroll sensitivity",
+        "max": 4,
+        "min": 0.1,
+        "showValue": "inline",
+        "step": 0.1
+      },
+      "description": "Track, fill, thumb and an inline readout; everything else is opt-in.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Touch scroll sensitivity",
+          "role": "slider"
+        },
+        {
+          "attribute": "aria-valuetext",
+          "kind": "attribute",
+          "selector": "[data-rcl-slider-input]",
+          "value": "1"
+        },
+        {
+          "attribute": "data-show-value",
+          "kind": "attribute",
+          "selector": "[data-rcl-slider]",
+          "value": "inline"
+        },
+        {
+          "attribute": "data-disabled",
+          "kind": "attribute",
+          "selector": "[data-rcl-slider]",
+          "value": "false"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Labelled slider",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "defaultValue": 1,
+        "label": "Touch scroll sensitivity",
+        "max": 4,
+        "min": 0.1,
+        "showValue": "tooltip",
+        "step": 0.1
+      },
+      "axis": "showValue",
+      "covers": {
+        "showValue": [
+          "tooltip"
+        ]
+      },
+      "description": "The value rides above the thumb while the control is active.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Touch scroll sensitivity",
+          "role": "slider"
+        },
+        {
+          "attribute": "data-show-value",
+          "kind": "attribute",
+          "selector": "[data-rcl-slider]",
+          "value": "tooltip"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-slider-tooltip]",
+          "value": "1"
+        }
+      ],
+      "id": "show-value-tooltip",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Value in a tooltip",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "defaultValue": 1,
+        "label": "Touch scroll sensitivity",
+        "max": 4,
+        "min": 0.1,
+        "showValue": "none",
+        "step": 0.1
+      },
+      "axis": "showValue",
+      "covers": {
+        "showValue": [
+          "none"
+        ]
+      },
+      "description": "Without a readout the value is still spoken through aria-valuetext.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Touch scroll sensitivity",
+          "role": "slider"
+        },
+        {
+          "attribute": "data-show-value",
+          "kind": "attribute",
+          "selector": "[data-rcl-slider]",
+          "value": "none"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-slider-readout]",
+          "value": "0"
+        },
+        {
+          "attribute": "aria-valuetext",
+          "kind": "attribute",
+          "selector": "[data-rcl-slider-input]",
+          "value": "1"
+        }
+      ],
+      "id": "show-value-none",
+      "inert": {
+        "reason": "At rest the tooltip is not painted, so no readout and a tooltip readout look the same until the control is active.",
+        "sameAs": "show-value-tooltip"
+      },
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "No readout",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "defaultMarker": 250,
+        "defaultValue": 250,
+        "description": "Underline speculative characters only above this round-trip time.",
+        "label": "Prediction latency threshold",
+        "max": 1000,
+        "min": 0,
+        "showValue": "inline",
+        "step": 50,
+        "ticks": 50
+      },
+      "description": "A tick per step and a taller notch for the value the setting started from.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Prediction latency threshold",
+          "role": "slider"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-slider-tick]",
+          "value": "21"
+        },
+        {
+          "kind": "visible",
+          "selector": "[data-rcl-slider-origin]"
+        }
+      ],
+      "id": "ticked",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Ticks and origin",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "defaultValue": 1,
+        "label": "Speech rate",
+        "marks": [
+          {
+            "label": "Slower",
+            "value": 0.5
+          },
+          {
+            "label": "Normal",
+            "value": 1
+          },
+          {
+            "label": "Faster",
+            "value": 2
+          }
+        ],
+        "max": 2,
+        "min": 0.5,
+        "showValue": "inline",
+        "step": 0.25
+      },
+      "description": "Marks carry words where a bare number would not help.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Speech rate",
+          "role": "slider"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-slider-mark]",
+          "value": "3"
+        },
+        {
+          "kind": "text",
+          "value": "Slower"
+        }
+      ],
+      "id": "marked",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Word marks",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    },
+    {
+      "args": {
+        "defaultValue": 1,
+        "label": "Speech rate",
+        "marks": [
+          {
+            "label": "Normal",
+            "value": 1
+          }
+        ],
+        "max": 2,
+        "min": 0.5,
+        "showValue": "inline",
+        "step": 0.25
+      },
+      "description": "A single mark labels the one position that matters.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Speech rate",
+          "role": "slider"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-slider-mark]",
+          "value": "1"
+        },
+        {
+          "kind": "text",
+          "value": "Normal"
+        }
+      ],
+      "id": "one-mark",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "One mark",
+      "role": "boundary",
+      "states": [
+        "one"
+      ]
+    },
+    {
+      "args": {
+        "defaultValue": 0.5,
+        "label": "Playback position",
+        "max": 1,
+        "min": 0,
+        "showValue": "inline",
+        "step": "any"
+      },
+      "axis": "step",
+      "covers": {
+        "step": [
+          "any"
+        ]
+      },
+      "description": "A step of any removes snapping, so the value follows the pointer exactly.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Playback position",
+          "role": "slider"
+        },
+        {
+          "attribute": "step",
+          "kind": "attribute",
+          "selector": "[data-rcl-slider-input]",
+          "value": "any"
+        }
+      ],
+      "id": "step-any",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Continuous step",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "aria-label": "Output volume",
+        "defaultValue": 60
+      },
+      "description": "A host row owns the label, so the control renders none and takes its name from aria-label.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Output volume",
+          "role": "slider"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-slider-label]",
+          "value": "0"
+        }
+      ],
+      "id": "bare",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Bare control",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "defaultValue": 95,
+        "invalid": true,
+        "label": "Output volume",
+        "max": 100,
+        "min": 0,
+        "showValue": "inline",
+        "step": 1
+      },
+      "description": "The invalid treatment recolours the fill and thumb and marks the input invalid.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Output volume",
+          "role": "slider"
+        },
+        {
+          "attribute": "data-invalid",
+          "kind": "attribute",
+          "selector": "[data-rcl-slider]",
+          "value": "true"
+        },
+        {
+          "attribute": "aria-invalid",
+          "kind": "attribute",
+          "selector": "[data-rcl-slider-input]",
+          "value": "true"
+        }
+      ],
+      "id": "invalid",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Invalid value",
+      "role": "boundary",
+      "states": [
+        "error"
+      ]
+    },
+    {
+      "args": {
+        "defaultValue": 40,
+        "disabled": true,
+        "label": "Output volume",
+        "max": 100,
+        "min": 0,
+        "showValue": "inline",
+        "step": 1
+      },
+      "description": "A disabled slider keeps its value legible and cannot be moved.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Output volume",
+          "role": "slider"
+        },
+        {
+          "attribute": "data-disabled",
+          "kind": "attribute",
+          "selector": "[data-rcl-slider]",
+          "value": "true"
+        },
+        {
+          "attribute": "disabled",
+          "kind": "attribute",
+          "selector": "[data-rcl-slider-input]",
+          "value": ""
+        },
+        {
+          "kind": "text",
+          "value": "40"
+        }
+      ],
+      "id": "disabled",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Disabled",
+      "role": "boundary",
+      "states": [
+        "disabled"
+      ]
+    },
+    {
+      "args": {
+        "defaultValue": 1,
+        "description": "This explanation is intentionally long so the control demonstrates wrapping without clipping its accessible name: settings-editor-latency-threshold",
+        "label": "Maximum permitted speculative rendering latency before the editor changes its presentation of workspace-projects-2026-editor-latency-threshold-v2",
+        "max": 4,
+        "min": 0.1,
+        "showValue": "inline",
+        "step": 0.1
+      },
+      "description": "A long label and description, ending in an unbroken identifier, wrap inside the control instead of spilling.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "slider"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-slider]"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long label and description",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "Slider"
+}

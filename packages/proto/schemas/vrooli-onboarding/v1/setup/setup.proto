@@ -1,0 +1,421 @@
+syntax = "proto3";
+
+package vrooli.vrooli_onboarding.v1.setup;
+
+import "buf/validate/validate.proto";
+import "google/protobuf/timestamp.proto";
+import "vrooli-onboarding/v1/library/library.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/setup;setupv1";
+
+// SetupService holds the one paragraph that describes a setup. The first day,
+// the house rules, the terminal and agents all read and change the same one.
+service SetupService {
+  rpc GetSetup(GetSetupRequest) returns (GetSetupResponse);
+  // ListWants answers "What do you want?" from a short list of data.
+  rpc ListWants(ListWantsRequest) returns (ListWantsResponse);
+  // PlanSetup turns a described setup into one plan. LibraryService.ApplyChange
+  // accepts it, so a setup and a single change are the same kind of yes.
+  rpc PlanSetup(PlanSetupRequest) returns (library.PlanChangeResponse);
+  // ExportSetup answers with this computer's setup in the same shape. It never
+  // holds a key.
+  rpc ExportSetup(ExportSetupRequest) returns (ExportSetupResponse);
+  rpc GetRecovery(GetRecoveryRequest) returns (GetRecoveryResponse);
+  rpc StartPracticeRestore(StartPracticeRestoreRequest) returns (StartPracticeRestoreResponse);
+  // MakeRecoverySheet locks the saved keys of the computer into a new file that
+  // only the given words open. The words are made in the person's window and
+  // never come back. The file is in this answer only and is kept nowhere. It
+  // answers a person who may change the computer, never an agent.
+  rpc MakeRecoverySheet(MakeRecoverySheetRequest) returns (MakeRecoverySheetResponse);
+  // GetLeaving lists what goes, what is put back and what stays. It changes nothing.
+  rpc GetLeaving(GetLeavingRequest) returns (GetLeavingResponse);
+  // PlanLeaving freezes one real removal plan from the recorded installation
+  // ownership. It removes nothing.
+  rpc PlanLeaving(PlanLeavingRequest) returns (PlanLeavingResponse);
+  // ConfirmLeaving rechecks a reviewed plan against the live version and
+  // ownership, then returns the guarded line a person runs in their terminal.
+  // It removes nothing and never mints a credential. Confirmation alone never
+  // authorizes deletion.
+  rpc ConfirmLeaving(ConfirmLeavingRequest) returns (ConfirmLeavingResponse);
+  // ExecuteLeaving is the separate, explicitly approved irreversible action.
+  // It rechecks the exact reviewed plan, removes only its frozen ownership
+  // entries through cliinstall, then independently observes what remains. It
+  // refuses agents, remote targets, stale approval and protected data.
+  rpc ExecuteLeaving(ExecuteLeavingRequest) returns (ExecuteLeavingResponse);
+  // VerifyLeaving independently observes a frozen plan without removing
+  // anything, so a partial or interrupted removal can be checked and resumed.
+  rpc VerifyLeaving(VerifyLeavingRequest) returns (VerifyLeavingResponse);
+}
+
+enum SetupStanding {
+  SETUP_STANDING_UNSPECIFIED = 0;
+  SETUP_STANDING_NEW = 1;
+  SETUP_STANDING_SET_UP = 2;
+  SETUP_STANDING_INTERRUPTED = 3;
+}
+
+// Finding is one thing seen on this computer. Unknown is said, not guessed.
+message Finding {
+  string id = 1;
+  string label = 2;
+  string detail = 3;
+  bool known = 4;
+}
+
+// Helper is a coding agent found here.
+message Helper {
+  string id = 1;
+  string name = 2;
+  // Absent when it could not be checked.
+  optional bool signed_in = 3;
+  string cost = 4;
+  // Why it cannot work yet, in one sentence. Empty: it can.
+  string missing = 5;
+  // Where a person mends that: a page here, or the maker's own page.
+  string mend_url = 6;
+  // A job adds to a bill, or may: nobody can say for an account with its maker.
+  // False for a plan that is paid for and for a model on this computer.
+  bool costs_extra = 7;
+}
+
+message Choice {
+  string value = 1;
+  string label = 2;
+  string detail = 3;
+  bool available = 4;
+}
+
+// Rule is one marked part of the paragraph. A rule exists only when something
+// really follows it.
+message Rule {
+  string id = 1;
+  string question = 2;
+  string value = 3;
+  string label = 4;
+  repeated Choice choices = 5;
+  // Set when the setting is changed in another app. Then choices is empty.
+  string href = 6;
+  // The first day asks about this one. The others wait in House rules.
+  bool first_day = 7;
+}
+
+message Piece {
+  oneof piece {
+    string text = 1;
+    string rule_id = 2;
+  }
+}
+
+message GetSetupRequest { string target = 1; }
+
+message GetSetupResponse {
+  library.Computer computer = 1;
+  string revision = 2;
+  SetupStanding standing = 3;
+  repeated Piece paragraph = 4;
+  repeated Rule rules = 5;
+  repeated Finding findings = 6;
+  repeated Helper helpers = 7;
+  // Settings that are not in the paragraph, for "Find any setting".
+  repeated Rule more_rules = 8;
+  library.SiteStatus site = 9;
+}
+
+message Want {
+  string id = 1;
+  string sentence = 2;
+  string app_id = 3;
+  string app_name = 4;
+  library.Room room = 5;
+  // It works while nobody looks, so Vrooli has to stay on.
+  bool needs_to_stay_on = 6;
+  bool available = 7;
+  string why_not = 8;
+  library.Eligibility eligibility = 9;
+  optional uint64 download_bytes = 10;
+}
+
+message ListWantsRequest {
+  string target = 1;
+  bool refresh = 2;
+}
+message ListWantsResponse {
+  repeated Want wants = 1;
+  // The computer this answer came from.
+  vrooli.vrooli_onboarding.v1.library.Computer computer = 2;
+  library.SiteStatus site = 3;
+}
+
+message AppChoice {
+  string app_id = 1 [(buf.validate.field).string.min_len = 1];
+  library.Mode mode = 2;
+}
+
+message Setup {
+  repeated AppChoice apps = 1 [(buf.validate.field).repeated.max_items = 1000];
+  // Rule id to value. A rule that is not named is left as it is.
+  map<string, string> rules = 2;
+  // Ids from ListWants. Each adds its app.
+  repeated string wants = 3;
+}
+
+message PlanSetupRequest {
+  string target = 1;
+  Setup setup = 2 [(buf.validate.field).required = true];
+}
+
+message ExportSetupRequest { string target = 1; }
+message ExportSetupResponse {
+  library.Computer computer = 1;
+  Setup setup = 2;
+}
+
+message GetRecoveryRequest { string target = 1; }
+
+message GetRecoveryResponse {
+  library.Computer computer = 1;
+  // False: the app that keeps copies is not here or does not answer.
+  bool available = 2;
+  string destination = 3;
+  google.protobuf.Timestamp last_copy_at = 4;
+  // Only a practice restore that worked sets this.
+  google.protobuf.Timestamp practiced_at = 5;
+  bool practice_running = 6;
+  string trouble = 7;
+  string manage_href = 8;
+}
+
+message StartPracticeRestoreRequest { string target = 1; }
+message StartPracticeRestoreResponse {
+  bool started = 1;
+  // The computer this answer came from.
+  vrooli.vrooli_onboarding.v1.library.Computer computer = 2;
+}
+
+message MakeRecoverySheetRequest {
+  string target = 1;
+  // Six groups of four letters of A-Z and 2-7, joined by "-": 120 bits.
+  string words = 2;
+}
+
+message MakeRecoverySheetResponse {
+  library.Computer computer = 1;
+  // The saved keys, locked. Among them are those that open the copies.
+  bytes file = 2;
+  string file_name = 3;
+  int32 key_count = 4;
+  google.protobuf.Timestamp made_at = 5;
+}
+
+message LeavingItem {
+  string label = 1;
+  string detail = 2;
+  // Bytes reclaimed or retained when known.
+  optional uint64 bytes = 3;
+}
+
+message GetLeavingRequest { string target = 1; }
+
+message GetLeavingResponse {
+  library.Computer computer = 1;
+  repeated LeavingItem goes = 2;
+  repeated LeavingItem put_back = 3;
+  repeated LeavingItem stays = 4;
+  // Changes to the computer that cannot be undone from here.
+  repeated LeavingItem cannot_undo = 5;
+  // The one line that does it. A person runs it, with their own yes.
+  string command = 6;
+  // True when the packaged desktop app owns its own removal. Cepheus must not
+  // prepare a platform plan for it.
+  bool desktop_only = 7;
+  // Why leaving cannot be prepared here. Empty: it can.
+  string blocked = 8;
+  // Customer work and other data that stays on this computer.
+  repeated LeavingItem retained = 9;
+  // Changes and entries that this removal cannot safely undo or remove.
+  repeated LeavingItem unsupported = 10;
+  // What to do before removal and if it stops partway.
+  repeated LeavingItem recovery = 11;
+  // How to install Vrooli again and find the work that was kept.
+  repeated LeavingItem reinstall = 12;
+  uint64 reclaimable_bytes = 13;
+  uint64 retained_bytes = 14;
+  // The live hostname a person confirms in their own terminal.
+  string hostname = 15;
+  string scope = 16;
+  // A partial or interrupted frozen plan that can be checked and retried.
+  LeavingResume resume = 17;
+}
+
+// LeavingResume names a frozen removal plan that stopped before every entry
+// was observed gone. Presenting its plan id and review version resumes the
+// same plan without discovering new removal targets.
+message LeavingResume {
+  string plan_id = 1;
+  string review_version = 2;
+  string plan_hash = 3;
+  string hostname = 4;
+  string scope = 5;
+  bool keep_data = 6;
+  bool partial = 7;
+  bool retryable = 8;
+  repeated LeavingItem goes = 9;
+  repeated LeavingItem removed = 10;
+  repeated LeavingItem remaining = 11;
+  repeated LeavingItem not_checked = 12;
+  repeated LeavingItem retained = 13;
+  repeated LeavingItem recovery = 14;
+  repeated LeavingItem reinstall = 15;
+  uint64 reclaimable_bytes = 16;
+  uint64 retained_bytes = 17;
+  // What was observed and what the person should do next.
+  string note = 18;
+}
+
+message PlanLeavingRequest {
+  string target = 1;
+  // all (default), agent or runtime.
+  string scope = 2;
+  // Preserve customer work, keys and backups under the runtime home. Defaults
+  // to true when unset; removing work requires an explicit false.
+  optional bool keep_data = 3;
+}
+
+message PlanLeavingResponse {
+  library.Computer computer = 1;
+  string plan_id = 2;
+  string plan_hash = 3;
+  // Names the exact reviewed plan, ownership record and options. Confirmation
+  // must present this value and is refused when anything changed.
+  string review_version = 4;
+  string hostname = 5;
+  string scope = 6;
+  bool keep_data = 7;
+  repeated LeavingItem goes = 8;
+  repeated LeavingItem put_back = 9;
+  repeated LeavingItem stays = 10;
+  repeated LeavingItem cannot_undo = 11;
+  repeated LeavingItem unsupported = 12;
+  repeated LeavingItem recovery = 13;
+  repeated LeavingItem reinstall = 14;
+  uint64 reclaimable_bytes = 15;
+  uint64 retained_bytes = 16;
+  // The guarded line a person runs in their own terminal. Cepheus never runs it.
+  string apply_command = 17;
+  string verify_command = 18;
+  bool desktop_only = 19;
+  string blocked = 20;
+}
+
+message ConfirmLeavingRequest {
+  string target = 1;
+  string plan_id = 2;
+  string review_version = 3;
+  // Must equal the live hostname shown in the plan.
+  string confirm_name = 4;
+  // Defaults to true when unset and must match the frozen plan.
+  optional bool keep_data = 5;
+}
+
+message ConfirmLeavingResponse {
+  library.Computer computer = 1;
+  string plan_id = 2;
+  string plan_hash = 3;
+  string review_version = 4;
+  // What was checked again. Empty when nothing changed.
+  string recheck = 5;
+  string apply_command = 6;
+  string verify_command = 7;
+  repeated LeavingItem goes = 8;
+  repeated LeavingItem stays = 9;
+  repeated LeavingItem unsupported = 10;
+  repeated LeavingItem recovery = 11;
+  repeated LeavingItem reinstall = 12;
+  uint64 reclaimable_bytes = 13;
+}
+
+message ExecuteLeavingRequest {
+  string target = 1;
+  string plan_id = 2;
+  string review_version = 3;
+  // Must equal the live hostname shown in the plan.
+  string confirm_name = 4;
+  // Defaults to true when unset and must match the frozen plan.
+  optional bool keep_data = 5;
+  // Must match the frozen plan's scope when present.
+  string scope = 6;
+  // Separate explicit consent to irreversible removal. ConfirmLeaving never
+  // sets this and no client may treat a confirmed command as this approval.
+  bool approve_irreversible = 7;
+}
+
+enum LeavingExecutionOutcome {
+  LEAVING_EXECUTION_OUTCOME_UNSPECIFIED = 0;
+  LEAVING_EXECUTION_OUTCOME_REMOVED = 1;
+  LEAVING_EXECUTION_OUTCOME_PARTIAL = 2;
+  LEAVING_EXECUTION_OUTCOME_BLOCKED = 3;
+}
+
+message ExecuteLeavingResponse {
+  library.Computer computer = 1;
+  string plan_id = 2;
+  string plan_hash = 3;
+  string review_version = 4;
+  string hostname = 5;
+  string scope = 6;
+  bool keep_data = 7;
+  // Complete means no frozen removal entry was observed still present.
+  bool complete = 8;
+  // Retryable means the same frozen plan and review version may be tried
+  // again without a new plan.
+  bool retryable = 9;
+  LeavingExecutionOutcome outcome = 10;
+  // What happened, including a partial stop and next step.
+  string message = 11;
+  repeated LeavingItem removed = 12;
+  repeated LeavingItem remaining = 13;
+  repeated LeavingItem not_checked = 14;
+  repeated LeavingItem retained = 15;
+  repeated LeavingItem stays = 16;
+  repeated LeavingItem unsupported = 17;
+  repeated LeavingItem recovery = 18;
+  repeated LeavingItem reinstall = 19;
+  uint64 reclaimable_bytes = 20;
+  uint64 retained_bytes = 21;
+  // Terminal handoff lines remain available only as a fallback.
+  string apply_command = 22;
+  string verify_command = 23;
+  bool desktop_only = 24;
+  string blocked = 25;
+}
+
+message VerifyLeavingRequest {
+  string target = 1;
+  string plan_id = 2;
+  string review_version = 3;
+  string scope = 4;
+  // Defaults to true when unset and must match the frozen plan.
+  optional bool keep_data = 5;
+}
+
+message VerifyLeavingResponse {
+  library.Computer computer = 1;
+  string plan_id = 2;
+  string plan_hash = 3;
+  string review_version = 4;
+  string hostname = 5;
+  string scope = 6;
+  bool keep_data = 7;
+  bool complete = 8;
+  bool retryable = 9;
+  string message = 10;
+  repeated LeavingItem removed = 11;
+  repeated LeavingItem remaining = 12;
+  repeated LeavingItem not_checked = 13;
+  repeated LeavingItem retained = 14;
+  repeated LeavingItem unsupported = 15;
+  repeated LeavingItem recovery = 16;
+  repeated LeavingItem reinstall = 17;
+  uint64 reclaimable_bytes = 18;
+  uint64 retained_bytes = 19;
+}

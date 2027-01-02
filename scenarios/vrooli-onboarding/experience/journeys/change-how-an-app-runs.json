@@ -1,0 +1,39 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-journey",
+  "schemaVersion": "1.0.0",
+  "journey": {
+    "id": "change-how-an-app-runs",
+    "title": "Put an app away, and think again",
+    "purpose": "A person puts an app in the attic and takes it back.",
+    "prd_refs": [
+      "OT-P0-003",
+      "OT-P0-005"
+    ]
+  },
+  "steps": [
+    {
+      "page": "your-apps",
+      "intent": "See what each app does right now.",
+      "via": "Apps"
+    },
+    {
+      "page": "your-apps",
+      "intent": "Choose put away and see it move to the attic.",
+      "via": "the control of the app"
+    },
+    {
+      "page": "your-apps",
+      "intent": "Take it back within 12 seconds.",
+      "via": "undo"
+    }
+  ],
+  "claims": [
+    {
+      "id": "others-stay",
+      "type": "custom",
+      "statement": "No other room moves while this happens.",
+      "tier": "manual"
+    }
+  ]
+}

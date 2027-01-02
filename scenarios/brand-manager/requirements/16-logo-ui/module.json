@@ -1,0 +1,113 @@
+{
+  "_metadata": {
+    "description": "The Manual logo workspace for exploring, comparing and refining ideas and checking their sizes.",
+    "module": "logo-ui",
+    "prd_ref": "PRD.md",
+    "priority": "P1",
+    "schema_version": "1.0.0"
+  },
+  "requirements": [
+    {
+      "id": "LOGOUI-001",
+      "title": "Candidate gallery with lineage",
+      "status": "complete",
+      "prd_ref": "OT-P1-005",
+      "category": "logo-ui",
+      "criticality": "P1",
+      "description": "The Ideas view groups thumbnails by concept. The selection shows origin, date, status, prompt and model details. Parent and child links open related ideas without changing the chosen logo.",
+      "tags": [
+        "ui",
+        "candidates"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "phase": "integration",
+          "status": "passing",
+          "ref": "api/refinement_browser_test.go",
+          "notes": "TestMigratedRefinement runs ui/tests/refinement.py in Chromium on an isolated copy of the migrated archive. Navigated from a traced child to its migrated parent, then reloaded both the trace and the painted edit. Both retained the original parent key. With BRAND_MANAGER_TEST_GENERATION=1 the test generated a local 1024 × 1024 idea, reopened the saved workspace and decoded the picture. See local-generation.log in the redesign proof folder."
+        }
+      ]
+    },
+    {
+      "id": "LOGOUI-002",
+      "title": "Compare and actions",
+      "status": "complete",
+      "prd_ref": "OT-P1-005",
+      "category": "logo-ui",
+      "criticality": "P1",
+      "description": "Compare two to four ideas at 64, 32 and 16 pixels on light and dark backgrounds. Set ideas aside, bring them back and choose one for the draft.",
+      "tags": [
+        "ui",
+        "compare"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "phase": "integration",
+          "status": "passing",
+          "ref": "api/refinement_browser_test.go",
+          "notes": "TestMigratedRefinement runs ui/tests/refinement.py in Chromium on an isolated copy of the migrated archive. Compared two related ideas on desktop. At a 390-pixel viewport, set the traced idea aside, restored it and chose it for the draft."
+        }
+      ]
+    },
+    {
+      "id": "LOGOUI-003",
+      "title": "Refine by instruction or brush mask",
+      "status": "complete",
+      "prd_ref": "OT-P1-005",
+      "category": "logo-ui",
+      "criticality": "P1",
+      "description": "Refine an idea by instruction, painted object removal, background removal or vector tracing. The brush uploads a black-and-white PNG aligned to the original artwork. Each operation adds a related idea.",
+      "tags": [
+        "ui",
+        "refine"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "phase": "integration",
+          "status": "passing",
+          "ref": "api/refinement_browser_test.go",
+          "notes": "TestMigratedRefinement runs ui/tests/refinement.py in Chromium on an isolated copy of the migrated archive. Traced a migrated raster and painted, cleared and submitted a mask against the same original. Image Tools returned a vector and a new raster. See candidate-refinement.png in the redesign proof folder. With BRAND_MANAGER_TEST_EDITS=1 local background removal and an instruction edit both returned new children of the original. See candidate-edits.log."
+        },
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "passing",
+          "ref": "ui/tests/refine.test.mjs",
+          "notes": "Checks all four request payloads, mask ownership, saved lineage, retry and original preservation."
+        },
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "passing",
+          "ref": "api/internal/candidates/service_test.go",
+          "notes": "TestRefineInstructionKeepsTheEditRoleLocal and TestRefineVectorThroughRasterOperations verify local instruction routing and SVG rasterization for brush and background operations."
+        }
+      ]
+    },
+    {
+      "id": "LOGOUI-004",
+      "title": "Target preview sheet",
+      "status": "complete",
+      "prd_ref": "OT-P1-005",
+      "category": "logo-ui",
+      "criticality": "P1",
+      "description": "The bench shows 16, 32, 64, 180, 192 and 512 pixel previews on light and dark backgrounds, the Android safe circle and a reduced 1200 × 630 share card.",
+      "tags": [
+        "ui",
+        "preview"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "phase": "integration",
+          "status": "passing",
+          "ref": "api/refinement_browser_test.go",
+          "notes": "TestMigratedRefinement runs ui/tests/refinement.py in Chromium on an isolated copy of the migrated archive. Checked both sets of canvas dimensions, the maskable preview and the shared link canvas after reopening the saved ideas."
+        }
+      ]
+    }
+  ]
+}

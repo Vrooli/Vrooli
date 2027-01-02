@@ -54,7 +54,7 @@ const DEFAULT_OPTIONS: Required<TipTapExtensionsOptions> = {
   ],
   inlineCodeClass: 'bg-muted rounded px-1.5 py-0.5 font-mono text-sm text-primary',
   linkClass: 'text-primary underline hover:text-primary/80 cursor-pointer',
-  highlightClass: 'bg-yellow-500/30 rounded px-0.5',
+  highlightClass: 'bg-app-warning/30 rounded px-0.5',
 }
 
 /**

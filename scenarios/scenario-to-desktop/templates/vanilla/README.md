@@ -31,6 +31,7 @@ vanilla/
 │   ├── index.ts            # Public API exports
 │   ├── types.ts            # Channel definitions
 │   ├── handlers.ts         # IPC handler registration
+│   ├── renderer-authority.ts # Owned origin/frame and navigation policy
 │   ├── channels.ts         # Channel constants
 │   └── __tests__/          # Unit tests
 │
@@ -84,24 +85,52 @@ vanilla/
 │   └── README.md           # Examples documentation
 │
 └── scripts/                # Build helper scripts
-    ├── fix-rcedit.js       # Windows resource editor fix
-    ├── post-build-windows.js
-    ├── setup-dmg-license.js
-    └── setup-wine.js
+    ├── after-pack.js
+    └── setup-dmg-license.js
 ```
 
 ---
 
 ## Core Modules
 
+### Saving data from installed apps
+
+Installed apps use ordinary Blob downloads with a user gesture. The window
+accepts matching JSON, CSV, calendar and PDF exports up to 64 MiB. The
+renderer has no access to native paths or the main window's IPC.
+
+During `will-download`, give Chromium a fresh file inside a private
+directory in the current desktop profile. Opening a synchronous dialog here
+can let Chromium start a second chooser. On completion, verify the item and
+length, read the file into memory and clear its temporary directory. Only
+then open the window's native Save dialog. Canceling creates no user file.
+A confirmed export creates a new file exclusively. Choose a new name if a
+file already exists. The shell rechecks the window, origin and destination
+before writing. Interrupted exports from exited processes are cleaned at
+startup. Windows relies on the profile's per-user access permissions.
+
+To qualify generated shells, cancel one real download and save a second.
+Check for exactly one dialog per gesture, no default download or stale
+temporary copy, and a successful preview and restore in a separate
+workspace. Verify that unrelated files and the original work survive.
+
+Include a Linux run with the ordinary 0022 umask. Chromium may write a 0644
+file inside the private 0700 staging directory. The shell checks ownership,
+link count, size and file identity and narrows access on the verified open
+descriptor before reading. Reject an exposed directory or an aliased file.
+Run the original installation under the same umask when testing upgrades
+so legacy lock permissions are part of the test.
+
 ### auth/ - Authentication
 
-Secure authentication with magic links and encrypted token storage.
+Secure authentication with magic links, explicit LPBS desktop linking, and
+lease-only durable entitlement storage.
 
 **Key Features:**
 - Magic link authentication (opens browser for login)
-- Token encryption using Electron's `safeStorage`
-- Automatic token refresh scheduling
+- Website access/refresh tokens remain process-memory compatibility state
+- Signed entitlement leases are the only durable auth artifact
+- Explicit scoped desktop-link redemption uses a verified local identity proof
 - CSRF protection with state validation
 - Protocol URL handling for custom schemes
 
@@ -118,13 +147,17 @@ const auth = createAuthManager({
   uuid: uuidGenerator,
   config: { protocol: 'myapp', lpbsUrl: 'https://...' },
   onAuthChange: (event) => { /* handle auth state */ },
-  onTokenRefresh: (tokens) => { /* handle refresh */ },
 });
 
-await auth.startLogin();       // Initiate magic link flow
-await auth.handleProtocolUrl(url);  // Process callback
-const user = auth.getCurrentUser();
-await auth.logout();
+await auth.signIn();           // Initiate compatibility website sign-in
+await auth.connectDesktop({    // Explicit LPBS-to-local link
+  installationId: 'install-1',
+  resource: 'my-scenario',
+  audience: 'scenario:my-scenario',
+  scopes: ['my-scenario:use'],
+});
+const lease = await auth.getEntitlementLease();
+await auth.signOut();
 ```
 
 **Testing Seams:** `ISafeStorage`, `IAuthHttpClient`, `IShell`, `IAuthTimer`, `IUuidGenerator`
@@ -173,15 +206,25 @@ Type-safe communication between Electron main and renderer processes.
 
 **Public API:**
 ```typescript
-import { registerAllHandlers, IPC_CHANNELS } from './ipc';
+import { registerAllHandlers } from './ipc';
+import { createRendererAuthority, protectRendererNavigation } from './ipc/renderer-authority';
 
-registerAllHandlers(ipcMain, {
-  storage: appStorage,
-  auth: authManager,
-  dialog: electron.dialog,
-  fs: fileSystem,
-  // ... other dependencies
+// rendererURL is assigned by the shell from its selected runtime/static UI,
+// before loading the page. Never derive it from a later navigation's URL.
+const isTrustedRenderer = createRendererAuthority(() => mainWindow ? {
+  sender: mainWindow.webContents,
+  mainFrame: mainWindow.webContents.mainFrame,
+  url: rendererURL,
+} : null);
+
+registerAllHandlers({
+  ipcMain, isTrustedRenderer,
+  storage: appStorage, authManager,
+  dialog: electron.dialog, fs: fileSystem,
+  getMainWindow: () => mainWindow,
+  systemInfo: { platform: process.platform, arch: process.arch, version: appVersion },
 });
+protectRendererNavigation(mainWindow.webContents, rendererURL);
 ```
 
 **Channels:**
@@ -194,7 +237,12 @@ registerAllHandlers(ipcMain, {
 | `storage:write` | Renderer → Main | Write to app storage |
 | `auth:status` | Renderer → Main | Get authentication status |
 
-**Testing Seams:** `IIpcMain`, `IDialog`, `IFileFs`
+Privileged IPC accepts only the owned window's main frame at its declared
+origin, including its exact port. Other loopback pages, other files and child
+frames do not inherit that authority. Navigation and redirects outside the
+owned renderer are prevented; external links open only in the system browser.
+
+**Testing Seams:** `IIpcMain`, `IDialog`, `IFileFs`, `isTrustedRenderer`
 
 ---
 
@@ -232,47 +280,85 @@ if (tracker.hasExitedUnexpectedly()) {
 
 **Testing Seams:** `IRuntimeHttpClient`, `IProcessSpawner`, `IRuntimeFileSystem`, `ITimer`
 
+#### Startup recovery and refusal invariants
+
+- Acquire the single-instance lock before emitting packaged-launch markers or
+  constructing startup UI. A refused duplicate quits without registering
+  listeners, overwriting the trace, or running shutdown side effects.
+- A startup failure owns one terminal transition. Cancellation, recovery
+  reports, and repeated dialog actions cannot race a second relaunch or
+  duplicate cleanup; the retry action adds `--disable-gpu` at most once.
+- Arm the renderer deadline before invoking the loader, and propagate the
+  failure directly to the startup owner. Do not call synchronous
+  `webContents.stop()` on the stalled navigation before recovery.
+- Emit bounded `[Desktop App] Startup checkpoint` lines with static stage/detail
+  names and elapsed milliseconds. They distinguish navigation load begin/return,
+  deadline armed/fired, failure handling, runtime/splash cleanup, and native
+  prompt shown before window release; never include paths or user data.
+- A failed startup that never became ready and has no live runtime or server
+  child exits through Electron `app.exit(0)` after the prompt resolves and
+  cleanup bookkeeping is logged; do not synchronously destroy a stalled hidden
+  Chromium window before terminal quit. Queue `app.relaunch()` first for retry.
+  Ready sessions and any live child keep the normal graceful `app.quit()` path.
+- In-window splash recovery stays interactive; its retry action uses the same
+  immediate failed-startup exit instead of blocking on hidden-window teardown.
+  Preserve runtime shutdown and telemetry/auth cleanup before terminal exit;
+  never quit before cleanup logs are emitted.
+- Before a native startup recovery dialog, call `releasePresentation()` on the
+  splash manager. It hides the splash, clears always-on-top and focusability,
+  and ignores late show, ready and focus events. Show the dialog without a
+  parent. Calling `app.focus()` here can reveal the splash again. Close the
+  splash once after the user decides whether to retry or close.
+- The splash manager removes only the IPC listeners it registered, attaches
+  its close owner before loading, and cleans up once; creation failure destroys
+  the window.
+- Recovery under an emulated GPU can stall Chromium's GPU teardown after the
+  splash closes. Treat that as an environment observation until reproduced on
+  native Windows; do not mask it by extending launch timeouts or forcing exit.
+
+#### Inherited stdio pipe guard
+
+`main.ts` imports `./runtime/stdio-pipe-guard` as its first import so the guard
+is installed before any other module can log or register startup handlers.
+Explorer and detached Windows launches can inherit stdout/stderr handles with
+no reader; writes then fail with `EPIPE: broken pipe, write`, which otherwise
+reaches `console.log`/`console.error`, the `uncaughtException` dialog, or a later
+stream error event.
+
+- Ignore only `EPIPE` on `process.stdout` and `process.stderr`, for both
+  synchronous throws from `write()` and asynchronous `error` events.
+- Keep normal writes and all non-EPIPE failures unchanged; do not register an
+  `uncaughtException` handler, swallow socket/file errors, or add a fallback
+  log sink.
+- Keep the guard import first in `main.ts`. Test with
+  `npx vitest run runtime/__tests__/stdio-pipe-guard.test.ts`; the suite
+  exercises closed real pipes in a child process and verifies that unguarded
+  closed pipes still terminate normally.
+
 ---
 
 ### splash/ - Splash Screen Management
 
-Professional splash screen with status updates and error display.
+Use [the optional artwork contract](../DESKTOP_WRAPPER_GUIDE.md#optional-artwork) to customize launch and Windows setup in the scenario. The splash uses the packaged icon when no artwork is supplied. The shared page handles phase announcements, reduced motion, cancellation, bounded diagnostic output, copy feedback and recovery.
 
-**Key Features:**
-- Splash window creation and lifecycle
-- IPC-based status communication
-- Server readiness polling with retry logic
-- Error display with diagnostic logs
-- Copy logs and retry functionality
-
-**Public API:**
 ```typescript
-import { createSplashManager, checkServerReadiness } from './splash';
+import { app, BrowserWindow, clipboard, ipcMain } from 'electron'
+import * as path from 'node:path'
+import { createSplashManager, PHASE_MESSAGES } from './splash'
 
-const splash = createSplashManager({
-  windowFactory: browserWindowFactory,
-  pathResolver: pathResolver,
-  ipcMain: electron.ipcMain,
-  clipboard: electron.clipboard,
-});
-
-await splash.create();
-splash.updateStatus({ phase: 'loading', message: 'Starting services...' });
-
-// Check server readiness
-const result = await checkServerReadiness(httpClient, {
-  url: 'http://localhost:3000/readyz',
-  timeoutMs: 30000,
-  intervalMs: 500,
-  acceptableStatusCodes: [200, 204],
-});
-
-if (result.ready) {
-  await splash.close();
-}
+const splash = createSplashManager(BrowserWindow, app, ipcMain, path, clipboard)
+await splash.create()
+splash.updateStatus({ phase: 'loading-ui', message: PHASE_MESSAGES['loading-ui'] })
+// Close on the main window's actual readiness event.
+await splash.close()
+// Before a native recovery dialog, release presentation first; close only
+// after the dialog resolves.
+// splash.releasePresentation()
 ```
 
-**Testing Seams:** `IWindowFactory`, `IPathResolver`, `IHttpClient`, `ITimer`, `IClipboard`
+Pass progress only when the operation can measure it. The default indicator shows activity. Startup phase messages come from `splash/types.ts`. The readiness checker and the main window own the actual transition to the app.
+
+**Testing Seams:** `IWindowFactory`, `IPathResolver`, `IHttpClient`, `ITimer`, `IClipboard`, `IIpcMain`
 
 ---
 
@@ -502,7 +588,7 @@ const auth = createAuthManager({ storage, ... });
 const windowState = new WindowStateManager({ storage: stateStorage, displayProvider });
 
 // 3. Register IPC handlers with all modules
-registerAllHandlers(ipcMain, { storage, auth, runtime, telemetry, ... });
+registerAllHandlers({ ipcMain, isTrustedRenderer, storage, authManager: auth, ... });
 
 // 4. Create windows with state
 const state = await windowState.getInitialState();
@@ -538,19 +624,21 @@ TelemetryRecorder.record('app_ready')
 
 ### Running Tests
 
+Run the template tests from this directory in a complete checkout. The
+update contract uses the landing page delivery producer. The generator
+excludes these development dependencies and the root lockfile when it
+renders an app. Each generated app has a separate dependency lock.
+
 ```bash
-# Run all tests
-npm test
-
-# Run with coverage
-npm run test:coverage
-
-# Run specific module tests
-npm test -- --filter auth
-npm test -- --filter splash
+npm ci --ignore-scripts
+npx --no-install vitest run
+npx --no-install vitest run runtime/__tests__/installed-app-export.test.ts
+npx --no-install vitest run --coverage
 ```
 
 ### Building
+
+Use the following commands from the generated Electron project.
 
 ```bash
 # Development build

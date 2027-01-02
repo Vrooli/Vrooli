@@ -133,11 +133,7 @@
 }
 
 .tab-switcher__segment {
-  display: flex;
-  gap: 8px;
-  background: rgba(24, 27, 40, 0.6);
-  border-radius: 14px;
-  padding: 6px;
+  inline-size: 100%;
 }
 
 .tab-switcher__open-mode {
@@ -220,36 +216,6 @@
   border-color: rgba(122, 160, 255, 0.75);
 }
 
-.tab-switcher__segment-btn {
-  flex: 1 1 0;
-  border: none;
-  border-radius: 10px;
-  background: transparent;
-  color: rgba(231, 235, 255, 0.66);
-  font-weight: 600;
-  font-size: 0.9rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 10px 12px;
-  cursor: pointer;
-}
-
-.tab-switcher__segment-label {
-  font-weight: 600;
-}
-
-.tab-switcher__segment-btn.active {
-  background: rgba(122, 160, 255, 0.24);
-  color: #f5f6ff;
-}
-
-.tab-switcher__segment-btn:focus-visible {
-  outline: 2px solid rgba(122, 160, 255, 0.7);
-  outline-offset: 2px;
-}
-
 .tab-switcher__sort {
   display: inline-flex;
   align-items: center;
@@ -328,6 +294,26 @@
   margin-top: 10px;
   font-size: 0.78rem;
   color: rgba(231, 235, 255, 0.66);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.tab-switcher__progressive-status button {
+  border: 1px solid rgba(134, 160, 255, 0.34);
+  border-radius: 8px;
+  background: rgba(95, 125, 255, 0.18);
+  color: #eef2ff;
+  font: inherit;
+  padding: 5px 10px;
+  cursor: pointer;
+}
+
+.tab-switcher__progressive-status button:hover,
+.tab-switcher__progressive-status button:focus-visible {
+  border-color: rgba(154, 178, 255, 0.62);
+  background: rgba(95, 125, 255, 0.28);
 }
 
 .tab-switcher__section {
@@ -839,18 +825,8 @@
     gap: 10px;
   }
 
-  .tab-switcher__segment {
-    flex-wrap: wrap;
-  }
-
   .tab-switcher__grid {
     grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  }
-}
-
-@media (max-width: 640px) {
-  .tab-switcher__segment-label {
-    display: none;
   }
 }
 
@@ -866,16 +842,6 @@
 
   .tab-switcher__search {
     padding: 9px 12px;
-  }
-
-  .tab-switcher__segment {
-    gap: 6px;
-    padding: 6px;
-  }
-
-  .tab-switcher__segment-btn {
-    font-size: 0.85rem;
-    padding: 8px 10px;
   }
 
   .tab-switcher__grid {

@@ -1,89 +1,365 @@
 {
   "_metadata": {
     "entity": "vrooli-onboarding",
-    "generated_at": "2026-03-18T16:40:05-04:00",
-    "generator": "prd-control-tower",
-    "schema_version": "1.0"
+    "description": "What this product promises, one module for each domain. Each requirement names the operational target of PRD.md that it serves and the test that shows it.",
+    "schema_version": "1.0.0"
   },
   "imports": [
-    "01-resource-configuration-wizard/module.json",
-    "02-configuration-state-management/module.json",
-    "03-health-monitoring-dashboard/module.json",
-    "04-progress-persistence-system/module.json",
-    "05-smart-flow-optimization/module.json",
-    "06-user-friendly-documentation/module.json"
+    "01-readiness/module.json",
+    "02-library/module.json",
+    "03-changes/module.json",
+    "04-settings/module.json",
+    "05-house/module.json",
+    "06-keys/module.json",
+    "07-host/module.json",
+    "08-other-computers/module.json",
+    "09-contract/module.json",
+    "11-screens/module.json",
+    "10-first-ten-minutes/module.json"
   ],
   "modules": [
     {
-      "id": "MOD-P0-001",
-      "path": "01-resource-configuration-wizard",
+      "id": "MOD-READINESS",
+      "path": "01-readiness",
       "prd_ref": "OT-P0-001",
       "priority": "P0",
-      "requirement_count": 3,
-      "requirement_ids": ["REQ-P0-001", "REQ-P0-002", "REQ-P0-003"],
-      "title": "Resource Configuration Wizard",
+      "title": "True answers",
+      "requirement_count": 9,
+      "requirement_ids": [
+        "ONB-READY-UNKNOWN-IS-ONE-ROW",
+        "ONB-READY-COMPOSED",
+        "ONB-READY-RESOURCE-PROBE",
+        "ONB-READY-REMEDIATION",
+        "ONB-READY-RECHECK",
+        "ONB-COMPLETE-REQUIRES-READY",
+        "ONB-HOST-PROBE-TRUTH",
+        "ONB-HOST-UNSUPPORTED-PLATFORM",
+        "ONB-CLI-EXIT-CODE"
+      ],
       "operationalTargets": [
-        { "id": "OT-P0-001", "status": "passing" }
+        {
+          "id": "OT-P0-001"
+        }
       ]
     },
     {
-      "id": "MOD-P0-002",
-      "path": "02-configuration-state-management",
+      "id": "MOD-LIBRARY",
+      "path": "02-library",
       "prd_ref": "OT-P0-002",
       "priority": "P0",
-      "requirement_count": 3,
-      "requirement_ids": ["REQ-P0-004", "REQ-P0-005", "REQ-P0-006"],
-      "title": "Configuration State Management",
+      "title": "The library",
+      "requirement_count": 15,
+      "requirement_ids": [
+        "ONB-LIB-ONE-LIST",
+        "ONB-LIB-SOURCES-FAIL-ALONE",
+        "ONB-LIB-FAST",
+        "ONB-LIB-MEASURED",
+        "ONB-LIB-ONE-CAUSE",
+        "ONB-LIB-QUESTIONS",
+        "ONB-LIB-LOCKED",
+        "ONB-LIB-FRESH",
+        "ONB-LIB-TERMINAL",
+        "ONB-CORE-SUPERVISION-AUTHORITY",
+        "ONB-SELECT-CLOSURE",
+        "ONB-HANDOFF-DIGEST",
+        "ONB-LIB-REMEMBERED",
+        "ONB-LIB-WAKES",
+        "ONB-LIB-SITE"
+      ],
       "operationalTargets": [
-        { "id": "OT-P0-002", "status": "passing" }
+        {
+          "id": "OT-P0-002"
+        },
+        {
+          "id": "OT-P0-003"
+        },
+        {
+          "id": "OT-P0-005"
+        },
+        {
+          "id": "OT-P0-006"
+        },
+        {
+          "id": "OT-P0-008"
+        },
+        {
+          "id": "OT-P0-009"
+        },
+        {
+          "id": "OT-P0-014"
+        },
+        {
+          "id": "OT-P1-001"
+        }
       ]
     },
     {
-      "id": "MOD-P1-003",
-      "path": "03-health-monitoring-dashboard",
+      "id": "MOD-CHANGES",
+      "path": "03-changes",
+      "prd_ref": "OT-P0-005",
+      "priority": "P0",
+      "title": "Plans and changes",
+      "requirement_count": 13,
+      "requirement_ids": [
+        "ONB-LIB-PLAN",
+        "ONB-LIB-YES",
+        "ONB-LIB-UNDO",
+        "ONB-LIB-HISTORY",
+        "ONB-APPLY-EXECUTES",
+        "ONB-APPLY-PER-ITEM-RESULT",
+        "ONB-APPLY-IDEMPOTENT",
+        "ONB-APPLY-PARTIAL-FAILURE",
+        "ONB-LIB-CHANGED-COPY",
+        "ONB-LIB-EVERY-WORD",
+        "ONB-LIB-PERSON",
+        "ONB-LIB-DATA-FIRST",
+        "ONB-LIB-TRY-AGAIN"
+      ],
+      "operationalTargets": [
+        {
+          "id": "OT-P0-005"
+        },
+        {
+          "id": "OT-P0-010"
+        }
+      ]
+    },
+    {
+      "id": "MOD-SETTINGS",
+      "path": "04-settings",
+      "prd_ref": "OT-P0-004",
+      "priority": "P0",
+      "title": "Settings",
+      "requirement_count": 11,
+      "requirement_ids": [
+        "ONB-STATE-AUTHORITY",
+        "ONB-STATE-MERGE-PATCH",
+        "ONB-STATE-PRESERVES-UNKNOWN",
+        "ONB-STATE-SCHEMA-VALIDATED",
+        "ONB-STATE-SINGLE-WRITER",
+        "ONB-STATE-ATOMIC",
+        "ONB-STATE-RESOURCE-AUTHORITY",
+        "ONB-STATE-COMPLETION-MARKER",
+        "ONB-STATE-CONCURRENT-SAFE",
+        "ONB-HOST-CONFIG-VALIDATED",
+        "ONB-STATE-OLDER-WAITS"
+      ],
+      "operationalTargets": [
+        {
+          "id": "OT-P0-004"
+        }
+      ]
+    },
+    {
+      "id": "MOD-HOUSE",
+      "path": "05-house",
+      "prd_ref": "OT-P0-007",
+      "priority": "P0",
+      "title": "The house",
+      "requirement_count": 2,
+      "requirement_ids": [
+        "ONB-HOUSE-ROOMS",
+        "ONB-HOUSE-WORLDS"
+      ],
+      "operationalTargets": [
+        {
+          "id": "OT-P0-007"
+        },
+        {
+          "id": "OT-P1-004"
+        }
+      ]
+    },
+    {
+      "id": "MOD-KEYS",
+      "path": "06-keys",
+      "prd_ref": "OT-P0-013",
+      "priority": "P0",
+      "title": "Keys",
+      "requirement_count": 14,
+      "requirement_ids": [
+        "ONB-CRED-BOUNDARY",
+        "ONB-CRED-RELAY",
+        "ONB-CRED-NO-DISCLOSURE",
+        "ONB-CRED-DESCRIPTOR-COMPLETE",
+        "ONB-CRED-DIAGNOSIS",
+        "ONB-CRED-RECOVERY-COVERAGE",
+        "ONB-CRED-HEADLESS-STORE",
+        "ONB-CRED-PROJECT-SCOPE",
+        "ONB-CRED-RECOVERY-VISIBLE",
+        "ONB-CRED-UI-REVEAL",
+        "ONB-CLI-CREDENTIALS-STDIN",
+        "ONB-KEY-LIST",
+        "ONB-KEY-CHECK",
+        "ONB-CRED-SHEET"
+      ],
+      "operationalTargets": [
+        {
+          "id": "OT-P0-013"
+        }
+      ]
+    },
+    {
+      "id": "MOD-HOST",
+      "path": "07-host",
+      "prd_ref": "OT-P0-005",
+      "priority": "P0",
+      "title": "This computer",
+      "requirement_count": 6,
+      "requirement_ids": [
+        "ONB-HOST-CONSENT",
+        "ONB-HOST-DERIVED",
+        "ONB-HOST-RISK-DISCLOSURE",
+        "ONB-HOST-CONFIG-FORMS",
+        "ONB-HOST-SCOPE-PARITY",
+        "ONB-SELECT-NO-HARDCODED-INVENTORY"
+      ],
+      "operationalTargets": [
+        {
+          "id": "OT-P0-002"
+        },
+        {
+          "id": "OT-P0-005"
+        }
+      ]
+    },
+    {
+      "id": "MOD-COMPUTERS",
+      "path": "08-other-computers",
       "prd_ref": "OT-P1-001",
       "priority": "P1",
-      "requirement_count": 2,
-      "requirement_ids": ["REQ-P1-001", "REQ-P1-002"],
-      "title": "Health Monitoring Dashboard",
+      "title": "Other computers and bundles",
+      "requirement_count": 21,
+      "requirement_ids": [
+        "ONB-TIER-PARITY",
+        "ONB-TIER-BUNDLE-CATALOG",
+        "ONB-TIER-NO-STEP-ERROR",
+        "ONB-TIER-BUNDLE-COMPLETENESS",
+        "ONB-TIER-STATE-LOCATION",
+        "ONB-TIER-GROW-WITH-DATA",
+        "ONB-TIER-REMOTE-ONBOARDING",
+        "ONB-TIER-SUBSET-SHIPPING",
+        "ONB-REMOTE-GOVERNED-SURFACE",
+        "ONB-TARGET-RIGHT-COMPUTER",
+        "ONB-TARGET-SWAPPED",
+        "ONB-COMPUTERS-LIST",
+        "ONB-COMPUTERS-PERSON",
+        "ONB-COMPUTERS-WAITING",
+        "ONB-COMPUTERS-BILL",
+        "ONB-MOVE-ONE-RUNS",
+        "ONB-MOVE-NOTHING-LOST",
+        "ONB-HANDOFF-APPLY",
+        "ONB-COMPUTERS-FULL-CONTROL",
+        "ONB-MOVE-KEYS",
+        "ONB-BRING-HOUSE"
+      ],
       "operationalTargets": [
-        { "id": "OT-P1-001", "status": "passing" }
+        {
+          "id": "OT-P0-014"
+        },
+        {
+          "id": "OT-P1-001"
+        },
+        {
+          "id": "OT-P1-006"
+        },
+        {
+          "id": "OT-P2-002"
+        }
       ]
     },
     {
-      "id": "MOD-P1-004",
-      "path": "04-progress-persistence-system",
-      "prd_ref": "OT-P1-002",
-      "priority": "P1",
-      "requirement_count": 2,
-      "requirement_ids": ["REQ-P1-003", "REQ-P1-004"],
-      "title": "Progress Persistence System",
+      "id": "MOD-CONTRACT",
+      "path": "09-contract",
+      "prd_ref": "OT-P0-005",
+      "priority": "P0",
+      "title": "The contract",
+      "requirement_count": 5,
+      "requirement_ids": [
+        "ONB-CLI-NO-DEAD-COMMANDS",
+        "ONB-REST-EXCEPTION-BOUNDARY",
+        "ONB-CONTRACT-ENDPOINT-DRIFT",
+        "ONB-CONFIG-DISCOVERY",
+        "ONB-WHO-ASKS"
+      ],
       "operationalTargets": [
-        { "id": "OT-P1-002", "status": "passing" }
+        {
+          "id": "OT-P0-002"
+        },
+        {
+          "id": "OT-P0-005"
+        }
       ]
     },
     {
-      "id": "MOD-P2-005",
-      "path": "05-smart-flow-optimization",
-      "prd_ref": "OT-P2-001",
-      "priority": "P2",
-      "requirement_count": 2,
-      "requirement_ids": ["REQ-P2-001", "REQ-P2-003"],
-      "title": "Smart Flow Optimization",
+      "id": "MOD-SCREENS",
+      "path": "11-screens",
+      "prd_ref": "OT-P0-008",
+      "priority": "P0",
+      "title": "The screens",
+      "requirement_count": 5,
+      "requirement_ids": [
+        "ONB-UX-WITHOUT-PICTURE",
+        "ONB-UX-ANY-SIZE",
+        "ONB-UX-KEY-COVERED",
+        "ONB-UX-RIGHT-COMPUTER",
+        "ONB-UX-WCAG-AA"
+      ],
       "operationalTargets": [
-        { "id": "OT-P2-001", "status": "passing" }
+        {
+          "id": "OT-P0-007"
+        },
+        {
+          "id": "OT-P0-008"
+        },
+        {
+          "id": "OT-P0-013"
+        },
+        {
+          "id": "OT-P0-014"
+        }
       ]
     },
     {
-      "id": "MOD-P2-006",
-      "path": "06-user-friendly-documentation",
-      "prd_ref": "OT-P2-002",
-      "priority": "P2",
-      "requirement_count": 2,
-      "requirement_ids": ["REQ-P2-002", "REQ-P2-004"],
-      "title": "User-Friendly Documentation",
+      "id": "MOD-FIRST-TEN",
+      "path": "10-first-ten-minutes",
+      "prd_ref": "OT-P0-011",
+      "priority": "P0",
+      "title": "The first ten minutes",
+      "requirement_count": 12,
+      "requirement_ids": [
+        "ONB-SETUP-ONLY-REAL-RULES",
+        "ONB-SETUP-ONE-PLAN",
+        "ONB-SETUP-EXPORT",
+        "ONB-SETUP-RECOVERY",
+        "ONB-SETUP-LEAVING",
+        "ONB-JOB-ON-A-COPY",
+        "ONB-JOB-UNDO",
+        "ONB-JOB-PROJECTS",
+        "ONB-JOB-MISSING",
+        "ONB-JOB-REPEAT",
+        "ONB-SETUP-TERMINAL",
+        "ONB-SETUP-HAND-OVER"
+      ],
       "operationalTargets": [
-        { "id": "OT-P2-002", "status": "passing" }
+        {
+          "id": "OT-P0-011"
+        },
+        {
+          "id": "OT-P0-012"
+        },
+        {
+          "id": "OT-P1-002"
+        },
+        {
+          "id": "OT-P1-003"
+        },
+        {
+          "id": "OT-P1-005"
+        },
+        {
+          "id": "OT-P2-001"
+        }
       ]
     }
   ]

@@ -1,0 +1,43 @@
+{
+  "createdAt": "2026-12-16T00:00:00Z",
+  "description": "Decide what the film should claim and prove from current sources and the real product; produce a source-bound claims ledger, product brief and approved truth before story or capture work.",
+  "entry": "SKILL.md",
+  "icon": "clapperboard",
+  "id": "video-research",
+  "kind": "skill",
+  "license": "CC-BY-4.0",
+  "modes": [
+    "practice"
+  ],
+  "name": "video-research",
+  "origin": {
+    "kind": "authored"
+  },
+  "requires": {
+    "scenarios": [
+      "prompt-manager",
+      "offer-desk",
+      "content-desk",
+      "brand-manager",
+      "landing-page-business-suite",
+      "search-hub"
+    ],
+    "commands": [
+      "prompt-manager skill read offer-desk",
+      "brand-manager assignments status",
+      "search-hub query",
+      "python3 tools/media-production/launch/product_brief.py --help"
+    ]
+  },
+  "revision": 1,
+  "schemaVersion": 1,
+  "status": "active",
+  "tags": [
+    "video",
+    "capability",
+    "research",
+    "video-production",
+    "video-prose"
+  ],
+  "updatedAt": "2026-12-16T00:00:00Z"
+}

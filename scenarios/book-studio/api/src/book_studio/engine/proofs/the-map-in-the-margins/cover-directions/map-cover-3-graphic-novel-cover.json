@@ -1,0 +1,141 @@
+{
+  "variant": 1,
+  "role": "cover",
+  "title": "The Map in the Margins",
+  "subject": "a rain-slicked old town square with a clock tower, a lone figure in a rust-coloured coat holding a small lantern, bold ink shapes and a pale moon",
+  "style_id": "graphic-novel-cover",
+  "style_name": "Graphic Novel Cover",
+  "summary": "Dynamic graphic-novel cover with bold ink shapes, limited palette, diagonal energy and one iconic figure or moment.",
+  "medium": "either",
+  "aesthetic_refs": [
+    "surfaces-materials-finishes#surfaces-materials-finishes-halftone",
+    "poster-looks-tested-recipes#duotone-anime",
+    "historic-movements#historic-movements-constructivism-agitprop-c-1915-1935"
+  ],
+  "form": {
+    "palette": {
+      "option": "forest-pink-chalk",
+      "prompt": "deep forest, hot pink accent and chalk",
+      "source": "random"
+    },
+    "composition": {
+      "option": "low-angle-moment",
+      "prompt": "a low-angle pivotal moment with sweeping motion lines and calm upper sky",
+      "source": "random"
+    },
+    "surface": {
+      "option": "high-contrast-paint",
+      "prompt": "high-contrast gouache with graphic black shadow",
+      "source": "random"
+    }
+  },
+  "form_axis_sources": {
+    "palette": "random",
+    "composition": "random",
+    "surface": "random"
+  },
+  "prompt": "Standalone illustration artwork only: one visual scene, never a poster, mockup or typographic layout. Do not draw any writing, lettering, signage, labels, banners or letter-like marks anywhere. Wordless illustration of a rain-slicked old town square with a clock tower, a lone figure in a rust-coloured coat holding a small lantern, bold ink shapes and a pale moon. Dynamic comic illustration: one iconic figure or pivotal moment in strong silhouette, bold ink line and graphic shadow, tilted diagonal composition, restrained two or three colour palette with halftone texture and energetic negative space for open calm space. deep forest, hot pink accent and chalk a low-angle pivotal moment with sweeping motion lines and calm upper sky high-contrast gouache with graphic black shadow No speech balloons, captions, sound effects, letters, numbers, logos or text-like symbols. Graphic- artwork energy: one iconic figure or object, strong diagonal or low-angle composition, graphic ink and flat limited colour, clear calm open area, thumbnail-readable silhouette. Absolutely no speech balloons, panel borders with fake lettering, sound effects, logos or text. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type.",
+  "negative": "speech balloon, comic panel borders, sound effect letters, manga screentone text, busy crowd, photorealistic, fake typography, letters, numbers, logo, watermark, signature, words, letters, title text, author name, typography",
+  "route": {
+    "id": "image-tools-ai",
+    "name": "Image Tools (local AI image generation)",
+    "why": "One command; hardware-aware selection picks the best installed fitting model; durable recipe generates, upscales and print_preps in one route; provenance and prompt/seed are retained.",
+    "owner": "scenarios/image-tools",
+    "model_policy": {
+      "operation": "text_to_image",
+      "selection": "installed_best_fit",
+      "rationale": "image-tools selector ranks GPU-fit quality-tier models above CPU fallbacks; query the live selector rather than hardcoding a checkpoint. Presets use model:auto so they inherit this choice.",
+      "reference_defaults": [
+        {
+          "when": "16GB NVIDIA GPU + installed quality tier",
+          "expected": "flux-2-klein-4b",
+          "why": "Apache-2.0, installed, recommended verdict, 4-step generation"
+        },
+        {
+          "when": "no GPU / CPU fallback",
+          "expected": "sd-1.5",
+          "why": "CPU-capable seeded default"
+        }
+      ],
+      "verify_command": "image-tools models select text_to_image --json"
+    },
+    "fallback_route": "programmatic-vector"
+  },
+  "post_routes": [
+    "live-type-composition",
+    "deterministic-ops"
+  ],
+  "image_tools": {
+    "preset_id": "book_art_cover",
+    "command": [
+      "image-tools",
+      "ai",
+      "book-art-cover",
+      "--prompt",
+      "Standalone illustration artwork only: one visual scene, never a poster, mockup or typographic layout. Do not draw any writing, lettering, signage, labels, banners or letter-like marks anywhere. Wordless illustration of a rain-slicked old town square with a clock tower, a lone figure in a rust-coloured coat holding a small lantern, bold ink shapes and a pale moon. Dynamic comic illustration: one iconic figure or pivotal moment in strong silhouette, bold ink line and graphic shadow, tilted diagonal composition, restrained two or three colour palette with halftone texture and energetic negative space for open calm space. deep forest, hot pink accent and chalk a low-angle pivotal moment with sweeping motion lines and calm upper sky high-contrast gouache with graphic black shadow No speech balloons, captions, sound effects, letters, numbers, logos or text-like symbols. Graphic- artwork energy: one iconic figure or object, strong diagonal or low-angle composition, graphic ink and flat limited colour, clear calm open area, thumbnail-readable silhouette. Absolutely no speech balloons, panel borders with fake lettering, sound effects, logos or text. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type.",
+      "--negative",
+      "speech balloon, comic panel borders, sound effect letters, manga screentone text, busy crowd, photorealistic, fake typography, letters, numbers, logo, watermark, signature, words, letters, title text, author name, typography",
+      "--width",
+      "992",
+      "--height",
+      "1536",
+      "--seed",
+      "830186736",
+      "--width-in",
+      "5.5",
+      "--height-in",
+      "8.5",
+      "--wait",
+      "--out",
+      "out/graphic-novel-cover-v1.png"
+    ],
+    "shell_preview": "image-tools ai book-art-cover --prompt \"Standalone illustration artwork only: one visual scene, never a poster, mockup or typographic layout. Do not draw any writing, lettering, signage, labels, banners or letter-like marks anywhere. Wordless illustration of a rain-slicked old town square with a clock tower, a lone figure in a rust-coloured coat holding a small lantern, bold ink shapes and a pale moon. Dynamic comic illustration: one iconic figure or pivotal moment in strong silhouette, bold ink line and graphic shadow, tilted diagonal composition, restrained two or three colour palette with halftone texture and energetic negative space for open calm space. deep forest, hot pink accent and chalk a low-angle pivotal moment with sweeping motion lines and calm upper sky high-contrast gouache with graphic black shadow No speech balloons, captions, sound effects, letters, numbers, logos or text-like symbols. Graphic- artwork energy: one iconic figure or object, strong diagonal or low-angle composition, graphic ink and flat limited colour, clear calm open area, thumbnail-readable silhouette. Absolutely no speech balloons, panel borders with fake lettering, sound effects, logos or text. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type.\" --negative \"speech balloon, comic panel borders, sound effect letters, manga screentone text, busy crowd, photorealistic, fake typography, letters, numbers, logo, watermark, signature, words, letters, title text, author name, typography\" --width 992 --height 1536 --seed 830186736 --width-in 5.5 --height-in 8.5 --wait --out out/graphic-novel-cover-v1.png",
+    "model_selection": "auto (resolved by image-tools models select text_to_image)"
+  },
+  "output": {
+    "width_px": 992,
+    "height_px": 1536,
+    "dpi": 300,
+    "print_box_in": {
+      "width": 5.5,
+      "height": 8.5
+    },
+    "placement": "cover",
+    "live_type": "compose separately with book-studio live-type-composition using packages/design-fonts"
+  },
+  "provenance": {
+    "style_source": "packages/asset-generation/styles",
+    "prompt_sha256": "cd8e945bdbe1eb477114640127b39cd595c5f26f94530560e99ff3aef099a367",
+    "negative_sha256": "a2536fb4364eaca58214f21a281ccc34c69ea06274328b88b249e6651845b1e3",
+    "seed": 830186736,
+    "aesthetic_refs": [
+      "surfaces-materials-finishes#surfaces-materials-finishes-halftone",
+      "poster-looks-tested-recipes#duotone-anime",
+      "historic-movements#historic-movements-constructivism-agitprop-c-1915-1935"
+    ],
+    "retain": [
+      "prompt",
+      "negative",
+      "model",
+      "seed",
+      "width_px",
+      "height_px",
+      "output_sha256",
+      "rights"
+    ]
+  },
+  "checks": [
+    "thumbnail-title-legibility",
+    "single-focal-point",
+    "no-lettering-in-art",
+    "title-contrast-on-art"
+  ],
+  "evidence": [
+    "book-interiors 03/three-tier-default",
+    "design-intelligence L12 poster-looks-tested-recipes#duotone-anime",
+    "design-intelligence L14 calm-zone cover design"
+  ],
+  "defaults_why": "Generate multiple complete cover directions by default using distinct styles; art route follows the style medium and tool availability, and live type is always composed separately.",
+  "book_type": "chapter-book",
+  "job_name": "mcover3"
+}

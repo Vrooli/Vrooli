@@ -1,0 +1,22 @@
+.ht-settings .computer-link{padding-block:11px}
+.ht-settings .computer-link+.computer-link{border-top:1px solid var(--line)}
+.ht-settings .computer-link :is(small,svg){color:var(--soft)}
+.ht-settings .computer-link:hover{background:var(--field)}
+.ht-settings .computer-link .work-progress progress{max-width:100%}
+.ht-settings .ht-space>i:only-child{border-inline-end:none;transition:width .28s}
+[dir=rtl] .computer-link .lucide-chevron-right{transform:scaleX(-1)}
+@media(max-width:759px){
+ .ht-settings .computer-link>span:first-of-type{flex:1;min-width:min(140px,60%)}
+ .ht-settings .ht-row:has(>.ht-choice){align-items:flex-start}
+ .ht-settings .ht-row>.ht-choice{flex-basis:100%;padding-block:0}
+ .ht-settings .ht-row>.ht-choice .sw3{width:100%}
+ .ht-settings .ht-row>.ht-choice .sw3 button{flex:auto}
+}
+
+.computer-memory{display:grid;grid-template-columns:1fr 1fr;margin-block:8px}
+.computer-memory>span{font-weight:550;display:flex;gap:5px;flex-wrap:wrap;align-items:baseline}
+.computer-memory>span+span{justify-content:flex-end}
+.computer-memory small{font-size:.875rem;color:var(--soft)}
+.computer-memory .ht-space{grid-column:1 / -1}
+.computer-storage{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;max-width:880px}
+.computer-storage bdi,.ht-settings p bdi,.computer-memory bdi{white-space:nowrap}

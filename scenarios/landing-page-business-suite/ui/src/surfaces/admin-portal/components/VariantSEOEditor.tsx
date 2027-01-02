@@ -1,7 +1,7 @@
 import { Save, AlertCircle, CheckCircle, RefreshCw } from 'lucide-react';
 import { Button } from '../../../shared/ui/button';
 import { ImageUploader } from '../../../shared/ui/ImageUploader';
-import { Textarea } from '../../../shared/ui/input';
+import { Textarea } from '../../../shared/ui/textarea';
 import { SEOPreview } from '../../../shared/ui/SEOPreview';
 import type { SiteBranding } from '../../../shared/api';
 import { useVariantSEOEditor } from '../hooks/useVariantSEOEditor';
@@ -37,7 +37,7 @@ export function VariantSEOEditor({
   if (loading) {
     return (
       <div className="flex items-center justify-center py-12">
-        <RefreshCw className="h-6 w-6 animate-spin text-slate-400" />
+        <RefreshCw className="h-6 w-6 animate-spin text-app-muted-foreground" />
       </div>
     );
   }
@@ -47,19 +47,19 @@ export function VariantSEOEditor({
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-lg font-semibold text-white">SEO Settings</h3>
-          <p className="text-sm text-slate-400">
+          <h3 className="text-lg font-semibold text-app-foreground">SEO Settings</h3>
+          <p className="text-sm text-app-muted-foreground">
             Customize meta tags for the "{variantName}" variant. Leave blank to use site defaults.
           </p>
         </div>
         <div className="flex items-center gap-3">
           {success && (
-            <div className="flex items-center gap-2 text-sm text-green-400">
+            <div className="flex items-center gap-2 text-sm text-app-success">
               <CheckCircle className="h-4 w-4" />
               Saved
             </div>
           )}
-          <Button onClick={handleSave} disabled={saving} className="gap-2">
+          <Button onClick={() => { void handleSave(); }} disabled={saving} className="gap-2">
             <Save className="h-4 w-4" />
             {saving ? 'Saving...' : 'Save SEO'}
           </Button>
@@ -67,7 +67,7 @@ export function VariantSEOEditor({
       </div>
 
       {error && (
-        <div className="rounded-lg border border-rose-500/20 bg-rose-500/10 px-4 py-3 text-sm text-rose-400 flex items-center gap-2">
+        <div className="rounded-lg border border-app-danger/20 bg-app-danger/10 px-4 py-3 text-sm text-app-danger flex items-center gap-2">
           <AlertCircle className="h-4 w-4" />
           {error}
         </div>
@@ -78,93 +78,93 @@ export function VariantSEOEditor({
         <div className="space-y-6">
           {/* Page Title */}
           <div className="space-y-2">
-            <label className="block text-sm font-medium text-slate-300">
+            <label className="block text-sm font-medium text-app-muted-foreground">
               Page Title
             </label>
             <input
               type="text"
               value={seoConfig.title || ''}
-              onChange={(e) => updateField('title', e.target.value || undefined)}
+              onChange={(e) => { updateField('title', e.target.value || undefined); }}
               placeholder={siteBranding?.default_title || 'Use site default'}
-              className="w-full rounded-lg border border-white/10 bg-slate-900/70 px-4 py-2 text-white placeholder-slate-500 focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+              className="w-full rounded-lg border border-app-foreground/10 bg-app-surface/70 px-4 py-2 text-app-foreground placeholder-app-muted-foreground focus:border-app-primary focus:ring-1 focus:ring-app-focus"
             />
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-app-muted-foreground">
               Recommended: 50-60 characters. Current: {(seoConfig.title || '').length}
             </p>
           </div>
 
           {/* Meta Description */}
           <div className="space-y-2">
-            <label className="block text-sm font-medium text-slate-300">
+            <label className="block text-sm font-medium text-app-muted-foreground">
               Meta Description
             </label>
             <Textarea
               value={seoConfig.description || ''}
-              onChange={(e) => updateField('description', e.target.value || undefined)}
+              onChange={(e) => { updateField('description', e.target.value || undefined); }}
               placeholder={siteBranding?.default_description || 'Use site default'}
               rows={3}
-              className="w-full rounded-lg border border-white/10 bg-slate-900/70 px-4 py-2 text-white placeholder-slate-500 focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+              className="w-full rounded-lg border border-app-foreground/10 bg-app-surface/70 px-4 py-2 text-app-foreground placeholder-app-muted-foreground focus:border-app-primary focus:ring-1 focus:ring-app-focus"
             />
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-app-muted-foreground">
               Recommended: 150-160 characters. Current: {(seoConfig.description || '').length}
             </p>
           </div>
 
           {/* OG Title Override */}
           <div className="space-y-2">
-            <label className="block text-sm font-medium text-slate-300">
+            <label className="block text-sm font-medium text-app-muted-foreground">
               Social Share Title (Open Graph)
             </label>
             <input
               type="text"
               value={seoConfig.og_title || ''}
-              onChange={(e) => updateField('og_title', e.target.value || undefined)}
+              onChange={(e) => { updateField('og_title', e.target.value || undefined); }}
               placeholder="Same as page title"
-              className="w-full rounded-lg border border-white/10 bg-slate-900/70 px-4 py-2 text-white placeholder-slate-500 focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+              className="w-full rounded-lg border border-app-foreground/10 bg-app-surface/70 px-4 py-2 text-app-foreground placeholder-app-muted-foreground focus:border-app-primary focus:ring-1 focus:ring-app-focus"
             />
           </div>
 
           {/* OG Description Override */}
           <div className="space-y-2">
-            <label className="block text-sm font-medium text-slate-300">
+            <label className="block text-sm font-medium text-app-muted-foreground">
               Social Share Description
             </label>
             <Textarea
               value={seoConfig.og_description || ''}
-              onChange={(e) => updateField('og_description', e.target.value || undefined)}
+              onChange={(e) => { updateField('og_description', e.target.value || undefined); }}
               placeholder="Same as meta description"
               rows={2}
-              className="w-full rounded-lg border border-white/10 bg-slate-900/70 px-4 py-2 text-white placeholder-slate-500 focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+              className="w-full rounded-lg border border-app-foreground/10 bg-app-surface/70 px-4 py-2 text-app-foreground placeholder-app-muted-foreground focus:border-app-primary focus:ring-1 focus:ring-app-focus"
             />
           </div>
 
           {/* OG Image */}
           <div className="space-y-2">
-            <label className="block text-sm font-medium text-slate-300">
+            <label className="block text-sm font-medium text-app-muted-foreground">
               Social Share Image
             </label>
             <ImageUploader
               value={seoConfig.og_image_url}
-              onChange={(url) => updateField('og_image_url', url || undefined)}
+              onChange={(url) => { updateField('og_image_url', url || undefined); }}
               category="og_image"
               placeholder={siteBranding?.default_og_image_url || 'No image set'}
               uploadLabel="Upload OG Image"
               previewSize="lg"
             />
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-app-muted-foreground">
               Recommended: 1200x630px for best display on social platforms
             </p>
           </div>
 
           {/* Twitter Card Type */}
           <div className="space-y-2">
-            <label className="block text-sm font-medium text-slate-300">
+            <label className="block text-sm font-medium text-app-muted-foreground">
               Twitter Card Type
             </label>
             <select
               value={seoConfig.twitter_card || 'summary_large_image'}
-              onChange={(e) => updateField('twitter_card', e.target.value as 'summary' | 'summary_large_image')}
-              className="w-full rounded-lg border border-white/10 bg-slate-900/70 px-4 py-2 text-white focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+              onChange={(e) => { updateField('twitter_card', e.target.value as 'summary' | 'summary_large_image'); }}
+              className="w-full rounded-lg border border-app-foreground/10 bg-app-surface/70 px-4 py-2 text-app-foreground focus:border-app-primary focus:ring-1 focus:ring-app-focus"
             >
               <option value="summary_large_image">Large Image Card</option>
               <option value="summary">Summary Card (Small Image)</option>
@@ -173,17 +173,17 @@ export function VariantSEOEditor({
 
           {/* Canonical Path */}
           <div className="space-y-2">
-            <label className="block text-sm font-medium text-slate-300">
+            <label className="block text-sm font-medium text-app-muted-foreground">
               Canonical Path
             </label>
             <input
               type="text"
               value={seoConfig.canonical_path || ''}
-              onChange={(e) => updateField('canonical_path', e.target.value || undefined)}
+              onChange={(e) => { updateField('canonical_path', e.target.value || undefined); }}
               placeholder="/"
-              className="w-full rounded-lg border border-white/10 bg-slate-900/70 px-4 py-2 text-white placeholder-slate-500 focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+              className="w-full rounded-lg border border-app-foreground/10 bg-app-surface/70 px-4 py-2 text-app-foreground placeholder-app-muted-foreground focus:border-app-primary focus:ring-1 focus:ring-app-focus"
             />
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-app-muted-foreground">
               Path relative to your domain (e.g., /landing, /promo)
             </p>
           </div>
@@ -194,10 +194,10 @@ export function VariantSEOEditor({
               type="checkbox"
               id="noindex"
               checked={seoConfig.noindex || false}
-              onChange={(e) => updateField('noindex', e.target.checked)}
-              className="h-4 w-4 rounded border-slate-600 bg-slate-800 text-blue-500 focus:ring-blue-500"
+              onChange={(e) => { updateField('noindex', e.target.checked); }}
+              className="h-4 w-4 rounded border-app-border bg-app-surface text-app-primary focus:ring-app-focus"
             />
-            <label htmlFor="noindex" className="text-sm text-slate-300">
+            <label htmlFor="noindex" className="text-sm text-app-muted-foreground">
               Hide from search engines (noindex)
             </label>
           </div>
@@ -205,7 +205,7 @@ export function VariantSEOEditor({
 
         {/* Preview */}
         <div className="space-y-4">
-          <h4 className="text-sm font-medium text-slate-300">Preview</h4>
+          <h4 className="text-sm font-medium text-app-muted-foreground">Preview</h4>
           <SEOPreview
             title={previewTitle}
             description={previewDescription}

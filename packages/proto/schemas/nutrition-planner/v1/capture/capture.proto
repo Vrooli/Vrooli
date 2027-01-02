@@ -1,0 +1,83 @@
+syntax = "proto3";
+package vrooli.nutrition_planner.v1.capture;
+
+import "nutrition-planner/v1/catalog/catalog.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/capture;capture_v1";
+
+service CaptureService {
+  rpc GetCaptureCapabilities(GetCaptureCapabilitiesRequest) returns (GetCaptureCapabilitiesResponse);
+  rpc SearchFoods(SearchFoodsRequest) returns (SearchFoodsResponse);
+  rpc ReviewFood(ReviewFoodRequest) returns (ReviewFoodResponse);
+  rpc SaveFood(SaveFoodRequest) returns (SaveFoodResponse);
+  rpc ExtractMeal(ExtractMealRequest) returns (ExtractMealResponse);
+  rpc StageMealImport(StageMealImportRequest) returns (MealImport);
+  rpc GetMealImport(MealImportRequest) returns (MealImport);
+  rpc RunMealImport(MealImportRequest) returns (MealImport);
+  rpc CancelMealImport(MealImportRequest) returns (MealImport);
+}
+
+message GetCaptureCapabilitiesRequest { string workspace_id = 1; }
+message CaptureCapability { string state = 1; string reason = 2; }
+message GetCaptureCapabilitiesResponse { CaptureCapability nutrition = 1; CaptureCapability assistance = 2; }
+
+message SearchFoodsRequest { string workspace_id = 1; string query = 2; }
+message FoodMatch { string source_id = 1; string name = 2; string brand = 3; string data_type = 4; }
+message SearchFoodsResponse { repeated FoodMatch matches = 1; }
+
+message ReviewFoodRequest { string workspace_id = 1; string source_id = 2; }
+message ReviewFoodResponse {
+  string review_id = 1;
+  vrooli.nutrition_planner.v1.catalog.CatalogRevision candidate = 2;
+  string observed_at = 3;
+  string source_version = 4;
+  string data_type = 5;
+  repeated string warnings = 6;
+}
+message SaveFoodRequest { string workspace_id = 1; string review_id = 2; }
+message SaveFoodResponse { vrooli.nutrition_planner.v1.catalog.CatalogRevision revision = 1; }
+
+message ExtractMealRequest { string workspace_id = 1; string source_text = 2; }
+message MealIngredientCandidate { string source_line = 1; }
+message ExtractMealResponse {
+  string name = 1;
+  repeated MealIngredientCandidate ingredients = 2;
+  repeated string questions = 3;
+  string source_id = 4;
+  int32 schema_version = 5;
+}
+
+message MealAttachment {
+  string filename = 1;
+  bytes content = 2;
+}
+
+message StageMealImportRequest {
+  string workspace_id = 1;
+  oneof source {
+    string url = 2;
+    MealAttachment attachment = 3;
+    string notes = 4;
+  }
+}
+
+message MealImportRequest {
+  string workspace_id = 1;
+  string id = 2;
+  int32 expected_attempts = 3;
+}
+
+message MealImport {
+  string id = 1;
+  string state = 2;
+  string source_kind = 3;
+  string source_name = 4;
+  string original_text = 5;
+  string final_url = 6;
+  string observed_at = 7;
+  int32 attempts = 8;
+  string error_code = 9;
+  ExtractMealResponse proposal = 10;
+  string source_digest = 11;
+  repeated string instructions = 12;
+}

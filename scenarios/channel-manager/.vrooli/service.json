@@ -1,0 +1,293 @@
+{
+  "$schema": "../../../../.vrooli/schemas/service.schema.json",
+  "version": "1.0.0",
+  "storage": {
+    "entries": {
+      "retention": {
+        "rung": "owned",
+        "kind": "file",
+        "class": "state",
+        "format": "json",
+        "subpath": "retention/enforcement-receipt.json",
+        "regenerable": true,
+        "rationale": "Storage Manager writes the latest compact retention enforcement receipt in this scenario's state namespace.",
+        "budget": {
+          "max_bytes": "1MiB",
+          "max_age": "30d",
+          "rationale": "This compact receipt is replaceable operational state and is refreshed by each retention enforcement run."
+        }
+      },
+      "data": {
+        "rung": "owned",
+        "kind": "dir",
+        "class": "data",
+        "regenerable": false,
+        "rationale": "Scenario-owned durable data observed in the canonical data directory.",
+        "budget": {
+          "max_bytes": "5GiB",
+          "rationale": "Durable storage is bounded by the workload byte ceiling; it is alarm-only because the data is not regenerable."
+        }
+      }
+    },
+    "rationale": "Storage surfaces are declared from observed canonical scenario directories; external resource databases are not claimed by this scenario."
+  },
+  "service": {
+    "parent": "vrooli",
+    "name": "channel-manager",
+    "displayName": "Channel Manager",
+    "description": "Plan social posts, manage accounts and customer conversations, and trace campaign results to recorded evidence.",
+    "version": "0.0.1",
+    "type": "business-application",
+    "category": "ai_tools",
+    "tags": [
+      "react-ui",
+      "go-api"
+    ]
+  },
+  "generation": {
+    "template": {
+      "id": "react-vite",
+      "version": "1.6.5"
+    },
+    "generated_at": "2026-07-28T19:47:41Z",
+    "design": {
+      "id": "vrooli-default",
+      "version": "0.2.0",
+      "adapter": "react-vite-tailwind"
+    },
+    "manifest_sha": "f92252b0f99e9f3fd3da46518cafe5070f4ffd964be4fe99c972b4dceb2ae219",
+    "content_sha": "532fcf8d6300617b7f2b220739859c7a09615c0990b7d89839bd699f0a44c45d"
+  },
+  "skills": {
+    "usage": {
+      "source": "skills/channel-manager/SKILL.md"
+    }
+  },
+  "cli": {
+    "enabled": true,
+    "command": "channel-manager",
+    "adapter": {
+      "kind": "go_module",
+      "module_dir": "cli"
+    },
+    "artifacts": {
+      "manifest": {},
+      "build_metadata": {}
+    },
+    "source_build": {
+      "kind": "go_module"
+    },
+    "invoke": {
+      "kind": "installed_command",
+      "command": "channel-manager"
+    },
+    "freshness": {
+      "inputs": [
+        "cli/**",
+        ".vrooli/service.json"
+      ]
+    }
+  },
+  "ports": {
+    "api": {
+      "env_var": "API_PORT",
+      "description": "Go API server",
+      "range": "15000-19999"
+    },
+    "ui": {
+      "env_var": "UI_PORT",
+      "description": "React UI",
+      "range": "20000-24999"
+    }
+  },
+  "lifecycle": {
+    "version": "2.0.0",
+    "health": {
+      "description": "Standard API/UI health checks",
+      "endpoints": {
+        "api": "/health",
+        "ui": "/health"
+      },
+      "checks": [
+        {
+          "name": "api_endpoint",
+          "type": "http",
+          "target": "http://localhost:${API_PORT}/health",
+          "critical": true,
+          "timeout": 10000,
+          "interval": 30000
+        },
+        {
+          "name": "ui_endpoint",
+          "type": "http",
+          "target": "http://localhost:${UI_PORT}/health",
+          "timeout": 5000,
+          "interval": 30000
+        }
+      ],
+      "startup_grace_period": 15000
+    }
+  },
+  "dependencies": {
+    "resources": {},
+    "scenarios": {
+      "content-desk": {
+        "enabled": true,
+        "required": false,
+        "startup_policy": "try_start",
+        "description": "Read selected draft revisions, accept approved release requests and report outcomes and measurements.",
+        "degraded_behavior": "Write captions directly in the composer. Pending release outcomes and measurements remain in the ledger for delivery after reconnection."
+      },
+      "device-control": {
+        "enabled": true,
+        "required": false,
+        "startup_policy": "ignore",
+        "runtime_only": true,
+        "runtime_only_rationale": "Channel Manager invokes the private Device Control workflow and execution API through generated Connect clients.",
+        "degraded_behavior": "Dispatch is unavailable. Pending actions remain available for manual completion.",
+        "description": "Browser execution and per-identity session profiles after an operator assignment (CHANMGR-P1-001)."
+      },
+      "asset-studio": {
+        "enabled": true,
+        "required": false,
+        "startup_policy": "ignore",
+        "description": "Search released media metadata and verify referenced assets before approval.",
+        "degraded_behavior": "Save drafts while release verification is unavailable. Scheduling a referenced asset requires reconnecting Asset Studio."
+      },
+      "agent-manager": {
+        "degraded_behavior": "Local suggestions and manual drafts remain available",
+        "description": "Save reviewable reply and follow-up briefs",
+        "enabled": true,
+        "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "Uses generated Connect client over the local owner socket",
+        "startup_policy": "ignore",
+        "type": "scenario"
+      },
+      "notification-hub": {
+        "degraded_behavior": "Check workspace activity while delivery settings are unavailable.",
+        "description": "Manage alert delivery and subscriptions.",
+        "enabled": true,
+        "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "Settings resolves the optional notification service over HTTP on demand.",
+        "startup_policy": "ignore",
+        "type": "scenario"
+      },
+      "vrooli-events": {
+        "degraded_behavior": "The save succeeds and delivery failures are logged. Check Activity for changes.",
+        "description": "Send opt-in review, reply and account alerts.",
+        "enabled": true,
+        "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "The API Core event bus discovers the event service after a workspace commit.",
+        "startup_policy": "ignore",
+        "type": "scenario"
+      },
+      "prose-studio": {
+        "degraded_behavior": "Continue writing and revising captions in the composer.",
+        "description": "Open the caption editor.",
+        "enabled": true,
+        "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "Settings discovers the owner’s health endpoint and opens its UI on request.",
+        "startup_policy": "ignore",
+        "type": "scenario"
+      },
+      "graphics-studio": {
+        "degraded_behavior": "Use an existing image link. Saved attachments remain available.",
+        "description": "Open the graphics editor.",
+        "enabled": true,
+        "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "Settings discovers the owner’s health endpoint and opens its UI on request.",
+        "startup_policy": "ignore",
+        "type": "scenario"
+      },
+      "video-studio": {
+        "degraded_behavior": "Use an existing clip link. Saved attachments remain available.",
+        "description": "Open the video editor.",
+        "enabled": true,
+        "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "Settings discovers the owner’s health endpoint and opens its UI on request.",
+        "startup_policy": "ignore",
+        "type": "scenario"
+      },
+      "secrets-manager": {
+        "degraded_behavior": "Sign in directly in the dedicated browser without entering credentials in Channel Manager.",
+        "description": "Open credential management for account sign-in.",
+        "enabled": true,
+        "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "Settings discovers the owner’s health endpoint and opens its UI on request.",
+        "startup_policy": "ignore",
+        "type": "scenario"
+      },
+      "vrooli-mail": {
+        "degraded_behavior": "Complete verification manually in the browser.",
+        "description": "Review account verification messages in Vrooli Mail.",
+        "enabled": true,
+        "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "Settings discovers the owner’s health endpoint and opens its UI on request.",
+        "startup_policy": "ignore",
+        "type": "scenario"
+      },
+      "landing-page-business-suite": {
+        "degraded_behavior": "Keep recorded results visible. Live site metrics and pricing remain unavailable until reconnection.",
+        "description": "Read site conversion evidence and plan pricing.",
+        "enabled": true,
+        "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "Generated protocol clients and discovered site endpoints provide optional reports and pricing at runtime.",
+        "startup_policy": "ignore",
+        "type": "scenario"
+      },
+      "offer-desk": {
+        "degraded_behavior": "Continue reviewing recorded results and retry the catalog lookup after reconnecting.",
+        "description": "Read active offers for campaign review.",
+        "enabled": true,
+        "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "A generated Connect client uses the discovered Offer Desk endpoint only on an operator request.",
+        "startup_policy": "ignore",
+        "type": "scenario"
+      }
+    }
+  },
+  "environment": {
+    "CHANNEL_MANAGER_DATA_DIR": "../data"
+  },
+  "components": {
+    "api": {
+      "role": "api",
+      "build": {
+        "kind": "go_module",
+        "dir": "api"
+      },
+      "run": {
+        "argv": [
+          "{{bin.api}}"
+        ],
+        "port": "api",
+        "cwd": "api"
+      }
+    },
+    "ui": {
+      "role": "ui",
+      "build": {
+        "kind": "pnpm_vite",
+        "dir": "ui"
+      },
+      "run": {
+        "argv": [
+          "node",
+          "server.js"
+        ],
+        "cwd": "ui",
+        "port": "ui"
+      }
+    }
+  }
+}

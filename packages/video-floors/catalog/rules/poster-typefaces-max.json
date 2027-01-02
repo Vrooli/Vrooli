@@ -1,0 +1,15 @@
+{
+  "id": "poster-typefaces-max",
+  "title": "Poster uses at most three typefaces",
+  "domain": "poster",
+  "detector": "posterTypefacesMaxCheck",
+  "severity": "error",
+  "threshold": {
+    "maxTypefaces": 3
+  },
+  "description": "Most winning sheets use one or two faces, never more than three: one display, one text and optionally one mono or computer face.",
+  "fix": "Cut secondary typefaces and let one display and one text face carry the sheet.",
+  "evidenceGrade": "ship",
+  "source": "marketing-creative/lists/07-static-ads-and-posters.md#type-three-faces-or-fewer",
+  "calibration": "poster-typefaces-max.json"
+}

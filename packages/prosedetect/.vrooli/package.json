@@ -1,0 +1,27 @@
+{
+  "$schema": "schemas/package.schema.json",
+  "version": "1.0.0",
+  "package": {
+    "name": "prosedetect",
+    "display_name": "github.com/vrooli/vrooli/packages/prosedetect",
+    "description": "Offline prose scoring from a versioned feature vector and a local calibration document.",
+    "kind": "go_runtime",
+    "language": "go",
+    "module_identifiers": ["github.com/vrooli/vrooli/packages/prosedetect"],
+    "adoption": {
+      "scenario_adoptable": false,
+      "allowed_consumers": ["internal_platform"],
+      "adoption_modes": ["go_module_replace"]
+    },
+    "lifecycle": {},
+    "module_boundary": {
+      "status": "intentional_exception",
+      "reason": "The modelvariant evaluation runner and the prose scoring CLI use the same calibration data and scorer in the repository Go module."
+    },
+    "refresh": {
+      "strategy": "none",
+      "restart_running_consumers": false
+    },
+    "docs": ["packages/prosedetect/README.md", "docs/package-governance.md"]
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "schema": "vrooli.video.adapter/v1",
+  "id": "minecraft-production",
+  "name": "Minecraft Production Tools",
+  "kind": "game-production",
+  "owner_type": "tool",
+  "owner": "vrooli",
+  "description": "Vrooli Minecraft capture/camera/short-narration recipes for native game-world stories.",
+  "capabilities": [
+    "game-capture",
+    "camera",
+    "blocking",
+    "voiceover-timing",
+    "game-world-story"
+  ],
+  "inputs": [
+    "world-plan",
+    "shot-list",
+    "voice-lines",
+    "music-sfx"
+  ],
+  "outputs": [
+    "game-capture",
+    "mp4",
+    "receipts"
+  ],
+  "aspect_ratios": [
+    "9:16",
+    "16:9"
+  ],
+  "deterministic_seed": true,
+  "source_project_export": true,
+  "render_receipts": true,
+  "cost": "local",
+  "status": "available",
+  "notes": "tools/minecraft-production; capture still requires a managed Minecraft client/world."
+}

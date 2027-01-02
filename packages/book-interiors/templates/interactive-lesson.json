@@ -1,0 +1,146 @@
+{
+ "schema": "book-interiors/template/v1",
+ "type": "interactive-lesson",
+ "title": "Interactive staged lesson / web-first reader",
+ "audience": "Learners and readers using a phone-first educational edition, with a clean print companion for the same content",
+ "built": "2026-12-15",
+ "list": "06-workbook-page-architecture + operator feedback on English practice Running late (2026-12-13)",
+ "book_studio_reading_level": "workbook",
+ "source_key": "NN/slug = list NN in lists/, item slug (or table slug) inside it; plus output/portfolio-2026-12-08/books evidence",
+ "params": {
+  "delivery and formats": {
+   "primary_format": {
+    "value": "one self-contained offline HTML document; no server, account or remote asset",
+    "note": "The web edition is the starting point because the operator can judge interaction and phone design directly; the print companion is derived from the same source and CSS."
+   },
+   "companion_formats": {
+    "value": ["clean print PDF from the same HTML and print CSS", "simple companion EPUB"],
+    "note": "HTML, PDF and EPUB share one lesson source and style id; no second authoring pass."
+   },
+   "hosting": {
+    "value": "none required; file may be opened locally or hosted later as an explicit separate decision",
+    "note": "Progress and responses stay in the open tab/browser only."
+   },
+   "alternatives_per_round": {
+    "value": 2,
+    "note": "Default to two deliberate variants (sequence, design style or both) so the operator compares rather than rating one sample."
+   }
+  },
+  "page and lesson sequence": {
+   "web_layout": {
+    "value": "staged pages on phone-first measure (about 560 px max) or chapters with a sticky contents rail",
+    "range": ["staged", "chapters"]
+   },
+   "unit_module": {
+    "value": "cover → intro/goal → scene or rule → practice (choice or writing) → answer/model → transfer",
+    "source": ["06/unit-module-fixed-order"]
+   },
+   "page_variety": {
+    "value": "vary page types by beat; never one text/box chassis for the whole lesson",
+    "source": ["06/page-type-ratio", "07/frame-repeats-content-varies"]
+   },
+   "answer_routing": {
+    "value": "every exercise or writing prompt has a direct link to its answer/model and a return link; contents includes the answer key",
+    "note": "Operator review of Say It Clearly at Work v0.2.5 scored navigation 1/2 because readers had to search for the answer key."
+   },
+   "intro_required": {
+    "value": true,
+    "note": "The operator explicitly said a book cannot just jump into exercises; include an introduction, goal and how-to-practise page before practice."
+   },
+   "transfer_question": {
+    "value": "end with one unaided transfer task and a revealable check",
+    "note": "Separates practice of the taught pattern from independent use."
+   }
+  },
+  "interaction modules": {
+   "choice_feedback": {
+    "value": "two or more plausible options; selecting one marks aria-pressed and writes a bounded explanation to a role=status live region",
+    "note": "Correct confirms the consequence; wrong explains why and invites a retry. Never just 'wrong'."
+   },
+   "writing_area": {
+    "value": "labelled textarea on screen; ruled writing lines of 12-14 mm (about 25 pt) on paper",
+    "source": ["06/answer-space-is-a-prop", "06/worked-example-ghosted"],
+    "note": "Writing is retained while navigating pages in the open tab and echoed on the model/answer page when available."
+   },
+   "model_reveal": {
+    "value": "answer page shows one model reply plus why/what to listen for; paper edition keeps it visible",
+    "source": ["06/worked-example-ghosted"]
+   },
+   "interactive_figure": {
+    "value": "optional configurable interactive figure/simulator with keyboard controls, aria-live status and a print representation",
+    "note": "Progressive enhancement: the teaching content and worked example remain readable without it."
+   },
+   "navigation": {
+    "value": "explicit Back/Next plus page position; focus moves to the page heading on navigation; no keyboard trap",
+    "note": "Do not rely on gesture-only navigation."
+   }
+  },
+  "format, accessibility and print": {
+   "self_contained": {
+    "value": "inline CSS, JS and SVG only; no remote scripts, stylesheets, fonts, images or analytics",
+    "note": "Works offline and under strict preview sandboxes."
+   },
+   "no_eval": {
+    "value": "no eval, new Function, dynamic code execution or inline event handlers",
+    "note": "Web Console HTML preview serves a no-eval CSP; pages must work under it."
+   },
+   "accessible_svg": {
+    "value": "illustrative SVG is aria-hidden or role=img with title/description; figures never carry essential text only in the image",
+    "note": "SVG illustrations support the lesson; the words are live HTML."
+   },
+   "focus_and_motion": {
+    "value": "visible :focus-visible outline, reduced-motion handling, no flashing motion"
+   },
+   "print_css": {
+    "value": "one physical page per staged page with @page trim, print color adjust, controls hidden, writing lines and answer keys visible",
+    "source": ["10/bleed-all-or-nothing"],
+    "note": "Trim is 6x9 for staged lessons and letter for long-form field guides unless the style overrides it."
+   },
+   "print_page_fit": {
+    "value": "content must not overlap the footer; avoid blank pages and keep figures/exercises with their answer keys"
+   }
+  }
+ },
+ "page_types": [
+  {"id": "cover", "role": "opening", "share": "1 page", "text": "Title, subtitle, series/issue, one strong illustration; live type only."},
+  {"id": "intro", "role": "setup", "share": "1 page", "text": "Narrative introduction, end goal, how-to-practise note and direct answer-key link."},
+  {"id": "scene", "role": "teaching context", "share": "1-2 pages", "text": "Time/place kicker, setup, a quoted line and an illustration; starts the task."},
+  {"id": "rule", "role": "worked teaching", "share": "1 page", "text": "Short rule lead, 2 worked contrasts with notes and one recovery tip."},
+  {"id": "choice", "role": "bounded practice", "share": "1 page", "text": "Two plausible replies; feedback explains consequences; answer page keeps the reason."},
+  {"id": "write", "role": "production practice", "share": "1 page", "text": "Prompt with labelled writing area and ruled lines in print."},
+  {"id": "transfer", "role": "independent use", "share": "1 page", "text": "New unaided prompt with revealable check and no clues."},
+  {"id": "keys", "role": "answer/model", "share": "1 page", "text": "Model reply, reasons, transfer check and clear/restart control; directly linked from tasks."}
+ ],
+ "sequence_rules": [
+  {"id": "intro-before-practice", "rule": "The cover and introduction (with a clear goal and how-to) appear before any exercise or choice.", "source": ["06/unit-module-fixed-order"]},
+  {"id": "two-variants", "rule": "Generate two deliberate variants by default (for example call-first vs rule-first, or two design styles); never assume one sample is enough for comparison.", "note": "Operator direction 2026-12-12: proper experimentation, two versions of everything."},
+  {"id": "direct-answer-route", "rule": "Each task page links to its answer/model and each answer block links back; contents includes the key.", "note": "Fixes the recorded Say It Clearly at Work v0.2.5 navigation failure."},
+  {"id": "bounded-feedback", "rule": "A wrong choice explains the consequence and invites another try; a correct choice confirms why it works.", "source": ["06/worked-example-ghosted"]},
+  {"id": "transfer-last", "rule": "End the lesson with an unaided transfer question whose check can be revealed in place.", "source": ["06/worked-example-ghosted"]},
+  {"id": "print-from-same-source", "rule": "The print companion is rendered from the same lesson JSON and style; controls disappear and answers/writing lines appear on paper.", "source": ["10/bleed-all-or-nothing"]}
+ ],
+ "weak_form_replaced": [
+  {"weak": "A generic scrolling document with one text block and a list of questions at the end", "instead": "Staged or chaptered pages with varied page types, bounded feedback and a directly linked worked key"},
+  {"weak": "An interactive page with no printable edition or blank printed pages", "instead": "Print CSS and Chromium PDF from the same lesson JSON, checked for trim, page count and footer clearance"},
+  {"weak": "A web page that depends on a server, remote fonts or eval()", "instead": "Self-contained offline HTML with inline CSS/JS/SVG and no eval, compatible with the Web Console preview CSP"}
+ ],
+ "randomise": {
+  "parameters": [
+    {"name": "layout", "path": "layout", "choices": ["staged", "chapters"], "constraint": "staged for lesson workbooks; chapters for long-form readers"},
+    {"name": "page_order", "path": "page_order", "choices": ["call-first", "rule-first", "style-variant"], "constraint": "keep cover/intro first and keys after practice; vary the teaching/practice order deliberately between variants"},
+    {"name": "style_id", "path": "style_id", "choices": ["cafe-roleplay-lesson", "workbook-staged-writer", "field-guide-reader"], "constraint": "must match layout mode and be a style id in packages/asset-generation/styles/interactive.json"}
+  ],
+  "invariants": [
+    {"id": "offline", "rule": "The emitted HTML stays self-contained and works without a network or account."},
+    {"id": "no-eval", "rule": "No eval/new Function or inline handlers; the page runs under a no-eval CSP."},
+    {"id": "direct-answers", "rule": "Every exercise/model answer remains reachable from its task and contents."},
+    {"id": "print-parity", "rule": "Every staged page appears in the print PDF and keys/writing space are visible on paper."}
+  ]
+ },
+ "counts": {
+  "staged_pages_default": [4, 8],
+  "variants_default": 2,
+  "writing_line_height_mm": 12.5,
+  "min_touch_target_px": 44
+ }
+}

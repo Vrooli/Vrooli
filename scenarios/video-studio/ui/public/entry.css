@@ -1,0 +1,249 @@
+.entryTitle {
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  padding: 0;
+  background: none;
+  border: none;
+  white-space: normal;
+  display: inline;
+  line-height: inherit;
+  color: inherit;
+}
+.entryTitle:hover,
+.entry a:hover {
+  color: var(--accent);
+}
+.entry {
+  overflow-wrap: anywhere;
+}
+.entry h1 {
+  margin: 24px 0;
+  font-size: clamp(26px, 4vw, 46px);
+  line-height: 1.08;
+  letter-spacing: -0.04em;
+}
+.entry .row {
+  flex-wrap: wrap;
+}
+.entryLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr);
+  gap: clamp(22px, 3vw, 50px);
+  align-items: start;
+}
+.entryLayout > * {
+  min-width: 0;
+}
+.entry article,
+.entry form#addTarget {
+  padding: clamp(16px, 2.4vw, 32px);
+  background: var(--panel);
+  border-radius: 18px;
+  border: 1px solid var(--line);
+}
+.entry article p {
+  white-space: pre-line;
+  line-height: 1.7;
+  color: #ccd0d7;
+}
+.entry h3 {
+  margin: 24px 0 10px;
+}
+.entry article h3:first-child,
+.entry h2:first-child {
+  margin-top: 0;
+}
+.entry code {
+  padding: 3px 7px;
+  background: #ffffff0d;
+  border-radius: 5px;
+  font-size: 13px;
+  line-height: 2;
+  color: #d1ddf6;
+  white-space: normal;
+}
+.entryFilm {
+  border-radius: 18px;
+  background: #070809;
+  overflow: hidden;
+  border: 1px solid var(--line);
+}
+.entryFilm video {
+  width: 100%;
+  height: clamp(350px, 58vh, 680px);
+  display: block;
+  object-fit: contain;
+}
+.entryMeta {
+  padding: 14px 18px;
+  color: var(--muted);
+  font-size: 13px;
+  background: var(--panel);
+}
+.entry blockquote {
+  margin: 20px 0;
+  padding: 15px 20px;
+  border-left: 3px solid #ffd19b;
+  background: #ffd19b09;
+  border-radius: 0 10px 10px 0;
+}
+.entry blockquote strong {
+  color: #ffd19b;
+}
+.entry blockquote p {
+  color: var(--text);
+  margin: 6px 0;
+}
+.entry small {
+  color: var(--muted);
+}
+.entry details,
+.entry article section {
+  margin-top: 20px;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.entry summary {
+  cursor: pointer;
+}
+.entryLinks {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(min(245px, 100%), 1fr));
+  margin-top: 30px;
+}
+.entryLayout .entryLinks {
+  margin-top: 0;
+}
+.entryLinks h2 {
+  grid-column: 1/-1;
+  margin-bottom: 8px;
+}
+.entry a {
+  color: var(--text);
+  text-decoration: none;
+  font-weight: 600;
+}
+.entryLinks a {
+  display: block;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+.entryLinks small {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.entry .ev {
+  width: 100%;
+  max-height: none;
+  overflow: hidden;
+}
+#addTarget input,
+#addTarget textarea {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--line);
+  background: #101114;
+  color: inherit;
+  font: inherit;
+  padding: 10px;
+  border-radius: 8px;
+  margin: 5px 0 15px;
+}
+@media (max-width: 800px) {
+  .entryLayout,
+  .entry .evgrid {
+    grid-template-columns: 1fr;
+  }
+  .entryFilm video,
+  .entry .evstage video {
+    max-height: 46dvh;
+  }
+  .entry .vlbar {
+    gap: 3px;
+  }
+  .entry .vlbar button {
+    padding-inline: 8px;
+  }
+  .entry .evstage {
+    padding: 10px;
+  }
+  .entry .ev form {
+    padding: 20px;
+  }
+}
+.entry dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px 20px;
+}
+.entry dt {
+  color: var(--muted);
+}
+.entry dd {
+  margin: 0;
+}
+.entry ul {
+  padding-left: 20px;
+  line-height: 1.65;
+}
+.entry li {
+  padding: 6px;
+  color: #ccd0d7;
+}
+.entry li::marker {
+  color: var(--accent);
+}
+.entry article b {
+  color: var(--text);
+}
+.entry .clips {
+  margin-bottom: 20px;
+  gap: 12px;
+}
+.entry .clips a {
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  padding: 10px 16px;
+  font-size: 14px;
+}
+.entry .clips a.current {
+  border-color: var(--accent);
+  background: #cafa7809;
+}
+.entry .clips small {
+  display: block;
+  font-weight: 400;
+}
+@media (max-width: 800px) {
+  .entry .clips {
+    position: relative;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    padding-bottom: 6px;
+  }
+  .entry .clips a {
+    flex: none;
+    max-width: 76vw;
+    scroll-snap-align: start;
+  }
+  .vl.entry {
+    padding-top: 10px;
+  }
+  .entry h1 {
+    margin: 14px 0;
+  }
+  .entry .vlbar {
+    margin-bottom: 12px;
+    padding-bottom: 9px;
+  }
+  .entry .clips {
+    margin-bottom: 10px;
+  }
+}

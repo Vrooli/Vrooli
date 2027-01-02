@@ -1,24 +1,21 @@
-// INTEROP-CRITICAL: Vite config for vrooli-onboarding UI
-import { defineConfig } from "vite";
+import { scenarioViteConfig } from "../../../packages/react-component-library/tooling/scenario-vite-config.mjs";
 import react from "@vitejs/plugin-react";
+import { offlineShell } from "./scripts/offline";
 
-export default defineConfig({
-  base: './',  // Required for tunnel/proxy contexts
-  plugins: [react()],
-  test: {
-    globals: true,
-    environment: 'jsdom',
-    setupFiles: ['./src/test-setup.ts'],
-    coverage: {
-      provider: 'v8',
-      reporter: ['json-summary', 'json', 'text'],
-      reportOnFailure: true,
-      thresholds: {
-        lines: 0,
-        functions: 0,
-        branches: 0,
-        statements: 0
-      }
-    }
-  }
+export default scenarioViteConfig([react(), offlineShell()], {
+  build: {
+    rollupOptions: {
+      output: {
+        // Reuse stable runtime code across UI releases. Keep the optional
+        // renderer behind its dynamic import, including its React adapter.
+        manualChunks(id: string) {
+          if (id.includes("/node_modules/@vrooli/house-world/")) return;
+          if (/\/node_modules\/(@bufbuild|@connectrpc|@vrooli\/proto-types)\//.test(id)) return "contracts";
+          if (id.includes("/node_modules/")) return "runtime";
+        },
+      },
+    },
+  },
+  // Whole screens with 500 apps, on a computer that is often busy with other work.
+  test: { testTimeout: 30_000, coverage: { reporter: ["json-summary", "json", "text"] } },
 });

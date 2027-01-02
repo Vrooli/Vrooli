@@ -6,27 +6,48 @@ import (
 	"testing"
 )
 
-func TestDownloadServiceDeleteAppRemovesAssets(t *testing.T) {
+// [REQ:LANDING-CONFIG] Download apps are rendered by the public landing page,
+// which requires an array even when an app has no released installers yet.
+func TestDownloadServiceListAppsInitializesEmptyPlatformSlices(t *testing.T) {
 	db := setupTestDB(t)
-	defer db.Close()
+
+	service := NewDownloadService(db)
+	const bundleKey = "bundle_empty_platforms"
+	if _, err := service.UpsertApp(DownloadApp{
+		BundleKey: bundleKey,
+		AppKey:    "desktop",
+		Name:      "Desktop",
+	}); err != nil {
+		t.Fatalf("seed download app: %v", err)
+	}
+
+	apps, err := service.ListApps(bundleKey)
+	if err != nil {
+		t.Fatalf("ListApps returned error: %v", err)
+	}
+	if len(apps) != 1 {
+		t.Fatalf("expected one app, got %d", len(apps))
+	}
+	if apps[0].Platforms == nil {
+		t.Fatal("expected an empty, non-nil platforms slice")
+	}
+	if len(apps[0].Platforms) != 0 {
+		t.Fatalf("expected no platform assets, got %d", len(apps[0].Platforms))
+	}
+}
+
+func TestDownloadServiceSavePreservesReleaseAndAccessKeyUntilDeletion(t *testing.T) {
+	db := setupTestDB(t)
 
 	service := NewDownloadService(db)
 	bundleKey := "bundle_delete_test"
 	appKey := "delete_me_app"
 
-	created, err := service.UpsertDownloadApp(DownloadApp{
-		BundleKey: bundleKey,
-		AppKey:    appKey,
-		Name:      "Delete Me",
-		Platforms: []DownloadAsset{
-			{
-				BundleKey:      bundleKey,
-				AppKey:         appKey,
-				Platform:       "windows",
-				ArtifactURL:    "https://example.com/win.exe",
-				ReleaseVersion: "1.0.0",
-			},
-		},
+	created, err := service.UpsertApp(DownloadApp{
+		BundleKey:    bundleKey,
+		AppKey:       appKey,
+		Name:         "Delete Me",
+		UpdateAPIKey: "test-only",
 	})
 	if err != nil {
 		t.Fatalf("failed to seed download app: %v", err)
@@ -35,6 +56,14 @@ func TestDownloadServiceDeleteAppRemovesAssets(t *testing.T) {
 		t.Fatalf("expected created download app to have an ID")
 	}
 
+	asset, err := service.UpsertAsset(t.Context(), DownloadAsset{BundleKey: bundleKey, AppKey: appKey, Platform: "windows", ArtifactSource: "direct", ArtifactURL: "https://example.com/win.exe", ReleaseVersion: "1.0.0"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved, err := service.UpsertApp(DownloadApp{BundleKey: bundleKey, AppKey: appKey, Name: "Renamed"})
+	if err != nil || saved.UpdateAPIKey != "test-only" || saved.Name != "Renamed" || len(saved.Platforms) != 1 || saved.Platforms[0].ID != asset.ID || saved.Platforms[0].ReleaseVersion != "1.0.0" {
+		t.Fatalf("saving details must preserve the release and update key: %v", err)
+	}
 	if err := service.DeleteApp(bundleKey, appKey); err != nil {
 		t.Fatalf("DeleteApp returned error: %v", err)
 	}
@@ -54,7 +83,6 @@ func TestDownloadServiceDeleteAppRemovesAssets(t *testing.T) {
 
 func TestDownloadServiceDeleteAppNotFound(t *testing.T) {
 	db := setupTestDB(t)
-	defer db.Close()
 
 	service := NewDownloadService(db)
 	err := service.DeleteApp("missing_bundle", "missing_app")
@@ -65,7 +93,6 @@ func TestDownloadServiceDeleteAppNotFound(t *testing.T) {
 
 func TestDownloadServiceListAppsEmptyReturnsNonNilSlice(t *testing.T) {
 	db := setupTestDB(t)
-	defer db.Close()
 
 	service := NewDownloadService(db)
 
@@ -83,7 +110,6 @@ func TestDownloadServiceListAppsEmptyReturnsNonNilSlice(t *testing.T) {
 
 func TestDownloadHostingListArtifactsEmptyReturnsNonNilSlice(t *testing.T) {
 	db := setupTestDB(t)
-	defer db.Close()
 
 	hosting := NewDownloadHostingService(db, S3DownloadStorageProvider{})
 	result, err := hosting.ListArtifacts(context.Background(), "bundle_with_no_artifacts", "", "", "", 1, 50)

@@ -1,0 +1,52 @@
+.v5 {
+  min-height: 100dvh;
+  color-scheme: dark;
+}
+.v5.day {
+  color-scheme: light;
+}
+.v5 .studioMenu {
+  background: var(--paper);
+  color: var(--ink);
+  margin: auto;
+  padding: 1rem;
+  border-radius: 1rem;
+  width: min(88vw, 24rem);
+}
+.v5 .studioMenu[open] {
+  display: grid;
+}
+.v5 .studioMenu form {
+  justify-self: end;
+}
+.v5 .studioMenu::backdrop {
+  background: #061014bb;
+}
+.v5 :focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.v5 .mast .push {
+  margin-inline-start: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .v5 *,
+  .v5 *::before,
+  .v5 *::after {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+.v5 .outline:not(:focus-visible) {
+  outline: none;
+}
+.v5 .mast nav {
+  display: flex;
+  gap: inherit;
+}
+@media (max-width: 1070px) {
+  .v5 .mast nav {
+    display: none;
+  }
+}

@@ -1,0 +1,68 @@
+{
+ "cases": [
+  {"observations":[{"frozen":true,"ok":true,"score":8,"sensor":"operator"}],"outcome":{"basis":"operator","confident":true,"kind":"number","n":8}},
+  {"observations":[{"frozen":true,"ok":true,"score":8,"sensor":"operator"},{"frozen":true,"ok":true,"score":3,"sensor":"critic"}],"outcome":{"basis":"operator","confident":true,"kind":"number","n":8}},
+  {"observations":[{"frozen":true,"ok":true,"score":7,"sensor":"critic"}],"outcome":{"basis":"critic","confident":true,"kind":"number","n":7}},
+  {"observations":[{"frozen":true,"ok":false,"score":7,"sensor":"critic"}],"outcome":{"basis":"critic","confident":false,"kind":"number","n":7}},
+  {"observations":[{"frozen":true,"ok":true,"score":7,"sensor":"critic"},{"frozen":true,"ok":false,"score":4,"sensor":"check"}],"outcome":{"basis":"check","confident":false,"kind":"number","n":4}},
+  {"observations":[{"frozen":true,"ok":true,"score":7,"sensor":"critic"},{"frozen":true,"ok":true,"score":4,"sensor":"check"}],"outcome":{"basis":"critic","confident":true,"kind":"number","n":7}},
+  {"observations":[{"frozen":true,"ok":true,"score":9,"sensor":"critic"},{"frozen":true,"ok":false,"score":4,"sensor":"check"},{"frozen":true,"ok":false,"score":6,"sensor":"check"}],"outcome":{"basis":"check","confident":false,"kind":"number","n":4}},
+  {"observations":[],"outcome":{"kind":"unknown"}},
+  {"observations":[{"frozen":true,"ok":true,"score":9,"sensor":"operator"},{"frozen":true,"ok":false,"score":2,"sensor":"check"}],"outcome":{"basis":"operator","confident":true,"kind":"number","n":9}},
+  {"observations":[{"frozen":true,"ok":true,"score":5,"sensor":"operator"},{"frozen":true,"ok":true,"score":6,"sensor":"critic"},{"frozen":true,"ok":true,"score":9,"sensor":"operator"}],"outcome":{"basis":"operator","confident":true,"kind":"number","n":9}},
+  {"observations":[{"frozen":true,"ok":true,"score":6,"sensor":"critic"},{"frozen":true,"ok":true,"score":8,"sensor":"critic"}],"outcome":{"basis":"critic","confident":true,"kind":"number","n":8}},
+  {"observations":[{"frozen":true,"ok":false,"score":9,"sensor":"critic"},{"frozen":true,"ok":false,"score":5,"sensor":"check"}],"outcome":{"basis":"check","confident":false,"kind":"number","n":5}},
+  {"observations":[{"frozen":true,"ok":true,"score":10,"sensor":"check"}],"outcome":{"basis":"check","confident":false,"kind":"number","n":10}},
+  {"observations":[{"frozen":true,"ok":true,"score":9,"sensor":"check"},{"frozen":true,"ok":true,"score":6,"sensor":"check"}],"outcome":{"basis":"check","confident":false,"kind":"number","n":6}},
+  {"observations":[{"frozen":true,"ok":true,"score":7,"sensor":"check"},{"frozen":true,"ok":false,"score":4,"sensor":"check"}],"outcome":{"basis":"check","confident":false,"kind":"number","n":4}},
+  {"observations":[{"frozen":true,"ok":true,"score":8,"sensor":"critic"},{"frozen":true,"ok":true,"score":10,"sensor":"check"}],"outcome":{"basis":"critic","confident":true,"kind":"number","n":8}},
+  {"observations":[{"frozen":false,"ok":true,"score":7,"sensor":"critic"}],"outcome":{"basis":"critic","confident":false,"kind":"number","n":7}},
+  {"observations":[{"frozen":false,"ok":false,"score":7,"sensor":"critic"}],"outcome":{"basis":"critic","confident":false,"kind":"number","n":7}},
+  {"observations":[{"frozen":true,"ok":true,"score":7,"sensor":"critic"},{"frozen":false,"ok":true,"score":9,"sensor":"critic"}],"outcome":{"basis":"critic","confident":false,"kind":"number","n":9}},
+  {"observations":[{"frozen":true,"ok":true,"score":9,"sensor":"operator"},{"frozen":false,"ok":true,"score":4,"sensor":"critic"}],"outcome":{"basis":"operator","confident":true,"kind":"number","n":9}}
+ ],
+ "reserve": [
+  {"reserve":2,"sensorsOpen":1,"share":25,"slots":8},
+  {"reserve":0,"sensorsOpen":0,"share":25,"slots":8},
+  {"reserve":2,"sensorsOpen":3,"share":25,"slots":8},
+  {"reserve":1,"sensorsOpen":1,"share":25,"slots":4},
+  {"reserve":1,"sensorsOpen":1,"share":25,"slots":1},
+  {"reserve":25,"sensorsOpen":2,"share":25,"slots":100},
+  {"reserve":1,"sensorsOpen":1,"share":0,"slots":8},
+  {"reserve":1,"sensorsOpen":1,"share":25,"slots":0}
+ ],
+ "seeded": [
+  {"found":3,"planted":3,"trusted":true},
+  {"found":2,"planted":3,"trusted":false},
+  {"found":3,"planted":4,"trusted":false},
+  {"found":4,"planted":5,"trusted":true},
+  {"found":8,"planted":10,"trusted":true},
+  {"found":7,"planted":10,"trusted":false},
+  {"found":2,"planted":2,"trusted":false},
+  {"found":0,"planted":3,"trusted":false}
+ ],
+ "review": [
+  {"closed":false,"hasOwner":false,"indepVerifyStage":"verified","scope":"part","selfVerifyStage":"fixed","stage":"opened"},
+  {"closed":false,"hasOwner":false,"indepVerifyStage":"verified","scope":"part","selfVerifyStage":"fixed","stage":"fixed"},
+  {"closed":true,"hasOwner":false,"indepVerifyStage":"verified","scope":"part","selfVerifyStage":"fixed","stage":"verified"},
+  {"closed":false,"hasOwner":false,"indepVerifyStage":"verified","scope":"version","selfVerifyStage":"fixed","stage":"opened"},
+  {"closed":false,"hasOwner":false,"indepVerifyStage":"verified","scope":"version","selfVerifyStage":"fixed","stage":"fixed"},
+  {"closed":true,"hasOwner":false,"indepVerifyStage":"verified","scope":"version","selfVerifyStage":"fixed","stage":"verified"},
+  {"closed":false,"hasOwner":false,"indepVerifyStage":"verified","scope":"process","selfVerifyStage":"fixed","stage":"opened"},
+  {"closed":false,"hasOwner":true,"indepVerifyStage":"verified","scope":"process","selfVerifyStage":"fixed","stage":"fixed"},
+  {"closed":false,"hasOwner":false,"indepVerifyStage":"verified","scope":"process","selfVerifyStage":"fixed","stage":"verified"},
+  {"closed":true,"hasOwner":true,"indepVerifyStage":"verified","scope":"process","selfVerifyStage":"fixed","stage":"verified"}
+ ],
+ "flags": [
+  {"dismissed":false,"open":true,"targetConfident":false},
+  {"dismissed":true,"open":false,"targetConfident":false},
+  {"dismissed":false,"open":false,"targetConfident":true},
+  {"dismissed":true,"open":false,"targetConfident":true}
+ ],
+ "dispositions": [
+  {"disposition":"opened","open":true},
+  {"disposition":"revising","open":true},
+  {"disposition":"applied","open":false},
+  {"disposition":"declined","open":false}
+ ]
+}

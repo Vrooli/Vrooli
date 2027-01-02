@@ -73,7 +73,7 @@ export function WelcomeHint({ "data-testid": testId }: WelcomeHintProps) {
               <span><strong className="text-slate-300">Execution</strong> - Pending, running, completed, failed runs</span>
             </div>
           </div>
-          <div className="flex items-center gap-2 rounded bg-slate-800/50 px-2.5 py-1.5 text-xs text-slate-300 w-fit">
+          <div className="flex items-center gap-2 rounded bg-app-surface-muted/50 px-2.5 py-1.5 text-xs text-slate-300 w-fit">
             <Keyboard className="h-3.5 w-3.5" />
             <span>Keyboard shortcuts: Press <kbd className="rounded bg-slate-700 px-1.5 py-0.5 font-mono text-slate-300">1</kbd>-<kbd className="rounded bg-slate-700 px-1.5 py-0.5 font-mono text-slate-300">4</kbd> to switch tabs</span>
           </div>

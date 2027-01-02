@@ -3,10 +3,12 @@
     "name": "read-unread-toggle",
     "description": "Validate toggling read/unread status updates visual indicator",
     "labels": {
+      "requires_confirmation": "true",
+      "routed_isolation": "true",
       "reset": "none",
       "requirements_json": "[\"INBOX-LIST-002\", \"INBOX-LIST-003\"]"
     },
-    "execution_mode": "observer"
+    "execution_mode": "mutating"
   },
   "settings": {
     "viewport_width": 1440,
@@ -110,6 +112,24 @@
       }
     },
     {
+      "id": "verify-read-action",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/chatHeader.toggleReadButton",
+          "mode": "ASSERTION_MODE_TEXT_CONTAINS",
+          "expected": {
+            "stringValue": "Mark as read"
+          },
+          "timeout_ms": 6000,
+          "failure_message": "The active conversation should offer Mark as read"
+        },
+        "metadata": {
+          "label": "Verify Mark as read is available"
+        }
+      }
+    },
+    {
       "id": "click-toggle-read",
       "action": {
         "type": "ACTION_TYPE_CLICK",
@@ -117,7 +137,75 @@
           "selector": "@selector/chatHeader.toggleReadButton"
         },
         "metadata": {
-          "label": "Toggle read status via dropdown menu"
+          "label": "Mark the new conversation as read"
+        }
+      }
+    },
+    {
+      "id": "reopen-actions",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "@selector/chatHeader.moreActionsButton"
+        },
+        "metadata": {
+          "label": "Open the more actions dropdown menu"
+        }
+      }
+    },
+    {
+      "id": "verify-unread-action",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/chatHeader.toggleReadButton",
+          "mode": "ASSERTION_MODE_TEXT_CONTAINS",
+          "expected": {
+            "stringValue": "Mark as unread"
+          },
+          "timeout_ms": 6000,
+          "failure_message": "The active conversation should offer Mark as unread"
+        },
+        "metadata": {
+          "label": "Verify Mark as unread is available"
+        }
+      }
+    },
+    {
+      "id": "mark-unread",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "@selector/chatHeader.toggleReadButton"
+        },
+        "metadata": {
+          "label": "Mark the first conversation as unread"
+        }
+      }
+    },
+    {
+      "id": "leave-unread-chat",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "@selector/sidebar.newChatButton"
+        },
+        "metadata": {
+          "label": "Select a second conversation so the unread indicator is visible"
+        }
+      }
+    },
+    {
+      "id": "wait-unread-indicator",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/indicators.unread",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 8000
+        },
+        "metadata": {
+          "label": "Wait for the unselected conversation to show its unread dot"
         }
       }
     },
@@ -139,50 +227,86 @@
   ],
   "edges": [
     {
-      "id": "e1",
+      "id": "edge-wait-inbox-container",
       "source": "navigate-home",
       "target": "wait-inbox-container",
       "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
     },
     {
-      "id": "e2",
+      "id": "edge-click-new-chat",
       "source": "wait-inbox-container",
       "target": "click-new-chat",
       "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
     },
     {
-      "id": "e3",
+      "id": "edge-wait-chat-view",
       "source": "click-new-chat",
       "target": "wait-chat-view",
       "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
     },
     {
-      "id": "e4",
+      "id": "edge-wait-chat-header",
       "source": "wait-chat-view",
       "target": "wait-chat-header",
       "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
     },
     {
-      "id": "e5",
+      "id": "edge-click-more-actions",
       "source": "wait-chat-header",
       "target": "click-more-actions",
       "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
     },
     {
-      "id": "e6",
+      "id": "edge-wait-dropdown-menu",
       "source": "click-more-actions",
       "target": "wait-dropdown-menu",
       "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
     },
     {
-      "id": "e7",
+      "id": "edge-verify-read-action",
       "source": "wait-dropdown-menu",
+      "target": "verify-read-action",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-click-toggle-read",
+      "source": "verify-read-action",
       "target": "click-toggle-read",
       "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
     },
     {
-      "id": "e8",
+      "id": "edge-reopen-actions",
       "source": "click-toggle-read",
+      "target": "reopen-actions",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-verify-unread-action",
+      "source": "reopen-actions",
+      "target": "verify-unread-action",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-mark-unread",
+      "source": "verify-unread-action",
+      "target": "mark-unread",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-leave-unread-chat",
+      "source": "mark-unread",
+      "target": "leave-unread-chat",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-wait-unread-indicator",
+      "source": "leave-unread-chat",
+      "target": "wait-unread-indicator",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-assert-unread-indicator",
+      "source": "wait-unread-indicator",
       "target": "assert-unread-indicator",
       "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
     }

@@ -1,0 +1,148 @@
+{
+  "$schema": "../../../.vrooli/schemas/design-aesthetics.schema.json",
+  "id": "design-history-timeline",
+  "source": "~/.vrooli/research/work/design-intelligence-20261209/lists/12-aesthetics-isms-and-style-fusion.md",
+  "section": "Design-history timeline",
+  "records": [
+    {
+      "id": "design-history-timeline-2017",
+      "name": "2017",
+      "kind": "timeline",
+      "fields": {
+        "year": "2017",
+        "defining_shift": "Corporate Memphis illustration; iPhone X"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Design-history timeline"
+      ]
+    },
+    {
+      "id": "design-history-timeline-2018",
+      "name": "2018",
+      "kind": "timeline",
+      "fields": {
+        "year": "2018",
+        "defining_shift": "dark mode everywhere (Mojave); Pantone Ultra Violet"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Design-history timeline"
+      ]
+    },
+    {
+      "id": "design-history-timeline-2019",
+      "name": "2019",
+      "kind": "timeline",
+      "fields": {
+        "year": "2019",
+        "defining_shift": "Cybertruck's faceted look; Slack's pinwheel logo"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Design-history timeline"
+      ]
+    },
+    {
+      "id": "design-history-timeline-2020",
+      "name": "2020",
+      "kind": "timeline",
+      "fields": {
+        "year": "2020",
+        "defining_shift": "neumorphism goes viral; Big Sur's rounded icons"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Design-history timeline"
+      ]
+    },
+    {
+      "id": "design-history-timeline-2021",
+      "name": "2021",
+      "kind": "timeline",
+      "fields": {
+        "year": "2021",
+        "defining_shift": "glassmorphism; NFTs; Windows 11 Fluent; Burger King retro rebrand"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Design-history timeline"
+      ]
+    },
+    {
+      "id": "design-history-timeline-2022",
+      "name": "2022",
+      "kind": "timeline",
+      "fields": {
+        "year": "2022",
+        "defining_shift": "Midjourney, ChatGPT"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Design-history timeline"
+      ]
+    },
+    {
+      "id": "design-history-timeline-2023",
+      "name": "2023",
+      "kind": "timeline",
+      "fields": {
+        "year": "2023",
+        "defining_shift": "bento grids everywhere; Barbie pink; X logo"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Design-history timeline"
+      ]
+    },
+    {
+      "id": "design-history-timeline-2024",
+      "name": "2024",
+      "kind": "timeline",
+      "fields": {
+        "year": "2024",
+        "defining_shift": "purple AI gradients; Brat lime green; Vision Pro"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Design-history timeline"
+      ]
+    },
+    {
+      "id": "design-history-timeline-2025",
+      "name": "2025",
+      "kind": "timeline",
+      "fields": {
+        "year": "2025",
+        "defining_shift": "Liquid Glass (iOS 26); \"vibe coding\""
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Design-history timeline"
+      ]
+    },
+    {
+      "id": "design-history-timeline-2026",
+      "name": "2026",
+      "kind": "timeline",
+      "fields": {
+        "year": "2026",
+        "defining_shift": "the pervasion of AI slop (generic purple-gradient AI landing pages)"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Design-history timeline"
+      ]
+    }
+  ]
+}

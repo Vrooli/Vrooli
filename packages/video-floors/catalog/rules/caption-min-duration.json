@@ -1,0 +1,16 @@
+{
+  "id": "caption-min-duration",
+  "title": "Captions stay on screen long enough",
+  "domain": "text",
+  "detector": "captionMinDurationCheck",
+  "severity": "error",
+  "threshold": {
+    "sentenceMinDurationSeconds": 0.8,
+    "chunkMinDurationSeconds": 1.2
+  },
+  "description": "Sentence captions last at least 0.8 s (20 frames at 24 fps) and chunk cards at least 1.2 s.",
+  "fix": "Extend the out-time or combine the caption with the next line.",
+  "evidenceGrade": "spec",
+  "source": "video-production-craft/lists/03-safe-zones-and-legibility.md#min-duration-20f",
+  "calibration": "caption-min-duration.json"
+}

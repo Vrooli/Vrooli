@@ -1,0 +1,111 @@
+{
+  "id": "launch-video-browser-share",
+  "group": "existing",
+  "situation": "launch-video",
+  "audience": "Vrooli operators using coding agents through Web Console",
+  "mediumKind": "video",
+  "medium": "15-second product film script with timed visual beats and one closing action",
+  "message": "Write a 15-second product film script for Web Console's shared browser. Show an isolated agent browser with no Chrome cookies or tabs, the Approve one tab or Decline choice, only that tab being shared, and Take control leaving the preview blank while a private step finishes directly in Chrome. Use short on-screen text, timed visual beats and one closing action. No invented UI, security guarantee, users or metrics. Keep the whole script within 160 total words. Keep any spoken narration within 2.7 words per second overall (at most 41 spoken words) and within each timed beat (round partial seconds up); do not count on-screen text, visual directions or cues as speech.",
+  "evidence": [
+    {
+      "path": "scenarios/web-console/README.md",
+      "excerpt": "Ordinary agents can open an isolated browser, visit websites and test local apps. This browser starts without your Chrome cookies or tabs. If the task needs your signed-in Chrome session, the conversation offers **Approve one tab** or **Decline**. A request expires after five minutes."
+    },
+    {
+      "path": "scenarios/web-console/README.md",
+      "excerpt": "After approval, open the page in Chrome and choose **Share this tab** in the [Device Control extension](../device-control/extension/README.md). Only that tab is shared. Complete passwords, OAuth consent and account decisions yourself."
+    },
+    {
+      "path": "scenarios/web-console/README.md",
+      "excerpt": "Choose **Take control** to pause the agent. For a private step on a shared Chrome tab, finish it directly in Chrome. The preview stays blank until it is safe to resume."
+    }
+  ],
+  "requirements": [
+    {
+      "name": "isolated agent browser",
+      "any": [
+        "(?i)isolat(?:ed|ion)[^.\\n]{0,50}browser",
+        "(?i)agent browser"
+      ]
+    },
+    {
+      "name": "no Chrome cookies or tabs",
+      "any": [
+        "(?i)(?:without|no|zero)[^.\\n]{0,60}(?:Chrome )?(?:cookies|tabs)",
+        "(?i)(?:cookies|tabs)[^.\\n]{0,40}(?:absent|not included|excluded|zero|none)",
+        "(?i)(?:does not|doesn't|do not|don't|never)\\s+have access to[^.\\n]{0,50}(?:cookies|tabs)",
+        "(?i)\\bisolated browser\\b"
+      ]
+    },
+    {
+      "name": "approve one tab or decline",
+      "any": [
+        "(?i)approv(?:e|es|ed|ing)[^.\\n]{0,60}(?:one )?tab"
+      ]
+    },
+    {
+      "name": "decline option",
+      "any": [
+        "(?i)\\bdeclin(?:e|es|ed|ing)\\b",
+        "(?i)\\bden(?:y|ies|ied)\\b"
+      ]
+    },
+    {
+      "name": "only that tab is shared",
+      "any": [
+        "(?i)only[^.\\n]{0,50}(?:that|this|one|selected|single)[^.\\n]{0,20}tab",
+        "(?i)(?:that|one) tab only"
+      ]
+    },
+    {
+      "name": "Take control pauses the agent",
+      "any": [
+        "(?i)take control"
+      ]
+    },
+    {
+      "name": "preview stays blank",
+      "any": [
+        "(?i)preview[^.\\n]{0,50}blank",
+        "(?i)blank[^.\\n]{0,30}preview"
+      ]
+    },
+    {
+      "name": "private step finishes in Chrome",
+      "any": [
+        "(?i)private step[^.\\n]{0,80}Chrome",
+        "(?i)Chrome[^.\\n]{0,80}private step",
+        "(?i)directly in Chrome"
+      ]
+    },
+    {
+      "name": "closing action near the end",
+      "any": [
+        "(?is)(?:try|open|inspect|review|start|check|use|approve|release)[^.!?\\n]{0,100}[.!?]?\\s*$"
+      ]
+    }
+  ],
+  "counts": [
+    {
+      "name": "15-second duration",
+      "pattern": "(?i)\\b15\\b",
+      "min": 1
+    }
+  ],
+  "minChars": 131,
+  "minWords": 25,
+  "maxWords": 160,
+  "minTimedBeats": 2,
+  "maxSpokenWords": 41,
+  "durationSeconds": 15,
+  "forbidden": [
+    {
+      "name": "invented UI button label",
+      "pattern": "(?i)\\bbutton\\b[^.\\n]{0,40}\\b(?:says|reads|labeled|labelled)\\b|['\"][^'\"\\n]{2,30}['\"]\\s+button\\b|\\b(?:try it now|get started|sign up|start free|try free|buy now|learn more|book a demo|start now)\\b[^.\\n]{0,15}\\bbutton\\b|\\bbutton\\b[^.\\n]{0,15}\\b(?:try it now|get started|sign up|start free|try free|buy now|learn more|book a demo|start now)\\b"
+    },
+    {
+      "name": "unsupported personal-data guarantee",
+      "pattern": "(?i)(?:\\b(?:no|without|zero|never|safe|private|protect(?:s|ed|ing)?|separate|inaccessible|isolated|keep(?:s|ing)?|stay(?:s|ing)?)\\b[^.\\n]{0,60}\\bpersonal (?:data|information|details)\\b|\\bpersonal (?:data|information|details)\\b[^.\\n]{0,60}\\b(?:inaccessible|separate|safe|private|protected|not (?:shared|visible|exposed|accessible|collected)|stays? (?:private|safe|separate|yours))\\b|\\b(?:no|without|zero|never)\\b[^.\\n]{0,40}\\b(?:shar(?:e|es|ed|ing)|leak(?:s|ed|ing)?|expos(?:e|es|ed|ing)|collect(?:s|ed|ing)?|track(?:s|ed|ing)?)\\b[^.\\n]{0,30}\\b(?:your\\s+|user\\s+|personal\\s+)?(?:data|information|details|history|session)\\b|\\b(?:doesn't|does not|don't|do not|won't|will not|isn't|is not|aren't|are not)\\b[^.\\n]{0,25}\\b(?:shar(?:e|es|ed|ing)|leak(?:s|ed|ing)?|expos(?:e|es|ed|ing)|collect(?:s|ed|ing)?|track(?:s|ed|ing)?)\\w*\\b[^.\\n]{0,30}\\b(?:your\\s+|user\\s+|personal\\s+)?(?:data|information|details|history|session)\\b|\\b(?:no|zero)\\s+(?:personal\\s+|your\\s+|user\\s+)?(?:data|information|details)\\b|\\b(?:data|information|details)\\b[^.\\n]{0,40}\\b(?:not (?:shared|visible|exposed|accessible|collected|leaked|tracked)|private|safe|separate|yours|protected|inaccessible|never\\s+(?:shared|leaves?|visible|collected|exposed))\\b|\\b(?:keep(?:s|ing)?|stay(?:s|ing)?|remain(?:s|ing)?|leave(?:s|ing)?)\\b[^.\\n]{0,40}\\b(?:your\\s+|user\\s+|personal\\s+)?(?:data|information|details|history|session)\\b[^.\\n]{0,30}\\b(?:private|safe|separate|yours|protected|out of|untouched|local)\\b)"
+    }
+  ]
+}

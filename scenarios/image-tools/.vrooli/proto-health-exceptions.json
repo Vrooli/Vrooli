@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "exceptions": [
+    {
+      "code": "proto.shared_type_misplaced",
+      "message_full_names": [
+        "vrooli.image_tools.v1.models.Verdict"
+      ],
+      "reason": "Models owns the derived model verdict: it joins curated claims, job history, evidence, and operator ratings for one model. The AI submit/readback surface publishes the same V1 message identity so a caller can see the selected model's verdict without a second lookup. Moving it to v1/shared would change generated Go/TypeScript symbols and descriptor names for existing Models, AI, CLI, and UI clients; that requires a versioned compatibility migration.",
+      "owner_domain": "models"
+    }
+  ]
+}

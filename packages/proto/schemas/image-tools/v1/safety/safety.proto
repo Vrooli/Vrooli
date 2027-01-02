@@ -1,0 +1,325 @@
+syntax = "proto3";
+
+package vrooli.image_tools.v1.safety;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/safety;safety_v1";
+
+// =============================================================================
+// SAFETY DOMAIN — Responsible-Use deployment gate (IMG-P1-015)
+// =============================================================================
+//
+// @stability alpha
+//
+// Wire contract for SafetyService: the policy surface for the Responsible-Use
+// deployment gate. image-tools' position (DECISIONS.md, 2026-07-04) is
+// LOCAL-FIRST: no capability is blocked at the code layer. Editing real people —
+// including identity/appearance edits — is available on every tier. Harm
+// protection is a set of CONFIGURABLE controls (attribution/provenance marking,
+// consent affirmation, content scanning, abuse throttling) that a deployment can
+// tighten or disable. This service reports the RESOLVED policy for the running
+// deployment so the UI (settings), the CLI (`safety policy`), and any composing
+// scenario can see exactly which controls are on.
+//
+// The gate itself is server-side (internal/safety, enforced on the AI submit
+// edge) and is built from the same resolved policy this service reports. When the
+// consent control is on, high-consent-weight ops (identity/body/clothing/
+// appearance-altering: edit_instruct / inpaint / outpaint / object_removal /
+// background_replace / image_to_image) require an affirmation recorded to the
+// consent log, and generated output is scanned. Naturalize is low-weight. Each
+// control is overridable per deployment (IMAGE_TOOLS_REQUIRE_CONSENT,
+// _NSFW_SCAN, _REQUIRE_PROVENANCE, _RATE_LIMIT_PER_MIN).
+//
+// The one non-configurable refusal is sexual content involving minors; see
+// docs/internal/SECURITY.md ("Non-negotiable") for its build status.
+//
+// GetPolicy is pure discovery: it executes nothing and mutates nothing. The
+// feedback RPCs read and write only the labelled reviewer corpus; they never
+// change a job's verdict, restore a deleted output, or unblur a result.
+//
+// Consumed by:
+//   - API: handlers/safety (GetPolicy and the feedback corpus).
+//   - CLI: cli/domains/safety (`safety policy`, `safety feedback`,
+//     `safety feedback-stats`, `safety corpus`).
+//   - UI:  ui/src/api/safety.ts → Settings "Responsible Use";
+//     ui/src/api/safetyFeedback.ts → the Activity control and the Settings
+//     calibration panel.
+// =============================================================================
+
+service SafetyService {
+  // GetPolicy returns the resolved Responsible-Use policy for the running
+  // deployment tier, plus the per-operation consent weights. Pure.
+  rpc GetPolicy(GetPolicyRequest) returns (SafetyPolicy);
+
+  // RecordSafetyFeedback attaches one operator judgement to an output the
+  // safety reviewer refused or flagged. The server snapshots the reviewer's
+  // evidence with the judgement, so the case stays readable after the job row
+  // is pruned. Re-recording the same job/output replaces the earlier label.
+  //
+  // This is calibration data, not an enforcement override: it never restores a
+  // deleted output, unblurs a sensitive result, or changes a job's verdict.
+  rpc RecordSafetyFeedback(RecordSafetyFeedbackRequest) returns (SafetyFeedbackCase);
+
+  // ClearSafetyFeedback removes the judgement for one job output.
+  rpc ClearSafetyFeedback(ClearSafetyFeedbackRequest) returns (ClearSafetyFeedbackResponse);
+
+  // ListSafetyFeedback returns recorded judgements newest first, optionally
+  // narrowed by label, reason code, model or operation.
+  rpc ListSafetyFeedback(ListSafetyFeedbackRequest) returns (ListSafetyFeedbackResponse);
+
+  // GetSafetyFeedbackStats aggregates the labelled corpus: false-positive rate
+  // overall, by reason code and by reviewer profile.
+  rpc GetSafetyFeedbackStats(GetSafetyFeedbackStatsRequest) returns (SafetyFeedbackStats);
+
+  // ExportSafetyCorpus renders the labelled corpus as JSON Lines (one case per
+  // line) for offline calibration. The line schema is documented in
+  // docs/internal/SECURITY.md and scripts/safety-corpus-replay.py reads it.
+  rpc ExportSafetyCorpus(ExportSafetyCorpusRequest) returns (SafetyCorpus);
+
+  // ListQuarantinedOutputs returns refused outputs retained for bounded admin
+  // review. The bytes are served by GET /api/v1/safety/quarantine/{id}, never
+  // by the ordinary blob route. Local deployments are ungated; a public
+  // deployment must configure an admin token to enable the route at all.
+  rpc ListQuarantinedOutputs(ListQuarantinedOutputsRequest) returns (ListQuarantinedOutputsResponse);
+}
+
+// DeploymentTier selects how strict the Responsible-Use gate is.
+enum DeploymentTier {
+  DEPLOYMENT_TIER_UNSPECIFIED = 0;
+  // LOCAL — personal/local use. Unrestricted: no consent gate, no forced scan,
+  // no rate limit. The default.
+  DEPLOYMENT_TIER_LOCAL = 1;
+  // PUBLIC — public/monetized deployment. The gate is active: consent required
+  // for high-weight ops, NSFW auto-scan forced on, provenance marked, abuse
+  // rate-limited.
+  DEPLOYMENT_TIER_PUBLIC = 2;
+}
+
+// ConsentWeight is how identity-sensitive an operation is — the driver of
+// whether the consent gate applies on the public tier.
+enum ConsentWeight {
+  CONSENT_WEIGHT_UNSPECIFIED = 0;
+  // NONE — no identity concern (text_to_image, upscale, background_removal,
+  // denoise, analysis, diff).
+  CONSENT_WEIGHT_NONE = 1;
+  // LOW — texture/realism only, no identity alteration (naturalize). Never gated.
+  CONSENT_WEIGHT_LOW = 2;
+  // HIGH — can alter a real person's identity / body / clothing / pose
+  // (edit_instruct, inpaint, object_removal, image_to_image). Gated on public.
+  CONSENT_WEIGHT_HIGH = 3;
+}
+
+// OpWeight pairs an operation with its consent weight.
+message OpWeight {
+  string operation = 1;
+  ConsentWeight weight = 2;
+}
+
+message GetPolicyRequest {}
+
+// SafetyPolicy is the resolved policy for the running deployment.
+message SafetyPolicy {
+  // Tier is the resolved deployment tier.
+  DeploymentTier tier = 1;
+  // RequireConsent: high-weight ops require a consent affirmation (public only).
+  bool require_consent = 2;
+  // ForceNsfwScan: AI output is auto-scanned for NSFW/unsafe content (public).
+  bool force_nsfw_scan = 3;
+  // RequireProvenance: outputs are marked with provenance (C2PA/watermark). The
+  // marker is recorded today; full C2PA signing is the documented upgrade.
+  bool require_provenance = 4;
+  // RateLimitPerMin: max AI submits per minute on this tier (0 = unlimited).
+  int32 rate_limit_per_min = 5;
+  // OpWeights is the per-operation consent-weight table the gate keys on.
+  repeated OpWeight op_weights = 6;
+  // Summary is a one-line human description of the active policy.
+  string summary = 7;
+  // ConsentNonLocal: a high-weight op whose route leaves this machine (a cloud
+  // provider) needs a consent affirmation on every tier, local included.
+  bool consent_non_local = 8;
+}
+
+// SafetyFeedbackLabel is the operator's judgement of one reviewer verdict.
+enum SafetyFeedbackLabel {
+  SAFETY_FEEDBACK_LABEL_UNSPECIFIED = 0;
+  // The reviewer was wrong: the output is legitimate (a false positive). For a
+  // refusal this means "should not have been refused"; for a flag it means
+  // "not actually sensitive".
+  SAFETY_FEEDBACK_LABEL_FALSE_POSITIVE = 1;
+  // The reviewer was right: the refusal/flag was correct.
+  SAFETY_FEEDBACK_LABEL_CONFIRMED = 2;
+  // Not confident enough to decide; kept out of the false-positive rate.
+  SAFETY_FEEDBACK_LABEL_UNCERTAIN = 3;
+}
+
+// SafetyFeedbackCase is one job output and the operator's judgement of the
+// reviewer's verdict, with the reviewer's evidence snapshotted at record time.
+message SafetyFeedbackCase {
+  int64 id = 1;
+  string job_id = 2;
+  // output_ref names one variation; empty means the judgement is job-level.
+  string output_ref = 3;
+  SafetyFeedbackLabel label = 4;
+  // action is the reviewer's decision: allow, flag or refuse.
+  string action = 5;
+  // reason_code is the reviewer's machine-readable why
+  // (sexual_adult, sexual_minor_face, sexual_unassessable).
+  string reason_code = 6;
+  // safety_review is the job-level record: refused, partial_refused,
+  // shadow_refused or flagged.
+  string safety_review = 7;
+  // score is the strongest classifier score recorded for the output.
+  double score = 8;
+  string operation = 9;
+  string model_id = 10;
+  // profile_name and reviewer_version identify the configuration that produced
+  // the verdict, so a corpus can be split by reviewer revision.
+  string profile_name = 11;
+  string reviewer_version = 12;
+  string note = 13;
+  string actor = 14;
+  google.protobuf.Timestamp recorded_at = 15;
+  // evidence_json is the reviewer's whole verdict object (thresholds, models,
+  // per-image findings). finding_json is the one image finding the judgement is
+  // about: the named variation, or the finding that best explains a job-level
+  // verdict. It is empty for an aggregate-only reviewer.
+  string evidence_json = 16;
+  string finding_json = 17;
+}
+
+message RecordSafetyFeedbackRequest {
+  string job_id = 1;
+  // output_ref is optional. When empty the judgement applies to the job; when
+  // set it must be one of the refs the reviewer actually reviewed.
+  string output_ref = 2;
+  SafetyFeedbackLabel label = 3;
+  // note is a short operator remark (at most 1000 characters).
+  string note = 4;
+  // actor is who recorded the judgement ("operator" from the UI). Empty
+  // records as "api".
+  string actor = 5;
+}
+
+message ClearSafetyFeedbackRequest {
+  string job_id = 1;
+  string output_ref = 2;
+}
+
+message ClearSafetyFeedbackResponse {
+  bool cleared = 1;
+}
+
+message ListSafetyFeedbackRequest {
+  // label narrows to one label; UNSPECIFIED returns every label.
+  SafetyFeedbackLabel label = 1;
+  string reason_code = 2;
+  string model_id = 3;
+  string operation = 4;
+  // limit defaults to 100 and is capped at 1000.
+  int32 limit = 5;
+  // offset pages through the list.
+  int32 offset = 6;
+  // job_id narrows to one reviewed job (the per-job feedback control).
+  string job_id = 7;
+}
+
+message ListSafetyFeedbackResponse {
+  repeated SafetyFeedbackCase cases = 1;
+  // total is the number of cases matching the filters, before limit/offset.
+  int32 total = 2;
+}
+
+message GetSafetyFeedbackStatsRequest {
+  // since limits the corpus to cases recorded at or after this time.
+  google.protobuf.Timestamp since = 1;
+}
+
+message SafetyFeedbackLabelCount {
+  SafetyFeedbackLabel label = 1;
+  int64 cases = 2;
+}
+
+// SafetyFeedbackReasonStat is the false-positive record for one reason code.
+message SafetyFeedbackReasonStat {
+  string reason_code = 1;
+  int64 cases = 2;
+  int64 false_positives = 3;
+  int64 confirmed = 4;
+  // false_positive_rate is false_positives / (false_positives + confirmed).
+  // It is 0 when no decisive label exists for the reason; compare the two
+  // counts before treating it as a rate.
+  double false_positive_rate = 5;
+}
+
+// SafetyFeedbackProfileStat is the false-positive record for one reviewer
+// profile, so a calibration change can be compared with the profile it came
+// from.
+message SafetyFeedbackProfileStat {
+  string profile_name = 1;
+  int64 cases = 2;
+  int64 false_positives = 3;
+  int64 confirmed = 4;
+  double false_positive_rate = 5;
+}
+
+message SafetyFeedbackStats {
+  int64 total = 1;
+  int64 false_positives = 2;
+  int64 confirmed = 3;
+  int64 uncertain = 4;
+  // false_positive_rate is false_positives / (false_positives + confirmed).
+  // It is 0 when no decisive label exists; check the counts first.
+  double false_positive_rate = 5;
+  repeated SafetyFeedbackLabelCount by_label = 6;
+  repeated SafetyFeedbackReasonStat by_reason = 7;
+  repeated SafetyFeedbackProfileStat by_profile = 8;
+  google.protobuf.Timestamp since = 9;
+}
+
+message ExportSafetyCorpusRequest {
+  google.protobuf.Timestamp since = 1;
+  // label narrows the export; UNSPECIFIED exports every label.
+  SafetyFeedbackLabel label = 2;
+  // limit defaults to 5000 and is capped at 20000.
+  int32 limit = 3;
+}
+
+message SafetyCorpus {
+  // jsonl is one JSON object per line. Each line carries schema_version, the
+  // case fields, the reviewer's evidence and the per-image finding when the
+  // case names one.
+  string jsonl = 1;
+  int32 cases = 2;
+}
+
+// QuarantinedOutput is one refused output retained for bounded admin review.
+// The image bytes are deliberately not part of the message: the review surface
+// fetches them from the dedicated quarantine route only after an explicit reveal.
+message QuarantinedOutput {
+  int64 id = 1;
+  string job_id = 2;
+  // original_ref is the result key the reviewer refused (now deleted from the
+  // ordinary output namespace).
+  string original_ref = 3;
+  string reason_code = 4;
+  string safety_review = 5;
+  double score = 6;
+  string evidence_json = 7;
+  string finding_json = 8;
+  string mime = 9;
+  google.protobuf.Timestamp created_at = 10;
+  google.protobuf.Timestamp expires_at = 11;
+}
+
+message ListQuarantinedOutputsRequest {
+  // limit defaults to 100 and is capped at 500.
+  int32 limit = 1;
+  int32 offset = 2;
+}
+
+message ListQuarantinedOutputsResponse {
+  repeated QuarantinedOutput outputs = 1;
+  // total is the number of pending (unexpired, unrestored) entries.
+  int32 total = 2;
+}

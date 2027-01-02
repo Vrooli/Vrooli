@@ -5,6 +5,11 @@ import { ChevronLeft } from 'lucide-react'
 import { Funnel } from '../types'
 import { loadFunnelFromCache } from '../utils/funnelCache'
 import { buildThemeTokens } from '../utils/theme'
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Textarea as RclTextarea } from "@vrooli/react-component-library/Textarea/1";
+import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/1";
 
 const FunnelPreview = () => {
   const { id } = useParams()
@@ -80,10 +85,7 @@ const FunnelPreview = () => {
     '--preview-primary-hover': themeTokens.primaryHover,
     '--preview-primary-pressed': themeTokens.primaryPressed,
     '--preview-primary-soft': themeTokens.primarySoft,
-    '--preview-primary-soft-alt': themeTokens.primarySoftAlt,
     '--preview-primary-border': themeTokens.primaryBorder,
-    '--preview-badge-bg': themeTokens.badgeBackground,
-    '--preview-badge-text': themeTokens.badgeText,
     '--preview-ring': themeTokens.ring,
     '--preview-border-radius': themeTokens.borderRadius,
     '--preview-font-family': themeTokens.fontFamily,
@@ -172,14 +174,14 @@ const FunnelPreview = () => {
                   <p className="text-xl mb-6">{(currentStep.content as any).question}</p>
                   <div className="space-y-3">
                     {(currentStep.content as any).options?.map((option: any) => (
-                      <button
+                      <RclButton type="submit"
                         key={option.id}
                         onClick={() => handleResponse(currentStep.id, option.id)}
                         className="w-full p-4 bg-gray-50 border-2 border-gray-200 transition-all text-left flex items-center gap-4 funnel-preview__option"
                       >
                         <span className="text-2xl">{option.icon}</span>
                         <span className="text-lg font-medium">{option.text}</span>
-                      </button>
+                      </RclButton>
                     ))}
                   </div>
                 </div>
@@ -195,32 +197,54 @@ const FunnelPreview = () => {
                   <div className="space-y-4">
                     {(currentStep.content as any).fields?.map((field: any) => (
                       <div key={field.id}>
-                        <label className="block text-sm font-medium text-gray-700 mb-2">
-                          {field.label}
-                          {field.required && <span className="text-red-500 ml-1">*</span>}
-                        </label>
-                        {field.type === 'textarea' ? (
-                          <textarea
+                        {field.type === 'checkbox' ? (
+                          <RclCheckbox
                             name={field.id}
                             required={field.required}
-                            placeholder={field.placeholder}
-                            className="input w-full h-24 resize-none funnel-preview__input"
+                            label={<>{field.label}{field.required && <span className="text-red-500 ml-1">*</span>}</>}
                           />
                         ) : (
-                          <input
-                            type={field.type}
-                            name={field.id}
-                            required={field.required}
-                            placeholder={field.placeholder}
-                            className="input w-full funnel-preview__input"
-                          />
+                          <>
+                            <label htmlFor={field.id} className="block text-sm font-medium text-gray-700 mb-2">
+                              {field.label}
+                              {field.required && <span className="text-red-500 ml-1">*</span>}
+                            </label>
+                            {field.type === 'textarea' ? (
+                              <RclTextarea
+                                id={field.id}
+                                name={field.id}
+                                required={field.required}
+                                placeholder={field.placeholder}
+                                className="input w-full h-24 resize-none funnel-preview__input"
+                              />
+                            ) : field.type === 'select' ? (
+                              <RclSelect
+                                id={field.id}
+                                name={field.id}
+                                required={field.required}
+                                placeholder={field.placeholder}
+                                aria-label={field.label}
+                                options={(field.options ?? []).map((option: string) => ({ value: option, label: option }))}
+                                className="input w-full funnel-preview__input"
+                              />
+                            ) : (
+                              <RclInput
+                                id={field.id}
+                                type={field.type}
+                                name={field.id}
+                                required={field.required}
+                                placeholder={field.placeholder}
+                                className="input w-full funnel-preview__input"
+                              />
+                            )}
+                          </>
                         )}
                       </div>
                     ))}
                   </div>
-                  <button type="submit" className="btn w-full mt-6 funnel-preview__primary-button">
+                  <RclButton type="submit" className="btn w-full mt-6 funnel-preview__primary-button">
                     {(currentStep.content as any).submitText}
-                  </button>
+                  </RclButton>
                 </form>
               )}
 
@@ -232,12 +256,12 @@ const FunnelPreview = () => {
                   <p className="text-gray-600 mb-6">
                     {(currentStep.content as any).body}
                   </p>
-                  <button
+                  <RclButton type="submit"
                     onClick={() => handleResponse(currentStep.id, true)}
                     className="btn funnel-preview__primary-button"
                   >
                     {(currentStep.content as any).buttonText}
-                  </button>
+                  </RclButton>
                 </div>
               )}
 
@@ -251,25 +275,25 @@ const FunnelPreview = () => {
                       {(currentStep.content as any).subheadline}
                     </p>
                   )}
-                  <button
+                  <RclButton type="submit"
                     onClick={() => window.location.href = (currentStep.content as any).buttonUrl}
                     className="btn px-8 py-3 text-lg funnel-preview__primary-button"
                   >
                     {(currentStep.content as any).buttonText}
-                  </button>
+                  </RclButton>
                 </div>
               )}
             </div>
 
             <div className="flex justify-between">
               {currentStepIndex > 0 && (
-                <button
+                <RclButton type="submit"
                   onClick={handleBack}
                   className="btn btn-outline funnel-preview__secondary-button"
                 >
                   <ChevronLeft className="w-4 h-4 mr-2" />
                   Back
-                </button>
+                </RclButton>
               )}
             </div>
           </div>

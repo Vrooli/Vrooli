@@ -1,6 +1,6 @@
 import { Activity } from "lucide-react";
-import { Button } from "../ui/button";
-import { Card } from "../ui/card";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Card } from "../ui/card-adapter";
 import { ErrorState } from "../ui/error-state";
 import { PageLoadingState } from "../ui/loading-states";
 import { ResponsiveList, ResponsiveListItem } from "../ui/responsive-list";
@@ -99,7 +99,7 @@ export function ExecutionListView({
         <Card padding="lg" centered data-testid={selectors.execution.empty}>
           <Activity className="mx-auto h-12 w-12 text-slate-600" />
           <h3 className="mt-4 text-lg font-medium text-slate-300">{activeTabConfig.emptyTitle}</h3>
-          <p className="mt-2 max-w-md text-sm text-slate-400">{activeTabConfig.emptyDescription}</p>
+          <p className="mt-2 max-w-md text-sm text-app-muted-foreground">{activeTabConfig.emptyDescription}</p>
         </Card>
       ) : null}
 
@@ -107,8 +107,8 @@ export function ExecutionListView({
         <Card padding="lg" centered data-testid={selectors.execution.noResults}>
           <Activity className="mx-auto h-12 w-12 text-slate-600" />
           <h3 className="mt-4 text-lg font-medium text-slate-300">No matching runs</h3>
-          <p className="mt-2 text-sm text-slate-400">Try adjusting your search or filter criteria.</p>
-          <Button variant="outline" size="sm" className="mt-4" onClick={onClearFilters}>
+          <p className="mt-2 text-sm text-app-muted-foreground">Try adjusting your search or filter criteria.</p>
+          <Button variant="ghost" data-swarm-outline="true" size="sm" className="mt-4" onClick={onClearFilters}>
             Clear filters
           </Button>
         </Card>
@@ -136,7 +136,7 @@ export function ExecutionListView({
       {filteredItems.length > 0 ? (
         <div className="space-y-3">
           {activeRuns.length > 0 ? (
-            <div className="text-sm font-medium text-slate-400">{activeTabConfig.id === "all" ? "All Runs" : `All ${activeTabConfig.label}`}</div>
+            <div className="text-sm font-medium text-app-muted-foreground">{activeTabConfig.id === "all" ? "All Runs" : `All ${activeTabConfig.label}`}</div>
           ) : null}
           <ResponsiveList data-testid={selectors.execution.grid} columns="md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3">
             {filteredItems.map((item) => (

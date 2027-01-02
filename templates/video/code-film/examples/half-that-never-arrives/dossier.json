@@ -1,0 +1,97 @@
+{
+  "schema": "vrooli.video.research-dossier/v1",
+  "topic": "the half that never arrives",
+  "channel": "3blue1brown",
+  "format": "guided-lesson",
+  "question": "Does an infinite sum of shrinking halves ever finish the square?",
+  "direction": {
+    "spine": "3blue1brown",
+    "look": "flat-vector-explainer"
+  },
+  "claims": [
+    {
+      "id": "claim-1",
+      "beat": "goal",
+      "statement": "The infinite series 1/2 + 1/4 + 1/8 + ... is convergent and its sum tends to 1.",
+      "source": {
+        "url": "https://en.wikipedia.org/w/index.php?title=Geometric_series&oldid=1392349069",
+        "title": "Wikipedia, 'Geometric series' (revision 1392349069)",
+        "retrieved_at": "2026-12-22",
+        "hash": "6b3836d8a840618aadabcebe7848e9da43a3b2f008db0589a7613d4ecbb17a4e"
+      },
+      "status": "sourced",
+      "note": ""
+    },
+    {
+      "id": "claim-2",
+      "beat": "worked-example",
+      "statement": "After n steps the filled fraction is 1 - (1/2)^n; after four steps it is 15/16.",
+      "source": {
+        "url": "https://en.wikipedia.org/w/index.php?title=Geometric_series&oldid=1392349069",
+        "title": "Wikipedia, 'Geometric series' (revision 1392349069)",
+        "retrieved_at": "2026-12-22",
+        "hash": "6b3836d8a840618aadabcebe7848e9da43a3b2f008db0589a7613d4ecbb17a4e"
+      },
+      "status": "sourced",
+      "note": ""
+    },
+    {
+      "id": "claim-3",
+      "beat": "the-rule",
+      "statement": "Each term is the previous term multiplied by the constant ratio r = 1/2 (a geometric series).",
+      "source": {
+        "url": "https://en.wikipedia.org/w/index.php?title=Geometric_series&oldid=1392349069",
+        "title": "Wikipedia, 'Geometric series' (revision 1392349069)",
+        "retrieved_at": "2026-12-22",
+        "hash": "6b3836d8a840618aadabcebe7848e9da43a3b2f008db0589a7613d4ecbb17a4e"
+      },
+      "status": "sourced",
+      "note": ""
+    },
+    {
+      "id": "claim-4",
+      "beat": "practice-together",
+      "statement": "For |r| < 1 the partial sums converge to a/(1 - r); for |r| = 1 and |r| > 1 the series does not converge.",
+      "source": {
+        "url": "https://en.wikipedia.org/w/index.php?title=Geometric_series&oldid=1392349069",
+        "title": "Wikipedia, 'Geometric series' (revision 1392349069)",
+        "retrieved_at": "2026-12-22",
+        "hash": "6b3836d8a840618aadabcebe7848e9da43a3b2f008db0589a7613d4ecbb17a4e"
+      },
+      "status": "sourced",
+      "note": ""
+    },
+    {
+      "id": "claim-5",
+      "beat": "your-turn",
+      "statement": "Convergence separates the number of steps (infinite) from the value of the sum (finite).",
+      "source": {
+        "url": "https://en.wikipedia.org/w/index.php?title=Geometric_series&oldid=1392349069",
+        "title": "Wikipedia, 'Geometric series' (revision 1392349069)",
+        "retrieved_at": "2026-12-22",
+        "hash": "6b3836d8a840618aadabcebe7848e9da43a3b2f008db0589a7613d4ecbb17a4e"
+      },
+      "status": "sourced",
+      "note": ""
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://en.wikipedia.org/w/index.php?title=Geometric_series&oldid=1392349069",
+      "title": "Wikipedia, 'Geometric series' (revision 1392349069)",
+      "retrieved_at": "2026-12-22",
+      "hash": "6b3836d8a840618aadabcebe7848e9da43a3b2f008db0589a7613d4ecbb17a4e"
+    }
+  ],
+  "assets": [
+    {
+      "id": "anim-square",
+      "kind": "broll",
+      "description": "Drawn half-square-filling animation",
+      "source_url": "local://templates/video/code-film/examples/half-that-never-arrives",
+      "licence": "local-original",
+      "status": "cleared"
+    }
+  ],
+  "gaps": []
+}

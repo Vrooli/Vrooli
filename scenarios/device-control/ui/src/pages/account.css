@@ -1,0 +1,57 @@
+.account-local {
+  display: flex;
+  align-items: start;
+  gap: 14px;
+  padding: 23px 24px;
+  background: #123f36;
+  color: #fff;
+  border-radius: 18px;
+  isolation: isolate;
+  overflow: hidden;
+  position: relative;
+}
+.account-local::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: repeating-radial-gradient(ellipse 50% 150% at 110% 120%, #d1f7da28 0 1px, transparent 2px 21px);
+  mask-image: linear-gradient(90deg, transparent 20%, #000);
+}
+.account-local:dir(rtl)::before { transform: scaleX(-1); }
+.account-local svg { margin-top: 3px; flex: none; }
+.account-local h2 { font-size: 21px; line-height: 1.3; }
+.account-local p { color: #d5ede2; margin-top: 6px; font-size: 14px; }
+.account-local strong {
+  display: inline-flex;
+  font-size: 12px;
+  color: #163e32;
+  background: #c8ebcb;
+  padding: 5px 11px;
+  border-radius: 18px;
+}
+.account-settings .panel.stack { gap: 15px; }
+.account-settings .row > svg, .account-line > svg { flex: none; color: var(--accent); }
+.account-summary bdi { font-size: 16px; font-weight: 650; }
+.account-summary strong + p { margin-top: 4px; }
+.account-summary > .row.wrap > .grow { flex: 1 1 240px; }
+.account-facts { display: flex; gap: 12px 30px; margin: 12px 0 0; flex-wrap: wrap; }
+.account-facts:empty, .account-result:empty { display: none; }
+.account-facts dt { font-size: 13px; color: var(--muted); }
+.account-facts dd { color: var(--ink); font-variant-numeric: tabular-nums; font-weight: 650; margin: 2px 0 0; }
+.account-notice { background: var(--soft); padding: 16px; border-radius: 12px; }
+.account-notice strong, .account-result { color: var(--accent); }
+.account-consent { cursor: pointer; min-height: 44px; }
+.account-code { text-align: center; letter-spacing: .4em; font-variant-numeric: tabular-nums; }
+.account-line { display: flex; gap: 12px; align-items: center; }
+.account-line small { display: block; margin-top: 3px; }
+.account-settings .account-line { border-block-start: 1px solid var(--line); padding-block-start: 16px; }
+.account-settings h3 { margin-top: 8px; }
+@media (max-width: 480px) {
+  .account-local { padding: 18px 16px; flex-wrap: wrap; gap: 9px; }
+  .account-local > svg { display: none; }
+  .account-line { flex-wrap: wrap; }
+  .account-line .grow { flex-basis: 160px; }
+  .account-line > svg { display: none; }
+  .account-line button, .account-summary .row.wrap button { flex: 1 1 110px; }
+}

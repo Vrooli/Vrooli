@@ -1,0 +1,519 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "args": {
+    "fields": []
+  },
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "retired": [
+    {
+      "id": "end-anchored",
+      "reason": "Anchoring to the inline end is the side axis; side-end renders it with the same expectations and no layout rig around the shell.",
+      "replacedBy": "side-end"
+    },
+    {
+      "id": "mode",
+      "reason": "A single story could not render three modes; each mode is now its own: persistent is the anatomy, mode-responsive, and drawer-open for overlay.",
+      "replacedBy": "mode-responsive"
+    },
+    {
+      "id": "loading",
+      "reason": "SidebarShell has no loading or pending state; the old story rendered the default shell under a misleading name."
+    },
+    {
+      "id": "error",
+      "reason": "SidebarShell has no error state; the old story rendered the default shell under a misleading name."
+    }
+  ],
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "children": "Catalog, Coverage and Settings",
+        "closeLabel": "Close navigation",
+        "desktopLabel": "Navigation",
+        "mobileChrome": "shell",
+        "mobileHeader": "Component Library",
+        "mobileLabel": "Navigation drawer",
+        "mobileOpen": false,
+        "mode": "persistent",
+        "side": "inline-start",
+        "swipeToClose": true
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Navigation",
+          "role": "complementary"
+        },
+        {
+          "attribute": "data-mode",
+          "kind": "attribute",
+          "selector": "[data-rcl-sidebar-shell]",
+          "value": "persistent"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Persistent sidebar",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "children": "Catalog, Coverage and Settings",
+        "closeLabel": "Close navigation",
+        "desktopLabel": "Navigation",
+        "mobileChrome": "shell",
+        "mobileHeader": "Component Library",
+        "mobileLabel": "Navigation drawer",
+        "mobileOpen": false,
+        "mode": "persistent",
+        "resizable": {
+          "adjacentMin": 120,
+          "defaultSize": 240,
+          "max": 380,
+          "min": 160,
+          "panelName": "Navigation"
+        },
+        "side": "inline-start",
+        "swipeToClose": true
+      },
+      "composition": {
+        "specimen": {
+          "export": "Shell",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "mobileChrome": [
+          "shell"
+        ],
+        "mode": [
+          "persistent"
+        ],
+        "side": [
+          "inline-start"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "aria-valuenow",
+          "kind": "attribute",
+          "selector": "[data-testid='navigation.sidebar-resize-handle']",
+          "value": "256"
+        },
+        {
+          "attribute": "aria-valuetext",
+          "kind": "attribute",
+          "selector": "[data-testid='navigation.sidebar-resize-handle']",
+          "value": "Navigation 256 pixels"
+        }
+      ],
+      "id": "keyboard-resize",
+      "interactions": [
+        {
+          "kind": "key",
+          "target": {
+            "name": "Resize Navigation",
+            "role": "separator"
+          },
+          "text": "ArrowRight"
+        },
+        {
+          "kind": "key",
+          "target": {
+            "name": "Resize Navigation",
+            "role": "separator"
+          },
+          "text": "ArrowRight"
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Arrow keys resize",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "children": "Catalog, Coverage and Settings",
+        "closeLabel": "Close navigation",
+        "desktopLabel": "Navigation",
+        "mobileChrome": "shell",
+        "mobileHeader": "Component Library",
+        "mobileLabel": "Navigation drawer",
+        "mobileOpen": false,
+        "mode": "responsive",
+        "side": "inline-start",
+        "swipeToClose": true
+      },
+      "axis": "mode",
+      "covers": {
+        "mode": [
+          "responsive"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-mode",
+          "kind": "attribute",
+          "selector": "[data-rcl-sidebar-shell]",
+          "value": "responsive"
+        }
+      ],
+      "id": "mode-responsive",
+      "name": "Responsive mode",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Catalog, Coverage and Settings",
+        "closeLabel": "Close navigation",
+        "desktopLabel": "Navigation",
+        "mobileChrome": "shell",
+        "mobileHeader": "Component Library",
+        "mobileLabel": "Navigation drawer",
+        "mobileOpen": true,
+        "mode": "overlay",
+        "side": "inline-start",
+        "swipeToClose": true
+      },
+      "axis": "mode",
+      "covers": {
+        "mode": [
+          "overlay"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Navigation drawer",
+          "role": "dialog"
+        },
+        {
+          "kind": "visible",
+          "selector": "[data-testid='navigation.sidebar-backdrop']"
+        },
+        {
+          "kind": "visible",
+          "selector": "[data-testid='navigation.sidebar-close']"
+        }
+      ],
+      "id": "drawer-open",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Open drawer",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Catalog, Coverage and Settings",
+        "closeLabel": "Close navigation",
+        "desktopLabel": "Navigation",
+        "mobileChrome": "content",
+        "mobileHeader": "Component Library",
+        "mobileLabel": "Navigation drawer",
+        "mobileOpen": true,
+        "mode": "overlay",
+        "side": "inline-start",
+        "swipeToClose": true
+      },
+      "axis": "mobileChrome",
+      "covers": {
+        "mobileChrome": [
+          "content"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-testid='navigation.sidebar-close']",
+          "value": "0"
+        }
+      ],
+      "id": "mobile-chrome",
+      "name": "Drawer without shell chrome",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Catalog, Coverage and Settings",
+        "closeLabel": "Close navigation",
+        "desktopLabel": "Navigation",
+        "mobileChrome": "shell",
+        "mobileHeader": "Component Library",
+        "mobileLabel": "Navigation drawer",
+        "mobileOpen": true,
+        "mobileWidth": "min(18rem, calc(100% - 3rem))",
+        "mode": "overlay",
+        "side": "inline-end",
+        "swipeToClose": true
+      },
+      "axis": "side",
+      "covers": {
+        "side": [
+          "inline-end"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-edge",
+          "kind": "attribute",
+          "selector": "[data-rcl-sidebar-shell]",
+          "value": "right"
+        },
+        {
+          "attribute": "data-open",
+          "kind": "attribute",
+          "selector": "[data-rcl-sidebar-shell]",
+          "value": "true"
+        }
+      ],
+      "id": "side-end",
+      "name": "Drawer anchored to the inline end",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Catalog, Coverage and Settings",
+        "closeLabel": "Close navigation",
+        "desktopLabel": "Navigation",
+        "mobileChrome": "shell",
+        "mobileHeader": "Component Library",
+        "mobileLabel": "Navigation drawer",
+        "mobileOpen": true,
+        "mobileWidth": "min(18rem, calc(100% - 3rem))",
+        "mode": "overlay",
+        "side": "inline-start",
+        "swipeToClose": true
+      },
+      "expect": [
+        {
+          "attribute": "data-swipe",
+          "kind": "attribute",
+          "selector": "[data-rcl-sidebar-shell]",
+          "value": "true"
+        }
+      ],
+      "id": "swipe-drawer",
+      "name": "Drawer with a tap-to-close strip",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "children": "Catalog, Coverage and Settings",
+        "closeLabel": "Close navigation",
+        "desktopLabel": "Navigation",
+        "mobileChrome": "shell",
+        "mobileHeader": "Component Library",
+        "mobileLabel": "Navigation drawer",
+        "mobileOpen": true,
+        "mode": "overlay",
+        "side": "inline-start",
+        "swipeToClose": false
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-sidebar-shell][data-mode='overlay']:not([data-swipe])",
+          "value": "1"
+        }
+      ],
+      "id": "swipe-disabled",
+      "name": "Drawer that opts out of swiping",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "children": "Catalog, Coverage and Settings",
+        "closeLabel": "Close navigation",
+        "desktopLabel": "Navigation",
+        "edgeSwipeToOpen": true,
+        "mobileChrome": "shell",
+        "mobileHeader": "Component Library",
+        "mobileLabel": "Navigation drawer",
+        "mobileOpen": false,
+        "mode": "overlay",
+        "side": "inline-start",
+        "swipeToClose": true
+      },
+      "composition": {
+        "specimen": {
+          "export": "Shell",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "mobileChrome": [
+          "shell"
+        ],
+        "mode": [
+          "overlay"
+        ],
+        "side": [
+          "inline-start"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-sidebar-edge]",
+          "value": "1"
+        }
+      ],
+      "id": "edge-swipe-to-open",
+      "name": "Closed with the opening drag armed",
+      "reason": "Closed with the opening drag armed, the shell paints nothing; its only element is an invisible drag strip along the screen edge.",
+      "rendersNothing": true,
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "children": "Catalog, Coverage and Settings",
+        "closeLabel": "Close navigation",
+        "desktopLabel": "Navigation",
+        "mobileChrome": "shell",
+        "mobileHeader": "Component Library",
+        "mobileLabel": "Navigation drawer",
+        "mobileOpen": true,
+        "mobileWidth": "min(18rem, calc(100% - 3rem))",
+        "mode": "overlay",
+        "side": "inline-start",
+        "swipeToClose": true
+      },
+      "composition": {
+        "specimen": {
+          "export": "RightToLeft",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "mobileChrome": [
+          "shell"
+        ],
+        "mode": [
+          "overlay"
+        ],
+        "side": [
+          "inline-start"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-edge",
+          "kind": "attribute",
+          "selector": "[data-rcl-sidebar-shell]",
+          "value": "right"
+        }
+      ],
+      "id": "right-to-left",
+      "name": "Right-to-left anchors to the right edge",
+      "role": "boundary",
+      "states": [
+        "rtl"
+      ]
+    },
+    {
+      "args": {
+        "children": "Catalog, Coverage and Settings",
+        "closeLabel": "Close navigation",
+        "desktopLabel": "Navigation",
+        "mobileChrome": "shell",
+        "mobileHeader": "Component Library",
+        "mobileLabel": "Navigation drawer",
+        "mobileOpen": false,
+        "mode": "persistent",
+        "resizeHandleProps": {
+          "className": "legacy"
+        },
+        "side": "inline-start",
+        "swipeToClose": true,
+        "width": 240
+      },
+      "expect": [
+        {
+          "kind": "visible",
+          "selector": "[data-testid='navigation.sidebar-resize-handle']"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-resize-handle]",
+          "value": "0"
+        }
+      ],
+      "id": "legacy-handle",
+      "name": "Deprecated width and handle props",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "children": "",
+        "closeLabel": "Close navigation",
+        "desktopLabel": "Navigation",
+        "mobileChrome": "shell",
+        "mobileHeader": "Component Library",
+        "mobileLabel": "Navigation drawer",
+        "mobileOpen": false,
+        "mode": "persistent",
+        "side": "inline-start",
+        "swipeToClose": true
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Navigation",
+          "role": "complementary"
+        }
+      ],
+      "id": "empty",
+      "name": "Sidebar without content",
+      "reason": "With no content the sidebar has no height of its own, so the region it shares collapses and nothing paints.",
+      "rendersNothing": true,
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "children": "Component Library workspace for every adopted scenario in the quarterly portfolio review and every collaborator invited to it",
+        "closeLabel": "Close navigation",
+        "desktopLabel": "Navigation",
+        "mobileChrome": "shell",
+        "mobileHeader": "Component Library workspace for every adopted scenario in the quarterly portfolio review and every collaborator invited to it",
+        "mobileLabel": "Navigation drawer",
+        "mobileOpen": true,
+        "mode": "overlay",
+        "side": "inline-start",
+        "swipeToClose": true
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Component Library workspace for every adopted scenario in the quarterly portfolio review and every collaborator invited to it"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-sidebar-shell]"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long drawer header and content wrap",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "SidebarShell"
+}

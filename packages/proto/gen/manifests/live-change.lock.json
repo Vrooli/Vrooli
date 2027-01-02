@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "scenario": "live-change",
+  "input_digest": "sha256:bdf038419ee5bd79d58768f92f617144ade5a17db5d250069cd8ed0c55570caf",
+  "input_files": [
+    "schemas/live-change/v1/change_feed.proto"
+  ],
+  "toolchain": {
+    "buf": "1.37.0",
+    "buf_gen_yaml_digest": "sha256:0006e0ffb2ba47a8abd22f21bcd0646e9aaa7a47f8bc8cd028bc17c74a5b346d",
+    "generator_digest": "sha256:d72ae2848bd94ed7228864038b3e173a10b2faa73c4f96c87788d3e309b34080",
+    "plugins": {
+      "protoc": "34.1",
+      "protoc-gen-connect-go": "v1.19.2",
+      "protoc-gen-es": "2.12.0",
+      "protoc-gen-go": "v1.36.11"
+    }
+  },
+  "outputs": {
+    "gen/go/live-change/v1/change_feed.pb.go": "sha256:2f99b39fa044e3843c41562225a65e41e97ea3c31fd77703613cb8bbb0229724",
+    "gen/go/live-change/v1/livechangev1connect/change_feed.connect.go": "sha256:69eb6fbd974e8c0cb8daf31eef417330169992243e62e9fd479e4174d26a0663",
+    "gen/python/live_change/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "gen/python/live_change/v1/change_feed_pb2.py": "sha256:81be6af79c26d256eb65cb8dc6ebe8d1e515355be370d6ae2ee37a3d247a4338",
+    "gen/python/live_change/v1/change_feed_pb2.pyi": "sha256:0a753dda2390c1902eb93db8d60855b3cfcfc3bbdaf62556d7b88404b2ef920e",
+    "gen/python/live_change/v1/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "gen/typescript/live-change/v1/change_feed_pb.ts": "sha256:030e512d398a9c5c84bfbcedc01db74da67b3cff5f62529d6b08ccdbb4ee72fa",
+    "gen/typescript/package.json": "sha256:38b76848f796e16016e4352948043589cd110b50304aa2da0be9c104a1382331"
+  }
+}

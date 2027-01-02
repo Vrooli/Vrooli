@@ -1,0 +1,447 @@
+{
+  "schema": "vrooli.outreach.review-mining/v1",
+  "project": "aquila-remote-coding-workspaces",
+  "title": "Browser terminals and coding-agent workspaces — public evidence review",
+  "category": "Browser-based terminals, remote shells and coding-agent workspaces",
+  "for_projects": [
+    "O5",
+    "O15",
+    "web-console"
+  ],
+  "collected_at": "2026-12-15",
+  "method": "Public Hacker News discussions (via the public Hacker News Algolia API), public GitHub issues and official project/GitHub documentation, discovered with web-search and direct page/API retrieval. Each observation is a short paraphrase with theme coding and a source link; no usernames, full comment copies, login-walled pages, purchased data or private messages are stored. This is a qualitative product-gap scan, not a survey.",
+  "limits": [
+    "Non-representative public sample; discussion participants skew technical and self-selecting.",
+    "Some GitHub issues are old (2012/2023) and may be fixed; they show historical friction, not current bug status.",
+    "A public complaint does not measure willingness to pay, market size or conversion.",
+    "No task comparison or hands-on build verification was run in this scan.",
+    "Observations are paraphrases, not verbatim quotes; check the linked source before reusing any claim."
+  ],
+  "themes": {
+    "session_continuity": {
+      "label": "Sessions lost or awkward across disconnect, lid close and device switch",
+      "capability": "Durable sessions with reconnect and transcript continuity (Aquila repo target)",
+      "verification_question": "Does a pinned Aquila build actually preserve the session and replay missed output after a real network drop, page refresh and device switch?"
+    },
+    "remote_control_glue": {
+      "label": "Remote coding depends on tmux/Tailscale/container glue",
+      "capability": "Workspace that surfaces coding-agent conversations without extra network glue",
+      "verification_question": "Can a developer reach a running session from a browser with fewer moving parts than tmux + overlay/VPN, without weakening security?"
+    },
+    "terminal_fidelity": {
+      "label": "Reconnect shells and wrappers break scrollback, redraw or terminal fidelity",
+      "capability": "Interactive CLI fidelity, reliable resize/cursor handling and transcript access",
+      "verification_question": "Do tmux, Neovim, scrollback and paste behave correctly across reconnect and resize in the pinned build?"
+    },
+    "mobile_review_ux": {
+      "label": "Mobile continuation and approval/review need purpose-built controls",
+      "capability": "Mobile keyboard controls, message views and readable review surfaces",
+      "verification_question": "Can a phone user review a change, approve a prompt and type a command without losing context or fighting panes?"
+    },
+    "self_host_security_setup": {
+      "label": "Self-hosted browser access needs real auth, exposure and least-privilege setup",
+      "capability": "Single-operator security boundary with explicit prerequisites and safe exposure guidance",
+      "verification_question": "Are auth, reverse-proxy/WebSocket requirements and access boundaries documented and demonstrated without implying multi-user RBAC?"
+    },
+    "cost_and_quota": {
+      "label": "Finite hosted quotas and extra API costs push toward local/BYOK paths",
+      "capability": "Free local Ollama / BYOK path; optional metered Vrooli inference with explicit accounting",
+      "verification_question": "Is the free local path visible and working without an account, and is metered inference clearly separated from local usage?"
+    },
+    "agent_visibility_and_control": {
+      "label": "Parallel agents need session visibility, approval and failure memory",
+      "capability": "Conversation attention list, structured answers, groups/roles, transcript archive and handoff",
+      "verification_question": "Can an operator see which agent needs attention, inspect what happened and steer/approve without reading raw logs?"
+    },
+    "context_and_archive": {
+      "label": "Past session context, mistakes and decisions are hard to find or carry forward",
+      "capability": "Searchable archive, selected-context export and cross-session handoff",
+      "verification_question": "Can useful context from an earlier session be found and carried into the next one with bounded history and clear provenance?"
+    }
+  },
+  "sources": [
+    {
+      "id": "S1",
+      "platform": "GitHub documentation",
+      "title": "code-server FAQ (self-hosted VS Code in the browser)",
+      "url": "https://github.com/coder/code-server/blob/main/docs/FAQ.md",
+      "date": "accessed 2026-12-15",
+      "kind": "official_docs"
+    },
+    {
+      "id": "S2",
+      "platform": "GitHub Docs",
+      "title": "GitHub Codespaces billing — included usage and overage",
+      "url": "https://docs.github.com/en/billing/concepts/product-billing/github-codespaces",
+      "date": "accessed 2026-12-15",
+      "kind": "official_docs"
+    },
+    {
+      "id": "S3",
+      "platform": "GitHub issue",
+      "title": "Mosh issue #122 — mosh prevents the use of scrollback",
+      "url": "https://github.com/mobile-shell/mosh/issues/122",
+      "date": "2012-04-10",
+      "kind": "issue_tracker"
+    },
+    {
+      "id": "S4",
+      "platform": "GitHub issue",
+      "title": "Mosh issue #1281 — Mosh, tmux, nvim rendering/redrawing issues",
+      "url": "https://github.com/mobile-shell/mosh/issues/1281",
+      "date": "2023-07-18",
+      "kind": "issue_tracker"
+    },
+    {
+      "id": "S5",
+      "platform": "Hacker News",
+      "title": "Discussion: New Claude Code Feature 'Remote Control'",
+      "url": "https://news.ycombinator.com/item?id=47146212",
+      "date": "2026-02-25",
+      "kind": "public_discussion"
+    },
+    {
+      "id": "S6",
+      "platform": "Hacker News",
+      "title": "Show HN: Connect a Discord channel with Claude Code agents running in tmux",
+      "url": "https://news.ycombinator.com/item?id=47474174",
+      "date": "2026-03-22",
+      "kind": "public_discussion"
+    },
+    {
+      "id": "S7",
+      "platform": "Hacker News",
+      "title": "Ask HN discussion: remote tmux sessions continued away from the laptop",
+      "url": "https://news.ycombinator.com/item?id=48889953",
+      "date": "2026-07-13",
+      "kind": "public_discussion"
+    },
+    {
+      "id": "S8",
+      "platform": "Hacker News",
+      "title": "Discussion: coding-agent TUIs and mobile remote sessions",
+      "url": "https://news.ycombinator.com/item?id=50609231",
+      "date": "2026-11-23",
+      "kind": "public_discussion"
+    },
+    {
+      "id": "S9",
+      "platform": "Hacker News",
+      "title": "Show HN: Multiplex — SSH/tmux terminal for Vision Pro and iPad",
+      "url": "https://news.ycombinator.com/item?id=49284717",
+      "date": "2026-08-13",
+      "kind": "public_discussion"
+    },
+    {
+      "id": "S10",
+      "platform": "Hacker News",
+      "title": "Discussion: self-hosted browser dev environments and daemon access",
+      "url": "https://news.ycombinator.com/item?id=47616866",
+      "date": "2026-04-02",
+      "kind": "public_discussion"
+    },
+    {
+      "id": "S11",
+      "platform": "Hacker News",
+      "title": "Discussion on Mosh: scrollback and tmux workarounds",
+      "url": "https://news.ycombinator.com/item?id=45054147",
+      "date": "2025-08-28",
+      "kind": "public_discussion"
+    },
+    {
+      "id": "S12",
+      "platform": "Hacker News",
+      "title": "Show HN: Sentinel — live monitoring for coding-agent sessions",
+      "url": "https://news.ycombinator.com/item?id=50671377",
+      "date": "2026-11-27",
+      "kind": "public_discussion"
+    },
+    {
+      "id": "S13",
+      "platform": "Hacker News",
+      "title": "Show HN: FleetCode — UI for running multiple coding agents",
+      "url": "https://news.ycombinator.com/item?id=45518861",
+      "date": "2025-10-08",
+      "kind": "public_discussion"
+    },
+    {
+      "id": "S14",
+      "platform": "Hacker News",
+      "title": "Discussion: minimal coding-agent session views vs bloat",
+      "url": "https://news.ycombinator.com/item?id=48926009",
+      "date": "2026-07-15",
+      "kind": "public_discussion"
+    },
+    {
+      "id": "S15",
+      "platform": "Hacker News",
+      "title": "Discussion: remembering failed paths in coding-agent sessions",
+      "url": "https://news.ycombinator.com/item?id=46354185",
+      "date": "2025-12-22",
+      "kind": "public_discussion"
+    }
+  ],
+  "observations": [
+    {
+      "id": "OBS-001",
+      "source_id": "S5",
+      "segment": "developer using remote coding agents",
+      "theme": "remote_control_glue",
+      "evidence_kind": "public_discussion",
+      "confidence": "medium",
+      "paraphrase": "A commenter reacting to a native remote-control feature asks whether separate tmux/Tailscale-style setup is still needed, implying the glue is a visible pain point.",
+      "workaround": "tmux + Tailscale/overlay network to reach a terminal session",
+      "implication": "A no-extra-network-glue browser route is meaningful if security prerequisites stay explicit."
+    },
+    {
+      "id": "OBS-002",
+      "source_id": "S6",
+      "segment": "solo developer with always-on home server",
+      "theme": "session_continuity",
+      "evidence_kind": "public_discussion",
+      "confidence": "medium",
+      "paraphrase": "A builder keeps coding-agent sessions alive in tmux on a Raspberry Pi and bridges them to a chat channel so they can interact without opening a terminal or paying extra API costs.",
+      "workaround": "tmux persistence plus a custom chat bridge and permission prompts forwarded out of band",
+      "implication": "Persistent sessions and approvals away from the raw terminal are valued; cost sensitivity favors free/local paths."
+    },
+    {
+      "id": "OBS-003",
+      "source_id": "S7",
+      "segment": "mobile developer continuing work away from desk",
+      "theme": "session_continuity",
+      "evidence_kind": "public_discussion",
+      "confidence": "medium",
+      "paraphrase": "A developer starts a remote tmux session on a laptop, closes the lid, and continues the same sessions from a phone while away; they are building a voice interface for that workflow.",
+      "workaround": "remote tmux plus custom voice interface",
+      "implication": "Device-switch continuity is a concrete job; mobile input beyond a tiny terminal is an open design space."
+    },
+    {
+      "id": "OBS-004",
+      "source_id": "S8",
+      "segment": "developer reviewing agent output on mobile",
+      "theme": "mobile_review_ux",
+      "evidence_kind": "public_discussion",
+      "confidence": "medium",
+      "paraphrase": "A developer says mobile remote sessions are useful when the agent can show designs before approval, while still keeping a shell/tmux escape hatch when an agent goes wrong.",
+      "workaround": "mobile agent app plus shell/tmux fallback",
+      "implication": "Approval/review views and a reliable terminal escape hatch should coexist; one should not replace the other."
+    },
+    {
+      "id": "OBS-005",
+      "source_id": "S9",
+      "segment": "iPad/Vision Pro terminal user",
+      "theme": "mobile_review_ux",
+      "evidence_kind": "public_discussion",
+      "confidence": "medium",
+      "paraphrase": "A builder wanted first-class tmux integration on mobile with every session as its own window instead of panes trapped in one frame, and added an agent key bar, file viewer and browser for coding-agent review.",
+      "workaround": "native mobile terminal app with custom windowing and input bar",
+      "implication": "Phone/tablet pane constraints and missing terminal keys are real; session/window organization matters."
+    },
+    {
+      "id": "OBS-006",
+      "source_id": "S11",
+      "segment": "developer using mobile shell over unreliable connection",
+      "theme": "terminal_fidelity",
+      "evidence_kind": "public_discussion",
+      "confidence": "medium",
+      "paraphrase": "A user reports Mosh scrollback was wrong or truncated and fell back to tmux scrollback, which felt clunkier than local terminal scrollback; they concluded tmux alone covered reconnect recovery.",
+      "workaround": "tmux session for scrollback and reconnect",
+      "implication": "Reconnect alone is not enough; scrollback and transcript fidelity determine whether the tool is trusted."
+    },
+    {
+      "id": "OBS-007",
+      "source_id": "S3",
+      "segment": "developer using Mosh with long output",
+      "theme": "terminal_fidelity",
+      "evidence_kind": "issue_tracker",
+      "confidence": "medium",
+      "paraphrase": "An open Mosh issue reports that scrollback buffer does not retain overflow output after a connection, so long command output can be lost from history.",
+      "workaround": "local terminal scrollback or tmux capture",
+      "implication": "Durable transcript/archive behavior is part of the reconnect value proposition, not a secondary feature."
+    },
+    {
+      "id": "OBS-008",
+      "source_id": "S4",
+      "segment": "developer using Mosh + tmux + Neovim",
+      "theme": "terminal_fidelity",
+      "evidence_kind": "issue_tracker",
+      "confidence": "low",
+      "paraphrase": "A Mosh issue reports rendering/redraw problems when switching tmux windows with Neovim over Mosh but not over SSH; the issue is closed.",
+      "workaround": "use SSH or refresh terminal",
+      "implication": "Interactive CLI fidelity under reconnect is a verification risk; test tmux/Neovim behavior before claiming parity."
+    },
+    {
+      "id": "OBS-009",
+      "source_id": "S1",
+      "segment": "self-hosting operator",
+      "theme": "self_host_security_setup",
+      "evidence_kind": "official_docs",
+      "confidence": "high",
+      "paraphrase": "code-server's FAQ states it supports a single password and limits login attempts (two per minute and twelve per hour), and separately documents how to expose it safely to the internet.",
+      "workaround": "single password, rate limits and documented exposure guidance/reverse proxy",
+      "implication": "Self-hosted browser IDEs need clear auth/exposure prerequisites; do not imply multi-user isolation."
+    },
+    {
+      "id": "OBS-010",
+      "source_id": "S10",
+      "segment": "self-hosting developer",
+      "theme": "self_host_security_setup",
+      "evidence_kind": "public_discussion",
+      "confidence": "low",
+      "paraphrase": "A developer describes self-hosted browser dev containers as workable from a browser but says giving a tool full control of the Docker daemon is too risky for them.",
+      "workaround": "avoid desktop container GUIs; limit daemon permissions",
+      "implication": "Least-privilege setup and explicit security boundaries are purchase/trust prerequisites in this audience."
+    },
+    {
+      "id": "OBS-011",
+      "source_id": "S2",
+      "segment": "cloud dev environment user",
+      "theme": "cost_and_quota",
+      "evidence_kind": "official_docs",
+      "confidence": "high",
+      "paraphrase": "GitHub documents monthly included Codespaces usage (120 compute hours and 15 GB-month storage for GitHub Free; 180 hours and 20 GB-month for Pro) and says usage is blocked after quota without a payment method.",
+      "workaround": "use included quota carefully or pay overage",
+      "implication": "Hosted free tiers are finite; a clear free local/BYOK path matters for value comparison."
+    },
+    {
+      "id": "OBS-012",
+      "source_id": "S6",
+      "segment": "cost-sensitive developer",
+      "theme": "cost_and_quota",
+      "evidence_kind": "public_discussion",
+      "confidence": "low",
+      "paraphrase": "The builder wanted remote interaction with coding-agent sessions without extra API costs beyond their existing subscription.",
+      "workaround": "custom bridge using existing subscription and home server",
+      "implication": "Local/free or BYOK paths reduce adoption friction; optional paid inference must have explicit value."
+    },
+    {
+      "id": "OBS-013",
+      "source_id": "S12",
+      "segment": "developer running autonomous coding agents",
+      "theme": "agent_visibility_and_control",
+      "evidence_kind": "public_discussion",
+      "confidence": "medium",
+      "paraphrase": "A builder created a monitoring tool that watches instruction, terminal logs and file changes across coding-agent sessions because they feared agents going off-track.",
+      "workaround": "separate monitor plus LLM trace review",
+      "implication": "Session visibility and progress/attention surfacing is a concrete need; records should be inspectable."
+    },
+    {
+      "id": "OBS-014",
+      "source_id": "S13",
+      "segment": "developer running parallel coding agents",
+      "theme": "remote_control_glue",
+      "evidence_kind": "public_discussion",
+      "confidence": "medium",
+      "paraphrase": "A developer running multiple CLI coding agents struggled with git stashing/branch juggling and existing UIs, then built a light wrapper around terminal sessions with separate worktrees.",
+      "workaround": "git worktrees plus custom multi-agent terminal UI",
+      "implication": "Multi-agent work needs session organization and light wrapping, not a replacement chat interface."
+    },
+    {
+      "id": "OBS-015",
+      "source_id": "S14",
+      "segment": "developer using coding-agent GUI",
+      "theme": "agent_visibility_and_control",
+      "evidence_kind": "public_discussion",
+      "confidence": "medium",
+      "paraphrase": "A developer prefers minimal session views with pure session contents and as little chrome as possible, and wants to find old running sessions; reusable skills matter more than GUI bloat.",
+      "workaround": "minimal overlay plus session list and personal skills",
+      "implication": "Message/attention views should stay compact and let the operator reach sessions and context quickly."
+    },
+    {
+      "id": "OBS-016",
+      "source_id": "S15",
+      "segment": "developer improving agent reliability",
+      "theme": "context_and_archive",
+      "evidence_kind": "public_discussion",
+      "confidence": "low",
+      "paraphrase": "A commenter observes that coding-agent value depends on remembering failed paths and prior mistakes, and wants a durable way to record/link agent sessions.",
+      "workaround": "manually save/link session records",
+      "implication": "Searchable archive and context carry-forward can be a practical differentiator if provenance is clear."
+    },
+    {
+      "id": "OBS-017",
+      "source_id": "S8",
+      "segment": "developer debugging agent failure",
+      "theme": "terminal_fidelity",
+      "evidence_kind": "public_discussion",
+      "confidence": "low",
+      "paraphrase": "The same developer keeps a configured shell with tmux/zellij as an escape hatch when an agent's session goes wrong, calling it a key troubleshooting path.",
+      "workaround": "traditional terminal shell with tmux/zellij",
+      "implication": "A browser workspace should preserve a real terminal escape hatch rather than hiding the shell completely."
+    },
+    {
+      "id": "OBS-018",
+      "source_id": "S9",
+      "segment": "iPad/Vision Pro terminal user",
+      "theme": "mobile_review_ux",
+      "evidence_kind": "public_discussion",
+      "confidence": "low",
+      "paraphrase": "The Multiplex builder found existing mobile terminal framing insufficient for multiple sessions and added file viewer/browser basics needed for Claude Code, Codex and code review.",
+      "workaround": "custom native app with file viewer and browser",
+      "implication": "Mobile review needs more than a terminal emulator: files and browser context help complete the review loop."
+    }
+  ],
+  "offer_hypotheses": [
+    {
+      "id": "H1",
+      "project": "O5/O15",
+      "hypothesis": "Lead with a same-task reconnect proof (network drop, page refresh, second device) rather than generic 'AI workspace' positioning; show exact transcript/replay behavior on a pinned build.",
+      "evidence": ["OBS-002", "OBS-003", "OBS-006", "OBS-007"],
+      "status": "hypothesis_needs_task_comparison"
+    },
+    {
+      "id": "H2",
+      "project": "O5/O15",
+      "hypothesis": "Offer a mobile review surface paired with a real terminal escape hatch (attention list, structured answers, file viewer, approval) for users who already continue tmux/agent sessions away from the desk.",
+      "evidence": ["OBS-004", "OBS-005", "OBS-017", "OBS-018"],
+      "status": "hypothesis_needs_pinned_build_demo"
+    },
+    {
+      "id": "H3",
+      "project": "O5/O15",
+      "hypothesis": "Make the free local/BYOK path explicit in onboarding and launch copy; do not bury it under metered inference. Separate local/free from optional paid usage.",
+      "evidence": ["OBS-011", "OBS-012"],
+      "status": "hypothesis_needs_offer_desk_review"
+    },
+    {
+      "id": "H4",
+      "project": "O5/O15",
+      "hypothesis": "Provide a concise security/exposure setup checklist for single-operator self-hosting (auth, reverse proxy/WebSockets, least privilege) and never imply multi-user RBAC.",
+      "evidence": ["OBS-009", "OBS-010"],
+      "status": "hypothesis_needs_exposure_checklist"
+    },
+    {
+      "id": "H5",
+      "project": "O5/O15",
+      "hypothesis": "Make session visibility and failure memory concrete: attention/needs-review state, transcript archive search, and selected-context handoff; measure whether operators can find and resume a past session faster.",
+      "evidence": ["OBS-013", "OBS-014", "OBS-015", "OBS-016"],
+      "status": "hypothesis_needs_usability_probe"
+    }
+  ],
+  "design_experiments": [
+    {
+      "id": "E1",
+      "name": "Same-task reconnect comparison",
+      "question": "Does the pinned Aquila build preserve a running terminal session and replayed output better than SSH/tmux and a free browser alternative on the same task?",
+      "method": "Run one pinned task (e.g., interact with a long-running CLI) across a network drop, refresh and second device; record success, output completeness, elapsed time, prerequisites and failures.",
+      "evidence_needed": ["screen capture or transcript", "exact build hash", "environment/security prerequisites"],
+      "status": "proposed"
+    },
+    {
+      "id": "E2",
+      "name": "Mobile review loop probe",
+      "question": "Can a phone user review an agent change, approve a prompt and send a follow-up without losing context?",
+      "method": "Five scripted review tasks on a phone with the pinned build; note missing keys, pane/scroll problems and terminal fallback needs.",
+      "evidence_needed": ["task script", "pass/fail notes", "screenshots without personal data"],
+      "status": "proposed"
+    },
+    {
+      "id": "E3",
+      "name": "Security prerequisite checklist test",
+      "question": "Can a single operator safely expose a self-hosted instance by following a short checklist (auth, HTTPS/reverse proxy, WebSockets, least privilege)?",
+      "method": "Have an operator follow the checklist on a clean instance and record missing steps/confusions without exposing secrets.",
+      "evidence_needed": ["checklist", "fresh setup attempt receipt", "removed secrets"],
+      "status": "proposed"
+    }
+  ]
+}

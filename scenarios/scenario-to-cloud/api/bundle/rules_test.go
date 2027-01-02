@@ -1,6 +1,24 @@
 package bundle
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
+
+func TestWithoutUIComponent(t *testing.T) {
+	data := []byte(`{"components":{"api":{"role":"api"},"ui":{"role":"ui"}},"deployment":{"listeners":[{"id":"api","port":"api"},{"id":"ui","port":"ui"}]}}`)
+	filtered, err := withoutUIComponent(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(filtered)
+	if strings.Contains(text, `"ui"`) {
+		t.Fatalf("dependency UI remained in filtered service manifest: %s", text)
+	}
+	if !strings.Contains(text, `"api"`) {
+		t.Fatalf("API component/listener was removed: %s", text)
+	}
+}
 
 func TestIsExcluded(t *testing.T) {
 	t.Parallel()
@@ -39,6 +57,30 @@ func TestIsExcluded(t *testing.T) {
 			name:     "specific file at any depth",
 			path:     "any/path/.DS_Store",
 			patterns: []string{"**/.DS_Store"},
+			want:     true,
+		},
+		{
+			name:     "generated API binary without excluding API source",
+			path:     "scenarios/app-a/api/app-a-api",
+			patterns: []string{"**/api/*-api"},
+			want:     true,
+		},
+		{
+			name:     "generated coverage profile",
+			path:     "scenarios/app-a/api/coverage.out",
+			patterns: []string{"**/coverage*.out"},
+			want:     true,
+		},
+		{
+			name:     "freshness cache at nested path",
+			path:     "scenarios/app-a/api/app-a-api.freshness.json",
+			patterns: []string{"**/*.freshness.json"},
+			want:     true,
+		},
+		{
+			name:     "proto artifact snapshots",
+			path:     "packages/proto/.proto-artifacts-system-monitor/snapshots/current/gen/descriptor.binpb",
+			patterns: []string{"packages/proto/.proto-artifacts*/**"},
 			want:     true,
 		},
 		{

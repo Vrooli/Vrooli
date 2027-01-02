@@ -19,11 +19,17 @@ export {
   type LogCaptureOptions,
   type NetworkCaptureOptions,
   type StorageShimEntry,
+} from './iframeBridgeChild.js';
+export {
   emitShortcutIntent,
+  emitScenarioNavigationIntent,
+  parseScenarioNavigationIntent,
   HOST_SHORTCUT_ACTION_OPEN_GLOBAL_SWITCHER,
+  HOST_SHORTCUT_ACTION_NAVIGATE_SCENARIO,
+  type BridgeScenarioNavigationIntent,
   type BridgeShortcutIntent,
   type BridgeShortcutOutcome,
-} from './iframeBridgeChild.js';
+} from './shortcutIntent.js';
 
 // Spatial navigation (also available via `@vrooli/iframe-bridge/spatial`)
 export {
@@ -47,3 +53,16 @@ export {
   type ActivationOverlayHandle,
   type DismissReason,
 } from './spatialNavBridge.js';
+
+// TV (10-foot) display mode — shared, host-signalled display scale.
+export {
+  initTvDisplay,
+  resolveDisplayMode,
+  removeTvDisplayStyles,
+  DISPLAY_ATTRIBUTE,
+  TV_DISPLAY_VALUE,
+  TV_DISPLAY_CSS,
+  type DisplayMode,
+  type TvDisplayOptions,
+  type TvDisplayController,
+} from './tvDisplay.js';

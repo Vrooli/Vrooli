@@ -1,0 +1,5 @@
+{
+  "Replace": {
+    "/home/operator/Vrooli-native-lighting/packages/platform-go/fresh_c_adversarial_test.go": "/home/operator/Vrooli-native-lighting/packages/platform-go/docs/native-launcher-fresh-c/adversarial_test.go.txt"
+  }
+}

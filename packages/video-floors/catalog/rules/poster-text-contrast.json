@@ -1,0 +1,17 @@
+{
+  "id": "poster-text-contrast",
+  "title": "Poster text meets contrast against its measured ground",
+  "domain": "poster",
+  "detector": "posterTextContrastCheck",
+  "severity": "error",
+  "threshold": {
+    "minRatio": 4.5,
+    "largeTextMinRatio": 3.0,
+    "largeTextShare": 0.06
+  },
+  "description": "Every rendered text/background pair meets 4.5:1 for body and 3:1 for display text; sampled image backgrounds are measured and backed when needed.",
+  "fix": "Use a palette ground backing, surface box or higher-contrast text colour; re-check the contrast report.",
+  "evidenceGrade": "ship",
+  "source": "design-intelligence/lists/05-color-and-accent.md#contrast-targets",
+  "calibration": "poster-text-contrast.json"
+}

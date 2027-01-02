@@ -1,0 +1,68 @@
+{
+  "schema": "vrooli.video.channel/v1",
+  "id": "3blue1brown",
+  "name": "3Blue1Brown",
+  "kind": "educational",
+  "url": "https://www.youtube.com/@3blue1brown",
+  "promise": "Turn one mathematical idea into a moving picture, so intuition arrives before the formal statement.",
+  "audience": "Curious adults and students who want to actually understand maths, not memorise it.",
+  "runtime": {
+    "min": 240,
+    "max": 1500,
+    "default": 600
+  },
+  "topic_selection": "Choose a single idea with a visual that can be animated (linear algebra as transforms, Fourier as circles, calculus as accumulation); prefer a question the audience half-knows rather than a syllabus topic.",
+  "narrative": "Build intuition first with the simplest toy example, name the rule only once it has been seen, then generalise and connect back to the opening question. No formal definition is stated before its picture.",
+  "audio": "Calm, unhurried narration (Grant Sanderson) with long pauses for thought; a quiet bed; sound is almost absent so the picture and voice carry; silence on the reveal.",
+  "visual_grammar": "Dark type with luminous thin strokes and real typeset maths; objects transform continuously (a grid morphs under a matrix, a circle unwinds into a wave); no page chrome, no section labels.",
+  "pacing": "Long beats of 60-180 s that follow the maths, not an edit rhythm; cuts are rare and happen only when the idea moves to a new object; motion is continuous within a beat.",
+  "packaging": "Plain question titles; thumbnails are a single clean mathematical image with little or no text; the series (Essence of Linear Algebra/Calculus) is a curriculum, not a playlist.",
+  "signature_devices": [
+    "Continuous transform of a grid/plane as a live matrix",
+    "A graph that grows as a parameter is dragged",
+    "A proof idea animated before it is stated",
+    "One colour per mathematical object across the whole film"
+  ],
+  "copy_without": [
+    "Baking maths as unchangeable images",
+    "Section labels, slide numbers or chapter cards on screen",
+    "Copying a specific video's script, examples or visuals",
+    "Using the 3b1b voice/likeness or the Manim brand as our own identity"
+  ],
+  "routes": {
+    "formats": [
+      "math-visual-essay",
+      "guided-lesson"
+    ],
+    "styles": [
+      "manim-math"
+    ],
+    "capabilities": [
+      "research",
+      "prose",
+      "capture",
+      "broll",
+      "voice",
+      "music",
+      "edit",
+      "approaches",
+      "styles",
+      "review",
+      "delivery",
+      "sourcing"
+    ],
+    "adapters": [
+      "manim",
+      "lean-proof",
+      "ffmpeg",
+      "html-film"
+    ]
+  },
+  "status": "active",
+  "sources": [
+    "https://www.youtube.com/@3blue1brown",
+    "templates/video/formats/math-visual-essay.json",
+    "templates/video/styles/catalog.json",
+    "docs/research/video/corpora/video-production-craft/lists/16-explainer-motion-design.md"
+  ]
+}

@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "scenario-design-log/v1",
+  "title": "Scenario design log record",
+  "description": "One JSON object per line in experience/design-log.jsonl.",
+  "oneOf": [
+    { "$ref": "#/$defs/note" },
+    { "$ref": "#/$defs/proposal" },
+    { "$ref": "#/$defs/decision" }
+  ],
+  "$defs": {
+    "id": { "type": "string", "minLength": 1 },
+    "surface": { "type": "string", "minLength": 1 },
+    "evidence": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "note": {
+      "type": "object",
+      "required": ["id", "kind", "class", "tier", "surfaces", "summary", "evidence"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "kind": { "const": "note" },
+        "class": { "$ref": "#/$defs/id" },
+        "tier": { "const": "free" },
+        "surfaces": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/surface" },
+          "minItems": 1
+        },
+        "summary": { "type": "string", "minLength": 1 },
+        "evidence": { "$ref": "#/$defs/evidence" }
+      },
+      "additionalProperties": false
+    },
+    "proposal": {
+      "type": "object",
+      "required": [
+        "id", "kind", "at", "by", "class", "tier", "surfaces", "title", "why",
+        "evidence", "recommend", "options", "candidate", "default", "status"
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "kind": { "const": "proposal" },
+        "at": { "type": "string", "minLength": 1 },
+        "by": { "type": "string", "minLength": 1 },
+        "class": { "$ref": "#/$defs/id" },
+        "tier": { "const": "propose" },
+        "surfaces": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/surface" },
+          "minItems": 1
+        },
+        "title": { "type": "string", "minLength": 1 },
+        "why": { "type": "string", "minLength": 1 },
+        "evidence": { "$ref": "#/$defs/evidence" },
+        "recommend": { "type": "string", "minLength": 1 },
+        "options": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "object",
+            "required": ["id", "cost"],
+            "properties": {
+              "id": { "$ref": "#/$defs/id" },
+              "cost": { "type": "string", "minLength": 1 }
+            },
+            "additionalProperties": false
+          }
+        },
+        "candidate": {
+          "type": "object",
+          "required": ["route", "rollback"],
+          "properties": {
+            "route": { "type": "string", "minLength": 1 },
+            "rollback": { "type": "string", "minLength": 1 }
+          },
+          "additionalProperties": false
+        },
+        "default": {
+          "type": "object",
+          "required": ["action", "by"],
+          "properties": {
+            "action": { "type": "string", "minLength": 1 },
+            "by": { "type": "string", "minLength": 1 }
+          },
+          "additionalProperties": false
+        },
+        "status": { "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": false
+    },
+    "decision": {
+      "type": "object",
+      "required": ["id", "kind", "at", "by", "answers", "choice", "applied"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "kind": { "const": "decision" },
+        "at": { "type": "string", "minLength": 1 },
+        "by": { "type": "string", "minLength": 1 },
+        "answers": { "$ref": "#/$defs/id" },
+        "choice": { "type": "string", "minLength": 1 },
+        "applied": { "type": "object" }
+      },
+      "additionalProperties": false
+    }
+  }
+}

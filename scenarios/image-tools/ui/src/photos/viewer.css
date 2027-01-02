@@ -1,0 +1,53 @@
+.app[data-view=photo]{--bg:#232527}
+.app[data-theme=night][data-view=photo]{--bg:#121314}
+.tz-view{height:100%;display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr) auto}
+.tz-view>header,.tz-about header{display:flex;align-items:center;min-height:64px;padding:8px 16px 8px 10px;gap:4px;grid-column:1/-1}
+.tz-view>header .solid{margin-inline-start:8px}
+.tz-view-name{min-width:0}
+.tz-view-name>*{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tz-view-name h1{font-size:1.0625rem;line-height:1.3;font-weight:640;letter-spacing:-.015em}
+.tz-view-name span{color:var(--soft);font-size:.8125rem;margin-top:1px}
+.tz-view-stage{min-height:0;position:relative;overflow:hidden;display:grid;place-items:center}
+.tz-view-stage>video,.tz-zoom{position:absolute;inset:0;width:100%;height:100%}
+.tz-zoom{container-type:size;display:grid;place-items:center;cursor:zoom-in;touch-action:none;user-select:none;-webkit-touch-callout:none}
+.tz-zoom[data-in=true]{cursor:grab}
+.tz-zoom:active{cursor:grabbing}
+.tz-zoom img{width:min(calc(100cqw - 32px), (100cqh - 8px) * var(--ratio,1));height:auto;max-height:calc(100cqh - 8px);position:absolute;object-fit:contain;pointer-events:none;min-width:0;min-height:0}
+.tz-view-stage>.ico{position:absolute;inset-block-start:calc(50% - 22px);background:#121314ab;color:white;--icon-ink:white}
+.tz-view-stage>.ico:hover{background:#101113eb}
+.tz-prev{inset-inline-start:12px}
+.tz-next{inset-inline-end:12px}
+.tz-magnification{position:absolute;inset-block-end:12px;background:#131415d9;backdrop-filter:blur(8px);border-radius:30px;display:flex;align-items:center;font-variant-numeric:tabular-nums}
+.tz-view-failed{position:relative;display:grid;text-align:center;gap:16px;justify-items:center}
+.tz-film{display:flex;gap:4px;align-items:center;justify-content:safe center;padding:12px 12px calc(14px + env(safe-area-inset-bottom));grid-column:1;overflow-x:auto;scrollbar-width:none}
+.tz-film button{flex:0 0 44px;height:52px;border-radius:3px;position:relative;opacity:.48;overflow:hidden}
+.tz-film button:hover,.tz-film button:focus-visible{opacity:.86}
+.tz-film button[aria-current]{opacity:1;outline:2px solid var(--ink);outline-offset:2px}
+.tz-film button img{height:100%;width:100%;object-fit:cover}
+.tz-about{grid-area:2/2/4/3;width:clamp(285px,23vw,360px);background:var(--card);padding:0 20px 24px;overflow:auto}
+.tz-about header{padding-inline:0;justify-content:space-between}
+.tz-about h2{font-size:1.25rem}
+.tz-detail{display:flex;flex-direction:column;gap:9px;overflow-wrap:anywhere}
+.tz-detail h3{font-size:.93rem;margin-top:14px}
+.tz-detail h3:first-child{margin-top:0}
+.tz-detail .line{white-space:normal;text-align:start;justify-content:flex-start}
+.tz-detail .find,.tz-detail select{width:100%;background:var(--field);border:0;color:var(--ink);border-radius:10px;min-height:44px}
+.tz-detail .chips:empty{display:none}
+.tz-detail>.plain{margin-top:15px;justify-content:center;background:var(--field)}
+.tz-detail p{font-size:.9rem}
+[dir=rtl] .tz-view :is(.lucide-chevron-left,.lucide-chevron-right){transform:scaleX(-1)}
+@media(max-width:759px) {
+  .tz-view>header{min-height:56px;padding:6px 8px 6px 4px;gap:0}
+  .tz-view-actions{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:4px;padding:4px 12px calc(8px + env(safe-area-inset-bottom))}
+  .tz-view-actions .solid{flex:1;max-width:12rem;padding-inline:8px;white-space:normal;overflow-wrap:anywhere}
+  .tz-view:has(.tz-view-actions) .tz-film{padding-bottom:6px}
+  .tz-zoom img{width:min(100cqw,100cqh * var(--ratio,1));height:auto;max-height:100cqh}
+  .tz-film{padding-inline:0}
+}
+
+.tz-review summary{min-height:44px;line-height:44px;cursor:pointer}
+.tz-review fieldset{border:0;margin:0;padding:0 0 16px;display:grid;gap:10px;min-width:0}
+.tz-review label{display:grid;gap:4px}
+.tz-review textarea{resize:vertical;color:inherit;background:var(--field);border:1px solid var(--line);padding:9px;border-radius:8px}
+.tz-review .ico[aria-pressed=true] svg{fill:currentColor}
+.tz-review .chips{gap:3px}

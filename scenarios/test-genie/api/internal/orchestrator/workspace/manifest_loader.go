@@ -12,8 +12,9 @@ type ServiceManifest struct {
 	Service struct {
 		Name string `json:"name"`
 	} `json:"service"`
-	Environment map[string]string `json:"environment"`
-	Lifecycle struct {
+	Environment map[string]string          `json:"environment"`
+	Ports       map[string]json.RawMessage `json:"ports"`
+	Lifecycle   struct {
 		Health struct {
 			Checks []json.RawMessage `json:"checks"`
 		} `json:"health"`

@@ -1,0 +1,68 @@
+syntax = "proto3";
+
+package vrooli.audio_tools.v1.stt;
+
+import "audio-tools/v1/stt/stt.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/stt;stt_v1";
+
+// RecordingJobsService runs user-owned local file transcription independently
+// of the browser request. Hosted and BYOK routing are outside this contract.
+service RecordingJobsService {
+  rpc SubmitRecordingJob(SubmitRecordingJobRequest) returns (RecordingJob);
+  rpc GetRecordingJob(GetRecordingJobRequest) returns (RecordingJob);
+  rpc ListRecordingJobs(ListRecordingJobsRequest) returns (ListRecordingJobsResponse);
+  rpc CancelRecordingJob(CancelRecordingJobRequest) returns (RecordingJob);
+  rpc RetryRecordingJob(RetryRecordingJobRequest) returns (RecordingJob);
+}
+
+message SubmitRecordingJobRequest {
+  // Retries from the same owner must reuse this key and the same request.
+  string request_key = 1;
+  TranscribeRequest transcription = 2;
+  // Empty selects the catalog's local batch default at submission time.
+  string local_model_id = 3;
+  // Enable independently committed transcription segments. Use this mode
+  // for recordings with pauses. The job stops safely if no suitable split
+  // occurs before a bounded segment would exceed its limit.
+  bool checkpointed = 4;
+  // Submit a sealed recording owned by the caller. Supply transcription
+  // options including format, and leave transcription.audio empty. Staged
+  // recordings use checkpointed local transcription.
+  string sealed_upload_id = 5;
+}
+
+message GetRecordingJobRequest { string job_id = 1; }
+message CancelRecordingJobRequest { string job_id = 1; }
+message RetryRecordingJobRequest { string job_id = 1; }
+message ListRecordingJobsRequest {}
+message ListRecordingJobsResponse { repeated RecordingJob jobs = 1; }
+
+enum RecordingJobStatus {
+  RECORDING_JOB_STATUS_UNSPECIFIED = 0;
+  RECORDING_JOB_STATUS_QUEUED = 1;
+  RECORDING_JOB_STATUS_RUNNING = 2;
+  RECORDING_JOB_STATUS_COMPLETED = 3;
+  RECORDING_JOB_STATUS_FAILED = 4;
+  RECORDING_JOB_STATUS_CANCELED = 5;
+}
+
+message RecordingJob {
+  string job_id = 1;
+  string local_model_id = 2;
+  RecordingJobStatus status = 3;
+  int64 attempt = 4;
+  string failure_code = 5;
+  google.protobuf.Timestamp submitted_at = 6;
+  google.protobuf.Timestamp updated_at = 7;
+  // Complete results include the existing STT timing and quality fields.
+  // Listing jobs omits result payloads.
+  TranscribeResponse result = 8;
+  // The committed prefix remains readable while a checkpointed job is
+  // running, failed, or canceled. It is omitted by ListRecordingJobs.
+  TranscribeResponse partial_result = 9;
+  // Complete source samples committed at 16 kHz mono.
+  int64 committed_samples = 10;
+  bool checkpointed = 11;
+}

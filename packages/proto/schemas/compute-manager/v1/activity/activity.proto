@@ -1,0 +1,62 @@
+syntax = "proto3";
+
+package vrooli.compute_manager.v1.activity;
+
+import "compute-manager/v1/computers/computers.proto";
+import "compute-manager/v1/shared/money.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/activity;activity_v1";
+
+message Entry {
+  string id = 1;
+  // still_charging, never_started, not_answering, nothing_watching,
+  // key_refused, over_limit, agent_asks, files_waiting, files_at_risk (its
+  // copy will not be done or does not work; a later end helps when at is
+  // set, and at is that end), saving, round_missed
+  // (a repeating task got no computer), rounds_end (say whether it goes on
+  // next month; subject_id is the task), rented,
+  // end_changed, kept, ended, parked, brought_back, moved, joined, removed,
+  // connected, disconnected, limit_changed, watcher_changed, leftover_found,
+  // key_used.
+  string kind = 2;
+  string subject_id = 3;
+  string subject_name = 4;
+  string provider_name = 5;
+  vrooli.compute_manager.v1.shared.Money amount = 6;
+  google.protobuf.Timestamp at = 7;
+  string detail = 8;
+  // person, watcher, this_computer, or an agent's name.
+  string by = 9;
+  string operation_id = 10;
+}
+message Notices {
+  // Something needs a person.
+  bool needs_you = 1;
+  bool rental_ended = 2;
+  bool savings = 3;
+  // Where notices go, or why they cannot.
+  string destination = 4;
+  string unavailable_reason = 5;
+}
+message ListActivityRequest {
+  int32 limit = 1;
+  string before_id = 2;
+}
+message ListActivityResponse {
+  // Open things, computed now. They leave when they are true no longer.
+  repeated Entry needs_you = 1;
+  repeated Entry happened = 2;
+  // Sources that could not be read, so needs_you may be short.
+  repeated vrooli.compute_manager.v1.computers.SourceProblem problems = 3;
+}
+message GetNoticesRequest {}
+message GetNoticesResponse { Notices notices = 1; }
+message SetNoticesRequest { Notices notices = 1; }
+message SetNoticesResponse { Notices notices = 1; }
+
+service ActivityService {
+  rpc ListActivity(ListActivityRequest) returns (ListActivityResponse);
+  rpc GetNotices(GetNoticesRequest) returns (GetNoticesResponse);
+  rpc SetNotices(SetNoticesRequest) returns (SetNoticesResponse);
+}

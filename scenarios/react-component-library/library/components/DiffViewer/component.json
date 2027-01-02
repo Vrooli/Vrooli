@@ -1,0 +1,33 @@
+{
+  "$schema": "../../../../../.vrooli/schemas/component-manifest.schema.json",
+  "assetKind": "component",
+  "catalogId": "data-display.diff-viewer",
+  "deprecatedVersions": [
+    "1.0.1",
+    "1.0.3",
+    "1.0.0",
+    "1.0.4",
+    "1.0.2"
+  ],
+  "description": "A line diff with split and unified views, change navigation, comments, and bounded large-file rendering.",
+  "designStyles": [
+    {
+      "affinity": "native",
+      "reason": "token-native operational-console baseline",
+      "styleId": "vrooli-default"
+    }
+  ],
+  "displayName": "DiffViewer",
+  "draft": "",
+  "evictedVersions": [
+    "1.0.1",
+    "1.0.3",
+    "1.0.0",
+    "1.0.4",
+    "1.0.2",
+    "1.0.5"
+  ],
+  "latest": "1.0.9",
+  "libraryId": "react-component-library:DiffViewer",
+  "tags": []
+}

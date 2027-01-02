@@ -1,0 +1,11 @@
+{
+  "pinned": true,
+  "readerProfile": "resume",
+  "id": "resume",
+  "title": "Resume content",
+  "description": "Draft and tailor resume sections using only candidate-verified evidence and a specific target role.",
+  "instructions": "Use the candidate's confirmed work history, dates, responsibilities, skills, and outcomes plus the target role description. Preserve factual scope and distinguish personal contribution from team results. Tailor ordering and wording to relevant requirements without keyword stuffing. Make bullets specific: action, context, and evidenced result where available. Never invent employers, credentials, dates, tools, metrics, titles, or impact; do not upgrade participation into ownership. Flag ambiguous or missing facts for candidate confirmation instead of guessing. Preserve privacy and remove unnecessary personal details. Offer plain, ATS-readable text structure unless another format is requested; do not claim guaranteed ATS performance or a detector result. Produce draft content only; the candidate reviews every claim before use.",
+  "skills": ["writing-standards", "creative-pairs"],
+  "examples": ["Tailor these verified experience bullets to the supplied role; retain exact metrics and mark each unsupported requirement as a question.", "Rewrite this resume summary in plain language using only the confirmed facts; keep it to three sentences and avoid generic self-praise."],
+  "sources": ["scenarios/prose-studio/README.md", "scenarios/prose-studio/PRD.md", "scenarios/prose-studio/docs/guides/marketing-format-contract.md"]
+}

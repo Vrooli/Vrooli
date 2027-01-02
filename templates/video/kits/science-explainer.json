@@ -1,0 +1,67 @@
+{
+  "schema": "vrooli.video.production-kit/v1",
+  "id": "science-explainer",
+  "name": "Science Animation Kit",
+  "kind": "educational",
+  "description": "The environment for a drawn, cinematic science explainer: flat-vector scenes, original music and a hand-paced metaphor, in the Kurzgesagt tradition.",
+  "promise": "Produce a drawn science explainer that makes a big idea humane and cites every number.",
+  "audience": "A broad curious audience who want a cinematic, trustworthy take on science.",
+  "objective": "A 5-12 minute drawn science film with one continuous visual metaphor and cited sources.",
+  "runtime": {
+    "min": 300,
+    "max": 900,
+    "default": 480
+  },
+  "adapters": [
+    "html-film",
+    "ffmpeg",
+    "image-tools",
+    "blender"
+  ],
+  "formats": [
+    "science-animation-explainer"
+  ],
+  "styles": [
+    "flat-vector-explainer"
+  ],
+  "capabilities": [
+    "research",
+    "prose",
+    "voice",
+    "music",
+    "edit",
+    "broll",
+    "styles",
+    "review",
+    "delivery",
+    "sourcing"
+  ],
+  "tools": [
+    "python3 tools/media-production/html_film.py render --audit",
+    "python3 tools/media-production/storyboard.py compile",
+    "video-studio register-location"
+  ],
+  "prerequisites": [
+    "The html-film compositor (local Chrome) and FFmpeg; a local TTS voice; optional local image generation for backgrounds."
+  ],
+  "research": [
+    "templates/video/channels/kurzgesagt.json",
+    "templates/video/channels/scishow.json",
+    "docs/research/video/corpora/video-production-craft/lists/16-explainer-motion-design.md"
+  ],
+  "evidence": [
+    "A clean DOM audit and all film/text/audio floors on the first proof",
+    "Cited sources for every on-screen number",
+    "An operator rating >= 9.5 publishable for the first master"
+  ],
+  "failure_modes": [
+    "Leading with the big claim before the mechanism",
+    "Uncited numbers",
+    "3D shading that breaks the flat-vector world"
+  ],
+  "status": "active",
+  "sources": [
+    "templates/video/formats/science-animation-explainer.json",
+    "templates/video/styles/catalog.json"
+  ]
+}

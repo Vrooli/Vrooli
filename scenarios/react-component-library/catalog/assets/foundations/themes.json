@@ -1,0 +1,33 @@
+{
+  "$schema": "../../../../../.vrooli/schemas/catalog-asset.schema.json",
+  "kind": "catalog-asset",
+  "schemaVersion": "1.0.0",
+  "asset": {
+    "id": "foundations.themes",
+    "name": "ThemeProvider",
+    "kind": "foundation",
+    "domain": "foundations",
+    "description": "Owns the user's light, dark, or system theme preference, persists it, and exposes the resolved mode through the token source's data-resolved-theme attribute.",
+    "targets": ["react-vite"],
+    "slot": "provider",
+    "delivery": "template-seeded",
+    "target": {
+      "priority": "P0",
+      "maturity": "production-ready",
+      "plannedBy": "2026-12-31"
+    }
+  },
+  "dependencies": {
+    "requires": [
+      {
+        "asset": "foundations.tokens",
+        "reason": "The provider's resolved mode selects the semantic token layer's light or dark values."
+      }
+    ]
+  },
+  "requiredCapabilities": [
+    "dark-parity",
+    "contrast-floor",
+    "forced-colors-legibility"
+  ]
+}

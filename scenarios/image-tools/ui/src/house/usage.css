@@ -1,0 +1,14 @@
+.tz-usage,.tz-usage-failed { padding-block:8px 6px; font-variant-numeric:tabular-nums }
+.tz-balance,.tz-charges,.tz-usage-failed { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:4px 16px }
+.tz-balance strong { font-weight:680 }
+.tz-balance-line { height:8px; display:flex; overflow:hidden; border-radius:8px; background:var(--field); margin-block:11px }
+.tz-balance-line i,.tz-charges span::before { background:var(--solid) }
+.tz-balance-line i+i,.tz-charges span+span::before { background:repeating-linear-gradient(45deg,var(--soft) 0 2px,var(--card) 2px 4px) }
+.tz-charges { justify-content:start; color:var(--soft); font-size:.875rem }
+.tz-charges span::before { content:""; display:inline-block; width:9px; height:9px; border-radius:2px; margin-inline-end:6px }
+.tz-usage details { font-size:.9rem }
+.tz-usage details p,.tz-usage-failed { color:var(--soft) }
+.tz-usage dl { display:grid; grid-template-columns:1fr fit-content(48%); gap:8px 12px; margin-block-end:0 }
+.tz-usage dd { text-align:end; margin:0 }
+.tz-limit-changed { display:grid; gap:8px; padding:12px; background:var(--field); border-radius:12px; overflow-wrap:anywhere }
+.tz-limit-changed bdi { font-variant-numeric:tabular-nums }

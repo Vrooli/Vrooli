@@ -1,0 +1,121 @@
+{
+  "schema_version": "vrooli.video.format/v1",
+  "id": "clip-commentary",
+  "name": "Clip Commentary / News Reaction",
+  "category": "longform-education",
+  "description": "A response film built on short, attributed third-party clips or a specific post, adding analysis and a verdict the source itself does not give.",
+  "promise": "The viewer sees the exact thing being discussed and comes away with a sharper read than the clip alone.",
+  "runtime_seconds": {
+    "min": 360,
+    "max": 900,
+    "default": 540
+  },
+  "aspect_ratios": [
+    "16:9",
+    "9:16"
+  ],
+  "channels": [
+    "youtube",
+    "youtube-shorts"
+  ],
+  "hook": {
+    "archetype": "contrarian",
+    "first_seconds": 6,
+    "guidance": "Show the clip's key moment immediately and state the question or claim it raises."
+  },
+  "structure": [
+    {
+      "role": "the-clip-claim",
+      "seconds": [
+        0,
+        20
+      ],
+      "guidance": "Show the decisive 5-10 s of the source and say what is at stake."
+    },
+    {
+      "role": "our-read",
+      "seconds": [
+        20,
+        120
+      ],
+      "guidance": "Our analysis of what was actually said; separate fact from spin."
+    },
+    {
+      "role": "context",
+      "seconds": [
+        120,
+        300
+      ],
+      "guidance": "The missing context that changes how the clip reads; bring receipts."
+    },
+    {
+      "role": "counterpoint",
+      "seconds": [
+        300,
+        480
+      ],
+      "guidance": "The strongest case against our read, fairly stated."
+    },
+    {
+      "role": "verdict",
+      "seconds": [
+        480,
+        540
+      ],
+      "guidance": "A clear verdict and what would change it; no pile-on."
+    }
+  ],
+  "visual_grammar": "Short attributed clips and a specific post or screenshot as the spine, with animated callouts and on-screen citations; our own commentary carries the analysis.",
+  "typography": "Callout type for quotes and claims; source label always visible on third-party footage; captions on.",
+  "motion": "Punch-ins to the exact quoted moment, callouts that underline the claim, hard cuts; the clip itself is never re-timed deceptively.",
+  "sound": "Our voice leads; source audio ducked but audible on the quoted moment; one motif for the verdict.",
+  "design_aesthetics": [
+    "neo-swiss",
+    "tech-spec"
+  ],
+  "quality_rules": [
+    "First frame is never black or a bare logo; the first seconds name the subject, artefact or question.",
+    "Every factual claim traces to a cited source or a captured artefact, or is explicitly marked as a gap or an intuition.",
+    "No page chrome: no section labels, slide numbers, headers, footers, counters or progress bars ever appear in frame.",
+    "One idea per beat; every beat resolves before the next begins.",
+    "Type is legible at phone width and stays inside platform masks; captions are timed to the mix."
+  ],
+  "technologies": [
+    "clip-harvest",
+    "ffmpeg",
+    "html-film"
+  ],
+  "skills": [
+    "video-research",
+    "video-sourcing",
+    "video-prose",
+    "video-story",
+    "video-edit",
+    "video-review",
+    "video-channel-fireship"
+  ],
+  "workflow": [
+    "Capture the exact source moment or post with a timestamp and licence note.",
+    "Write the analysis and the counterargument before editing.",
+    "Edit the shortest clips that make the point, with on-screen attribution and our commentary.",
+    "Check the read is fair and the clips are not misleadingly trimmed.",
+    "Register the master with the source pack; the operator confirms rights before publishing."
+  ],
+  "failure_modes": [
+    "Re-uploading a whole third-party video",
+    "Misleading trims that change the meaning",
+    "A pile-on with no counterargument",
+    "Unattributed clips",
+    "Using a person's likeness for engagement without cause"
+  ],
+  "skill_description": "Produce a clip-commentary film that shows the exact attributed source and adds fair analysis, context and a verdict.",
+  "disclosure": "Attribute every clip and post on screen; keep commentary and critique present so the use is transformative; never present commentary as the source's own words.",
+  "sources": [
+    "templates/video/channels/fireship.json",
+    "templates/video/capabilities/sourcing.json",
+    "templates/video/adapters/clip-harvest.json"
+  ],
+  "evidence_grade": "directional",
+  "status": "active",
+  "generate_skill": true
+}

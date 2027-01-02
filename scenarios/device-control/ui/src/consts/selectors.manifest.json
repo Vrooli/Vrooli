@@ -1,0 +1,401 @@
+{
+  "schemaVersion": 1,
+  "selectors": {
+    "app.title": {
+      "testId": "app-title",
+      "selector": "[data-testid=\"app-title\"]"
+    },
+    "health.card": {
+      "testId": "health-card",
+      "selector": "[data-testid=\"health-card\"]"
+    },
+    "health.loading": {
+      "testId": "health-loading",
+      "selector": "[data-testid=\"health-loading\"]"
+    },
+    "health.error": {
+      "testId": "health-error",
+      "selector": "[data-testid=\"health-error\"]"
+    },
+    "health.statusValue": {
+      "testId": "health-status-value",
+      "selector": "[data-testid=\"health-status-value\"]"
+    },
+    "health.serviceValue": {
+      "testId": "health-service-value",
+      "selector": "[data-testid=\"health-service-value\"]"
+    },
+    "health.timestampValue": {
+      "testId": "health-timestamp-value",
+      "selector": "[data-testid=\"health-timestamp-value\"]"
+    },
+    "health.identity": {
+      "testId": "health-build-identity",
+      "selector": "[data-testid=\"health-build-identity\"]"
+    },
+    "health.selectedBuildIdentityValue": {
+      "testId": "health-selected-build-identity",
+      "selector": "[data-testid=\"health-selected-build-identity\"]"
+    },
+    "health.artifactBuildIdentityValue": {
+      "testId": "health-artifact-build-identity",
+      "selector": "[data-testid=\"health-artifact-build-identity\"]"
+    },
+    "health.refreshButton": {
+      "testId": "health-refresh-button",
+      "selector": "[data-testid=\"health-refresh-button\"]"
+    },
+    "health.refreshCount": {
+      "testId": "health-refresh-count",
+      "selector": "[data-testid=\"health-refresh-count\"]"
+    },
+    "layout.shell": {
+      "testId": "layout-shell",
+      "selector": "[data-testid=\"layout-shell\"]"
+    },
+    "layout.topBar": {
+      "testId": "layout-top-bar",
+      "selector": "[data-testid=\"layout-top-bar\"]"
+    },
+    "layout.nav": {
+      "testId": "layout-nav",
+      "selector": "[data-testid=\"layout-nav\"]"
+    },
+    "layout.main": {
+      "testId": "layout-main",
+      "selector": "[data-testid=\"layout-main\"]"
+    },
+    "theme.select": {
+      "testId": "theme-select",
+      "selector": "[data-testid=\"theme-select\"]"
+    },
+    "pages.devices": {
+      "testId": "page-devices",
+      "selector": "[data-testid=\"page-devices\"]"
+    },
+    "pages.live": {
+      "testId": "page-live",
+      "selector": "[data-testid=\"page-live\"]"
+    },
+    "pages.ownerAccess": {
+      "testId": "studio-access",
+      "selector": "[data-testid=\"studio-access\"]"
+    },
+    "pages.explore": {
+      "testId": "explore-example",
+      "selector": "[data-testid=\"explore-example\"]"
+    },
+    "pages.example": {
+      "testId": "local-example",
+      "selector": "[data-testid=\"local-example\"]"
+    },
+    "pages.examplePlay": {
+      "testId": "example-play",
+      "selector": "[data-testid=\"example-play\"]"
+    },
+    "pages.exampleReset": {
+      "testId": "example-reset",
+      "selector": "[data-testid=\"example-reset\"]"
+    },
+    "pages.tour": {
+      "testId": "welcome-tour",
+      "selector": "[data-testid=\"welcome-tour\"]"
+    },
+    "pages.tourPlay": {
+      "testId": "welcome-tour-play",
+      "selector": "[data-testid=\"welcome-tour-play\"]"
+    },
+    "pages.tourReset": {
+      "testId": "welcome-tour-reset",
+      "selector": "[data-testid=\"welcome-tour-reset\"]"
+    },
+    "pages.welcome": {
+      "testId": "connect-first-device",
+      "selector": "[data-testid=\"connect-first-device\"]"
+    },
+    "pages.inventory": {
+      "testId": "device-inventory",
+      "selector": "[data-testid=\"device-inventory\"]"
+    },
+    "pages.connect": {
+      "testId": "connect-device",
+      "selector": "[data-testid=\"connect-device\"]"
+    },
+    "pages.chooseAndroid": {
+      "testId": "connect-android",
+      "selector": "[data-testid=\"connect-android\"]"
+    },
+    "pages.chooseBrowser": {
+      "testId": "connect-browser",
+      "selector": "[data-testid=\"connect-browser\"]"
+    },
+    "pages.openBrowser": {
+      "testId": "open-browser",
+      "selector": "[data-testid=\"open-browser\"]"
+    },
+    "pages.chooseEmulator": {
+      "testId": "connect-emulator",
+      "selector": "[data-testid=\"connect-emulator\"]"
+    },
+    "pages.launchGuest": {
+      "testId": "launch-guest",
+      "selector": "[data-testid=\"launch-guest\"]"
+    },
+    "pages.openGuest": {
+      "testId": "open-guest",
+      "selector": "[data-testid=\"open-guest\"]"
+    },
+    "pages.closeGuest": {
+      "testId": "close-guest",
+      "selector": "[data-testid=\"close-guest\"]"
+    },
+    "pages.confirmCloseGuest": {
+      "testId": "confirm-close-guest",
+      "selector": "[data-testid=\"confirm-close-guest\"]"
+    },
+    "pages.approveGuest": {
+      "testId": "approve-guest",
+      "selector": "[data-testid=\"approve-guest\"]"
+    },
+    "pages.reprobe": {
+      "testId": "check-connection",
+      "selector": "[data-testid=\"check-connection\"]"
+    },
+    "pages.onboardingReport": {
+      "testId": "onboarding-report",
+      "selector": "[data-testid=\"onboarding-report\"]"
+    },
+    "pages.discovery": {
+      "testId": "service-discovery",
+      "selector": "[data-testid=\"service-discovery\"]"
+    },
+    "pages.discoveryList": {
+      "testId": "service-discovery-list",
+      "selector": "[data-testid=\"service-discovery-list\"]"
+    },
+    "pages.pairDialog": {
+      "testId": "pair-form",
+      "selector": "[data-testid=\"pair-form\"]"
+    },
+    "pages.pairPin": {
+      "testId": "pair-code",
+      "selector": "[data-testid=\"pair-code\"]"
+    },
+    "pages.acquire": {
+      "testId": "control-toggle",
+      "selector": "[data-testid=\"control-toggle\"]"
+    },
+    "pages.wake": {
+      "testId": "wake-screen",
+      "selector": "[data-testid=\"wake-screen\"]"
+    },
+    "pages.unlockMethod": {
+      "testId": "unlock-method",
+      "selector": "[data-testid=\"unlock-method\"]"
+    },
+    "pages.lock": {
+      "testId": "lock-device",
+      "selector": "[data-testid=\"lock-device\"]"
+    },
+    "pages.unlockSave": {
+      "testId": "unlock-save",
+      "selector": "[data-testid=\"unlock-save\"]"
+    },
+    "pages.record": {
+      "testId": "record-toggle",
+      "selector": "[data-testid=\"record-toggle\"]"
+    },
+    "pages.openActivity": {
+      "testId": "open-activity",
+      "selector": "[data-testid=\"open-activity\"]"
+    },
+    "pages.stopSession": {
+      "testId": "stop-session",
+      "selector": "[data-testid=\"stop-session\"]"
+    },
+    "pages.confirmStop": {
+      "testId": "confirm-stop",
+      "selector": "[data-testid=\"confirm-stop\"]"
+    },
+    "pages.library": {
+      "testId": "page-library",
+      "selector": "[data-testid=\"page-library\"]"
+    },
+    "pages.editor": {
+      "testId": "program-editor",
+      "selector": "[data-testid=\"program-editor\"]"
+    },
+    "pages.runs": {
+      "testId": "page-runs",
+      "selector": "[data-testid=\"page-runs\"]"
+    },
+    "pages.schedules": {
+      "testId": "page-schedules",
+      "selector": "[data-testid=\"page-schedules\"]"
+    },
+    "pages.benchmarks": {
+      "testId": "page-benchmarks",
+      "selector": "[data-testid=\"page-benchmarks\"]"
+    },
+    "pages.sessions": {
+      "testId": "page-sessions",
+      "selector": "[data-testid=\"page-sessions\"]"
+    },
+    "pages.review": {
+      "testId": "program-review",
+      "selector": "[data-testid=\"program-review\"]"
+    },
+    "pages.reviewTest": {
+      "testId": "program-review-test",
+      "selector": "[data-testid=\"program-review-test\"]"
+    },
+    "pages.runReport": {
+      "testId": "run-report",
+      "selector": "[data-testid=\"run-report\"]"
+    },
+    "pages.repairDraft": {
+      "testId": "repair-draft",
+      "selector": "[data-testid=\"repair-draft\"]"
+    },
+    "pages.audit": {
+      "testId": "device-activity",
+      "selector": "[data-testid=\"device-activity\"]"
+    },
+    "pages.settings": {
+      "testId": "page-settings",
+      "selector": "[data-testid=\"page-settings\"]"
+    },
+    "pages.account": {
+      "testId": "studio-account",
+      "selector": "[data-testid=\"studio-account\"]"
+    },
+    "pages.deviceDetail": {
+      "testId": "page-device-detail",
+      "selector": "[data-testid=\"page-device-detail\"]"
+    },
+    "pages.deviceCapabilityMatrix": {
+      "testId": "device-capability-matrix",
+      "selector": "[data-testid=\"device-capability-matrix\"]"
+    },
+    "pages.deviceIdentityClaims": {
+      "testId": "device-identity-claims",
+      "selector": "[data-testid=\"device-identity-claims\"]"
+    },
+    "pages.deviceTransport": {
+      "testId": "device-transport",
+      "selector": "[data-testid=\"device-transport\"]"
+    },
+    "pages.deviceSessionHistory": {
+      "testId": "device-session-history",
+      "selector": "[data-testid=\"device-session-history\"]"
+    },
+    "pages.deviceRemotePanel": {
+      "testId": "device-remote-panel",
+      "selector": "[data-testid=\"device-remote-panel\"]"
+    },
+    "pages.deviceMediaPanel": {
+      "testId": "device-media-panel",
+      "selector": "[data-testid=\"device-media-panel\"]"
+    },
+    "pages.devicePropertyPanel": {
+      "testId": "device-property-panel",
+      "selector": "[data-testid=\"device-property-panel\"]"
+    },
+    "pages.deviceSensorPanel": {
+      "testId": "device-sensor-panel",
+      "selector": "[data-testid=\"device-sensor-panel\"]"
+    },
+    "pages.deviceLogPanel": {
+      "testId": "device-log-panel",
+      "selector": "[data-testid=\"device-log-panel\"]"
+    },
+    "pages.deviceLiveView": {
+      "testId": "device-live-view",
+      "selector": "[data-testid=\"device-live-view\"]"
+    },
+    "pages.deviceNowPlaying": {
+      "testId": "device-now-playing",
+      "selector": "[data-testid=\"device-now-playing\"]"
+    },
+    "errorBoundary.root": {
+      "testId": "error-boundary-root",
+      "selector": "[data-testid=\"error-boundary-root\"]"
+    },
+    "errorBoundary.retryButton": {
+      "testId": "error-boundary-retry",
+      "selector": "[data-testid=\"error-boundary-retry\"]"
+    },
+    "library.controls.button.root": {
+      "testId": "controls.button",
+      "selector": "[data-testid=\"controls.button\"]"
+    },
+    "library.controls.button.icon": {
+      "testId": "controls.button.icon",
+      "selector": "[data-testid=\"controls.button.icon\"]"
+    },
+    "library.controls.button.label": {
+      "testId": "controls.button.label",
+      "selector": "[data-testid=\"controls.button.label\"]"
+    }
+  },
+  "dynamicSelectors": {
+    "layout.link": {
+      "description": "Primary destination",
+      "selectorPattern": "[data-testid=\"layout-nav-link-${key}\"]",
+      "testIdPattern": "layout-nav-link-${key}",
+      "params": [
+        {
+          "name": "key",
+          "type": "enum",
+          "values": [
+            "devices",
+            "live",
+            "library",
+            "runs",
+            "schedules",
+            "benchmarks",
+            "sessions",
+            "settings"
+          ]
+        }
+      ]
+    },
+    "settingsPage.themeOption": {
+      "description": "Theme option on the settings page",
+      "selectorPattern": "[data-testid=\"page-settings-theme-${choice}\"]",
+      "testIdPattern": "page-settings-theme-${choice}",
+      "params": [
+        {
+          "name": "choice",
+          "type": "enum",
+          "values": [
+            "light",
+            "dark",
+            "system"
+          ]
+        }
+      ]
+    },
+    "settingsPage.localeOption": {
+      "description": "Language option on the settings page",
+      "selectorPattern": "[data-testid=\"page-settings-locale-${code}\"]",
+      "testIdPattern": "page-settings-locale-${code}",
+      "params": [
+        {
+          "name": "code",
+          "type": "enum",
+          "values": [
+            "en",
+            "ja",
+            "ar"
+          ]
+        }
+      ]
+    }
+  },
+  "sources": {
+    "ui/src/consts/selectors.library.ts": "4be78c477f7491ee1a11e635b555a1ec768eaf4584f5d3721c53e864c89b2b15",
+    "ui/src/consts/selectors.ts": "fda9e7284bfd9b139b587184c7320a680def4447e8331142cc8ad81d7a670032",
+    "ui/src/i18n/locales.ts": "bfa2a3324c62655960a62da1eeae01d2f7592597755e02c73a845473759ad49f"
+  }
+}

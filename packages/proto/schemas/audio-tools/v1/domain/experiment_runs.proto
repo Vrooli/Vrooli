@@ -1,0 +1,13 @@
+syntax = "proto3";
+
+package audio_tools.v1.domain;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/domain;domain_v1";
+
+// ExperimentRun is one persisted strategy/condition result row.
+message ExperimentRun {
+  string id = 1;
+  string experiment_id = 2;
+  string strategy = 3;
+  string created_at = 4;
+}

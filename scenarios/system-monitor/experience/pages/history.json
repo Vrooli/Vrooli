@@ -1,0 +1,55 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "history",
+    "title": "History",
+    "routes": [
+      "/history"
+    ],
+    "purpose": "Compare historical resource use and request decisions over a selected interval.",
+    "prd_refs": [
+      "OT-P1-011"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "Preserve gaps, the observation interval and the difference between saved forecasts and actual use."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "description": "The operator opens this route on the local machine."
+    }
+  ],
+  "elements": [
+    {
+      "id": "page-heading",
+      "role": "heading",
+      "name": "History"
+    }
+  ],
+  "claims": [
+    {
+      "id": "route-identity",
+      "type": "element-present",
+      "statement": "The History heading identifies the destination.",
+      "tier": "machine",
+      "elements": [
+        "page-heading"
+      ],
+      "states": [
+        "default"
+      ]
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "page-heading": {
+        "selector": "main h1"
+      }
+    }
+  }
+}

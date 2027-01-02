@@ -33,7 +33,7 @@ export function VariableEditor({
         {!readOnly && (
           <button
             onClick={onAdd}
-            className="flex items-center gap-1 px-2 py-1 text-xs rounded bg-indigo-600/20 text-indigo-300 hover:bg-indigo-600/30 transition-colors"
+            className="flex items-center gap-1 px-2 py-1 text-xs rounded bg-app-primary/20 text-indigo-300 hover:bg-app-primary/30 transition-colors"
           >
             <Plus className="h-3 w-3" />
             Add Variable

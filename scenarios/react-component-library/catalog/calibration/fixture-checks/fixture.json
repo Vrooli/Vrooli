@@ -1,0 +1,10 @@
+{
+  "gate": "fixture-checks",
+  "assetId": "calibration-fixture-checks",
+  "kind": "component",
+  "runner": "external",
+  "requiredFailureCode": "catalog.fixture_check_failed",
+  "source": "squeezed.tsx",
+  "catalogAsset": "asset.json",
+  "description": "A label allowed to break anywhere falls apart in a squeezed row. The measured proof is the Button 2.2.15 readings in api/internal/gates/testdata/fixture-checks, judged with a mutation check by TestFixtureChecksJudgeRealButtonReadings."
+}

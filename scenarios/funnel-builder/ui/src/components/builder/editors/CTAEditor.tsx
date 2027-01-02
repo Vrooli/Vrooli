@@ -1,5 +1,7 @@
 import { CTAContent } from '../../../types'
 import { AlertCircle } from 'lucide-react'
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
 
 interface CTAEditorProps {
   content: CTAContent
@@ -16,7 +18,7 @@ const CTAEditor = ({ content, onChange }: CTAEditorProps) => {
           <label className="block text-sm font-medium text-gray-700 mb-2">
             Headline
           </label>
-          <input
+          <RclInput
             type="text"
             value={content.headline || ''}
             onChange={(e) => onChange({ ...content, headline: e.target.value })}
@@ -29,7 +31,7 @@ const CTAEditor = ({ content, onChange }: CTAEditorProps) => {
           <label className="block text-sm font-medium text-gray-700 mb-2">
             Subheadline (Optional)
           </label>
-          <input
+          <RclInput
             type="text"
             value={content.subheadline || ''}
             onChange={(e) => onChange({ ...content, subheadline: e.target.value })}
@@ -43,7 +45,7 @@ const CTAEditor = ({ content, onChange }: CTAEditorProps) => {
             <label className="block text-sm font-medium text-gray-700 mb-2">
               Button Text
             </label>
-            <input
+            <RclInput
               type="text"
               value={content.buttonText || ''}
               onChange={(e) => onChange({ ...content, buttonText: e.target.value })}
@@ -56,7 +58,7 @@ const CTAEditor = ({ content, onChange }: CTAEditorProps) => {
             <label className="block text-sm font-medium text-gray-700 mb-2">
               Button URL
             </label>
-            <input
+            <RclInput
               type="url"
               value={content.buttonUrl || ''}
               onChange={(e) => onChange({ ...content, buttonUrl: e.target.value })}
@@ -72,7 +74,7 @@ const CTAEditor = ({ content, onChange }: CTAEditorProps) => {
           </label>
           <div className="flex gap-2">
             <AlertCircle className="w-5 h-5 text-orange-500 flex-shrink-0 mt-2" />
-            <input
+            <RclInput
               type="text"
               value={content.urgency || ''}
               onChange={(e) => onChange({ ...content, urgency: e.target.value })}
@@ -101,9 +103,9 @@ const CTAEditor = ({ content, onChange }: CTAEditorProps) => {
               </div>
             )}
             <div>
-              <button className="btn btn-primary px-8 py-3 text-lg">
+              <RclButton type="submit" className="btn btn-primary px-8 py-3 text-lg">
                 {content.buttonText || 'Click Here'}
-              </button>
+              </RclButton>
             </div>
           </div>
         </div>

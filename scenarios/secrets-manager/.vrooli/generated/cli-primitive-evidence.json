@@ -1,0 +1,330 @@
+{
+  "schema": "cli-primitive-evidence/v1",
+  "do_not_edit": "GENERATED FILE — do not edit by hand. Regenerate it from the scenario's CLI evidence test (UPDATE_CLI_EVIDENCE=1), which rebuilds this artifact from cli/manifest.json and the cli-core primitive handlers.",
+  "source_manifest": "cli/manifest.json",
+  "scenario": "secrets-manager",
+  "generator": "v1.0.0",
+  "manifest_hash": "90aa550571b815d06df163d2b5acf78264fdd62590e9fc65aaa174d0a939a4f6",
+  "commands": [
+    {
+      "path": "access ask",
+      "group": "access",
+      "command": "ask",
+      "binding": "."
+    },
+    {
+      "path": "access exit-all",
+      "group": "access",
+      "command": "exit-all",
+      "binding": "."
+    },
+    {
+      "path": "access finish",
+      "group": "access",
+      "command": "finish",
+      "binding": "."
+    },
+    {
+      "path": "access summary",
+      "group": "access",
+      "command": "summary",
+      "binding": "."
+    },
+    {
+      "path": "access wait",
+      "group": "access",
+      "command": "wait",
+      "binding": "."
+    },
+    {
+      "path": "agents list",
+      "group": "agents",
+      "command": "list",
+      "binding": "."
+    },
+    {
+      "path": "agents name",
+      "group": "agents",
+      "command": "name",
+      "binding": "."
+    },
+    {
+      "path": "agents stop",
+      "group": "agents",
+      "command": "stop",
+      "binding": "."
+    },
+    {
+      "path": "authorization set",
+      "group": "authorization",
+      "command": "set",
+      "binding": "."
+    },
+    {
+      "path": "authorization show",
+      "group": "authorization",
+      "command": "show",
+      "binding": "."
+    },
+    {
+      "path": "backup export",
+      "group": "backup",
+      "command": "export",
+      "binding": "."
+    },
+    {
+      "path": "backup migrate",
+      "group": "backup",
+      "command": "migrate",
+      "binding": "."
+    },
+    {
+      "path": "backup status",
+      "group": "backup",
+      "command": "status"
+    },
+    {
+      "path": "broker consume-access-request",
+      "group": "broker",
+      "command": "consume-access-request",
+      "binding": "CredentialBrokerService.ConsumeAccessRequest",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "broker create-session",
+      "group": "broker",
+      "command": "create-session",
+      "binding": "CredentialBrokerService.CreateBrokerSession",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "broker execute",
+      "group": "broker",
+      "command": "execute",
+      "binding": "CredentialBrokerService.ExecuteBrokerOperation",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "broker finish-access-request",
+      "group": "broker",
+      "command": "finish-access-request",
+      "binding": "CredentialBrokerService.FinishAccessRequest",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "broker get-access-request",
+      "group": "broker",
+      "command": "get-access-request",
+      "binding": "CredentialBrokerService.GetAccessRequest",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "broker request-access",
+      "group": "broker",
+      "command": "request-access",
+      "binding": "CredentialBrokerService.RequestAccess",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "broker revoke",
+      "group": "broker",
+      "command": "revoke",
+      "binding": "CredentialBrokerService.RevokeBrokerSession",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "broker wait-access-request",
+      "group": "broker",
+      "command": "wait-access-request",
+      "binding": "CredentialBrokerService.WaitAccessRequest",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "browser act",
+      "group": "browser",
+      "command": "act",
+      "binding": ".",
+      "declared_primitive": "action",
+      "observed_primitive": "action"
+    },
+    {
+      "path": "browser close",
+      "group": "browser",
+      "command": "close",
+      "binding": ".",
+      "declared_primitive": "action",
+      "observed_primitive": "action"
+    },
+    {
+      "path": "browser open",
+      "group": "browser",
+      "command": "open",
+      "binding": ".",
+      "declared_primitive": "action",
+      "observed_primitive": "action"
+    },
+    {
+      "path": "checkup run",
+      "group": "checkup",
+      "command": "run",
+      "binding": "."
+    },
+    {
+      "path": "credentials coverage",
+      "group": "credentials",
+      "command": "coverage",
+      "binding": "."
+    },
+    {
+      "path": "credentials delete",
+      "group": "credentials",
+      "command": "delete",
+      "binding": "."
+    },
+    {
+      "path": "credentials doctor",
+      "group": "credentials",
+      "command": "doctor",
+      "binding": "."
+    },
+    {
+      "path": "credentials list",
+      "group": "credentials",
+      "command": "list",
+      "binding": "."
+    },
+    {
+      "path": "credentials provision",
+      "group": "credentials",
+      "command": "provision",
+      "binding": "."
+    },
+    {
+      "path": "credentials status",
+      "group": "credentials",
+      "command": "status"
+    },
+    {
+      "path": "credentials validate",
+      "group": "credentials",
+      "command": "validate",
+      "binding": "."
+    },
+    {
+      "path": "descriptors list",
+      "group": "descriptors",
+      "command": "list",
+      "binding": "."
+    },
+    {
+      "path": "descriptors validate",
+      "group": "descriptors",
+      "command": "validate",
+      "binding": "."
+    },
+    {
+      "path": "keyring inspect",
+      "group": "keyring",
+      "command": "inspect",
+      "binding": "."
+    },
+    {
+      "path": "keyring repair",
+      "group": "keyring",
+      "command": "repair",
+      "binding": "."
+    },
+    {
+      "path": "node-delivery create",
+      "group": "node-delivery",
+      "command": "create",
+      "binding": "."
+    },
+    {
+      "path": "node-delivery list",
+      "group": "node-delivery",
+      "command": "list",
+      "binding": "."
+    },
+    {
+      "path": "node-delivery revoke",
+      "group": "node-delivery",
+      "command": "revoke",
+      "binding": "."
+    },
+    {
+      "path": "node-delivery rotate",
+      "group": "node-delivery",
+      "command": "rotate",
+      "binding": "."
+    },
+    {
+      "path": "resources get",
+      "group": "resources",
+      "command": "get",
+      "binding": "."
+    },
+    {
+      "path": "resources update-secret",
+      "group": "resources",
+      "command": "update-secret",
+      "binding": "."
+    },
+    {
+      "path": "scenarios list",
+      "group": "scenarios",
+      "command": "list",
+      "binding": "."
+    },
+    {
+      "path": "vault history",
+      "group": "vault",
+      "command": "history",
+      "binding": "."
+    },
+    {
+      "path": "vault import-env",
+      "group": "vault",
+      "command": "import-env",
+      "binding": "."
+    },
+    {
+      "path": "vault items",
+      "group": "vault",
+      "command": "items",
+      "binding": "."
+    },
+    {
+      "path": "vault lock",
+      "group": "vault",
+      "command": "lock",
+      "binding": "."
+    },
+    {
+      "path": "vault restore-version",
+      "group": "vault",
+      "command": "restore-version",
+      "binding": "."
+    },
+    {
+      "path": "vault status",
+      "group": "vault",
+      "command": "status",
+      "binding": "."
+    },
+    {
+      "path": "vault unlock",
+      "group": "vault",
+      "command": "unlock",
+      "binding": "."
+    }
+  ]
+}

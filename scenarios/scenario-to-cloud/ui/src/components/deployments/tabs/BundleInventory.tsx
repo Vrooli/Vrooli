@@ -1,3 +1,4 @@
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -64,14 +65,14 @@ export function BundleInventory({ deploymentId }: BundleInventoryProps) {
   if (isLoadingBundles || isLoadingStats) {
     return (
       <div className="flex items-center justify-center py-12">
-        <Loader2 className="h-8 w-8 animate-spin text-blue-400" />
+        <Loader2 className="h-8 w-8 animate-spin text-[color:var(--color-primary-blue-400)]" />
       </div>
     );
   }
 
   if (bundlesError) {
     return (
-      <div className="p-4 rounded-lg border border-red-500/30 bg-red-500/10 text-red-400">
+      <div className="p-4 rounded-lg border border-[color:var(--color-danger-red-500)]/30 bg-[color:var(--color-danger-red-500)]/10 text-[color:var(--color-danger-red-400)]">
         <div className="flex items-center gap-2">
           <AlertCircle className="h-5 w-5" />
           <span>Failed to load bundles: {bundlesError.message}</span>
@@ -82,19 +83,21 @@ export function BundleInventory({ deploymentId }: BundleInventoryProps) {
 
   const bundles = bundlesData?.bundles || [];
   const stats = statsData?.stats;
+  const releases = stats?.releases;
 
   // Group bundles by scenario
   const bundlesByScenario: Record<string, BundleInfo[]> = {};
   for (const bundle of bundles) {
-    if (!bundlesByScenario[bundle.scenario_id]) {
-      bundlesByScenario[bundle.scenario_id] = [];
-    }
-    bundlesByScenario[bundle.scenario_id].push(bundle);
+    const scenarioBundles = bundlesByScenario[bundle.scenario_id] ?? [];
+    scenarioBundles.push(bundle);
+    bundlesByScenario[bundle.scenario_id] = scenarioBundles;
   }
 
   // Sort bundles within each scenario by date (newest first)
   for (const scenarioId of Object.keys(bundlesByScenario)) {
-    bundlesByScenario[scenarioId].sort((a, b) =>
+    const scenarioBundles = bundlesByScenario[scenarioId];
+    if (!scenarioBundles) continue;
+    scenarioBundles.sort((a, b) =>
       new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
     );
   }
@@ -104,13 +107,13 @@ export function BundleInventory({ deploymentId }: BundleInventoryProps) {
       {/* Stats summary */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <StatCard
-          label="Total Bundles"
+          label="Standalone bundles"
           value={stats?.total_count?.toString() || bundles.length.toString()}
           icon={Package}
         />
         <StatCard
-          label="Total Size"
-          value={stats?.total_size_bytes ? formatBytes(stats.total_size_bytes) : formatBytes(bundles.reduce((acc, b) => acc + b.size_bytes, 0))}
+          label="Local store"
+          value={formatBytes(stats?.store_size_bytes ?? stats?.total_size_bytes ?? bundles.reduce((acc, b) => acc + b.size_bytes, 0))}
           icon={HardDrive}
         />
         <StatCard
@@ -118,13 +121,13 @@ export function BundleInventory({ deploymentId }: BundleInventoryProps) {
           value={Object.keys(bundlesByScenario).length.toString()}
           icon={Package}
         />
-        <div className="border border-white/10 rounded-lg bg-slate-900/50 p-4 flex items-center justify-center">
-          <button
+        <div className="border border-[color:var(--color-contrast-light)]/10 rounded-lg bg-[color:var(--color-neutral-slate-900)]/50 p-4 flex items-center justify-center">
+          <RclButton
             onClick={handleRefresh}
             disabled={isFetchingBundles}
             className={cn(
-              "flex items-center gap-2 px-4 py-2 rounded-lg border border-white/10",
-              "hover:bg-white/5 transition-colors text-sm font-medium",
+              "flex items-center gap-2 px-4 py-2 rounded-lg border border-[color:var(--color-contrast-light)]/10",
+              "hover:bg-[color:var(--color-contrast-light)]/5 transition-colors text-sm font-medium",
               isFetchingBundles && "opacity-50 cursor-not-allowed"
             )}
           >
@@ -134,36 +137,43 @@ export function BundleInventory({ deploymentId }: BundleInventoryProps) {
               <RefreshCw className="h-4 w-4" />
             )}
             Refresh
-          </button>
+          </RclButton>
         </div>
       </div>
 
+      {releases && (releases.count > 0 || releases.size_bytes > 0) && (
+        <p className="text-sm text-[color:var(--color-neutral-slate-400)]">
+          Local releases use {formatBytes(releases.size_bytes)}. {releases.active_leases} of {releases.count} releases have active leases.
+          {" "}Cleanup keeps all release files for deployment and recovery.
+        </p>
+      )}
+
       {/* Bundle list by scenario */}
-      <div className="border border-white/10 rounded-lg bg-slate-900/50">
-        <div className="p-4 border-b border-white/10 flex items-center justify-between">
-          <h3 className="text-sm font-medium text-white">Bundle Inventory</h3>
+      <div className="border border-[color:var(--color-contrast-light)]/10 rounded-lg bg-[color:var(--color-neutral-slate-900)]/50">
+        <div className="p-4 border-b border-[color:var(--color-contrast-light)]/10 flex items-center justify-between">
+          <h3 className="text-sm font-medium text-[color:var(--color-contrast-light)]">Bundle Inventory</h3>
           <div className="flex items-center gap-2">
             {!showCleanupConfirm ? (
-              <button
+              <RclButton
                 onClick={() => setShowCleanupConfirm(true)}
                 className={cn(
                   "flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm",
-                  "border border-amber-500/30 text-amber-400",
-                  "hover:bg-amber-500/10 transition-colors"
+                  "border border-[color:var(--color-warning-amber-500)]/30 text-[color:var(--color-warning-amber-400)]",
+                  "hover:bg-[color:var(--color-warning-amber-500)]/10 transition-colors"
                 )}
               >
                 <Trash2 className="h-4 w-4" />
                 Cleanup Old
-              </button>
+              </RclButton>
             ) : (
               <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-400">Keep 3 newest per scenario?</span>
-                <button
+                <span className="text-sm text-[color:var(--color-neutral-slate-400)]">Keep 3 newest per scenario?</span>
+                <RclButton
                   onClick={handleCleanup}
                   disabled={cleanupMutation.isPending}
                   className={cn(
                     "flex items-center gap-1 px-3 py-1.5 rounded-lg text-sm",
-                    "bg-amber-500 text-white hover:bg-amber-600 transition-colors",
+                    "bg-[color:var(--color-warning-amber-500)] text-[color:var(--color-contrast-light)] hover:bg-[color:var(--color-warning-amber-600)] transition-colors",
                     cleanupMutation.isPending && "opacity-50 cursor-not-allowed"
                   )}
                 >
@@ -173,30 +183,30 @@ export function BundleInventory({ deploymentId }: BundleInventoryProps) {
                     <CheckCircle2 className="h-4 w-4" />
                   )}
                   Confirm
-                </button>
-                <button
+                </RclButton>
+                <RclButton
                   onClick={() => setShowCleanupConfirm(false)}
-                  className="px-3 py-1.5 rounded-lg text-sm border border-white/10 hover:bg-white/5"
+                  className="px-3 py-1.5 rounded-lg text-sm border border-[color:var(--color-contrast-light)]/10 hover:bg-[color:var(--color-contrast-light)]/5"
                 >
                   Cancel
-                </button>
+                </RclButton>
               </div>
             )}
           </div>
         </div>
 
         {bundles.length === 0 ? (
-          <div className="p-8 text-center text-slate-500">
+          <div className="p-8 text-center text-[color:var(--color-neutral-slate-500)]">
             <Package className="h-12 w-12 mx-auto mb-2 opacity-50" />
-            <p>No bundles found</p>
+            <p>No standalone bundles found</p>
           </div>
         ) : (
-          <div className="divide-y divide-white/10">
+          <div className="divide-y divide-[color:var(--color-contrast-light)]/10">
             {Object.entries(bundlesByScenario).map(([scenarioId, scenarioBundles]) => (
               <div key={scenarioId} className="p-4">
                 <div className="flex items-center justify-between mb-2">
-                  <h4 className="text-sm font-medium text-white">{scenarioId}</h4>
-                  <span className="text-xs text-slate-500">
+                  <h4 className="text-sm font-medium text-[color:var(--color-contrast-light)]">{scenarioId}</h4>
+                  <span className="text-xs text-[color:var(--color-neutral-slate-500)]">
                     {scenarioBundles.length} bundle{scenarioBundles.length !== 1 ? "s" : ""} •{" "}
                     {formatBytes(scenarioBundles.reduce((acc, b) => acc + b.size_bytes, 0))}
                   </span>
@@ -218,7 +228,7 @@ export function BundleInventory({ deploymentId }: BundleInventoryProps) {
 
       {/* Cleanup result message */}
       {cleanupMutation.isSuccess && cleanupMutation.data && (
-        <div className="p-4 rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-emerald-400">
+        <div className="p-4 rounded-lg border border-[color:var(--color-success-emerald-500)]/30 bg-[color:var(--color-success-emerald-500)]/10 text-[color:var(--color-success-emerald-400)]">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="h-5 w-5" />
             <span>
@@ -240,12 +250,12 @@ interface StatCardProps {
 
 function StatCard({ label, value, icon: Icon }: StatCardProps) {
   return (
-    <div className="border border-white/10 rounded-lg bg-slate-900/50 p-4">
-      <div className="flex items-center gap-2 text-slate-400 mb-1">
+    <div className="border border-[color:var(--color-contrast-light)]/10 rounded-lg bg-[color:var(--color-neutral-slate-900)]/50 p-4">
+      <div className="flex items-center gap-2 text-[color:var(--color-neutral-slate-400)] mb-1">
         <Icon className="h-4 w-4" />
         <span className="text-xs">{label}</span>
       </div>
-      <div className="text-xl font-semibold text-white">{value}</div>
+      <div className="text-xl font-semibold text-[color:var(--color-contrast-light)]">{value}</div>
     </div>
   );
 }
@@ -262,18 +272,18 @@ function BundleRow({ bundle, isLatest }: BundleRowProps) {
   return (
     <div className={cn(
       "flex items-center justify-between px-3 py-2 rounded text-sm",
-      "bg-slate-800/50"
+      "bg-[color:var(--color-neutral-slate-800)]/50"
     )}>
       <div className="flex items-center gap-3">
-        <Package className="h-4 w-4 text-slate-500" />
-        <span className="text-slate-300 font-mono text-xs">{shortHash}</span>
+        <Package className="h-4 w-4 text-[color:var(--color-neutral-slate-500)]" />
+        <span className="text-[color:var(--color-neutral-slate-300)] font-mono text-xs">{shortHash}</span>
         {isLatest && (
-          <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 text-xs">
+          <span className="px-1.5 py-0.5 rounded bg-[color:var(--color-success-emerald-500)]/20 text-[color:var(--color-success-emerald-400)] text-xs">
             Latest
           </span>
         )}
       </div>
-      <div className="flex items-center gap-4 text-slate-500 text-xs">
+      <div className="flex items-center gap-4 text-[color:var(--color-neutral-slate-500)] text-xs">
         <span>{formatBytes(bundle.size_bytes)}</span>
         <span>{date.toLocaleDateString()}</span>
       </div>

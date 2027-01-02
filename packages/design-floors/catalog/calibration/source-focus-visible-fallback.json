@@ -1,0 +1,5 @@
+{
+  "rule": "focus-visible-fallback",
+  "broken": { "input": { "measurement": { "violations": 1 }, "sourceText": ".button { outline: none; }" }, "expected": "warn" },
+  "clean": { "input": { "measurement": { "violations": 0 }, "sourceText": ".button { outline: none; } .button:focus-visible { outline: 2px solid currentColor; }" }, "expected": "pass" }
+}

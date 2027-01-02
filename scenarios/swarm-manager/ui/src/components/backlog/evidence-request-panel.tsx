@@ -266,7 +266,7 @@ export function EvidenceRequestPanel({
       )}
 
       {/* Input area */}
-      <div className="flex items-end gap-2 rounded-xl border border-slate-700 bg-slate-800/50 px-3 py-2 transition-colors focus-within:border-violet-500/50 focus-within:bg-slate-800">
+      <div className="flex items-end gap-2 rounded-xl border border-slate-700 bg-app-surface-muted/50 px-3 py-2 transition-colors focus-within:border-violet-500/50 focus-within:bg-app-surface-muted">
         <textarea
           ref={textareaRef}
           value={text}
@@ -279,8 +279,7 @@ export function EvidenceRequestPanel({
           }
           disabled={isCreating || isSending || isWaitingForAgent}
           rows={1}
-          style={{ maxHeight: MAX_TEXTAREA_HEIGHT }}
-          className="w-full resize-none bg-transparent text-base text-slate-200 placeholder-slate-500 outline-none disabled:opacity-50"
+          className="max-h-[92px] w-full resize-none bg-transparent text-base text-slate-200 placeholder-slate-500 outline-none disabled:opacity-50"
           data-testid={selectors.evidenceRequest.textInput}
         />
         <button
@@ -314,7 +313,7 @@ export function EvidenceRequestPanel({
       <div className="flex h-full flex-col">
         {/* Target context */}
         {requestTarget?.evidenceId && (
-          <div className="border-b border-white/10 px-4 py-2 text-xs text-slate-400" data-testid={selectors.evidenceRequest.targetContext}>
+          <div className="border-b border-white/10 px-4 py-2 text-xs text-app-muted-foreground" data-testid={selectors.evidenceRequest.targetContext}>
             Requesting evidence for item: <span className="text-slate-300">{requestTarget.evidenceId}</span>
           </div>
         )}
@@ -339,7 +338,7 @@ export function EvidenceRequestPanel({
             <button
               type="button"
               onClick={handleDismiss}
-              className="flex items-center gap-1.5 rounded px-2 py-1 text-xs text-slate-400 transition-colors hover:bg-slate-800 hover:text-slate-300"
+              className="flex items-center gap-1.5 rounded px-2 py-1 text-xs text-app-muted-foreground transition-colors hover:bg-app-surface-muted hover:text-slate-300"
               data-testid={selectors.evidenceRequest.dismissButton}
             >
               <XCircle className="h-3.5 w-3.5" />

@@ -1,0 +1,12 @@
+{
+  "principals": [
+    {
+      "name": "program-runtime-browser-workflows",
+      "resource": "device-control",
+      "audience": "scenario-authenticator:device-control",
+      "scopes": [
+        "device-control:browser-workflows"
+      ]
+    }
+  ]
+}

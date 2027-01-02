@@ -1,0 +1,105 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "thanks",
+    "title": "Thank you",
+    "routes": [
+      "/support/thanks"
+    ],
+    "purpose": "Lanterns go up over the own house, and then it is over.",
+    "prd_refs": [
+      "OT-P1-004"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "It thanks only for a payment that has arrived."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "description": "No payment yet, and the way to look again.",
+      "setup": {
+        "route": "/support/thanks"
+      }
+    },
+    {
+      "id": "paid",
+      "description": "Thanks, a postcard, and the other worlds."
+    },
+    {
+      "id": "loading",
+      "description": "The answer is on its way. The title says what is being fetched."
+    },
+    {
+      "id": "request-error",
+      "description": "The computer did not answer. The reason is said, with one button to ask again."
+    }
+  ],
+  "elements": [
+    {
+      "id": "title",
+      "role": "heading",
+      "description": "The one sentence that says where you are or what is going on."
+    },
+    {
+      "id": "places",
+      "role": "navigation",
+      "description": "Home, Apps, Keys, Rules, Computers."
+    },
+    {
+      "id": "computer",
+      "role": "link",
+      "description": "The name of the computer this is about."
+    }
+  ],
+  "claims": [
+    {
+      "id": "says-where-you-are",
+      "type": "element-present",
+      "statement": "One title says in a whole sentence or a name what this screen is about.",
+      "tier": "machine",
+      "elements": [
+        "title"
+      ],
+      "states": [
+        "default"
+      ]
+    },
+    {
+      "id": "the-places-stay",
+      "type": "element-present",
+      "statement": "The five places and the name of the computer are in view on every screen.",
+      "tier": "machine",
+      "elements": [
+        "places",
+        "computer"
+      ],
+      "states": [
+        "default"
+      ]
+    },
+    {
+      "id": "own-look-stays",
+      "type": "custom",
+      "statement": "The look a person came with is kept.",
+      "tier": "manual"
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "title": {
+        "selector": "main h1"
+      },
+      "places": {
+        "testid": "shell-nav"
+      },
+      "computer": {
+        "testid": "shell-computer"
+      }
+    }
+  }
+}

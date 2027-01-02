@@ -1,0 +1,76 @@
+{
+  "book_key": "a-place-out-of-the-rain",
+  "title": "A Place Out of the Rain",
+  "version": "0.9.0",
+  "store_version": "0.9.0-open-proof",
+  "template_id": "picture-book",
+  "book_type": "picture-book",
+  "source": "../../source/a-place-out-of-the-rain-090.json",
+  "package_root": "/tmp/vrooli-book-proof-packages",
+  "work_dir": "/tmp/opencode/vrooli-book-proof-work/a-place-out-of-the-rain-open-v090",
+  "covers": [
+    {
+      "name": "v1-cut-paper-collage-cover",
+      "spec": "specs/v1-cut-paper-collage-cover.json"
+    },
+    {
+      "name": "v2-gouache-storybook-cover",
+      "spec": "specs/v2-gouache-storybook-cover.json"
+    },
+    {
+      "name": "v3-paper-cut-childrens-cover",
+      "spec": "specs/v3-paper-cut-childrens-cover.json"
+    }
+  ],
+  "art_directions": [],
+  "cover_directions": [
+    "cover-directions/rain-open-v1-cut-paper-collage-cover.json",
+    "cover-directions/rain-open-v2-gouache-storybook-cover.json",
+    "cover-directions/rain-open-v3-paper-cut-childrens-cover.json"
+  ],
+  "require_unique_art": true,
+  "ocr": true,
+  "cover_legibility": false,
+  "epubcheck": "~/.vrooli/data/vrooli/book-studio/toolchain/epubcheck-5.4.0/epubcheck.jar",
+  "catalog_output": "../../../../../../docs/library/catalog.json",
+  "deliverable_at": "2026-12-16",
+  "review_requested": true,
+  "notes": "Open-posture hillclimb v0.9.0: rewrote the 12-spread read-aloud narrative for a stronger hook, clearer cause and warmer close; raised picture-book story-page typography to 24pt via data (story_text_pt); removed the renderer spot skip so every text page carries an illustrated arch-window spot and accent rule; kept 12 unique image-tools collage scenes and three consistent-cast cover directions recomposed against the new interior PDF.",
+  "guidance": {
+    "posture": "open",
+    "ambition": "Make the most memorable read-aloud picture book in this category: a clear story arc, designed typography that belongs to the illustrations, and three consistent-cast cover directions.",
+    "skills": [
+      "book-studio-book-design",
+      "book-studio-cover-design",
+      "book-studio-illustration-design"
+    ],
+    "deviations": [
+      {
+        "note": "Generated three new square cover illustrations with a consistent recurring Bea cast and mustard-yellow raincoat under open posture instead of reusing the earlier concept covers.",
+        "owner": "book-studio cover composer",
+        "why": "The 2026-12-15 review showed cover/interior cast mismatch and loose concept-art quality; open posture treats style cards as launchpads rather than ceilings."
+      },
+      {
+        "note": "Kept the twelve local image-tools cut-paper collage interior scenes from v0.6.0 instead of regenerating interior art.",
+        "owner": "book-studio illustration route",
+        "why": "v0.6.0 already replaced the rejected vector interior with consistent AI cut-paper collage scenes; this hillclimb focuses on cover cohesion and recorded guidance."
+      },
+      {
+        "note": "Recomposed the three open-posture covers with a single clean back-cover byline (the v0.7.0 generator repeated the author as publisher).",
+        "owner": "book-studio cover composer",
+        "why": "The review caught a repeated byline on the back cover; the generator owner was fixed and the exact covers were recomposed rather than hand-edited."
+      },
+      {
+        "note": "Rewrote the story prose and raised picture-book story-page typography to 24pt by data, removing the renderer spread-5 spot skip so no text page is visually blank.",
+        "owner": "book-studio renderer + source author",
+        "why": "Operator review asked for complete narrative arcs, larger text and text presentation designed as part of the illustration system; fixing the renderer/data owner carries the gain to every picture book, not only this title."
+      },
+      {
+        "note": "Recomposed the three existing consistent-cast cover directions against the corrected interior PDF after the typography/prose hillclimb.",
+        "owner": "book-studio cover composer",
+        "why": "Cover receipts and wraps must link the exact interior edition under review."
+      }
+    ],
+    "note": "Open guidance posture recorded for the proof build with deliberate departures from the default style-card cover concepts; new cover art was generated with image-tools local AI (flux-2-klein-4b) and composed with licensed live type."
+  }
+}

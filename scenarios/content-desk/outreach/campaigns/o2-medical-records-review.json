@@ -1,0 +1,181 @@
+{
+  "schema": "vrooli.outreach.campaign/v1",
+  "id": "o2-medical-records-review",
+  "line": "O2",
+  "project": "medical-practice-it-modernization",
+  "title": "O2 — Prepared outreach pack for a replacement medical-practice records review",
+  "offer": {
+    "name": "Bounded records-system review",
+    "summary": "A fixed-fee written review or modernization judgment for a small practice; scope and price require operator approval and line reactivation.",
+    "price_state": "held; O2 reactivation required"
+  },
+  "audience": {
+    "who": "Independent dental and family-medicine practices in South Jersey",
+    "source": "O2 replacement-buyer search; real public practice websites"
+  },
+  "status": "prepared_held",
+  "approval": {
+    "gate": "O2 line is held; operator reactivation plus vrooli-mail exact approval required before any draft or contact",
+    "send_credential": "none",
+    "approved_count": 0,
+    "submitted_to_mail_count": 0,
+    "mail_account_status": "not submitted"
+  },
+  "sequence_ids": [
+    "o2-medical-records-review"
+  ],
+  "leads": [
+    {
+      "lead_id": "O2-001",
+      "organization": "Haddonfield Dental",
+      "url": "https://www.haddonfielddental.com/contact/appointment-request/",
+      "public_email": "patientrelations@haddonfielddental.com",
+      "public_phone": "(856) 857-0400",
+      "organization_type": "dental",
+      "source_date": "2026-12-15",
+      "fit_score": 84,
+      "tier": "A",
+      "strategy": "diagnostic",
+      "notes": "South Jersey dental practice; public business email/phone; patient appointment contact page.",
+      "status": "prepared_held",
+      "origin": "public_business",
+      "source_family": "dental"
+    },
+    {
+      "lead_id": "O2-002",
+      "organization": "Cherry Hill Family Dental",
+      "url": "https://cherryhillfamilydental.com/contact-us/",
+      "public_email": "contact form",
+      "public_phone": "(856) 857-0033",
+      "organization_type": "dental",
+      "source_date": "2026-12-15",
+      "fit_score": 80,
+      "tier": "A",
+      "strategy": "diagnostic",
+      "notes": "Cherry Hill dental practice; public phone and contact page.",
+      "status": "prepared_held",
+      "origin": "public_business",
+      "source_family": "dental"
+    },
+    {
+      "lead_id": "O2-003",
+      "organization": "Rizvi Dental",
+      "url": "https://www.rizvidental.com/connect-with-us",
+      "public_email": "contact form",
+      "public_phone": "(856) 429-4600",
+      "organization_type": "dental",
+      "source_date": "2026-12-15",
+      "fit_score": 80,
+      "tier": "A",
+      "strategy": "diagnostic",
+      "notes": "Cherry Hill dental practice; public phone and contact page.",
+      "status": "prepared_held",
+      "origin": "public_business",
+      "source_family": "dental"
+    },
+    {
+      "lead_id": "O2-004",
+      "organization": "Haddon Family Dentistry",
+      "url": "https://www.haddonfamilydentistry.com/contact/",
+      "public_email": "contact form",
+      "public_phone": "(856) 854-1010",
+      "organization_type": "dental",
+      "source_date": "2026-12-15",
+      "fit_score": 78,
+      "tier": "A",
+      "strategy": "diagnostic",
+      "notes": "Cherry Hill dental practice; public phone and contact page.",
+      "status": "prepared_held",
+      "origin": "public_business",
+      "source_family": "dental"
+    },
+    {
+      "lead_id": "O2-005",
+      "organization": "MeetingHouse Family Physicians",
+      "url": "https://meetinghousefamilyphysicians.com/",
+      "public_email": "contact form",
+      "public_phone": "(856) 596-9050",
+      "organization_type": "family medicine",
+      "source_date": "2026-12-15",
+      "fit_score": 78,
+      "tier": "A",
+      "strategy": "diagnostic",
+      "notes": "Marlton family medicine practice; public phone and site.",
+      "status": "prepared_held",
+      "origin": "public_business",
+      "source_family": "family medicine"
+    },
+    {
+      "lead_id": "O2-006",
+      "organization": "Dr. Thomas J. Marzili, MD",
+      "url": "https://drmarzili.com/",
+      "public_email": "drtmarzili@comcast.net",
+      "public_phone": "see website",
+      "organization_type": "family medicine",
+      "source_date": "2026-12-15",
+      "fit_score": 72,
+      "tier": "B",
+      "strategy": "diagnostic",
+      "notes": "Marlton family medicine physician; public website with contact form, business email and phone (TLS chain warning observed).",
+      "status": "prepared_held",
+      "origin": "public_business",
+      "source_family": "family medicine",
+      "contact_url": "https://drmarzili.com/contact/"
+    }
+  ],
+  "lead_count": 6,
+  "source_log": [
+    {
+      "tool": "web-search",
+      "level": "L0",
+      "date": "2026-12-15",
+      "query": "dental practice Cherry Hill NJ contact",
+      "result": "Cherry Hill Family Dental, Rizvi Dental, Haddonfield Dental, Haddon Family Dentistry"
+    },
+    {
+      "tool": "web-search",
+      "level": "L0",
+      "date": "2026-12-15",
+      "query": "family medicine practice Marlton NJ independent contact",
+      "result": "Dr. Thomas J. Marzili, MeetingHouse Family Physicians"
+    },
+    {
+      "tool": "direct public-page retrieval",
+      "date": "2026-12-15",
+      "result": "Public contact pages checked for displayed business email/phone/contact route."
+    }
+  ],
+  "evidence_refs": [
+    "docs/marketing/evidence/outreach/2026-12-15/o2-medical-records-review.md",
+    "docs/marketing/evidence/outreach/2026-12-15/source-receipts.json"
+  ],
+  "proof_assets": [
+    {
+      "name": "O2 records review outline and synthetic example",
+      "path": "scenarios/content-desk/outreach/proof/o2-records-review/outline.md",
+      "status": "prepared_proof"
+    },
+    {
+      "name": "Proposed records-review questions article (drafted for review)",
+      "path": "scenarios/content-desk/outreach/proof/proposed-posts/o2-records-review-questions.md",
+      "status": "drafted_for_review_not_published"
+    }
+  ],
+  "rules_register": "scenarios/content-desk/outreach/rules/register.json",
+  "operator_setup": {
+    "example": "scenarios/content-desk/outreach/operator-setup.example.json",
+    "private_path": "~/private/marketing/operator-setup.json",
+    "status": "operator_action_required"
+  },
+  "origin_policy": "public_business_only",
+  "qualification": {
+    "required_gates": [
+      "public_business_page",
+      "reachability",
+      "practice_type",
+      "manual_review"
+    ],
+    "note": "Practice type, reachable public route, public page and manual review. O2 line remains held; no patient data required.",
+    "evidence_store": "outreach.db lead_gate_evidence (DB authoritative; evidence refs required)"
+  }
+}

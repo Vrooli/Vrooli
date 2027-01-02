@@ -1,0 +1,3461 @@
+{
+  "$schema": "../../../../.vrooli/schemas/cli-manifest.schema.json",
+  "name": "prose-studio",
+  "description": "Write and review versioned pieces, manage private training sets, and operate the style, generation and document services.",
+  "groups": [
+    {
+      "name": "prose",
+      "description": "Operate Prose Studio",
+      "commands": [
+        {
+          "name": "registry",
+          "description": "List introspectable sampler, policy, metric, and transform kinds",
+          "flags": [
+            {
+              "name": "request-json",
+              "description": "JSON request payload (use --json for output format)",
+              "local_only": true,
+              "bind_waiver": "The CLI accepts a complete protojson request payload and decodes it into the typed request before invoking the Connect client.",
+              "default": "{}"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ProseStudioService",
+            "method": "Registry"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "style-create",
+          "description": "Create a versioned writing style",
+          "flags": [
+            {
+              "name": "request-json",
+              "required": true,
+              "local_only": true,
+              "bind_waiver": "The CLI accepts a complete protojson request payload and decodes it into the typed request before invoking the Connect client.",
+              "description": "Style JSON payload"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ProseStudioService",
+            "method": "CreateStyle"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "profile-resolve",
+          "description": "Resolve a profile and inspect the exact instruction",
+          "flags": [
+            {
+              "name": "request-json",
+              "required": true,
+              "local_only": true,
+              "bind_waiver": "The CLI accepts a complete protojson request payload and decodes it into the typed request before invoking the Connect client.",
+              "description": "JSON object containing key"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ProseStudioService",
+            "method": "ResolveProfile"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "generate",
+          "description": "Generate a measured candidate set",
+          "flags": [
+            {
+              "name": "request-json",
+              "required": true,
+              "local_only": true,
+              "bind_waiver": "The CLI accepts a complete protojson request payload and decodes it into the typed request before invoking the Connect client.",
+              "description": "Generate JSON payload"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ProseStudioService",
+            "method": "Generate"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "generate-application-document",
+          "description": "Generate an ephemeral source-referenced cover letter or employer short answer",
+          "flags": [
+            {
+              "name": "request-json",
+              "required": true,
+              "local_only": true,
+              "bind_waiver": "The CLI accepts a complete protojson request payload and decodes it into the typed request before invoking the Connect client.",
+              "description": "Versioned application document request"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ProseStudioService",
+            "method": "GenerateApplicationDocument"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "reroll",
+          "description": "Reroll a session with bounded negative context",
+          "flags": [
+            {
+              "name": "request-json",
+              "required": true,
+              "local_only": true,
+              "bind_waiver": "The CLI accepts a complete protojson request payload and decodes it into the typed request before invoking the Connect client.",
+              "description": "Reroll JSON payload"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ProseStudioService",
+            "method": "Reroll"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "session-action",
+          "description": "Pin, unpin, reject, refine, commit, or abandon a session",
+          "flags": [
+            {
+              "name": "request-json",
+              "required": true,
+              "local_only": true,
+              "bind_waiver": "The CLI accepts a complete protojson request payload and decodes it into the typed request before invoking the Connect client.",
+              "description": "Session action JSON payload"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ProseStudioService",
+            "method": "SessionAction"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "declarations-reindex",
+          "description": "Register consumer-owned declaration files",
+          "flags": [
+            {
+              "name": "request-json",
+              "required": true,
+              "local_only": true,
+              "bind_waiver": "The CLI accepts a complete protojson request payload and decodes it into the typed request before invoking the Connect client.",
+              "description": "JSON object containing root"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ProseStudioService",
+            "method": "ReindexDeclarations"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "declarations-validate",
+          "description": "Validate declarations without invoking test-genie",
+          "flags": [
+            {
+              "name": "request-json",
+              "required": true,
+              "local_only": true,
+              "bind_waiver": "The CLI accepts a complete protojson request payload and decodes it into the typed request before invoking the Connect client.",
+              "description": "JSON object containing root"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ProseStudioService",
+            "method": "ValidateDeclarations"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "document-list",
+          "description": "List generated documents, newest first",
+          "flags": [
+            {
+              "name": "limit",
+              "description": "Maximum documents to return",
+              "local_only": true,
+              "bind_waiver": "The command's handler decodes this flag into the named field of the typed request before invoking the Connect client, so the value is projected by the handler rather than by a generic dispatcher.",
+              "default": "20"
+            },
+            {
+              "name": "status",
+              "description": "Filter by lifecycle status, for example assembled",
+              "local_only": true,
+              "bind_waiver": "The command's handler decodes this flag into the named field of the typed request before invoking the Connect client, so the value is projected by the handler rather than by a generic dispatcher."
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ProseStudioService",
+            "method": "ListDocuments"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "document-show",
+          "description": "Show one document: its outline, coherence, provenance, and prose",
+          "flags": [
+            {
+              "name": "id",
+              "description": "Document identifier from document-list",
+              "local_only": true,
+              "bind_waiver": "The command's handler decodes this flag into the named field of the typed request before invoking the Connect client, so the value is projected by the handler rather than by a generic dispatcher."
+            },
+            {
+              "name": "text-only",
+              "description": "Print only the assembled prose, with no header",
+              "local_only": true,
+              "bind_waiver": "The command's handler decodes this flag into the named field of the typed request before invoking the Connect client, so the value is projected by the handler rather than by a generic dispatcher.",
+              "bool": true
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ProseStudioService",
+            "method": "GetDocument"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "document-export-book-source",
+          "description": "Export a committed document as manuscript-source/v1",
+          "flags": [
+            {
+              "name": "id",
+              "description": "Document identifier from document-list",
+              "local_only": true,
+              "bind_waiver": "The command's handler decodes this flag into the named field of the typed request before invoking the Connect client, so the value is projected by the handler rather than by a generic dispatcher."
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ProseStudioService",
+            "method": "ExportBookSource"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "document-create",
+          "description": "Create a section-composed document",
+          "flags": [
+            {
+              "name": "request-json",
+              "required": true,
+              "local_only": true,
+              "bind_waiver": "The CLI accepts a complete protojson request payload and decodes it into the typed request before invoking the Connect client.",
+              "description": "Document and sections JSON payload"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ProseStudioService",
+            "method": "CreateDocument"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "document-assemble",
+          "description": "Assemble committed sections to ordered text",
+          "flags": [
+            {
+              "name": "request-json",
+              "required": true,
+              "local_only": true,
+              "bind_waiver": "The CLI accepts a complete protojson request payload and decodes it into the typed request before invoking the Connect client.",
+              "description": "JSON object containing id"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ProseStudioService",
+            "method": "AssembleDocument"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "document-resume",
+          "description": "Resume a partially committed document",
+          "flags": [
+            {
+              "name": "request-json",
+              "required": true,
+              "local_only": true,
+              "bind_waiver": "The CLI accepts a complete protojson request payload and decodes it into the typed request before invoking the Connect client.",
+              "description": "JSON object containing id"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ProseStudioService",
+            "method": "ResumeDocument"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "document-asset-add",
+          "description": "Attach or replace a supplemental figure (a chart or an image) on a document",
+          "flags": [
+            {
+              "name": "id",
+              "description": "Document identifier from document-list",
+              "local_only": true,
+              "bind_waiver": "The command's handler decodes this flag into the named field of the typed request before invoking the Connect client, so the value is projected by the handler rather than by a generic dispatcher."
+            },
+            {
+              "name": "asset-json",
+              "description": "The figure as a JSON object: {\"kind\":\"chart\",\"caption\":\"...\",\"chart\":{\"title\":\"...\",\"series\":[{\"label\":\"...\",\"points\":[{\"label\":\"...\",\"value\":1.0}]}]}} or {\"kind\":\"image\",\"media_type\":\"image/png\",\"content\":\"<base64>\"}",
+              "local_only": true,
+              "bind_waiver": "The command's handler decodes this flag into the typed request before invoking the Connect client, so the value is projected by the handler rather than by a generic dispatcher."
+            },
+            {
+              "name": "asset-file",
+              "description": "Path to a file containing the figure JSON, as an alternative to --asset-json",
+              "local_only": true,
+              "bind_waiver": "The command's handler reads this file into the typed request before invoking the Connect client, so the value is projected by the handler rather than by a generic dispatcher."
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ProseStudioService",
+            "method": "AddDocumentAsset"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "document-asset-remove",
+          "description": "Remove a supplemental figure from a document",
+          "flags": [
+            {
+              "name": "id",
+              "description": "Document identifier from document-list",
+              "local_only": true,
+              "bind_waiver": "The command's handler decodes this flag into the named field of the typed request before invoking the Connect client, so the value is projected by the handler rather than by a generic dispatcher."
+            },
+            {
+              "name": "asset-id",
+              "description": "Figure identifier from document-show",
+              "local_only": true,
+              "bind_waiver": "The command's handler decodes this flag into the named field of the typed request before invoking the Connect client, so the value is projected by the handler rather than by a generic dispatcher."
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ProseStudioService",
+            "method": "RemoveDocumentAsset"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "document-render",
+          "description": "Render a document and its figures into a durable HTML/Markdown/PDF deliverable",
+          "flags": [
+            {
+              "name": "id",
+              "description": "Document identifier from document-list",
+              "local_only": true,
+              "bind_waiver": "The command's handler decodes this flag into the named field of the typed request before invoking the Connect client, so the value is projected by the handler rather than by a generic dispatcher."
+            },
+            {
+              "name": "pdf",
+              "description": "Also write a PDF when a headless browser is available",
+              "local_only": true,
+              "bind_waiver": "The command's handler decodes this flag into the named field of the typed request before invoking the Connect client, so the value is projected by the handler rather than by a generic dispatcher.",
+              "bool": true
+            },
+            {
+              "name": "title",
+              "description": "Replace the document title on the cover",
+              "local_only": true,
+              "bind_waiver": "The command's handler decodes this flag into the named field of the typed request before invoking the Connect client, so the value is projected by the handler rather than by a generic dispatcher."
+            },
+            {
+              "name": "byline",
+              "description": "A byline to print under the title",
+              "local_only": true,
+              "bind_waiver": "The command's handler decodes this flag into the named field of the typed request before invoking the Connect client, so the value is projected by the handler rather than by a generic dispatcher."
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ProseStudioService",
+            "method": "RenderDeliverable"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "conformance",
+          "description": "Report style targets and lexicon spans",
+          "flags": [
+            {
+              "name": "request-json",
+              "required": true,
+              "local_only": true,
+              "bind_waiver": "The CLI accepts a complete protojson request payload and decodes it into the typed request before invoking the Connect client.",
+              "description": "Conformance JSON payload"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ProseStudioService",
+            "method": "Conformance"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        }
+      ]
+    },
+    {
+      "name": "write",
+      "description": "Draft or revise from a brief and manage writing history",
+      "commands": [
+        {
+          "name": "export",
+          "description": "Render and inspect a new PDF or Word document",
+          "positionals": [
+            {
+              "name": "input",
+              "required": true,
+              "description": "Input",
+              "local_only": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "out",
+              "description": "New output file path",
+              "local_only": true
+            },
+            {
+              "name": "version",
+              "description": "One-based draft number",
+              "local_only": true
+            },
+            {
+              "name": "resume",
+              "description": "Resume",
+              "local_only": true,
+              "bool": true
+            },
+            {
+              "name": "job-file",
+              "description": "Job file",
+              "local_only": true
+            },
+            {
+              "name": "wait",
+              "description": "Wait for completion",
+              "local_only": true,
+              "bool": true
+            },
+            {
+              "name": "timeout",
+              "description": "Maximum wait duration",
+              "local_only": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "write-export"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal",
+              "filesystem:read",
+              "filesystem:write"
+            ]
+          }
+        },
+        {
+          "name": "inspect",
+          "description": "Review the embedded text of a PDF or Word document",
+          "positionals": [
+            {
+              "name": "file",
+              "required": true,
+              "description": "File",
+              "local_only": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "resume",
+              "description": "Resume",
+              "local_only": true,
+              "bool": true
+            },
+            {
+              "name": "job-file",
+              "description": "Job file",
+              "local_only": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "write-inspect"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal",
+              "filesystem:read"
+            ]
+          }
+        },
+        {
+          "name": "manuscript",
+          "description": "Draft or resume an ordered manuscript locally, recover accepted partial prose from a failed run, or audit a copy for continuity. See docs/operations/MANUSCRIPT.md.",
+          "flags": [
+            {
+              "name": "copy",
+              "description": "Manuscript Markdown copy to inspect with 'manuscript audit'",
+              "local_only": true
+            },
+            {
+              "name": "chapter",
+              "description": "One 1-based chapter to audit, or zero for all chapters",
+              "local_only": true
+            },
+            {
+              "name": "plan",
+              "description": "Private JSON outline, continuity and evidence packet",
+              "local_only": true
+            },
+            {
+              "name": "key",
+              "description": "Stable project key. Use the same key and plan to resume.",
+              "local_only": true
+            },
+            {
+              "name": "limit",
+              "description": "Maximum newly accepted sections this invocation, zero for all",
+              "local_only": true
+            },
+            {
+              "name": "timeout",
+              "description": "Maximum wait per request, such as 15m",
+              "local_only": true
+            },
+            {
+              "name": "repair",
+              "description": "Use the corrected body on this exact paused proposal",
+              "local_only": true
+            },
+            {
+              "name": "body",
+              "description": "UTF-8 file with the complete edited chapter for --repair",
+              "local_only": true
+            },
+            {
+              "name": "retry",
+              "description": "Replace exactly this paused or failed request",
+              "local_only": true
+            },
+            {
+              "name": "recover",
+              "description": "Recover accepted partial prose from one failed run into a new private file without retrying or accepting",
+              "local_only": true
+            },
+            {
+              "name": "out",
+              "description": "Write completed Markdown or recovered partial prose to a new private file",
+              "local_only": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "write-manuscript"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal",
+              "filesystem:read",
+              "filesystem:write"
+            ]
+          }
+        },
+        {
+          "name": "voices",
+          "description": "List local writing styles and current versions",
+          "binding": {
+            "kind": "local",
+            "handler": "write-voices"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "facts",
+          "description": "List reusable career evidence",
+          "binding": {
+            "kind": "local",
+            "handler": "write-facts"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "openings",
+          "description": "List saved job openings",
+          "binding": {
+            "kind": "local",
+            "handler": "write-openings"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "history",
+          "description": "List recent writing runs",
+          "flags": [
+            {
+              "name": "summary",
+              "description": "Summary",
+              "local_only": true,
+              "bool": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "write-history"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "showcase",
+          "description": "Inspect example coverage, ratings and model receipts by situation",
+          "binding": {
+            "kind": "local",
+            "handler": "write-showcase"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "handoff",
+          "description": "Read research recovery instructions without the private brief",
+          "positionals": [
+            {
+              "name": "run-id",
+              "required": false,
+              "description": "Run id",
+              "local_only": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "id",
+              "description": "Id",
+              "local_only": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "write-handoff"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "recover",
+          "description": "Queue a new run using a permitted browser excerpt",
+          "positionals": [
+            {
+              "name": "run-id",
+              "required": false,
+              "description": "Run id",
+              "local_only": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "id",
+              "description": "Id",
+              "local_only": true
+            },
+            {
+              "name": "browser-source",
+              "description": "Authorized observation JSON or - for stdin",
+              "local_only": true,
+              "repeatable": true
+            },
+            {
+              "name": "retry-remaining",
+              "description": "Retry remaining",
+              "local_only": true,
+              "bool": true
+            },
+            {
+              "name": "wait",
+              "description": "Wait for completion",
+              "local_only": true,
+              "bool": true
+            },
+            {
+              "name": "timeout",
+              "description": "Maximum wait duration",
+              "local_only": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "write-recover"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "status",
+          "description": "Read a run by ID",
+          "positionals": [
+            {
+              "name": "run-id",
+              "required": false,
+              "description": "Run id",
+              "local_only": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "id",
+              "description": "Id",
+              "local_only": true
+            },
+            {
+              "name": "wait",
+              "description": "Wait for completion",
+              "local_only": true,
+              "bool": true
+            },
+            {
+              "name": "timeout",
+              "description": "Maximum wait duration",
+              "local_only": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "write-status"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "preview",
+          "description": "Resolve the writing guidance for a brief",
+          "positionals": [
+            {
+              "name": "message",
+              "required": false,
+              "description": "Message",
+              "local_only": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "message",
+              "description": "Writing instructions",
+              "local_only": true
+            },
+            {
+              "name": "request-json",
+              "description": "JSON request body",
+              "local_only": true
+            },
+            {
+              "name": "situation",
+              "description": "Situation identifier",
+              "local_only": true
+            },
+            {
+              "name": "voice",
+              "description": "Local voice reference",
+              "local_only": true
+            },
+            {
+              "name": "draft",
+              "description": "Draft",
+              "local_only": true
+            },
+            {
+              "name": "context",
+              "description": "Context",
+              "local_only": true
+            },
+            {
+              "name": "opening",
+              "description": "Opening",
+              "local_only": true
+            },
+            {
+              "name": "fact",
+              "description": "Saved career evidence ID",
+              "local_only": true,
+              "repeatable": true
+            },
+            {
+              "name": "material-from",
+              "description": "Material from",
+              "local_only": true
+            },
+            {
+              "name": "model",
+              "description": "Model",
+              "local_only": true
+            },
+            {
+              "name": "local-only",
+              "description": "Require local inference without web research",
+              "local_only": true,
+              "bool": true
+            },
+            {
+              "name": "count",
+              "description": "Number of alternatives, 1 or 2",
+              "local_only": true
+            },
+            {
+              "name": "mode",
+              "description": "Completion or agent writing mode",
+              "local_only": true
+            },
+            {
+              "name": "browser-source",
+              "description": "Authorized observation JSON or - for stdin",
+              "local_only": true,
+              "repeatable": true
+            },
+            {
+              "name": "research",
+              "description": "Research",
+              "local_only": true,
+              "bool": true
+            },
+            {
+              "name": "research-query",
+              "description": "Research query",
+              "local_only": true
+            },
+            {
+              "name": "source-url",
+              "description": "Public page approved for research",
+              "local_only": true,
+              "repeatable": true
+            },
+            {
+              "name": "wait",
+              "description": "Wait for completion",
+              "local_only": true,
+              "bool": true
+            },
+            {
+              "name": "timeout",
+              "description": "Maximum wait duration",
+              "local_only": true
+            },
+            {
+              "name": "preview",
+              "description": "Preview",
+              "local_only": true,
+              "bool": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "write-preview"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "save",
+          "description": "Save an edited draft",
+          "positionals": [
+            {
+              "name": "message",
+              "required": false,
+              "description": "Message",
+              "local_only": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "message",
+              "description": "Writing instructions",
+              "local_only": true
+            },
+            {
+              "name": "request-json",
+              "description": "JSON request body",
+              "local_only": true
+            },
+            {
+              "name": "situation",
+              "description": "Situation identifier",
+              "local_only": true
+            },
+            {
+              "name": "voice",
+              "description": "Local voice reference",
+              "local_only": true
+            },
+            {
+              "name": "draft",
+              "description": "Draft",
+              "local_only": true
+            },
+            {
+              "name": "context",
+              "description": "Context",
+              "local_only": true
+            },
+            {
+              "name": "opening",
+              "description": "Opening",
+              "local_only": true
+            },
+            {
+              "name": "fact",
+              "description": "Saved career evidence ID",
+              "local_only": true,
+              "repeatable": true
+            },
+            {
+              "name": "material-from",
+              "description": "Material from",
+              "local_only": true
+            },
+            {
+              "name": "model",
+              "description": "Model",
+              "local_only": true
+            },
+            {
+              "name": "local-only",
+              "description": "Require local inference without web research",
+              "local_only": true,
+              "bool": true
+            },
+            {
+              "name": "count",
+              "description": "Number of alternatives, 1 or 2",
+              "local_only": true
+            },
+            {
+              "name": "mode",
+              "description": "Completion or agent writing mode",
+              "local_only": true
+            },
+            {
+              "name": "browser-source",
+              "description": "Authorized observation JSON or - for stdin",
+              "local_only": true,
+              "repeatable": true
+            },
+            {
+              "name": "revision-of",
+              "description": "Revision of",
+              "local_only": true
+            },
+            {
+              "name": "version",
+              "description": "One-based draft number",
+              "local_only": true
+            },
+            {
+              "name": "showcase",
+              "description": "Showcase",
+              "local_only": true,
+              "bool": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "write-save"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "models",
+          "description": "List governed writing roles and local model candidates",
+          "binding": {
+            "kind": "local",
+            "handler": "write-models"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "receipt",
+          "description": "Read the reported model calls for one run",
+          "positionals": [
+            {
+              "name": "run-id",
+              "required": true,
+              "description": "Run id",
+              "local_only": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "write-receipt"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "review",
+          "description": "Inspect the reader experience of a run or private text from stdin",
+          "positionals": [
+            {
+              "name": "input",
+              "required": true,
+              "description": "Input",
+              "local_only": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "version",
+              "description": "One-based draft number",
+              "local_only": true
+            },
+            {
+              "name": "wait",
+              "description": "Wait for completion",
+              "local_only": true,
+              "bool": true
+            },
+            {
+              "name": "timeout",
+              "description": "Maximum wait duration",
+              "local_only": true
+            },
+            {
+              "name": "situation",
+              "description": "Situation identifier",
+              "local_only": true
+            },
+            {
+              "name": "detector",
+              "description": "Detector",
+              "local_only": true,
+              "repeatable": true
+            },
+            {
+              "name": "consent-external",
+              "description": "Consent external",
+              "local_only": true,
+              "bool": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "write-review"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        }
+      ],
+      "groups": [
+        {
+          "name": "situations",
+          "description": "Read or update writing situations",
+          "commands": [
+            {
+              "name": "list",
+              "description": "List writing situations",
+              "binding": {
+                "kind": "local",
+                "handler": "situations-list"
+              },
+              "governance": {
+                "effect": "read",
+                "run_eligible": false,
+                "permissions": [
+                  "network:internal"
+                ]
+              }
+            },
+            {
+              "name": "upsert",
+              "description": "Create or edit a situation",
+              "flags": [
+                {
+                  "name": "request-json",
+                  "description": "JSON request body",
+                  "local_only": true
+                }
+              ],
+              "binding": {
+                "kind": "local",
+                "handler": "situations-upsert"
+              },
+              "governance": {
+                "effect": "write",
+                "run_eligible": false,
+                "permissions": [
+                  "network:internal"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "desk",
+          "description": "Find and open pieces, give feedback, preview selected edits, accept or restore a revision",
+          "commands": [
+            {
+              "name": "list",
+              "description": "Browse the project shelf",
+              "flags": [
+                {
+                  "name": "q",
+                  "description": "Search text",
+                  "local_only": true
+                },
+                {
+                  "name": "status",
+                  "description": "Review status filter",
+                  "local_only": true
+                },
+                {
+                  "name": "cursor",
+                  "description": "Cursor",
+                  "local_only": true
+                }
+              ],
+              "binding": {
+                "kind": "local",
+                "handler": "desk-list"
+              },
+              "governance": {
+                "effect": "read",
+                "run_eligible": false,
+                "permissions": [
+                  "network:internal"
+                ]
+              }
+            },
+            {
+              "name": "open",
+              "description": "Read the current text, notes and generation",
+              "flags": [
+                {
+                  "name": "piece",
+                  "description": "Piece",
+                  "local_only": true
+                }
+              ],
+              "binding": {
+                "kind": "local",
+                "handler": "desk-open"
+              },
+              "governance": {
+                "effect": "read",
+                "run_eligible": false,
+                "permissions": [
+                  "network:internal"
+                ]
+              }
+            },
+            {
+              "name": "search",
+              "description": "Find matches in pieces, notes and versions",
+              "flags": [
+                {
+                  "name": "q",
+                  "description": "Search text",
+                  "local_only": true
+                }
+              ],
+              "binding": {
+                "kind": "local",
+                "handler": "desk-search"
+              },
+              "governance": {
+                "effect": "read",
+                "run_eligible": false,
+                "permissions": [
+                  "network:internal"
+                ]
+              }
+            },
+            {
+              "name": "versions",
+              "description": "List immutable versions",
+              "flags": [
+                {
+                  "name": "piece",
+                  "description": "Piece",
+                  "local_only": true
+                }
+              ],
+              "binding": {
+                "kind": "local",
+                "handler": "desk-versions"
+              },
+              "governance": {
+                "effect": "read",
+                "run_eligible": false,
+                "permissions": [
+                  "network:internal"
+                ]
+              }
+            },
+            {
+              "name": "requests",
+              "description": "List feedback and proposals",
+              "flags": [
+                {
+                  "name": "piece",
+                  "description": "Piece",
+                  "local_only": true
+                }
+              ],
+              "binding": {
+                "kind": "local",
+                "handler": "desk-requests"
+              },
+              "governance": {
+                "effect": "read",
+                "run_eligible": false,
+                "permissions": [
+                  "network:internal"
+                ]
+              }
+            },
+            {
+              "name": "feedback",
+              "description": "Save feedback or request a revision",
+              "flags": [
+                {
+                  "name": "piece",
+                  "description": "Piece",
+                  "local_only": true
+                },
+                {
+                  "name": "message",
+                  "description": "Writing instructions",
+                  "local_only": true
+                },
+                {
+                  "name": "passage",
+                  "description": "Unique literal passage",
+                  "local_only": true
+                },
+                {
+                  "name": "count",
+                  "description": "Number of alternatives, 1 or 2",
+                  "local_only": true
+                },
+                {
+                  "name": "save-only",
+                  "description": "Keep the feedback without generation",
+                  "local_only": true,
+                  "bool": true
+                },
+                {
+                  "name": "generation",
+                  "description": "Working copy generation from open",
+                  "local_only": true
+                },
+                {
+                  "name": "key",
+                  "description": "Replay key for this edit",
+                  "local_only": true
+                }
+              ],
+              "binding": {
+                "kind": "local",
+                "handler": "desk-feedback"
+              },
+              "governance": {
+                "effect": "write",
+                "run_eligible": false,
+                "permissions": [
+                  "network:internal"
+                ]
+              }
+            },
+            {
+              "name": "request",
+              "description": "Read or watch a request",
+              "flags": [
+                {
+                  "name": "request",
+                  "description": "Request",
+                  "local_only": true
+                },
+                {
+                  "name": "events",
+                  "description": "Print JSON lines on state changes",
+                  "local_only": true,
+                  "bool": true
+                },
+                {
+                  "name": "timeout",
+                  "description": "Maximum wait duration",
+                  "local_only": true
+                }
+              ],
+              "binding": {
+                "kind": "local",
+                "handler": "desk-request"
+              },
+              "governance": {
+                "effect": "read",
+                "run_eligible": false,
+                "permissions": [
+                  "network:internal"
+                ]
+              }
+            },
+            {
+              "name": "diff",
+              "description": "Preview changes and issue a selection token",
+              "flags": [
+                {
+                  "name": "piece",
+                  "description": "Piece",
+                  "local_only": true
+                },
+                {
+                  "name": "request",
+                  "description": "Request",
+                  "local_only": true
+                },
+                {
+                  "name": "version",
+                  "description": "One-based draft number",
+                  "local_only": true
+                },
+                {
+                  "name": "select",
+                  "description": "Comma-separated hunk IDs from the preview",
+                  "local_only": true
+                },
+                {
+                  "name": "generation",
+                  "description": "Working copy generation from open",
+                  "local_only": true
+                }
+              ],
+              "binding": {
+                "kind": "local",
+                "handler": "desk-diff"
+              },
+              "governance": {
+                "effect": "read",
+                "run_eligible": false,
+                "permissions": [
+                  "network:internal"
+                ]
+              }
+            },
+            {
+              "name": "accept",
+              "description": "Apply the reviewed selection",
+              "flags": [
+                {
+                  "name": "request",
+                  "description": "Request",
+                  "local_only": true
+                },
+                {
+                  "name": "version",
+                  "description": "One-based draft number",
+                  "local_only": true
+                },
+                {
+                  "name": "select",
+                  "description": "Comma-separated hunk IDs from the preview",
+                  "local_only": true
+                },
+                {
+                  "name": "token",
+                  "description": "Token returned by diff for these choices",
+                  "local_only": true
+                },
+                {
+                  "name": "generation",
+                  "description": "Working copy generation from open",
+                  "local_only": true
+                },
+                {
+                  "name": "key",
+                  "description": "Replay key for this edit",
+                  "local_only": true
+                }
+              ],
+              "binding": {
+                "kind": "local",
+                "handler": "desk-accept"
+              },
+              "governance": {
+                "effect": "write",
+                "run_eligible": false,
+                "permissions": [
+                  "network:internal"
+                ]
+              }
+            },
+            {
+              "name": "discard",
+              "description": "Discard a proposal",
+              "flags": [
+                {
+                  "name": "request",
+                  "description": "Request",
+                  "local_only": true
+                },
+                {
+                  "name": "generation",
+                  "description": "Working copy generation from open",
+                  "local_only": true
+                },
+                {
+                  "name": "key",
+                  "description": "Replay key for this edit",
+                  "local_only": true
+                }
+              ],
+              "binding": {
+                "kind": "local",
+                "handler": "desk-discard"
+              },
+              "governance": {
+                "effect": "write",
+                "run_eligible": false,
+                "permissions": [
+                  "network:internal"
+                ]
+              }
+            },
+            {
+              "name": "cancel",
+              "description": "Request cancellation",
+              "flags": [
+                {
+                  "name": "request",
+                  "description": "Request",
+                  "local_only": true
+                },
+                {
+                  "name": "generation",
+                  "description": "Working copy generation from open",
+                  "local_only": true
+                },
+                {
+                  "name": "key",
+                  "description": "Replay key for this edit",
+                  "local_only": true
+                }
+              ],
+              "binding": {
+                "kind": "local",
+                "handler": "desk-cancel"
+              },
+              "governance": {
+                "effect": "write",
+                "run_eligible": false,
+                "permissions": [
+                  "network:internal"
+                ]
+              }
+            },
+            {
+              "name": "restore",
+              "description": "Restore as a child version",
+              "flags": [
+                {
+                  "name": "piece",
+                  "description": "Piece",
+                  "local_only": true
+                },
+                {
+                  "name": "revision",
+                  "description": "Revision",
+                  "local_only": true
+                },
+                {
+                  "name": "generation",
+                  "description": "Working copy generation from open",
+                  "local_only": true
+                },
+                {
+                  "name": "key",
+                  "description": "Replay key for this edit",
+                  "local_only": true
+                }
+              ],
+              "binding": {
+                "kind": "local",
+                "handler": "desk-restore"
+              },
+              "governance": {
+                "effect": "write",
+                "run_eligible": false,
+                "permissions": [
+                  "network:internal"
+                ]
+              }
+            },
+            {
+              "name": "handback",
+              "description": "Snapshot and return clean text",
+              "flags": [
+                {
+                  "name": "piece",
+                  "description": "Piece",
+                  "local_only": true
+                },
+                {
+                  "name": "generation",
+                  "description": "Working copy generation from open",
+                  "local_only": true
+                },
+                {
+                  "name": "key",
+                  "description": "Replay key for this edit",
+                  "local_only": true
+                }
+              ],
+              "binding": {
+                "kind": "local",
+                "handler": "desk-handback"
+              },
+              "governance": {
+                "effect": "write",
+                "run_eligible": false,
+                "permissions": [
+                  "network:internal"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "writing",
+      "description": "Start a new draft or a local revision",
+      "commands": [
+        {
+          "name": "write",
+          "description": "Queue a draft from a brief, or revise a run",
+          "positionals": [
+            {
+              "name": "message",
+              "required": false,
+              "description": "Message",
+              "local_only": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "message",
+              "description": "Writing instructions",
+              "local_only": true
+            },
+            {
+              "name": "request-json",
+              "description": "JSON request body",
+              "local_only": true
+            },
+            {
+              "name": "situation",
+              "description": "Situation identifier",
+              "local_only": true
+            },
+            {
+              "name": "voice",
+              "description": "Local voice reference",
+              "local_only": true
+            },
+            {
+              "name": "draft",
+              "description": "Draft",
+              "local_only": true
+            },
+            {
+              "name": "context",
+              "description": "Context",
+              "local_only": true
+            },
+            {
+              "name": "opening",
+              "description": "Opening",
+              "local_only": true
+            },
+            {
+              "name": "fact",
+              "description": "Saved career evidence ID",
+              "local_only": true,
+              "repeatable": true
+            },
+            {
+              "name": "material-from",
+              "description": "Material from",
+              "local_only": true
+            },
+            {
+              "name": "model",
+              "description": "Model",
+              "local_only": true
+            },
+            {
+              "name": "local-only",
+              "description": "Require local inference without web research",
+              "local_only": true,
+              "bool": true
+            },
+            {
+              "name": "count",
+              "description": "Number of alternatives, 1 or 2",
+              "local_only": true
+            },
+            {
+              "name": "mode",
+              "description": "Completion or agent writing mode",
+              "local_only": true
+            },
+            {
+              "name": "browser-source",
+              "description": "Authorized observation JSON or - for stdin",
+              "local_only": true,
+              "repeatable": true
+            },
+            {
+              "name": "research",
+              "description": "Research",
+              "local_only": true,
+              "bool": true
+            },
+            {
+              "name": "research-query",
+              "description": "Research query",
+              "local_only": true
+            },
+            {
+              "name": "source-url",
+              "description": "Public page approved for research",
+              "local_only": true,
+              "repeatable": true
+            },
+            {
+              "name": "wait",
+              "description": "Wait for completion",
+              "local_only": true,
+              "bool": true
+            },
+            {
+              "name": "timeout",
+              "description": "Maximum wait duration",
+              "local_only": true
+            },
+            {
+              "name": "preview",
+              "description": "Preview",
+              "local_only": true,
+              "bool": true
+            },
+            {
+              "name": "revision-of",
+              "description": "Revision of",
+              "local_only": true
+            },
+            {
+              "name": "version",
+              "description": "One-based draft number",
+              "local_only": true
+            },
+            {
+              "name": "passage",
+              "description": "Unique literal passage",
+              "local_only": true
+            },
+            {
+              "name": "showcase",
+              "description": "Showcase",
+              "local_only": true,
+              "bool": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "writing-write"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        }
+      ],
+      "flat": true
+    },
+    {
+      "name": "corpus",
+      "description": "Manage private writing sets and sample revisions",
+      "commands": [
+        {
+          "name": "list",
+          "description": "Corpus list (GET corpora)",
+          "flags": [
+            {
+              "name": "archived",
+              "description": "Archived",
+              "local_only": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "corpus-list"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "create",
+          "description": "Corpus create (POST corpora)",
+          "flags": [
+            {
+              "name": "request-json",
+              "description": "JSON request body",
+              "local_only": true
+            },
+            {
+              "name": "idempotency-key",
+              "description": "Replay key for this request",
+              "local_only": true
+            },
+            {
+              "name": "name",
+              "description": "Name",
+              "local_only": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "corpus-create"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "show",
+          "description": "Corpus show (GET corpora/{id})",
+          "positionals": [
+            {
+              "name": "set-id",
+              "required": true,
+              "description": "Set id",
+              "local_only": true
+            }
+          ],
+          "flags": [],
+          "binding": {
+            "kind": "local",
+            "handler": "corpus-show"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "update",
+          "description": "Corpus update (PATCH corpora/{id})",
+          "positionals": [
+            {
+              "name": "set-id",
+              "required": true,
+              "description": "Set id",
+              "local_only": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "request-json",
+              "description": "JSON request body",
+              "local_only": true
+            },
+            {
+              "name": "idempotency-key",
+              "description": "Replay key for this request",
+              "local_only": true
+            },
+            {
+              "name": "if-revision",
+              "description": "Expected set revision",
+              "local_only": true
+            },
+            {
+              "name": "name",
+              "description": "Name",
+              "local_only": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "corpus-update"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "delete",
+          "description": "Archive a writing set",
+          "positionals": [
+            {
+              "name": "set-id",
+              "required": true,
+              "description": "Set id",
+              "local_only": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "request-json",
+              "description": "JSON request body",
+              "local_only": true
+            },
+            {
+              "name": "idempotency-key",
+              "description": "Replay key for this request",
+              "local_only": true
+            },
+            {
+              "name": "if-revision",
+              "description": "Expected set revision",
+              "local_only": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "corpus-delete"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "restore",
+          "description": "Corpus restore (POST corpora/{id}/restore)",
+          "positionals": [
+            {
+              "name": "set-id",
+              "required": true,
+              "description": "Set id",
+              "local_only": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "request-json",
+              "description": "JSON request body",
+              "local_only": true
+            },
+            {
+              "name": "idempotency-key",
+              "description": "Replay key for this request",
+              "local_only": true
+            },
+            {
+              "name": "if-revision",
+              "description": "Expected set revision",
+              "local_only": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "corpus-restore"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "import",
+          "description": "Preview sample JSONL or commit a reviewed digest",
+          "positionals": [
+            {
+              "name": "set-id",
+              "required": true,
+              "description": "Set id",
+              "local_only": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "request-json",
+              "description": "JSON request body",
+              "local_only": true
+            },
+            {
+              "name": "idempotency-key",
+              "description": "Replay key for this request",
+              "local_only": true
+            },
+            {
+              "name": "if-revision",
+              "description": "Expected set revision",
+              "local_only": true
+            },
+            {
+              "name": "jsonl",
+              "description": "Path to sample records, one JSON object per line",
+              "local_only": true
+            },
+            {
+              "name": "dry-run",
+              "description": "Dry run",
+              "local_only": true,
+              "bool": true
+            },
+            {
+              "name": "commit",
+              "description": "Reviewed import digest",
+              "local_only": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "corpus-import"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal",
+              "filesystem:read"
+            ]
+          }
+        },
+        {
+          "name": "bulk",
+          "description": "Corpus bulk (POST corpora/{id}/bulk)",
+          "positionals": [
+            {
+              "name": "set-id",
+              "required": true,
+              "description": "Set id",
+              "local_only": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "request-json",
+              "description": "JSON request body",
+              "local_only": true
+            },
+            {
+              "name": "idempotency-key",
+              "description": "Replay key for this request",
+              "local_only": true
+            },
+            {
+              "name": "if-revision",
+              "description": "Expected set revision",
+              "local_only": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "corpus-bulk"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "export",
+          "description": "Corpus export (GET corpora/{id}/export)",
+          "positionals": [
+            {
+              "name": "set-id",
+              "required": true,
+              "description": "Set id",
+              "local_only": true
+            }
+          ],
+          "flags": [],
+          "binding": {
+            "kind": "local",
+            "handler": "corpus-export"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "check",
+          "description": "Check rights, overlap and split readiness",
+          "positionals": [
+            {
+              "name": "set-id",
+              "required": true,
+              "description": "Set id",
+              "local_only": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "request-json",
+              "description": "JSON request body",
+              "local_only": true
+            },
+            {
+              "name": "idempotency-key",
+              "description": "Replay key for this request",
+              "local_only": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "corpus-check"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "build",
+          "description": "Freeze a reviewed set for training",
+          "positionals": [
+            {
+              "name": "set-id",
+              "required": true,
+              "description": "Set id",
+              "local_only": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "request-json",
+              "description": "JSON request body",
+              "local_only": true
+            },
+            {
+              "name": "idempotency-key",
+              "description": "Replay key for this request",
+              "local_only": true
+            },
+            {
+              "name": "if-revision",
+              "description": "Expected set revision",
+              "local_only": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "corpus-build"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "collect",
+          "description": "Corpus collect (POST corpora/{id}/collections)",
+          "positionals": [
+            {
+              "name": "set-id",
+              "required": true,
+              "description": "Set id",
+              "local_only": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "x-archive",
+              "description": "Local X archive ZIP",
+              "local_only": true
+            },
+            {
+              "name": "request-json",
+              "description": "JSON request body",
+              "local_only": true
+            },
+            {
+              "name": "idempotency-key",
+              "description": "Replay key for this request",
+              "local_only": true
+            },
+            {
+              "name": "if-revision",
+              "description": "Expected set revision",
+              "local_only": true
+            },
+            {
+              "name": "wait",
+              "description": "Observe one page up to this timeout",
+              "local_only": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "corpus-collect"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        }
+      ],
+      "groups": [
+        {
+          "name": "sample",
+          "description": "Manage samples in a writing set",
+          "commands": [
+            {
+              "name": "list",
+              "description": "Corpus sample list (GET corpora/{id}/samples)",
+              "positionals": [
+                {
+                  "name": "set-id",
+                  "required": true,
+                  "description": "Set id",
+                  "local_only": true
+                }
+              ],
+              "flags": [
+                {
+                  "name": "q",
+                  "description": "Search text",
+                  "local_only": true
+                },
+                {
+                  "name": "limit",
+                  "description": "Limit",
+                  "local_only": true
+                },
+                {
+                  "name": "offset",
+                  "description": "Offset",
+                  "local_only": true
+                },
+                {
+                  "name": "use",
+                  "description": "Use",
+                  "local_only": true
+                }
+              ],
+              "binding": {
+                "kind": "local",
+                "handler": "sample-list"
+              },
+              "governance": {
+                "effect": "read",
+                "run_eligible": false,
+                "permissions": [
+                  "network:internal"
+                ]
+              }
+            },
+            {
+              "name": "add",
+              "description": "Corpus sample add (POST corpora/{id}/samples)",
+              "positionals": [
+                {
+                  "name": "set-id",
+                  "required": true,
+                  "description": "Set id",
+                  "local_only": true
+                }
+              ],
+              "flags": [
+                {
+                  "name": "request-json",
+                  "description": "JSON request body",
+                  "local_only": true
+                },
+                {
+                  "name": "idempotency-key",
+                  "description": "Replay key for this request",
+                  "local_only": true
+                },
+                {
+                  "name": "if-revision",
+                  "description": "Expected set revision",
+                  "local_only": true
+                }
+              ],
+              "binding": {
+                "kind": "local",
+                "handler": "sample-add"
+              },
+              "governance": {
+                "effect": "write",
+                "run_eligible": false,
+                "permissions": [
+                  "network:internal"
+                ]
+              }
+            },
+            {
+              "name": "show",
+              "description": "Corpus sample show (GET corpora/{id}/samples/{id})",
+              "positionals": [
+                {
+                  "name": "set-id",
+                  "required": true,
+                  "description": "Set id",
+                  "local_only": true
+                },
+                {
+                  "name": "sample-id",
+                  "required": true,
+                  "description": "Sample id",
+                  "local_only": true
+                }
+              ],
+              "flags": [],
+              "binding": {
+                "kind": "local",
+                "handler": "sample-show"
+              },
+              "governance": {
+                "effect": "read",
+                "run_eligible": false,
+                "permissions": [
+                  "network:internal"
+                ]
+              }
+            },
+            {
+              "name": "update",
+              "description": "Corpus sample update (PATCH corpora/{id}/samples/{id})",
+              "positionals": [
+                {
+                  "name": "set-id",
+                  "required": true,
+                  "description": "Set id",
+                  "local_only": true
+                },
+                {
+                  "name": "sample-id",
+                  "required": true,
+                  "description": "Sample id",
+                  "local_only": true
+                }
+              ],
+              "flags": [
+                {
+                  "name": "request-json",
+                  "description": "JSON request body",
+                  "local_only": true
+                },
+                {
+                  "name": "idempotency-key",
+                  "description": "Replay key for this request",
+                  "local_only": true
+                },
+                {
+                  "name": "if-revision",
+                  "description": "Expected set revision",
+                  "local_only": true
+                }
+              ],
+              "binding": {
+                "kind": "local",
+                "handler": "sample-update"
+              },
+              "governance": {
+                "effect": "write",
+                "run_eligible": false,
+                "permissions": [
+                  "network:internal"
+                ]
+              }
+            },
+            {
+              "name": "delete",
+              "description": "Archive a writing sample",
+              "positionals": [
+                {
+                  "name": "set-id",
+                  "required": true,
+                  "description": "Set id",
+                  "local_only": true
+                },
+                {
+                  "name": "sample-id",
+                  "required": true,
+                  "description": "Sample id",
+                  "local_only": true
+                }
+              ],
+              "flags": [
+                {
+                  "name": "request-json",
+                  "description": "JSON request body",
+                  "local_only": true
+                },
+                {
+                  "name": "idempotency-key",
+                  "description": "Replay key for this request",
+                  "local_only": true
+                },
+                {
+                  "name": "if-revision",
+                  "description": "Expected set revision",
+                  "local_only": true
+                }
+              ],
+              "binding": {
+                "kind": "local",
+                "handler": "sample-delete"
+              },
+              "governance": {
+                "effect": "write",
+                "run_eligible": false,
+                "permissions": [
+                  "network:internal"
+                ]
+              }
+            },
+            {
+              "name": "withdraw",
+              "description": "Corpus sample withdraw (POST corpora/{id}/samples/{id}/withdraw)",
+              "positionals": [
+                {
+                  "name": "set-id",
+                  "required": true,
+                  "description": "Set id",
+                  "local_only": true
+                },
+                {
+                  "name": "sample-id",
+                  "required": true,
+                  "description": "Sample id",
+                  "local_only": true
+                }
+              ],
+              "flags": [
+                {
+                  "name": "request-json",
+                  "description": "JSON request body",
+                  "local_only": true
+                },
+                {
+                  "name": "idempotency-key",
+                  "description": "Replay key for this request",
+                  "local_only": true
+                },
+                {
+                  "name": "if-revision",
+                  "description": "Expected set revision",
+                  "local_only": true
+                }
+              ],
+              "binding": {
+                "kind": "local",
+                "handler": "sample-withdraw"
+              },
+              "governance": {
+                "effect": "write",
+                "run_eligible": false,
+                "permissions": [
+                  "network:internal"
+                ]
+              }
+            },
+            {
+              "name": "restore",
+              "description": "Corpus sample restore (POST corpora/{id}/samples/{id}/restore)",
+              "positionals": [
+                {
+                  "name": "set-id",
+                  "required": true,
+                  "description": "Set id",
+                  "local_only": true
+                },
+                {
+                  "name": "sample-id",
+                  "required": true,
+                  "description": "Sample id",
+                  "local_only": true
+                }
+              ],
+              "flags": [
+                {
+                  "name": "request-json",
+                  "description": "JSON request body",
+                  "local_only": true
+                },
+                {
+                  "name": "idempotency-key",
+                  "description": "Replay key for this request",
+                  "local_only": true
+                },
+                {
+                  "name": "if-revision",
+                  "description": "Expected set revision",
+                  "local_only": true
+                }
+              ],
+              "binding": {
+                "kind": "local",
+                "handler": "sample-restore"
+              },
+              "governance": {
+                "effect": "write",
+                "run_eligible": false,
+                "permissions": [
+                  "network:internal"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "collection",
+          "description": "Read collection status",
+          "commands": [
+            {
+              "name": "status",
+              "description": "Corpus collection status (GET collections/{id})",
+              "positionals": [
+                {
+                  "name": "collection-id",
+                  "required": true,
+                  "description": "Collection id",
+                  "local_only": true
+                }
+              ],
+              "flags": [
+                {
+                  "name": "wait",
+                  "description": "Observe one page up to this timeout",
+                  "local_only": true
+                }
+              ],
+              "binding": {
+                "kind": "local",
+                "handler": "collection-status"
+              },
+              "governance": {
+                "effect": "read",
+                "run_eligible": false,
+                "permissions": [
+                  "network:internal"
+                ]
+              }
+            },
+            {
+              "name": "list",
+              "description": "List collection sessions in a writing set",
+              "positionals": [
+                {
+                  "name": "set-id",
+                  "required": true,
+                  "description": "Set id",
+                  "local_only": true
+                }
+              ],
+              "binding": {
+                "kind": "local",
+                "handler": "collection-list"
+              },
+              "governance": {
+                "effect": "read",
+                "run_eligible": false,
+                "permissions": [
+                  "network:internal"
+                ]
+              }
+            },
+            {
+              "name": "capabilities",
+              "description": "Inspect the available collection sources",
+              "binding": {
+                "kind": "local",
+                "handler": "collection-capabilities"
+              },
+              "governance": {
+                "effect": "read",
+                "run_eligible": false,
+                "permissions": [
+                  "network:internal"
+                ]
+              }
+            },
+            {
+              "name": "resume",
+              "description": "Continue an authorized collection",
+              "positionals": [
+                {
+                  "name": "collection-id",
+                  "required": true,
+                  "description": "Collection id",
+                  "local_only": true
+                }
+              ],
+              "flags": [
+                {
+                  "name": "x-archive",
+                  "description": "Local X archive ZIP",
+                  "local_only": true
+                },
+                {
+                  "name": "if-revision",
+                  "description": "Expected set revision",
+                  "local_only": true
+                },
+                {
+                  "name": "request-json",
+                  "description": "JSON request body",
+                  "local_only": true
+                },
+                {
+                  "name": "idempotency-key",
+                  "description": "Replay key for this request",
+                  "local_only": true
+                },
+                {
+                  "name": "wait",
+                  "description": "Wait for completion",
+                  "local_only": true
+                }
+              ],
+              "binding": {
+                "kind": "local",
+                "handler": "collection-resume"
+              },
+              "governance": {
+                "effect": "write",
+                "run_eligible": false,
+                "permissions": [
+                  "network:internal"
+                ]
+              }
+            },
+            {
+              "name": "finish",
+              "description": "Finish collection and stage the results",
+              "positionals": [
+                {
+                  "name": "collection-id",
+                  "required": true,
+                  "description": "Collection id",
+                  "local_only": true
+                }
+              ],
+              "flags": [
+                {
+                  "name": "if-revision",
+                  "description": "Expected set revision",
+                  "local_only": true
+                },
+                {
+                  "name": "request-json",
+                  "description": "JSON request body",
+                  "local_only": true
+                },
+                {
+                  "name": "idempotency-key",
+                  "description": "Replay key for this request",
+                  "local_only": true
+                }
+              ],
+              "binding": {
+                "kind": "local",
+                "handler": "collection-finish"
+              },
+              "governance": {
+                "effect": "write",
+                "run_eligible": false,
+                "permissions": [
+                  "network:internal"
+                ]
+              }
+            },
+            {
+              "name": "cancel",
+              "description": "Request collection cancellation",
+              "positionals": [
+                {
+                  "name": "collection-id",
+                  "required": true,
+                  "description": "Collection id",
+                  "local_only": true
+                }
+              ],
+              "flags": [
+                {
+                  "name": "if-revision",
+                  "description": "Expected set revision",
+                  "local_only": true
+                },
+                {
+                  "name": "request-json",
+                  "description": "JSON request body",
+                  "local_only": true
+                },
+                {
+                  "name": "idempotency-key",
+                  "description": "Replay key for this request",
+                  "local_only": true
+                }
+              ],
+              "binding": {
+                "kind": "local",
+                "handler": "collection-cancel"
+              },
+              "governance": {
+                "effect": "write",
+                "run_eligible": false,
+                "permissions": [
+                  "network:internal"
+                ]
+              }
+            },
+            {
+              "name": "preview",
+              "description": "Preview a staged import",
+              "positionals": [
+                {
+                  "name": "set-id",
+                  "required": true,
+                  "description": "Set id",
+                  "local_only": true
+                },
+                {
+                  "name": "import-id",
+                  "required": true,
+                  "description": "Import id",
+                  "local_only": true
+                }
+              ],
+              "flags": [
+                {
+                  "name": "if-revision",
+                  "description": "Expected set revision",
+                  "local_only": true
+                },
+                {
+                  "name": "request-json",
+                  "description": "JSON request body",
+                  "local_only": true
+                },
+                {
+                  "name": "idempotency-key",
+                  "description": "Replay key for this request",
+                  "local_only": true
+                }
+              ],
+              "binding": {
+                "kind": "local",
+                "handler": "collection-preview"
+              },
+              "governance": {
+                "effect": "write",
+                "run_eligible": false,
+                "permissions": [
+                  "network:internal"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "training",
+      "description": "Review capacity, jobs, comparisons and promotion",
+      "commands": [
+        {
+          "name": "recipes",
+          "description": "Training recipes (GET recipes)",
+          "flags": [],
+          "binding": {
+            "kind": "local",
+            "handler": "training-recipes"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "readiness",
+          "description": "Training readiness (GET readiness)",
+          "flags": [],
+          "binding": {
+            "kind": "local",
+            "handler": "training-readiness"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "prepare",
+          "description": "Training prepare (POST jobs/prepare)",
+          "flags": [
+            {
+              "name": "request-json",
+              "description": "JSON request body",
+              "local_only": true
+            },
+            {
+              "name": "idempotency-key",
+              "description": "Replay key for this request",
+              "local_only": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "training-prepare"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "preview",
+          "description": "Training preview (POST jobs/run)",
+          "flags": [
+            {
+              "name": "request-json",
+              "description": "JSON request body",
+              "local_only": true
+            },
+            {
+              "name": "idempotency-key",
+              "description": "Replay key for this request",
+              "local_only": true
+            },
+            {
+              "name": "dry-run",
+              "description": "Dry run",
+              "local_only": true,
+              "bool": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "training-preview"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "submit",
+          "description": "Training submit (POST jobs/run)",
+          "flags": [
+            {
+              "name": "request-json",
+              "description": "JSON request body",
+              "local_only": true
+            },
+            {
+              "name": "idempotency-key",
+              "description": "Replay key for this request",
+              "local_only": true
+            },
+            {
+              "name": "dry-run",
+              "description": "Dry run",
+              "local_only": true,
+              "bool": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "training-submit"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "status",
+          "description": "Training status (GET jobs/{id})",
+          "positionals": [
+            {
+              "name": "job-id",
+              "required": true,
+              "description": "Job id",
+              "local_only": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "wait",
+              "description": "Wait for completion",
+              "local_only": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "training-status"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "watch",
+          "description": "Watch a job until completion or timeout",
+          "positionals": [
+            {
+              "name": "job-id",
+              "required": true,
+              "description": "Job id",
+              "local_only": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "wait",
+              "description": "Wait for completion",
+              "local_only": true
+            },
+            {
+              "name": "from-event",
+              "description": "Resume watch from event cursor",
+              "local_only": true
+            },
+            {
+              "name": "from-progress",
+              "description": "Resume watch from progress cursor",
+              "local_only": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "training-watch"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "cancel",
+          "description": "Training cancel (POST jobs/{id}/cancel)",
+          "positionals": [
+            {
+              "name": "job-id",
+              "required": true,
+              "description": "Job id",
+              "local_only": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "request-json",
+              "description": "JSON request body",
+              "local_only": true
+            },
+            {
+              "name": "idempotency-key",
+              "description": "Replay key for this request",
+              "local_only": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "training-cancel"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "compare",
+          "description": "Training compare (GET jobs/{id}/comparison)",
+          "positionals": [
+            {
+              "name": "job-id",
+              "required": true,
+              "description": "Job id",
+              "local_only": true
+            }
+          ],
+          "flags": [],
+          "binding": {
+            "kind": "local",
+            "handler": "training-compare"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "receipt",
+          "description": "Training receipt (GET jobs/{id}/receipt)",
+          "positionals": [
+            {
+              "name": "job-id",
+              "required": true,
+              "description": "Job id",
+              "local_only": true
+            }
+          ],
+          "flags": [],
+          "binding": {
+            "kind": "local",
+            "handler": "training-receipt"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "vote",
+          "description": "Training vote (POST jobs/{id}/votes)",
+          "positionals": [
+            {
+              "name": "job-id",
+              "required": true,
+              "description": "Job id",
+              "local_only": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "request-json",
+              "description": "JSON request body",
+              "local_only": true
+            },
+            {
+              "name": "idempotency-key",
+              "description": "Replay key for this request",
+              "local_only": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "training-vote"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "promote",
+          "description": "Verify the serving target and request promotion",
+          "positionals": [
+            {
+              "name": "job-id",
+              "required": true,
+              "description": "Job id",
+              "local_only": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "request-json",
+              "description": "JSON request body",
+              "local_only": true
+            },
+            {
+              "name": "idempotency-key",
+              "description": "Replay key for this request",
+              "local_only": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "training-promote"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "voice",
+      "description": "Use a promoted private voice on a single draft",
+      "commands": [
+        {
+          "name": "attach",
+          "description": "Attach a verified private voice by job ID and promotion receipt",
+          "positionals": [
+            {
+              "name": "piece-id",
+              "required": true,
+              "description": "Piece id",
+              "local_only": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "request-json",
+              "description": "JSON request body",
+              "local_only": true
+            },
+            {
+              "name": "idempotency-key",
+              "description": "Replay key for this request",
+              "local_only": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "voice-attach"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "show",
+          "description": "Read the active voice for a draft",
+          "positionals": [
+            {
+              "name": "piece-id",
+              "required": true,
+              "description": "Piece id",
+              "local_only": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "voice-show"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "detach",
+          "description": "Remove the private voice from this draft",
+          "positionals": [
+            {
+              "name": "piece-id",
+              "required": true,
+              "description": "Piece id",
+              "local_only": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "idempotency-key",
+              "description": "Replay key for this request",
+              "local_only": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "voice-detach"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "rollback",
+          "description": "Restore the previous voice for this draft",
+          "positionals": [
+            {
+              "name": "piece-id",
+              "required": true,
+              "description": "Piece id",
+              "local_only": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "idempotency-key",
+              "description": "Replay key for this request",
+              "local_only": true
+            }
+          ],
+          "binding": {
+            "kind": "local",
+            "handler": "voice-rollback"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "measures": {
+    "domains": [
+      {
+        "domain": "prose_records",
+        "stateful": true,
+        "reason": "Versioned styles, profiles, sessions, candidates, declarations, and documents are governed scenario state."
+      }
+    ],
+    "omitted": [
+      {
+        "domain": "prose_records",
+        "reason": "The current CLI exposes typed list-shaped prose responses, but no dedicated CountProseRecords measure RPC exists yet; keep this explicit waiver until the measures contract can return a scalar or table without repurposing generation responses."
+      }
+    ]
+  },
+  "exceptions": [],
+  "omitted": []
+}

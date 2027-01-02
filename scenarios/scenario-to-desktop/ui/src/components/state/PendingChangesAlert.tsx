@@ -4,7 +4,7 @@
  */
 
 import { AlertTriangle, RefreshCw, X } from "lucide-react";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import type { StateChange } from "../../lib/api";
 
 interface PendingChangesAlertProps {
@@ -46,12 +46,12 @@ export function PendingChangesAlert({
   onDismiss,
   isRerunning = false,
 }: PendingChangesAlertProps) {
-  if (!changes || changes.length === 0) {
+  if (changes.length === 0) {
     return null;
   }
 
   // Group changes by affected stage
-  const changesByStage = changes.reduce(
+  const changesByStage = changes.reduce<Record<string, StateChange[]>>(
     (acc, change) => {
       const stage = change.affected_stage;
       if (!acc[stage]) {
@@ -60,44 +60,51 @@ export function PendingChangesAlert({
       acc[stage].push(change);
       return acc;
     },
-    {} as Record<string, StateChange[]>
+    {},
   );
 
   // Find earliest affected stage for display
   const stageOrder = ["bundle", "preflight", "generate", "build", "smoke_test"];
   const affectedStages = Object.keys(changesByStage);
-  const earliestStage = stageOrder.find((s) => affectedStages.includes(s)) || affectedStages[0];
+  const earliestStage =
+    stageOrder.find((s) => affectedStages.includes(s)) || affectedStages[0];
 
   return (
-    <div className="rounded-lg border border-yellow-700/50 bg-yellow-950/30 p-4">
+    <div className="rounded-lg border border-[color:var(--color-warning-yellow-700)]/50 bg-[color:var(--color-warning-yellow-950)]/30 p-4">
       <div className="flex items-start gap-3">
-        <AlertTriangle className="mt-0.5 h-5 w-5 flex-shrink-0 text-yellow-400" />
+        <AlertTriangle className="mt-0.5 h-5 w-5 flex-shrink-0 text-[color:var(--color-warning-yellow-400)]" />
         <div className="flex-1 min-w-0">
-          <h4 className="text-sm font-medium text-yellow-200">
+          <h4 className="text-sm font-medium text-[color:var(--color-warning-yellow-200)]">
             Configuration changes detected
           </h4>
-          <p className="mt-1 text-xs text-yellow-300/80">
+          <p className="mt-1 text-xs text-[color:var(--color-warning-yellow-300)]/80">
             The following changes may invalidate cached results from{" "}
-            <span className="font-medium">{(earliestStage && stageLabels[earliestStage]) || earliestStage || "this stage"}</span>{" "}
+            <span className="font-medium">
+              {(earliestStage && stageLabels[earliestStage]) ||
+                earliestStage ||
+                "this stage"}
+            </span>{" "}
             onward:
           </p>
 
           <ul className="mt-2 space-y-1">
             {changes.map((change, idx) => (
               <li
-                key={`${change.change_type}-${idx}`}
-                className="flex items-start gap-2 text-xs text-yellow-200/90"
+                key={`${change.change_type}-${String(idx)}`}
+                className="flex items-start gap-2 text-xs text-[color:var(--color-warning-yellow-200)]/90"
               >
-                <span className="text-yellow-400">-</span>
+                <span className="text-[color:var(--color-warning-yellow-400)]">-</span>
                 <span>
                   <span className="font-medium">
                     {changeTypeLabels[change.change_type] || change.change_type}
                   </span>
                   {change.reason && (
-                    <span className="text-yellow-300/70">: {change.reason}</span>
+                    <span className="text-[color:var(--color-warning-yellow-300)]/70">
+                      : {change.reason}
+                    </span>
                   )}
                   {change.old_value && change.new_value && (
-                    <span className="text-yellow-300/60">
+                    <span className="text-[color:var(--color-warning-yellow-300)]/60">
                       {" "}
                       ({change.old_value} → {change.new_value})
                     </span>
@@ -114,8 +121,8 @@ export function PendingChangesAlert({
                 variant="outline"
                 onClick={onRerun}
                 disabled={isRerunning}
-                className="border-yellow-600 bg-yellow-900/30 text-yellow-200 hover:bg-yellow-900/50"
-              >
+                className="border-[color:var(--color-warning-yellow-600)] bg-[color:var(--color-warning-yellow-900)]/30 text-[color:var(--color-warning-yellow-200)] hover:bg-[color:var(--color-warning-yellow-900)]/50"
+               shape="square">
                 <RefreshCw
                   className={`mr-1.5 h-3 w-3 ${isRerunning ? "animate-spin" : ""}`}
                 />
@@ -127,8 +134,8 @@ export function PendingChangesAlert({
                 size="sm"
                 variant="ghost"
                 onClick={onDismiss}
-                className="text-yellow-300/70 hover:bg-yellow-900/20 hover:text-yellow-200"
-              >
+                className="text-[color:var(--color-warning-yellow-300)]/70 hover:bg-[color:var(--color-warning-yellow-900)]/20 hover:text-[color:var(--color-warning-yellow-200)]"
+               shape="square">
                 <X className="mr-1 h-3 w-3" />
                 Later
               </Button>

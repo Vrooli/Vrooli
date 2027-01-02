@@ -1,0 +1,322 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "home",
+    "title": "Home",
+    "routes": [
+      "/"
+    ],
+    "purpose": "Start a Portal conversation, reopen recent Portal chats, and see available owner applications.",
+    "prd_refs": [
+      "OT-P0-001"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "Make starting a conversation the primary Home action."
+    },
+    {
+      "statement": "Show recent conversations and app previews only from current Portal data."
+    },
+    {
+      "statement": "Keep chat history and app catalog failures local and recoverable."
+    }
+  ],
+  "states": [
+    {
+      "id": "ready",
+      "description": "The Studio hero and chat action are visible; data sections may resolve independently."
+    },
+    {
+      "id": "history-empty",
+      "description": "Portal has no recent conversations for the active actor."
+    },
+    {
+      "id": "history-unavailable",
+      "description": "Portal chat history could not be loaded; Home and new chat remain available."
+    },
+    {
+      "id": "apps-loading",
+      "description": "Owner app discovery is resolving; no app content is fabricated."
+    },
+    {
+      "id": "apps-empty-or-unavailable",
+      "description": "Discovery has no eligible apps or reports an error; the app library shows its explicit state."
+    },
+    {
+      "id": "apps-home-shelf-ready",
+      "description": "A three-item Home shelf shows real app catalog names, descriptions, readiness and Portal viewer links. It never uses the prototype's sample owner screens."
+    },
+    {
+      "id": "owner-cards-available",
+      "description": "Running owners resolve and render preview cards with an Open in Chat action."
+    },
+    {
+      "id": "mobile-navigation-open",
+      "description": "At compact mobile and tablet widths through 960px, the route disclosure is before the page body. The floating dock contains Home, Chat and Apps; the disclosure retains Reports and Settings."
+    },
+    {
+      "id": "tablet-continuation-visible",
+      "description": "At 768px, Home's Continue section label remains within the initial viewport and above the fixed bottom navigation."
+    },
+    {
+      "id": "tablet-recent-row-reachable",
+      "description": "At 768px, the first recent-conversation button center is not intercepted by the fixed bottom navigation at initial scroll."
+    },
+    {
+      "id": "tablet-recent-rows-scroll-reachable",
+      "description": "At 768px, keyboard scroll can bring the second and last real recent-conversation buttons fully above the fixed bottom navigation with visible focus and a center hit."
+    },
+    {
+      "id": "mobile-continuation-visible",
+      "description": "At 320px, 360px, and 390px, the Home Continue section label is visible above the fixed dock in the initial page view."
+    },
+    {
+      "id": "mobile-recent-row-reachable",
+      "description": "At 320px, 360px, and 390px, the full first real recent-conversation action is visible and center-hit above the fixed dock at initial scroll."
+    }
+  ],
+  "elements": [
+    {
+      "id": "home-region",
+      "role": "region",
+      "name": "Studio Home"
+    },
+    {
+      "id": "home-continue-eyebrow",
+      "role": "generic"
+    },
+    {
+      "id": "home-collage",
+      "role": "region",
+      "name": "Available app preview"
+    },
+    {
+      "id": "start-chat",
+      "role": "button",
+      "name": "Start chat"
+    },
+    {
+      "id": "recent-conversations",
+      "role": "region",
+      "name": "Recent conversations"
+    },
+    {
+      "id": "home-app-tiles",
+      "role": "region",
+      "name": "Home app shelf"
+    },
+    {
+      "id": "home-app-tiles-list",
+      "role": "list",
+      "name": "Discovered Home apps"
+    },
+    {
+      "id": "browse-apps",
+      "role": "link",
+      "name": "Browse apps"
+    },
+    {
+      "id": "owner-card-open",
+      "role": "button",
+      "name": "Open app in chat"
+    },
+    {
+      "id": "mobile-navigation-menu",
+      "role": "button",
+      "name": "Open navigation"
+    },
+    {
+      "id": "mobile-navigation-panel",
+      "role": "navigation",
+      "name": "Desktop navigation"
+    },
+    {
+      "id": "recent-row-action",
+      "role": "button",
+      "name": "Open recent conversation"
+    }
+  ],
+  "claims": [
+    {
+      "id": "home-primary-action",
+      "type": "element-present",
+      "statement": "Home exposes a keyboard-operable action that starts a Portal chat.",
+      "tier": "machine",
+      "elements": [
+        "start-chat"
+      ],
+      "states": [
+        "ready"
+      ]
+    },
+    {
+      "id": "home-real-data-states",
+      "type": "element-present",
+      "statement": "Recent chat and app discovery regions expose explicit empty, unavailable, or loading states.",
+      "tier": "machine",
+      "elements": [
+        "recent-conversations",
+        "home-collage"
+      ],
+      "states": [
+        "history-empty",
+        "history-unavailable",
+        "apps-loading",
+        "apps-empty-or-unavailable"
+      ]
+    },
+    {
+      "id": "home-navigation",
+      "type": "keyboard-reachable",
+      "statement": "The primary chat action and app browsing link are keyboard reachable.",
+      "tier": "machine",
+      "elements": [
+        "start-chat",
+        "browse-apps"
+      ],
+      "states": [
+        "ready"
+      ]
+    },
+    {
+      "id": "home-app-shelf-links",
+      "type": "keyboard-reachable",
+      "statement": "When the Portal catalog returns applications, Home renders up to three catalog-backed app links to the owner viewer route with each app's actual readiness; tile activation does not start an app or call an owner action.",
+      "tier": "machine",
+      "elements": [
+        "home-app-tiles-list"
+      ],
+      "states": [
+        "apps-home-shelf-ready"
+      ]
+    },
+    {
+      "id": "home-owner-card-open",
+      "type": "keyboard-reachable",
+      "statement": "When running owner cards render, an Open in Chat action is keyboard reachable.",
+      "tier": "machine",
+      "elements": [
+        "owner-card-open"
+      ],
+      "states": [
+        "owner-cards-available"
+      ]
+    },
+    {
+      "id": "mobile-shell-navigation",
+      "type": "keyboard-reachable",
+      "statement": "At viewport widths through 960px, keyboard users can open the primary-route menu before traversing page content and activate Home, Chat, or Apps while bottom tabs remain available.",
+      "tier": "machine",
+      "elements": [
+        "mobile-navigation-menu",
+        "mobile-navigation-panel"
+      ],
+      "states": [
+        "mobile-navigation-open"
+      ]
+    },
+    {
+      "id": "home-tablet-continuation-spacing",
+      "type": "visible-without-scroll",
+      "statement": "At 768px, the Home Continue section label is visible above the fixed bottom navigation in the initial page view.",
+      "tier": "manual",
+      "elements": [
+        "home-continue-eyebrow"
+      ],
+      "states": [
+        "tablet-continuation-visible"
+      ]
+    },
+    {
+      "id": "home-tablet-recent-row-reachable",
+      "type": "visible-without-scroll",
+      "statement": "At 768px, the first button under the Recent conversations region has a center hit target in the initial page view above the fixed bottom navigation.",
+      "tier": "manual",
+      "elements": [
+        "recent-conversations"
+      ],
+      "states": [
+        "tablet-recent-row-reachable"
+      ]
+    },
+    {
+      "id": "home-tablet-scrolled-recent-rows-reachable",
+      "type": "keyboard-reachable",
+      "statement": "At 768px, the second and last current Portal recent-conversation actions can be scrolled above the fixed dock, visibly focused, and center-hit without invoking the destination conversation.",
+      "tier": "manual",
+      "elements": [
+        "recent-row-action"
+      ],
+      "states": [
+        "tablet-recent-rows-scroll-reachable"
+      ]
+    },
+    {
+      "id": "home-mobile-continuation-spacing",
+      "type": "visible-without-scroll",
+      "statement": "At 320px, 360px, and 390px, the Home Continue section label is visible above the fixed bottom dock in the initial page view.",
+      "tier": "manual",
+      "elements": [
+        "home-continue-eyebrow"
+      ],
+      "states": [
+        "mobile-continuation-visible"
+      ]
+    },
+    {
+      "id": "home-mobile-recent-row-reachable",
+      "type": "visible-without-scroll",
+      "statement": "At 320px, 360px, and 390px, the entire first current Portal recent-conversation action is visible above the fixed dock at initial scroll and its center hit resolves to the action.",
+      "tier": "manual",
+      "elements": [
+        "recent-row-action"
+      ],
+      "states": [
+        "mobile-recent-row-reachable"
+      ]
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "home-region": {
+        "testid": "page-home"
+      },
+      "home-continue-eyebrow": {
+        "testid": "studio-home-continue-eyebrow"
+      },
+      "home-collage": {
+        "testid": "studio-home-collage"
+      },
+      "start-chat": {
+        "testid": "studio-home-start-chat"
+      },
+      "recent-conversations": {
+        "testid": "studio-recent-conversations"
+      },
+      "home-app-tiles": {
+        "testid": "studio-home-app-tiles"
+      },
+      "home-app-tiles-list": {
+        "testid": "studio-home-app-tiles-list"
+      },
+      "browse-apps": {
+        "selector": "a[href='/apps']"
+      },
+      "owner-card-open": {
+        "selector": "button[data-testid^='app-library-open-']"
+      },
+      "mobile-navigation-menu": {
+        "testid": "layout-shell-menu"
+      },
+      "mobile-navigation-panel": {
+        "testid": "layout-shell-menu-panel"
+      },
+      "recent-row-action": {
+        "testid": "studio-recent-row-action"
+      }
+    }
+  }
+}

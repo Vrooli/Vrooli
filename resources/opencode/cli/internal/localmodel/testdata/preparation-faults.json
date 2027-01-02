@@ -1,0 +1,16 @@
+{
+  "schema": "opencode.local-runtime-preparation-faults/v1",
+  "cases": [
+    {"id":"capacity-denied","fault_stage":"capacity-admission","must_not_reach":["runtime-start","acquire","select"],"reservation":"release","previous_selection":"preserved"},
+    {"id":"interrupted-download","fault_stage":"acquire","must_not_reach":["readiness","select"],"staged_artifact":"discard-or-resume-by-digest","reservation":"release","previous_selection":"preserved"},
+    {"id":"duplicate-request","fault_stage":"reserve","must_not_reach":["duplicate-acquire","duplicate-select"],"request":"idempotent-or-conflict","previous_selection":"preserved"},
+    {"id":"healthy-endpoint-wrong-model","fault_stage":"readiness-identity","must_not_reach":["capability","select"],"reservation":"release","previous_selection":"preserved"},
+    {"id":"wrong-runtime-build","fault_stage":"readiness-runtime","must_not_reach":["capability","select"],"reservation":"release","previous_selection":"preserved"},
+    {"id":"tool-call-fails-after-stream","fault_stage":"structured-multiturn-tools","must_not_reach":["select"],"reservation":"release","previous_selection":"preserved"},
+    {"id":"caller-disconnect","fault_stage":"capability","must_not_reach":["select"],"cleanup":"detached-and-visible","previous_selection":"preserved"},
+    {"id":"reservation-expires-during-start","fault_stage":"capacity-admission","must_not_reach":["runtime-start","acquire","select"],"runtime":"start-requires-confirmed-claim","previous_selection":"preserved"},
+    {"id":"selection-write-fails","fault_stage":"select","must_not_reach":["ready"],"previous_selection":"preserved-by-atomic-write","reservation":"reconcile-active-residency"},
+    {"id":"restart-mid-preparation","fault_stage":"restart-reconciliation","must_not_reach":["select-with-stale-lease"],"reservation":"reconcile-by-process-incarnation-and-artifact-digest","previous_selection":"preserved"},
+    {"id":"cleanup-fails","fault_stage":"reservation-release","must_not_reach":["ready"],"reservation":"visible-cleanup-debt","previous_selection":"preserved"}
+  ]
+}

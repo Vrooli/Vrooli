@@ -1,210 +1,39 @@
-# Deployment Manager Roadmap
+# Nashira delivery roadmap
 
-> **Implementation status and planned work for the deployment system.**
->
-> This document tracks what's complete, in progress, and planned. For known bugs and blockers, see [PROBLEMS.md](PROBLEMS.md).
+Start with the [operator guide](../README.md) and [shop contract](guides/shops.md). Use the [requirements](../requirements/index.json) for the test mapping. An entry in the catalog describes a shop’s rules. Only a receipt for the selected app and file can show what happened there.
 
-## Current Milestone: End-to-End Bundled Desktop
+## Evidence needed for release
 
-The primary goal is to ship a complete bundled desktop app (UI + API + resources) with secrets, swaps, migrations, and runtime control surface validated.
+| Workflow | Local evidence | Remaining acceptance check |
+| --- | --- | --- |
+| Street and Office | Chrome replays profile creation, listing persistence and six tabs on phone and desktop. Calendar tests exercise expiry and seller dependencies. | Repeat through the authenticated running scenario and confirm delivery to a real device. |
+| Website and Linux | Tests bind an approval to a candidate and separate trial receipts from the public pointer. | With the operator’s decision for one version, observe the public download, close it, reopen it and verify customer access. |
+| Shopper | An isolated Linux guest installs Aquila, exercises the terminal and retains saved work across automatic restart. | Qualify a network-isolated online provider, verify provider checkout in test mode and repeat after repairs. |
+| Versions | The [packaged Linux check](../../../.vrooli/work/deployment-manager-redesign/audit/update-trials/README.md) recovered after a failed launch and kept the saved document. The Street links the affected profile to its trial and stable version. | Verify delivery through the approved public object store and measure how often release notes need edits. |
+| Money and People | Checkout evidence and support messages are separate from settlement and refund execution. | Reconcile fees, payouts and refunds against provider statements. Verify alert delivery. |
+| Desktop checks | [Named reports](guides/device-receipts.md#ask-someone-to-check-a-desktop-build) preserve clean-start, identity, warning and update observations. Windows and Mac links require a matching local package. | Confirm delivery and update on clean machines with independently captured evidence. |
+| Repair checks | [Repeat a failure](guides/device-receipts.md#check-a-repair-against-a-failure) with the original tester on another build. A failed update can prevent checking saved work. Both reports remain available. | Confirm the repair with an independent tester and compare with the customer’s original report. |
+| Phone checks | [Named observations](guides/device-receipts.md#ask-someone-to-check-a-phone-build) bind one report to a specific build, channel and second workspace member. | Collect independent device and store evidence for both phone platforms. A manual report leaves the release gate unchanged. |
+| Native and directory shops | Each connected owner reports what it prepared. Missing credentials and missing evidence leave work outstanding. | Collect native signing and store receipts, then install through each storefront on a clean device. |
 
----
+A store account, a payment decision and a publication decision each belong to the operator. The same applies to making this service available to other sellers. Treat that as a separate product decision.
 
-## Status Overview
+## Where to continue
 
-| Component | Status | Notes |
-|-----------|--------|-------|
-| **CLI** | ✅ Working | Full command set including `deploy-desktop` |
-| **API** | ✅ Working | Core routes functional |
-| **UI** | In Progress | Basic dashboard; swap UI pending |
-| **Thin Client Desktop** | ✅ Working | UI bundled; connects to Tier 1 |
-| **Bundled Desktop** | ✅ Working | Full pipeline via `deploy-desktop` command |
-| **Mobile (Tier 3)** | Not Started | Documentation placeholder |
-| **SaaS (Tier 4)** | Not Started | Documentation placeholder |
-| **Enterprise (Tier 5)** | Vision | Future hardware appliance |
+1. Start with [the validation record](../../../.vrooli/work/deployment-manager-redesign/audit/RESULTS.md). Each row links a design commitment to evidence and identifies the decision or observation still needed. A successful local check covers only the operation it exercised.
+2. For an approved website release, compare the proposed audience, file digest and destination revision with the review. Stop when they differ. Use the [shop guide](guides/shops.md) to investigate missing evidence. After an ambiguous response, reconcile the recorded operation before trying again.
+3. Record the first failed customer step, the expected behavior and the evidence from that step. Repair the owning adapter and rerun the same journey on a clean device. Follow the [installation receipt guide](guides/device-receipts.md) to retain the device and version evidence.
+4. Keep payment-provider reconciliation and phone notifications separate from message ingestion. The [Money and People guide](guides/money-people.md) describes the local projections. Preserve the provider reference and currency when investigating any difference.
+5. Use observed customer failures to prioritize recurring repairs before adding another shop. A proposed destination needs an owner, an independent way to observe its state and an explicit recovery policy.
 
----
+## Work owned elsewhere
 
-## Completed
+| Work | Owner and acceptance condition |
+|---|---|
+| Dependency analysis and substitution | Scenario Dependency Analyzer owns the graph and swap recommendations. Verify the chosen build with the resulting dependency set. |
+| Bundle construction and platform packaging | The relevant packaging scenario owns the artifact. Windows path handling, macOS notarization, Linux launch permissions and architecture support require platform-specific installation receipts. |
+| Cloud target changes | Review and recovery remain available through the release dossier. Scenario to Cloud owns execution and reports target health. |
+| Hosted downloads and updates | Landing Page Business Suite enforces public access and trial admission. The desktop runtime owns installation and recovery on the customer machine. |
+| Future build and enterprise work | Caching, delta updates, new infrastructure providers and disconnected distribution need separate owner plans and measured demand. They confer no additional shop availability. |
 
-### CLI & Core API
-
-- [x] CLI framework with global `--json` and `--format` flags
-- [x] `status` command - API health check
-- [x] `analyze` command - Dependency DAG via scenario-dependency-analyzer
-- [x] `fitness` command - Tier fitness scoring with blockers/warnings
-- [x] Profile CRUD (`create`, `show`, `update`, `delete`, `list`)
-- [x] Profile versioning with history and rollback
-- [x] Profile export/import (JSON format)
-- [x] Swap commands (`list`, `analyze`, `cascade`, `apply`)
-- [x] Secrets commands (`identify`, `template`, `validate`)
-- [x] `validate` command - Pre-deployment checks
-- [x] `logs` command - Telemetry viewing with filters
-- [x] `packagers` command - List available packagers
-- [x] `package` command - Invoke packagers
-- [x] `configure` command - API base and token configuration
-
-### Bundle System
-
-- [x] Bundle manifest schema v0.1
-- [x] Manifest validation (`POST /api/v1/bundles/validate`)
-- [x] Manifest assembly (`POST /api/v1/bundles/assemble`)
-- [x] Manifest export with checksum (`POST /api/v1/bundles/export`)
-- [x] Secrets merging into manifests (`POST /api/v1/bundles/merge-secrets`)
-- [x] Example manifests (desktop-happy.json, desktop-playwright.json)
-- [x] `bundle assemble` CLI command - Assemble manifest from scenario
-- [x] `bundle export` CLI command - Export production-ready manifest with checksum
-- [x] `bundle validate` CLI command - Validate manifest against schema
-
-### Runtime Supervisor (scenario-to-desktop)
-
-- [x] Core supervisor with service lifecycle management
-- [x] Dynamic port allocation
-- [x] Health and readiness monitoring
-- [x] Secret injection (env and file targets)
-- [x] Migration tracking and idempotent execution
-- [x] Control API (`/healthz`, `/readyz`, `/ports`, `/logs/tail`, `/shutdown`)
-- [x] Telemetry recording (JSONL format)
-- [x] GPU detection (optional/required handling)
-- [x] Asset verification with checksums
-- [x] CLI shim scaffolding (`runtimectl`)
-
-### Electron Integration
-
-- [x] Template with bundled/external-server/cloud-api modes
-- [x] Auto-updater integration (electron-updater)
-- [x] Three update channels (dev, beta, stable)
-- [x] GitHub Releases and self-hosted providers
-- [x] Installer formats: MSI (Windows), PKG (macOS), AppImage + DEB (Linux)
-- [x] Deployment telemetry collection
-
-### Documentation
-
-- [x] Hub-and-spokes documentation structure
-- [x] CLI command reference (6 docs)
-- [x] API reference (7 docs)
-- [x] Tier reference docs (5 tiers)
-- [x] Workflow guides (desktop, mobile, saas, troubleshooting)
-- [x] Technical guides (8 topics)
-- [x] Example case studies and manifests
-- [x] Migration from `/docs/deployment/` to scenario-local docs
-
----
-
-## In Progress
-
-### deployment-manager UI
-
-- [ ] Swap toggle UI
-  - **Current**: Swap suggestions generated; UI doesn't allow interactive toggle
-  - **Needed**: Add swap selection with fitness recalculation
-
-- [ ] Bundle export workflow UI
-  - **Current**: API functional; no UI workflow
-  - **Needed**: Wizard to configure profile → generate manifest → download
-
-### Integration
-
-- [x] deployment-manager → scenario-to-desktop handoff
-  - **Completed**: Direct API integration via `DeployDesktop` orchestrator
-  - **Implementation**: `api/deployments/orchestrator.go` and `api/deployments/desktop_client.go`
-  - **CLI**: `deploy-desktop` command now invokes scenario-to-desktop automatically
-
----
-
-## Not Started
-
-### Automation
-
-- [x] Automated binary cross-compilation
-  - **Completed**: scenario-to-desktop reads manifest `build` config and compiles automatically
-  - **Supported**: Go, Rust, npm, and custom build types
-  - **Implementation**: `scenario-to-desktop/api/bundle_packager.go:compileServiceBinary()`
-
-- [ ] Asset procurement automation
-  - **Current**: Assets (Chromium, models, seeds) manually placed
-  - **Needed**: Download/build/verify step before packaging
-
-- [ ] Code signing integration
-  - **Current**: Installers unsigned by default
-  - **Needed**: Certificate configuration in generation flow
-
-### Validation
-
-- [x] End-to-end bundled build validation
-  - **Completed**: `hello-desktop` scenario validates full pipeline
-  - **Location**: `scenarios/hello-desktop/`
-  - **Purpose**: Zero-dependency scenario for pipeline validation
-  - **Status**: ✅ Full end-to-end build complete with working installers (.exe, .AppImage, .deb, .zip)
-  - **Tutorial**: See [Hello Desktop Walkthrough](tutorials/hello-desktop-walkthrough.md)
-
-- [ ] Clean machine installation test
-  - **Current**: Not automated
-  - **Needed**: Install on clean VM, verify offline operation
-
-### Tier 3 (Mobile)
-
-- [ ] scenario-to-ios packager
-- [ ] scenario-to-android packager
-- [ ] Mobile-specific swap suggestions
-- [ ] App store deployment guides
-
-### Tier 4 (SaaS/Cloud)
-
-- [ ] scenario-to-cloud packager
-- [ ] DigitalOcean deployment automation
-- [ ] AWS deployment automation
-- [ ] Terraform/Pulumi templates
-- [ ] Container image generation
-
-### Tier 5 (Enterprise)
-
-- [ ] Hardware appliance specification
-- [ ] Air-gapped deployment support
-- [ ] Enterprise licensing integration
-- [ ] Compliance documentation
-
----
-
-## Future Considerations
-
-### Performance & Scale
-
-- [ ] Differential updates (currently full reinstall per version)
-- [ ] Delta manifests for faster updates
-- [ ] Parallel binary compilation
-- [ ] Build caching
-
-### Developer Experience
-
-- [ ] `vrooli deploy` CLI shortcut
-- [ ] VS Code extension integration
-- [ ] GitHub Actions for automated releases
-- [ ] One-click deploy from web UI
-
-### Platform Edge Cases
-
-- [ ] Windows long path handling
-- [ ] macOS Gatekeeper/notarization automation
-- [ ] Linux AppImage permissions
-- [ ] ARM64 Linux support
-
----
-
-## How to Contribute
-
-1. **Pick an item** from "Not Started" or "In Progress"
-2. **Check PROBLEMS.md** for related blockers
-3. **Update this file** when starting work (move to In Progress)
-4. **Update PROGRESS.md** with implementation notes
-5. **Mark complete** when merged and validated
-
----
-
-## Related Documentation
-
-- [DEPLOYMENT-GUIDE.md](DEPLOYMENT-GUIDE.md) - User-facing deployment guide
-- [PROBLEMS.md](PROBLEMS.md) - Known issues and blockers
-- [PROGRESS.md](PROGRESS.md) - Implementation progress notes
-- [SEAMS.md](SEAMS.md) - Integration points
-- [Bundled Runtime Plan](/docs/plans/bundled-desktop-runtime-plan.md) - Technical architecture
+For implementation ownership see [domains](concepts/DOMAINS.md). The [progress log](PROGRESS.md) preserves earlier engineering milestones.

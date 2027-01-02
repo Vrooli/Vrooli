@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>__WORK_TITLE__</title>
+<!-- Two or three finished directions compared against the criteria that decide. One column is
+     the recommendation. Replace the sample pictures and cells; keep every criterion the choice
+     actually rests on, with a short, concrete value. The Hub renders the same content from data. -->
+<style>
+/* studio-base v1 — shared by all Web Studio entry templates. Keep byte-identical across templates (cli/init_test.go checks it). */
+:root{
+  --bg:#f7f8fa; --surface:#ffffff; --surface-2:#f1f3f7; --ink:#0f172a; --ink-2:#475569; --muted:#64748b;
+  --line:#e2e8f0; --line-2:#cbd5e1; --accent:#2563eb; --accent-ink:#ffffff; --accent-soft:#dbeafe;
+  --ok:#15803d; --warn:#b45309; --danger:#b91c1c; --radius:8px; --radius-sm:6px;
+  --shadow:0 1px 2px rgba(15,23,42,.05),0 8px 24px rgba(15,23,42,.06);
+  --font:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0b1020; --surface:#111827; --surface-2:#0f172a; --ink:#e5e7eb; --ink-2:#cbd5e1; --muted:#94a3b8;
+  --line:#1f2937; --line-2:#334155; --accent:#3b82f6; --accent-ink:#0b1020; --accent-soft:#1e3a8a;
+  --ok:#4ade80; --warn:#fbbf24; --danger:#f87171;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 28px rgba(0,0,0,.35);
+}}
+html{color-scheme:light dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--font);-webkit-font-smoothing:antialiased}
+h1,h2,h3{letter-spacing:0;text-wrap:balance}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.08;font-weight:700;margin:.4em 0 .2em}
+h2{font-size:20px;line-height:1.25;font-weight:650;margin:0 0 6px}
+p{margin:0;color:var(--ink-2);max-width:66ch}
+small{font-size:13px;color:var(--muted)}
+.kicker{font:600 12px/1.4 var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+a{color:var(--accent)}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border:1px solid var(--line-2);border-radius:var(--radius);background:var(--surface);color:var(--ink);font:600 14px var(--font);cursor:pointer;text-decoration:none}
+.btn:hover{border-color:var(--accent)}
+.btn[aria-pressed=true],.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border:1px solid var(--line-2);border-radius:999px;font:600 12px var(--mono);color:var(--muted)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* /studio-base */
+main{width:min(1120px,93%);margin:clamp(24px,5vw,64px) auto}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.wrap{overflow-x:auto;margin:28px 0}
+table{border-collapse:collapse;width:100%;min-width:640px}
+th,td{padding:14px 16px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+thead th{position:sticky;top:0;background:var(--bg)}
+thead .a,thead .b{text-align:center}
+thead .art{aspect-ratio:16/10;background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius);display:grid;place-items:center;color:var(--muted);margin-bottom:8px}
+th[scope=row]{font-weight:600;color:var(--ink-2);background:var(--surface-2);width:190px}
+td{color:var(--ink-2)}
+.reco{background:color-mix(in srgb,var(--accent) 7%,transparent)}
+.reco::after{content:"Recommended";display:inline-block;margin-top:6px;padding:2px 8px;border-radius:999px;background:var(--accent);color:var(--accent-ink);font:600 11px var(--mono);text-transform:uppercase;letter-spacing:.05em}
+.yes{color:var(--ok);font-weight:600}
+.no{color:var(--danger);font-weight:600}
+footer{display:flex;gap:14px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:18px}
+</style>
+</head>
+<body>
+<main>
+<div class="top"><span class="kicker">Web Studio · compare</span><span class="chip">2 directions</span></div>
+<h1>__WORK_TITLE__</h1>
+<p>Which direction should we take? The criteria below are the ones the choice rests on; hold them fixed and compare.</p>
+<div class="wrap">
+<table>
+  <thead>
+    <tr>
+      <th scope="col">Criterion</th>
+      <th scope="col" class="a"><div class="art">A</div>A&nbsp;· Lead with the name</th>
+      <th scope="col" class="b reco"><div class="art">B</div>B&nbsp;· Lead with the task</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><th scope="row">Primary task is obvious</th><td>Needs reading</td><td class="reco yes">Yes, at a glance</td></tr>
+    <tr><th scope="row">Preserves today's content</th><td class="yes">Yes</td><td class="reco yes">Yes</td></tr>
+    <tr><th scope="row">Implementation cost</th><td>Low</td><td class="reco">Medium — one shared action bar</td></tr>
+    <tr><th scope="row">Risk</th><td>Low</td><td class="reco">Reuses the existing bar component</td></tr>
+  </tbody>
+</table>
+</div>
+<footer><span class="chip">Recommendation</span><p>B — the primary action is obvious without reading, and it reuses a component we already ship.</p></footer>
+</main>
+</body>
+</html>

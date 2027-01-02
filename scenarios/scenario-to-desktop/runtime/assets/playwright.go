@@ -2,104 +2,136 @@ package assets
 
 import (
 	"fmt"
+	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 
-	"scenario-to-desktop-runtime/infra"
-	"scenario-to-desktop-runtime/manifest"
-	"scenario-to-desktop-runtime/ports"
-	"scenario-to-desktop-runtime/telemetry"
+	browserclosure "github.com/vrooli/vrooli/packages/browser-closure"
+	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/infra"
+	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/manifest"
+	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/ports"
 )
 
-// PlaywrightConfig holds configuration for Playwright conventions.
 type PlaywrightConfig struct {
 	BundlePath string
 	FS         infra.FileSystem
-	EnvReader  infra.EnvReader
 	Ports      ports.Allocator
-	Telemetry  telemetry.Recorder
 }
 
-// ApplyPlaywrightConventions sets up environment variables for Playwright-based services.
-// This includes setting PLAYWRIGHT_DRIVER_PORT, PLAYWRIGHT_DRIVER_URL, ENGINE,
-// and handling PLAYWRIGHT_CHROMIUM_PATH with fallback to ELECTRON_CHROMIUM_PATH.
+const (
+	PackageDir   = browserclosure.BrowserRoot
+	DriverPort   = "playwright_driver"
+	DriverScript = browserclosure.Entry
+	DriverDir    = browserclosure.BrowserRoot + "/" + browserclosure.DriverDir
+	BrowserDir   = browserclosure.BrowserRoot + "/" + browserclosure.RuntimeDir
+)
+
+// ApplyPlaywrightConventions binds a supervised browser to its private port
+// and packaged files, without consulting a system browser or user cache.
 func ApplyPlaywrightConventions(cfg PlaywrightConfig, svc manifest.Service, env map[string]string) error {
 	if !ServiceUsesPlaywright(svc) {
 		return nil
 	}
-
-	// Set driver port if not already specified.
-	if _, ok := env["PLAYWRIGHT_DRIVER_PORT"]; !ok {
-		if port, err := cfg.Ports.Resolve(svc.ID, "http"); err == nil {
-			env["PLAYWRIGHT_DRIVER_PORT"] = strconv.Itoa(port)
-		}
+	if svc.Env["PLAYWRIGHT_DRIVER_DIR"] == "" && env["PLAYWRIGHT_BROWSERS_PATH"] == "" {
+		return validateExplicitExecutable(cfg, svc, env)
 	}
-
-	// Set driver URL if not already specified.
-	if _, ok := env["PLAYWRIGHT_DRIVER_URL"]; !ok {
-		if port, err := cfg.Ports.Resolve(svc.ID, "http"); err == nil {
-			env["PLAYWRIGHT_DRIVER_URL"] = fmt.Sprintf("http://127.0.0.1:%d", port)
-		}
+	if cfg.Ports == nil {
+		return fmt.Errorf("missing packaged driver port allocator for %s", svc.ID)
 	}
-
-	// Default engine to playwright.
-	if _, ok := env["ENGINE"]; !ok {
-		env["ENGINE"] = "playwright"
+	port, err := cfg.Ports.Resolve(svc.ID, DriverPort)
+	if err != nil || port <= 0 || port > 65535 || strconv.Itoa(port) == env["API_PORT"] {
+		return fmt.Errorf("dedicated browser driver port missing for %s", svc.ID)
 	}
-
-	// Handle Chromium path with fallback.
-	chromePath := strings.TrimSpace(env["PLAYWRIGHT_CHROMIUM_PATH"])
-	if chromePath == "" {
-		// No path specified; try Electron's Chromium as fallback.
-		if fallback := strings.TrimSpace(cfg.EnvReader.Getenv("ELECTRON_CHROMIUM_PATH")); fallback != "" {
-			env["PLAYWRIGHT_CHROMIUM_PATH"] = fallback
-			_ = cfg.Telemetry.Record("playwright_chromium_fallback", map[string]interface{}{
-				"service_id": svc.ID,
-				"fallback":   fallback,
-			})
-		}
-		return nil
+	if declared := env["PLAYWRIGHT_DRIVER_PORT"]; declared != "" && declared != strconv.Itoa(port) {
+		return fmt.Errorf("browser driver port conflicts with allocation for %s", svc.ID)
 	}
-
-	// Resolve the specified path relative to bundle root.
-	resolved := manifest.ResolvePath(cfg.BundlePath, chromePath)
-	env["PLAYWRIGHT_CHROMIUM_PATH"] = resolved
-
-	// Verify the path exists.
-	if _, err := cfg.FS.Stat(resolved); err == nil {
-		return nil
+	launch, err := inspectPackage(cfg.BundlePath, svc, env)
+	if err != nil {
+		return err
 	}
-
-	// Path doesn't exist; try Electron's Chromium as fallback.
-	if fallback := strings.TrimSpace(cfg.EnvReader.Getenv("ELECTRON_CHROMIUM_PATH")); fallback != "" {
-		env["PLAYWRIGHT_CHROMIUM_PATH"] = fallback
-		_ = cfg.Telemetry.Record("playwright_chromium_fallback", map[string]interface{}{
-			"service_id": svc.ID,
-			"missing":    resolved,
-			"fallback":   fallback,
-		})
-		return nil
-	}
-
-	// No fallback available; report missing asset.
-	_ = cfg.Telemetry.Record("asset_missing", map[string]interface{}{
-		"service_id": svc.ID,
-		"path":       resolved,
-		"reason":     "playwright_chromium",
-	})
-	return fmt.Errorf("playwright chromium missing for %s: %s", svc.ID, resolved)
+	env["PLAYWRIGHT_DRIVER_PORT"] = strconv.Itoa(port)
+	env["PLAYWRIGHT_DRIVER_DIR"] = launch.Driver
+	env["PLAYWRIGHT_DRIVER_SCRIPT"] = DriverScript
+	env["PLAYWRIGHT_BROWSERS_PATH"] = launch.Root
+	env["PLAYWRIGHT_NODE_PATH"] = launch.Interpreter
+	env["BROWSER_EXECUTABLE_PATH"] = launch.Executable
+	return nil
 }
 
-// ServiceUsesPlaywright determines if a service requires Playwright setup.
-// It checks for "playwright" in the service ID or PLAYWRIGHT_* environment variables.
+// Both packaging and launch check the exact tree. Reject conflicts before
+// mutating the process environment. The scenario verifies its compiled pin.
+func inspectPackage(root string, svc manifest.Service, env map[string]string) (browserclosure.Launch, error) {
+	var empty browserclosure.Launch
+	prefix := ""
+	if owner, _, embedded := strings.Cut(svc.ID, "--"); embedded {
+		if !filepath.IsLocal(owner) || owner == "." || strings.ContainsAny(owner, `/\`) {
+			return empty, fmt.Errorf("invalid embedded browser owner %q", owner)
+		}
+		prefix = "peers/" + owner + "/"
+	}
+	if svc.Env["PLAYWRIGHT_DRIVER_DIR"] != prefix+DriverDir || svc.Env["PLAYWRIGHT_BROWSERS_PATH"] != prefix+BrowserDir ||
+		env["PLAYWRIGHT_BROWSERS_PATH"] == "" || env["PLAYWRIGHT_DRIVER_URL"] != "" || svc.Env["PLAYWRIGHT_DRIVER_URL"] != "" {
+		return empty, fmt.Errorf("incomplete or conflicting packaged driver configuration for %s", svc.ID)
+	}
+	abs, err := filepath.Abs(root)
+	if err != nil {
+		return empty, err
+	}
+	packageDir := filepath.Join(abs, prefix+PackageDir)
+	resolved, err := filepath.EvalSymlinks(packageDir)
+	realRoot, rootErr := filepath.EvalSymlinks(abs)
+	if err != nil || rootErr != nil || resolved != filepath.Join(realRoot, prefix+PackageDir) {
+		return empty, fmt.Errorf("browser package missing or outside bundle for %s", svc.ID)
+	}
+	launch, err := browserclosure.VerifyRelease(packageDir, nil)
+	if err != nil {
+		return empty, err
+	}
+	for key, expected := range map[string]string{
+		"PLAYWRIGHT_DRIVER_DIR": launch.Driver, "PLAYWRIGHT_BROWSERS_PATH": launch.Root,
+		"BROWSER_EXECUTABLE_PATH": launch.Executable, "PLAYWRIGHT_NODE_PATH": launch.Interpreter,
+	} {
+		if declared := env[key]; declared != "" && manifest.ResolvePath(abs, declared) != expected {
+			return empty, fmt.Errorf("%s conflicts with packaged release for %s", key, svc.ID)
+		}
+	}
+	if script := env["PLAYWRIGHT_DRIVER_SCRIPT"]; script != "" && script != DriverScript {
+		return empty, fmt.Errorf("conflicting packaged driver entry point for %s", svc.ID)
+	}
+	return launch, nil
+}
+
+func ValidateBrowserPayload(root string, svc manifest.Service, targets []string) error {
+	for _, target := range targets {
+		if target != browserclosure.HostPlatform() {
+			return fmt.Errorf("browser payload for %s cannot serve %s", browserclosure.HostPlatform(), target)
+		}
+	}
+	_, err := inspectPackage(root, svc, svc.Env)
+	return err
+}
+
+func validateExplicitExecutable(cfg PlaywrightConfig, svc manifest.Service, env map[string]string) error {
+	p := strings.TrimSpace(env["BROWSER_EXECUTABLE_PATH"])
+	if p == "" {
+		return fmt.Errorf("Playwright service %s requires PLAYWRIGHT_BROWSERS_PATH or an explicit BROWSER_EXECUTABLE_PATH", svc.ID)
+	}
+	p = manifest.ResolvePath(cfg.BundlePath, p)
+	info, err := cfg.FS.Stat(p)
+	if err != nil || !info.Mode().IsRegular() || (runtime.GOOS != "windows" && info.Mode().Perm()&0o111 == 0) {
+		return fmt.Errorf("explicit browser executable missing for %s: %s", svc.ID, p)
+	}
+	env["BROWSER_EXECUTABLE_PATH"] = p
+	return nil
+}
+
 func ServiceUsesPlaywright(svc manifest.Service) bool {
-	// Check service ID.
 	if strings.Contains(strings.ToLower(svc.ID), "playwright") {
 		return true
 	}
-	// Check for Playwright environment variables.
 	for k := range svc.Env {
-		if strings.HasPrefix(k, "PLAYWRIGHT_") {
+		if k == "BROWSER_EXECUTABLE_PATH" || strings.HasPrefix(k, "PLAYWRIGHT_") {
 			return true
 		}
 	}

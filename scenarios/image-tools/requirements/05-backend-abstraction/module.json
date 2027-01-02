@@ -1,0 +1,25 @@
+{
+  "_metadata": {
+    "schema_version": "1.0.0",
+    "module": "backend-abstraction"
+  },
+  "requirements": [
+    {
+      "id": "IMG-P0-005",
+      "title": "Providers",
+      "status": "complete",
+      "prd_ref": "OT-P0-005",
+      "category": "core",
+      "description": "Resolve a usable backend from the requested work and installed software. Report why an unsupported combination cannot run.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/backends/backends_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ],
+      "criticality": "P0"
+    }
+  ]
+}

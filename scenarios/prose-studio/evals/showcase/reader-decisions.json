@@ -1,0 +1,32 @@
+[
+  {
+    "situation": "email",
+    "message": "Write a support email for a Prose Studio author whose manuscript command stopped waiting after a chapter was accepted. Give a subject line and a first action they can take without losing the project. Distinguish a lost response from a changed plan. Tell them which event proves the entire book was assembled. At most 115 words. No invented progress, support ticket or signatory.",
+    "context": "[scenarios/prose-studio/docs/operations/MANUSCRIPT.md] Repeat the same command with the original key and plan. The default wait is 15 minutes per part. Increase it with `--timeout 30m`. A timeout leaves the server request running.\n[scenarios/prose-studio/docs/operations/MANUSCRIPT.md] An `accepted` event reports the saved revision, including on replay. A `checkpoint` means the limit was reached. Only `assembled` confirms a complete ordered snapshot.\n[scenarios/prose-studio/docs/operations/MANUSCRIPT.md] Keep the original project and use a new key for the revised plan."
+  },
+  {
+    "situation": "email",
+    "message": "Write an email to the maintainer preparing a Prose Studio upgrade rehearsal. Ask them to prepare the backup and the review owner for the check. Explain why copying a running database may lose work, what space to reserve and where the writes will go. Include a subject and one explicit condition for postponing the check. Stay under 120 words. Do not imply that the check already ran.",
+    "context": "[scenarios/prose-studio/docs/operations/DESK.md] Create a consistent SQLite online backup using the configured scenario storage path. Keep it inside private storage with restricted permissions. Copying a running database file alone can omit its write-ahead log.\n[scenarios/prose-studio/docs/operations/DESK.md] The rehearsal reads the supplied backup and review owner. All writes happen in private temporary directories. Allow enough free space for three database copies, the replayed manuscripts and two copies of the review owner. Run it while the review owner is quiet. A concurrent change fails verification."
+  },
+  {
+    "situation": "general",
+    "message": "Write the help beside Entire project in Prose Studio’s export preview. An author needs chapter order preserved and citations visible to readers. Explain what they should check, where to put citations, which material stays private and what to do if a chapter changes. Use at most 70 words. Avoid promising a scrub of sensitive text typed into the manuscript.",
+    "context": "[scenarios/prose-studio/docs/guides/studio-v5.md] Open **Export** on a piece. Choose the piece or **Entire project**, then check the preview. **Copy** puts the plain text on the clipboard. A single piece starts with your text. A project adds chapter titles in the current outline order and omits cut pieces. Add public citations to the text itself. Briefs, check results, separate source records, feedback and version history stay private.\n[scenarios/prose-studio/docs/guides/studio-v5.md] The desk freezes selected versions before rendering. If a piece changes, refresh and review the preview again."
+  },
+  {
+    "situation": "general",
+    "message": "Write a compact Test Genie troubleshooting entry for a contributor who saw an attachment receipt on stderr, then lost the terminal before any JSON arrived. Give one diagnostic command with both arguments in the correct order and explain the next step if the run is pending. Distinguish a disconnected session from a failed suite. Stay under 90 words. No speculative root cause.",
+    "context": "[docs/TESTING.md] A quiet wait announces its attachment on stderr immediately.** Its JSON stdout deliberately stays empty until the terminal snapshot. If a coding tool/session returns after that attachment receipt but before terminal JSON, the session detached; it does **not** mean the waiter exited or the run is stuck. Read `test-genie runs status --json <scenario> <run-id>` once for durable state, then follow its typed action rather than treating the attachment loss as a blocker.\n[docs/TESTING.md] While pending, human output prints the same one-wait command exactly once and JSON adds a typed `nextAction` (`kind=wait`, command, timeout, `doNotPoll=true`)."
+  },
+  {
+    "situation": "social-post",
+    "message": "Write one community support post for Vrooli operators who timed out waiting for a restart. In 275 characters or fewer, explain which ID to keep and include the exact command to check the original attempt even if a later restart succeeds. No links, hashtags, invented outage or claims about the current deployment.",
+    "context": "[docs/configuration/scenarios.md] A waiter pins the admitted operation ID; a later successor cannot substitute its outcome for the original attempt. To reattach after a timeout, run `vrooli scenario wait <name> --operation-id <id> --json` with the ID from `operation.operation_id` in the timeout response."
+  },
+  {
+    "situation": "social-post",
+    "message": "Write a single Prose Studio tip for authors worried about losing later work when restoring a version. Name the action for inspecting an earlier draft, state what restore preserves, and give a concrete way to protect the current text if saving fails. Maximum 270 characters. No hashtags or claim of automatic backup.",
+    "context": "[scenarios/prose-studio/docs/guides/studio-v5.md] Open **Versions** to inspect or restore an earlier one. A restore makes a child revision and preserves subsequent work.\n[scenarios/prose-studio/docs/guides/studio-v5.md] Download the working text before leaving if the service cannot save. Reopen the piece to check the last confirmed server copy."
+  }
+]

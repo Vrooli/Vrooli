@@ -1,0 +1,37 @@
+{
+  "createdAt": "2026-12-12T00:00:00Z",
+  "description": "Apply anti-slop design research to operator-facing and public work. Compare two finished variants of proposals, videos, books, decks, visuals or copy against one audience question.",
+  "entry": "SKILL.md",
+  "icon": "pen-line",
+  "id": "creative-pairs",
+  "kind": "skill",
+  "license": "CC-BY-4.0",
+  "modes": [
+    "practice"
+  ],
+  "name": "creative-pairs",
+  "origin": {
+    "kind": "authored"
+  },
+  "requires": {
+    "commands": [
+      "prompt-manager skill read"
+    ],
+    "scenarios": [
+      "prompt-manager"
+    ]
+  },
+  "revision": 2,
+  "schemaVersion": 1,
+  "status": "active",
+  "tags": [
+    "anti-slop",
+    "design",
+    "writing",
+    "video",
+    "book",
+    "proposal",
+    "experimentation"
+  ],
+  "updatedAt": "2026-12-13T00:00:00Z"
+}

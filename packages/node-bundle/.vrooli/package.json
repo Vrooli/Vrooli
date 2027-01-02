@@ -1,0 +1,27 @@
+{
+  "$schema": "schemas/package.schema.json",
+  "version": "1.0.0",
+  "package": {
+    "name": "node-bundle",
+    "display_name": "github.com/vrooli/vrooli/packages/node-bundle",
+    "description": "Single contract for Bridge node bundle targets, asset names, installed paths, and freshness sidecars.",
+    "kind": "go_runtime",
+    "language": "go",
+    "module_identifiers": ["github.com/vrooli/vrooli/packages/node-bundle"],
+    "adoption": {
+      "scenario_adoptable": true,
+      "allowed_consumers": ["scenario_api", "scenario_cli"],
+      "adoption_modes": ["go_module_replace"]
+    },
+    "lifecycle": {},
+    "module_boundary": {
+      "status": "intentional_exception",
+      "reason": "Leaf contract has no dependencies of its own; it remains in the repository module so release tooling and scenarios share it through the existing root-module replace."
+    },
+    "refresh": {
+      "strategy": "none",
+      "restart_running_consumers": false
+    },
+    "docs": ["packages/node-bundle/README.md", "docs/package-governance.md"]
+  }
+}

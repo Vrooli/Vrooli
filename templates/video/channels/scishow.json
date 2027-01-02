@@ -1,0 +1,66 @@
+{
+  "schema": "vrooli.video.channel/v1",
+  "id": "scishow",
+  "name": "SciShow",
+  "kind": "educational",
+  "url": "https://www.youtube.com/@SciShow",
+  "promise": "Explain a science topic or news item clearly and quickly with a host and simple animation.",
+  "audience": "A general audience who want a reliable, friendly science explainer they can trust weekly.",
+  "runtime": {
+    "min": 180,
+    "max": 900,
+    "default": 420
+  },
+  "topic_selection": "Mix evergreen science questions and timely news pegs; one clear question per episode, chosen to be answerable.",
+  "narrative": "Host frames the question, explains the mechanism with simple graphics, gives the current best answer, and flags what is uncertain.",
+  "audio": "Host-driven audio, friendly and brisk; light bed; graphics punctuate points; the host's voice leads.",
+  "visual_grammar": "A host on camera plus clean simple animation and stock/graphics; bright, plain, information-first; consistent show package.",
+  "pacing": "Brisk weekly-show pacing; a beat every 30-60 s; clear host-to-graphics handoffs.",
+  "packaging": "Question-led titles; thumbnails show the host plus one bold idea; a recurring show brand with named hosts.",
+  "signature_devices": [
+    "Host asks the question the viewer has",
+    "Simple graphics that explain one mechanism",
+    "Explicit statement of what is uncertain",
+    "A recurring on-screen show package"
+  ],
+  "copy_without": [
+    "Copying their host package, logo or show name",
+    "Presenting a preliminary study as settled",
+    "Uncited claims",
+    "Filler intros"
+  ],
+  "routes": {
+    "formats": [
+      "science-animation-explainer",
+      "tech-explainer-short"
+    ],
+    "styles": [
+      "flat-vector-explainer"
+    ],
+    "capabilities": [
+      "research",
+      "prose",
+      "capture",
+      "broll",
+      "voice",
+      "music",
+      "edit",
+      "approaches",
+      "styles",
+      "review",
+      "delivery",
+      "sourcing"
+    ],
+    "adapters": [
+      "html-film",
+      "ffmpeg",
+      "image-tools",
+      "clip-harvest"
+    ]
+  },
+  "status": "active",
+  "sources": [
+    "https://www.youtube.com/@SciShow",
+    "templates/video/formats/science-animation-explainer.json"
+  ]
+}

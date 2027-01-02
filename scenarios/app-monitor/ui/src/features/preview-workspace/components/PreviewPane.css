@@ -25,7 +25,7 @@
 }
 
 .preview-pane .preview-toolbar {
-  border-bottom: 1px solid var(--app-border);
+  border-bottom: 1px solid var(--color-border);
   background: rgba(16, 19, 32, 0.94);
   padding: 0.45rem 0.6rem;
   gap: 0.45rem;
@@ -85,7 +85,7 @@
   justify-content: center;
   padding: 12px;
   text-align: center;
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
   background: rgba(10, 14, 28, 0.76);
   font-size: 0.88rem;
 }
@@ -108,6 +108,7 @@ body.preview-pane-fullscreen-active {
   z-index: 5000;
   pointer-events: auto;
   will-change: transform;
+  transform: translate3d(var(--inspector-x), var(--inspector-y), 0);
 }
 
 .preview-inspector-dialog--dragging {
@@ -119,13 +120,13 @@ body.preview-pane-fullscreen-active {
 }
 
 .preview-inspector {
-  --inspector-surface: color-mix(in srgb, var(--app-surface) 88%, #0c1327 12%);
-  --inspector-surface-strong: color-mix(in srgb, var(--app-bg-alt) 78%, #0f1a35 22%);
-  --inspector-border: color-mix(in srgb, var(--app-border) 82%, var(--app-accent) 18%);
-  --inspector-border-strong: color-mix(in srgb, var(--app-border) 56%, var(--app-accent) 44%);
-  --inspector-muted: color-mix(in srgb, var(--app-text-muted) 92%, #d7e0ff 8%);
-  --inspector-accent-soft: color-mix(in srgb, var(--app-accent) 24%, transparent);
-  --inspector-accent-medium: color-mix(in srgb, var(--app-accent) 36%, transparent);
+  --inspector-surface: color-mix(in srgb, var(--color-surface) 88%, #0c1327 12%);
+  --inspector-surface-strong: color-mix(in srgb, var(--color-surface-muted) 78%, #0f1a35 22%);
+  --inspector-border: color-mix(in srgb, var(--color-border) 82%, var(--color-primary) 18%);
+  --inspector-border-strong: color-mix(in srgb, var(--color-border) 56%, var(--color-primary) 44%);
+  --inspector-muted: color-mix(in srgb, var(--color-muted-foreground) 92%, #d7e0ff 8%);
+  --inspector-accent-soft: color-mix(in srgb, var(--color-primary) 24%, transparent);
+  --inspector-accent-medium: color-mix(in srgb, var(--color-primary) 36%, transparent);
   margin: 0;
   padding: 0.9rem 1rem;
   border-radius: 12px;
@@ -134,7 +135,7 @@ body.preview-pane-fullscreen-active {
   display: flex;
   flex-direction: column;
   gap: 0.65rem;
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
   backdrop-filter: blur(6px);
   width: 100%;
   box-shadow: 0 18px 40px rgba(4, 8, 20, 0.52);
@@ -173,7 +174,7 @@ body.preview-pane-fullscreen-active {
   font-size: 0.8rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
 }
 
 .preview-inspector__handle-actions {
@@ -193,7 +194,7 @@ body.preview-pane-fullscreen-active {
   border-radius: 50%;
   border: 1px solid var(--inspector-border);
   background: var(--inspector-accent-soft);
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
   cursor: pointer;
   transition: background 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
   flex: 0 0 auto;
@@ -210,7 +211,7 @@ body.preview-pane-fullscreen-active {
 
 .preview-inspector__icon-button:focus-visible,
 .preview-inspector__close:focus-visible {
-  outline: 2px solid var(--app-accent);
+  outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
 
@@ -221,7 +222,7 @@ body.preview-pane-fullscreen-active {
 }
 
 .preview-inspector__icon-button--active {
-  background: color-mix(in srgb, var(--app-accent) 40%, transparent);
+  background: color-mix(in srgb, var(--color-primary) 40%, transparent);
   border-color: var(--inspector-border-strong);
 }
 
@@ -233,7 +234,7 @@ body.preview-pane-fullscreen-active {
 }
 
 .preview-inspector__status--error {
-  color: var(--app-danger);
+  color: var(--color-danger);
 }
 
 .preview-inspector__active-chip {
@@ -243,7 +244,7 @@ body.preview-pane-fullscreen-active {
   padding: 0.36rem 0.62rem;
   border-radius: 9999px;
   background: var(--inspector-accent-soft);
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
   font-size: 0.78rem;
   line-height: 1.2;
   box-shadow: inset 0 0 0 1px var(--inspector-border);
@@ -273,8 +274,8 @@ body.preview-pane-fullscreen-active {
 .preview-inspector__ancestor-step,
 .preview-inspector__ancestor-crumb {
   border: 1px solid var(--inspector-border);
-  background: color-mix(in srgb, var(--app-bg-alt) 78%, var(--app-surface) 22%);
-  color: var(--app-text-primary);
+  background: color-mix(in srgb, var(--color-surface-muted) 78%, var(--color-surface) 22%);
+  color: var(--color-foreground);
   transition: background 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
 }
 
@@ -304,7 +305,7 @@ body.preview-pane-fullscreen-active {
 
 .preview-inspector__ancestor-step:focus-visible,
 .preview-inspector__ancestor-crumb:focus-visible {
-  outline: 2px solid var(--app-accent);
+  outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
 
@@ -358,7 +359,7 @@ body.preview-pane-fullscreen-active {
   gap: 0.55rem;
   background: none;
   border: none;
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
   font-size: 0.8rem;
   font-weight: 600;
   letter-spacing: 0.06em;
@@ -369,11 +370,11 @@ body.preview-pane-fullscreen-active {
 
 .preview-inspector__section-toggle:hover,
 .preview-inspector__section-toggle:focus-visible {
-  color: color-mix(in srgb, var(--app-text-primary) 76%, var(--app-accent) 24%);
+  color: color-mix(in srgb, var(--color-foreground) 76%, var(--color-primary) 24%);
 }
 
 .preview-inspector__section-toggle:focus-visible {
-  outline: 2px solid var(--app-accent);
+  outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
 
@@ -418,20 +419,20 @@ body.preview-pane-fullscreen-active {
   font-size: 0.68rem;
   text-transform: uppercase;
   letter-spacing: 0.1em;
-  color: var(--app-text-muted);
+  color: var(--color-muted-foreground);
 }
 
 .preview-inspector__detail dd {
   margin: 0;
   font-size: 0.85rem;
   line-height: 1.45;
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
   word-break: break-word;
 }
 
 .preview-inspector__detail code {
   font-size: 0.78rem;
-  background: color-mix(in srgb, var(--app-bg-alt) 78%, var(--app-accent) 22%);
+  background: color-mix(in srgb, var(--color-surface-muted) 78%, var(--color-primary) 22%);
   padding: 0.18rem 0.45rem;
   border-radius: 4px;
   border: 1px solid var(--inspector-border);
@@ -440,14 +441,14 @@ body.preview-pane-fullscreen-active {
 .preview-inspector__element-token {
   margin-left: 0.35rem;
   font-size: 0.78rem;
-  color: color-mix(in srgb, var(--app-text-primary) 70%, var(--app-accent) 30%);
+  color: color-mix(in srgb, var(--color-foreground) 70%, var(--color-primary) 30%);
 }
 
 .preview-inspector__copy {
   margin-left: 0.5rem;
   border: 1px solid var(--inspector-border);
   background: var(--inspector-accent-soft);
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
   border-radius: 5px;
   font-size: 0.7rem;
   text-transform: uppercase;
@@ -467,7 +468,7 @@ body.preview-pane-fullscreen-active {
   font-size: 0.68rem;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--app-accent);
+  color: var(--color-primary);
 }
 
 .preview-inspector__screenshot {
@@ -517,11 +518,11 @@ body.preview-pane-fullscreen-active {
   text-align: center;
   font-size: 0.82rem;
   letter-spacing: 0.02em;
-  color: var(--app-text-muted);
+  color: var(--color-muted-foreground);
 }
 
 .preview-inspector__screenshot-placeholder-icon {
-  color: var(--app-text-muted);
+  color: var(--color-muted-foreground);
 }
 
 .preview-inspector__screenshot-frame img {
@@ -539,7 +540,7 @@ body.preview-pane-fullscreen-active {
   align-items: center;
   justify-content: center;
   gap: 0.6rem;
-  background: color-mix(in srgb, var(--app-bg-alt) 72%, transparent);
+  background: color-mix(in srgb, var(--color-surface-muted) 72%, transparent);
   border-radius: inherit;
   pointer-events: none;
 }
@@ -555,8 +556,8 @@ body.preview-pane-fullscreen-active {
   height: 2rem;
   border-radius: 999px;
   border: 1px solid var(--inspector-border);
-  background: color-mix(in srgb, var(--app-bg-alt) 70%, var(--app-surface) 30%);
-  color: var(--app-text-primary);
+  background: color-mix(in srgb, var(--color-surface-muted) 70%, var(--color-surface) 30%);
+  color: var(--color-foreground);
   cursor: pointer;
 }
 
@@ -567,7 +568,7 @@ body.preview-pane-fullscreen-active {
 }
 
 .preview-inspector__screenshot-download:focus-visible {
-  outline: 2px solid var(--app-accent);
+  outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
 
@@ -577,7 +578,7 @@ body.preview-pane-fullscreen-active {
 }
 
 .preview-inspector__screenshot-spinner {
-  color: var(--app-accent);
+  color: var(--color-primary);
   animation: preview-inspector-spin 1s linear infinite;
 }
 
@@ -602,21 +603,21 @@ body.preview-pane-fullscreen-active {
   font-size: 0.74rem;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: var(--app-text-muted);
+  color: var(--color-muted-foreground);
 }
 
 .preview-inspector__screenshot-dimensions {
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
 }
 
 .preview-inspector__screenshot-note,
 .preview-inspector__screenshot-filename {
-  color: color-mix(in srgb, var(--app-text-primary) 72%, var(--app-accent) 28%);
+  color: color-mix(in srgb, var(--color-foreground) 72%, var(--color-primary) 28%);
   word-break: break-word;
 }
 
 .preview-inspector__screenshot-placeholder-text {
-  color: var(--app-text-muted);
+  color: var(--color-muted-foreground);
 }
 
 .preview-inspector__report {
@@ -624,7 +625,7 @@ body.preview-pane-fullscreen-active {
   padding: 0.6rem 0.75rem;
   border-radius: 8px;
   border: 1px solid var(--inspector-border);
-  background: color-mix(in srgb, var(--app-bg-alt) 58%, var(--app-surface) 42%);
+  background: color-mix(in srgb, var(--color-surface-muted) 58%, var(--color-surface) 42%);
   display: flex;
   flex-direction: column;
   gap: 0.45rem;
@@ -634,7 +635,7 @@ body.preview-pane-fullscreen-active {
   font-size: 0.68rem;
   text-transform: uppercase;
   letter-spacing: 0.1em;
-  color: var(--app-text-muted);
+  color: var(--color-muted-foreground);
 }
 
 .preview-inspector__report-input {
@@ -647,14 +648,14 @@ body.preview-pane-fullscreen-active {
   flex: 1;
   border: 1px solid var(--inspector-border);
   border-radius: 6px;
-  background: color-mix(in srgb, var(--app-bg-alt) 72%, var(--app-surface) 28%);
-  color: var(--app-text-primary);
+  background: color-mix(in srgb, var(--color-surface-muted) 72%, var(--color-surface) 28%);
+  color: var(--color-foreground);
   font-size: 0.85rem;
   padding: 0.45rem 0.65rem;
 }
 
 .preview-inspector__report-field::placeholder {
-  color: var(--app-text-muted);
+  color: var(--color-muted-foreground);
 }
 
 .preview-inspector__report-field:focus {
@@ -667,7 +668,7 @@ body.preview-pane-fullscreen-active {
 .preview-inspector__report-button {
   border: 1px solid var(--inspector-border);
   background: var(--inspector-accent-soft);
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
   cursor: pointer;
 }
 
@@ -690,7 +691,7 @@ body.preview-pane-fullscreen-active {
 
 .preview-inspector__report-action:focus-visible,
 .preview-inspector__report-button:focus-visible {
-  outline: 2px solid var(--app-accent);
+  outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
 
@@ -701,15 +702,15 @@ body.preview-pane-fullscreen-active {
   padding: 0.7rem 0.8rem;
   border-radius: 0.75rem;
   border: 1px solid var(--inspector-border);
-  background: color-mix(in srgb, var(--app-bg-alt) 62%, var(--app-surface) 38%);
-  color: var(--app-text-primary);
+  background: color-mix(in srgb, var(--color-surface-muted) 62%, var(--color-surface) 38%);
+  color: var(--color-foreground);
 }
 
 .preview-inspector__report-feedback-message {
   font-size: 0.76rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--app-text-muted);
+  color: var(--color-muted-foreground);
 }
 
 .preview-inspector__report-feedback-note {
@@ -718,13 +719,13 @@ body.preview-pane-fullscreen-active {
   padding: 0.5rem 0.65rem;
   border-radius: 0.6rem;
   border: 1px solid var(--inspector-border);
-  background: color-mix(in srgb, var(--app-bg-base) 56%, var(--app-surface) 44%);
+  background: color-mix(in srgb, var(--color-background) 56%, var(--color-surface) 44%);
   word-break: break-word;
 }
 
 .preview-inspector__report-feedback-note--empty {
   font-style: italic;
-  color: var(--app-text-muted);
+  color: var(--color-muted-foreground);
 }
 
 .preview-inspector__report-feedback-actions {
@@ -744,7 +745,7 @@ body.preview-pane-fullscreen-active {
 }
 
 .preview-inspector__report-button--secondary {
-  background: color-mix(in srgb, var(--app-text-muted) 24%, transparent);
+  background: color-mix(in srgb, var(--color-muted-foreground) 24%, transparent);
 }
 
 @keyframes preview-inspector-spin {

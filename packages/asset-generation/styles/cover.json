@@ -1,0 +1,3254 @@
+{
+  "schema_version": 1,
+  "role": "cover",
+  "styles": [
+    {
+      "id": "architectural-drawing-cover",
+      "name": "Architectural Drawing Cover",
+      "role": "cover",
+      "summary": "Precise architectural ink-and-wash cover built from a sectional drawing of one place, with measured linework and open paper for live type.",
+      "aesthetic_refs": [
+        "surfaces-materials-finishes#surfaces-materials-finishes-blueprint-grid",
+        "surfaces-materials-finishes#surfaces-materials-finishes-contour-lines",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ],
+      "book_types": [
+        "illustrated-nonfiction",
+        "chapter-book",
+        "exercise-workbook",
+        "activity-workbook",
+        "prompt-journal",
+        "interactive-lesson"
+      ],
+      "medium": "either",
+      "recommended_routes": [
+        "image-tools-ai",
+        "programmatic-vector",
+        "live-type-composition",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_cover",
+      "prompt": {
+        "template": "Artwork-only architectural illustration for a book about {subject}. A precise ink-and-wash sectional drawing of one place or structure, fine technical linework, restrained watercolour washes, clear layered depth and generous open paper. {palette} {composition} {surface} Render no labels, letters, numbers, arrows with text or title marks.",
+        "cover_instructions": "Make the drawing feel measured, calm and legible at thumbnail size: one clear structure or street section, disciplined line hierarchy, open paper field for live type. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks.",
+        "negative": "messy sketch, many competing buildings, fake labels, tiny text, neon colour, plastic 3d render, stock photo collage, typography, letters, numbers, logo, watermark, signature, border, words, title text"
+      },
+      "form": {
+        "axes": {
+          "palette": {
+            "default": "blueprint-ochre-paper",
+            "randomize": true,
+            "options": [
+              {
+                "id": "blueprint-ochre-paper",
+                "prompt": "blueprint blue-grey line and warm ochre wash on cream paper"
+              },
+              {
+                "id": "ink-sage-terracotta",
+                "prompt": "sepia ink, muted sage and terracotta on warm paper"
+              },
+              {
+                "id": "graphite-teal-sand",
+                "prompt": "graphite line, cool teal wash and pale sand paper"
+              }
+            ]
+          },
+          "composition": {
+            "default": "corner-section",
+            "randomize": true,
+            "options": [
+              {
+                "id": "corner-section",
+                "prompt": "a single street or building corner in axonometric section in the lower two thirds with open sky above"
+              },
+              {
+                "id": "long-section",
+                "prompt": "one long horizontal section across the lower half with a quiet field above"
+              },
+              {
+                "id": "centered-plate",
+                "prompt": "one centered architectural plate with a disciplined margin of untouched paper"
+              }
+            ]
+          },
+          "surface": {
+            "default": "ink-wash-paper",
+            "randomize": true,
+            "options": [
+              {
+                "id": "ink-wash-paper",
+                "prompt": "fine ink line with light transparent watercolour wash on textured paper"
+              },
+              {
+                "id": "clean-line",
+                "prompt": "crisp even technical ink line with very pale flat washes"
+              },
+              {
+                "id": "soft-wash",
+                "prompt": "loose graphite underdrawing with soft atmospheric wash"
+              }
+            ]
+          }
+        }
+      },
+      "evidence": [
+        "templates/design/aesthetics surfaces-materials-finishes#surfaces-materials-finishes-blueprint-grid",
+        "book-interiors 08/architectural-section-explainer"
+      ],
+      "quality_checks": [
+        "thumbnail-title-legibility",
+        "live-type-field-clear",
+        "quiet-zone-contrast",
+        "no-lettering-in-art"
+      ],
+      "typography": {
+        "display_font": "literata",
+        "body_font": "archivo",
+        "title_layout": "band",
+        "title_zone": "top",
+        "title_scale": 0.86,
+        "title_weight": 600,
+        "title_tracking": "0em",
+        "title_line_height": 1.0,
+        "title_case": "none",
+        "subtitle_style": "sans",
+        "author_style": "caps",
+        "accent_rule": true
+      },
+      "image_effects": [
+        "paper-grain"
+      ]
+    },
+    {
+      "id": "bold-idea-nonfiction-cover",
+      "name": "Bold Idea Nonfiction Cover",
+      "summary": "Big-idea nonfiction cover built around one surprising conceptual still life or sculptural object with confident colour and open space for type.",
+      "aesthetic_refs": [
+        "historic-movements#historic-movements-swiss-international-typographic-style-1945-1985",
+        "surfaces-materials-finishes#surfaces-materials-finishes-blueprint-grid",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ],
+      "book_types": [
+        "illustrated-nonfiction",
+        "exercise-workbook",
+        "activity-workbook",
+        "chapter-book",
+        "novel",
+        "interactive-lesson"
+      ],
+      "medium": "raster",
+      "recommended_routes": [
+        "image-tools-ai",
+        "live-type-composition",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_cover",
+      "prompt": {
+        "template": "Artwork-only illustration for a big-idea nonfiction book about {subject}. One surprising, sculptural conceptual object or still life that makes the idea instantly visible, photographed with soft studio authority or painted with crisp editorial clarity, single idea and strong silhouette, generous uncluttered field for a large calm open space. {palette} {composition} {surface} Render no words, letters, numerals, diagrams with text, or logo-like marks.",
+        "cover_instructions": "Make the idea legible in one glance: one bold object/metaphor, uncluttered composition, strong contrast where live type will sit, no montage of many small ideas, no stock business clichés, no fake lettering. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks.",
+        "negative": "busy infographic, many small objects, handshake cliché, laptop stock photo, fake diagram text, typography, letters, numbers, logo, watermark, signature, border"
+      },
+      "form": {
+        "axes": {
+          "palette": {
+            "default": "cobalt-tomato-cream",
+            "randomize": true,
+            "options": [
+              {
+                "id": "cobalt-tomato-cream",
+                "prompt": "cobalt blue, tomato red and warm cream"
+              },
+              {
+                "id": "forest-amber-chalk",
+                "prompt": "deep forest, warm amber and chalk white"
+              },
+              {
+                "id": "black-lime-paper",
+                "prompt": "clean black, acidic lime and paper neutral"
+              }
+            ]
+          },
+          "composition": {
+            "default": "odd-object-low",
+            "randomize": true,
+            "options": [
+              {
+                "id": "odd-object-low",
+                "prompt": "one bold conceptual object anchored in the lower half with a large calm open area above"
+              },
+              {
+                "id": "floating-isolate",
+                "prompt": "one luminous object floating in the upper right with clean space along the left"
+              },
+              {
+                "id": "table-arrangement",
+                "prompt": "a precise tabletop still life of two or three objects with a quiet field above"
+              }
+            ]
+          },
+          "surface": {
+            "default": "studio-matte",
+            "randomize": true,
+            "options": [
+              {
+                "id": "studio-matte",
+                "prompt": "soft studio light on matte paper with gentle shadow"
+              },
+              {
+                "id": "halftone-editorial",
+                "prompt": "crisp editorial halftone with restrained overprint"
+              },
+              {
+                "id": "cut-object",
+                "prompt": "layered paper-cut object with tactile depth"
+              }
+            ]
+          }
+        }
+      },
+      "evidence": [
+        "book-interiors 08/hero-image-budget",
+        "design-intelligence L12 poster-looks-tested-recipes#neo-swiss",
+        "design-intelligence L14 calm-zone cover design"
+      ],
+      "quality_checks": [
+        "thumbnail-title-legibility",
+        "single-focal-point",
+        "no-lettering-in-art",
+        "title-contrast-on-art"
+      ],
+      "role": "cover",
+      "typography": {
+        "display_font": "archivo",
+        "body_font": "literata",
+        "title_layout": "overlay",
+        "title_zone": "top",
+        "title_scale": 0.86,
+        "title_weight": 700,
+        "title_tracking": "-0.04em",
+        "title_line_height": 0.93,
+        "title_case": "none",
+        "subtitle_style": "sans",
+        "author_style": "byline",
+        "accent_rule": false
+      }
+    },
+    {
+      "id": "botanical-herbarium-cover",
+      "name": "Botanical Herbarium Cover",
+      "summary": "Antique botanical plate / pressed specimens with fine engraved linework and restrained washes.",
+      "aesthetic_refs": [
+        "poster-looks-tested-recipes#botanical",
+        "mood-print-looks#mood-print-looks-botanical-general",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ],
+      "book_types": [
+        "picture-book",
+        "illustrated-nonfiction",
+        "chapter-book",
+        "novel",
+        "prompt-journal",
+        "activity-workbook"
+      ],
+      "medium": "raster",
+      "recommended_routes": [
+        "image-tools-ai",
+        "live-type-composition",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_cover",
+      "prompt": {
+        "template": "Artwork-only illustration for a book about {subject}. Antique botanical plate and pressed-herbarium composition, fine engraved contour linework with restrained transparent watercolor washes, warm cream paper grain, specimen-like precision and quiet asymmetry. {palette} {composition} {surface} Leave a clean low-detail calm open area and one clear focal specimen; no typography or symbols resembling letters.",
+        "cover_instructions": "Reserve a calm, uncluttered calm area (25-35% of the artwork) with strong local contrast; keep the focal specimen away from the trim and calm open area; design for legibility at 100 px tall. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks.",
+        "negative": "modern clipart, plastic 3d render, neon colour, photographic stock, busy all-over pattern, dense small detail behind title area, typography, letters, numbers, logo, watermark, signature, border"
+      },
+      "form": {
+        "axes": {
+          "palette": {
+            "default": "warm-herbarium",
+            "randomize": true,
+            "options": [
+              {
+                "id": "warm-herbarium",
+                "prompt": "muted sage, ochre and ink on warm cream"
+              },
+              {
+                "id": "cool-apothecary",
+                "prompt": "slate blue-green, bone white and charcoal"
+              },
+              {
+                "id": "dark-herbarium",
+                "prompt": "deep forest green and antique gold on aged cream"
+              }
+            ]
+          },
+          "composition": {
+            "default": "single-specimen",
+            "randomize": true,
+            "options": [
+              {
+                "id": "single-specimen",
+                "prompt": "one dominant specimen with generous empty paper"
+              },
+              {
+                "id": "specimen-arc",
+                "prompt": "a delicate arc of three related specimens around the quiet calm open area"
+              },
+              {
+                "id": "field-cluster",
+                "prompt": "a compact specimen cluster anchored low on the artwork"
+              }
+            ]
+          },
+          "surface": {
+            "default": "aged-paper",
+            "randomize": true,
+            "options": [
+              {
+                "id": "aged-paper",
+                "prompt": "subtle aged laid-paper texture and soft edge wear"
+              },
+              {
+                "id": "clean-plate",
+                "prompt": "clean museum plate paper with minimal grain"
+              },
+              {
+                "id": "letterpress",
+                "prompt": "gentle letterpress ink bite and organic print texture"
+              }
+            ]
+          }
+        }
+      },
+      "evidence": [
+        "design-intelligence L12 poster-looks-tested-recipes#botanical",
+        "book-interiors 01/cover-title-is-art",
+        "design-intelligence L14 cover calm-zone/thumbnail"
+      ],
+      "quality_checks": [
+        "thumbnail-title-legibility",
+        "title-contrast-on-art",
+        "no-lettering-in-art",
+        "single-focal-point"
+      ],
+      "role": "cover",
+      "typography": {
+        "display_font": "literata",
+        "body_font": "literata",
+        "title_layout": "overlay",
+        "title_zone": "top",
+        "title_scale": 0.86,
+        "title_weight": 600,
+        "title_tracking": "-0.01em",
+        "title_line_height": 0.98,
+        "title_case": "none",
+        "subtitle_style": "serif-italic",
+        "author_style": "byline",
+        "accent_rule": true
+      },
+      "image_effects": [
+        "paper-grain",
+        "warm-paper"
+      ]
+    },
+    {
+      "id": "bright-activity-cover",
+      "name": "Bright Activity Cover",
+      "summary": "Playful activity-book cover with a bold friendly object cluster, crisp shapes and energetic optimism for children and families.",
+      "aesthetic_refs": [
+        "historic-movements#historic-movements-bauhaus-1919-1933",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper",
+        "poster-looks-tested-recipes#supergraphics"
+      ],
+      "book_types": [
+        "activity-workbook",
+        "early-reader",
+        "picture-book",
+        "board-book",
+        "exercise-workbook",
+        "interactive-lesson"
+      ],
+      "medium": "either",
+      "recommended_routes": [
+        "image-tools-ai",
+        "programmatic-vector",
+        "live-type-composition",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_cover",
+      "prompt": {
+        "template": "Artwork-only illustration for a playful activity composition about {subject}. Bright, friendly illustrated object cluster: a small cast of simple playful shapes, toys, craft tools or creatures arranged with crisp confident silhouettes, cheerful limited palette, subtle paper grain and joyful movement. {palette} {composition} {surface} Leave a clean generous calm open area; no words, numbers, letters or game instructions in the art.",
+        "cover_instructions": "Playful activity-book appeal: a small coherent cluster of 3-6 simple objects/creatures with strong silhouette and happy rhythm, uncluttered upper or side calm open area, flat confident colour, crisp at thumbnail size. Avoid dense where's-Wally patterns, licensed characters, or fake text. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks.",
+        "negative": "cluttered hidden-object maze, tiny detail, licensed character, fake lettering, busy pattern, plastic 3d, photographic stock, typography, letters, numbers, logo, watermark, signature, border"
+      },
+      "form": {
+        "axes": {
+          "palette": {
+            "default": "sunny-coral-teal",
+            "randomize": true,
+            "options": [
+              {
+                "id": "sunny-coral-teal",
+                "prompt": "sunny yellow, coral red and teal on warm white"
+              },
+              {
+                "id": "lilac-lime-cream",
+                "prompt": "soft lilac, fresh lime and cream"
+              },
+              {
+                "id": "sky-tangerine-navy",
+                "prompt": "sky blue, tangerine and deep navy accents"
+              }
+            ]
+          },
+          "composition": {
+            "default": "cluster-low",
+            "randomize": true,
+            "options": [
+              {
+                "id": "cluster-low",
+                "prompt": "a friendly cluster of objects anchored low with a broad open calm open area above"
+              },
+              {
+                "id": "playful-arc",
+                "prompt": "objects bounce in a loose arc around a clean center-left calm open area"
+              },
+              {
+                "id": "stacked-balance",
+                "prompt": "a playful balanced stack of objects on one side with open space opposite"
+              }
+            ]
+          },
+          "surface": {
+            "default": "bright-paper",
+            "randomize": true,
+            "options": [
+              {
+                "id": "bright-paper",
+                "prompt": "crisp bright paper with subtle screenprint grain"
+              },
+              {
+                "id": "cut-felt",
+                "prompt": "soft cut-felt and paper shapes with gentle shadow"
+              },
+              {
+                "id": "painted-flat",
+                "prompt": "clean gouache-flat shapes with hand-painted edges"
+              }
+            ]
+          }
+        }
+      },
+      "evidence": [
+        "book-interiors 06/page-type-ratio",
+        "design-intelligence L12 poster-looks-tested-recipes#supergraphics",
+        "design-intelligence L14 calm-zone cover design"
+      ],
+      "quality_checks": [
+        "thumbnail-title-legibility",
+        "single-focal-point",
+        "no-lettering-in-art",
+        "title-contrast-on-art"
+      ],
+      "role": "cover",
+      "typography": {
+        "display_font": "archivo",
+        "body_font": "andika",
+        "title_layout": "plinth",
+        "title_zone": "top",
+        "title_scale": 0.85,
+        "title_weight": 700,
+        "title_tracking": "-0.03em",
+        "title_line_height": 0.94,
+        "title_case": "none",
+        "subtitle_style": "sans",
+        "author_style": "byline",
+        "accent_rule": true
+      }
+    },
+    {
+      "id": "cut-paper-collage-cover",
+      "name": "Cut-Paper Collage Cover",
+      "summary": "Tactile layered torn/cut paper shapes with handmade edges and limited palette.",
+      "aesthetic_refs": [
+        "poster-looks-tested-recipes#torn-paper-portrait",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper",
+        "surfaces-materials-finishes#surfaces-materials-finishes-single-hue-landscape"
+      ],
+      "book_types": [
+        "picture-book",
+        "chapter-book",
+        "prompt-journal",
+        "illustrated-nonfiction",
+        "activity-workbook",
+        "exercise-workbook",
+        "board-book",
+        "early-reader",
+        "manga",
+        "webtoon",
+        "interactive-lesson"
+      ],
+      "medium": "either",
+      "recommended_routes": [
+        "programmatic-vector",
+        "image-tools-ai",
+        "live-type-composition",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_cover",
+      "prompt": {
+        "template": "Cut-paper collage illustration for a story about {subject}. Layered torn and cut paper shapes with visible fibrous edges, subtle drop shadows, flat limited palette, handmade abstracted figures/objects and bold graphic composition. {palette} {composition} {surface} Reserve a flat quiet paper region for a calm open area; no typography, lettering or text-like scraps.",
+        "cover_instructions": "Build the image from 3-6 large paper shapes with readable silhouette and restrained texture; keep text field flat and calm. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks.",
+        "negative": "photograph, 3d render, glossy plastic, overly detailed textures, tiny scraps, many colours, typography, letters, numbers, logo, watermark, signature, border"
+      },
+      "form": {
+        "axes": {
+          "palette": {
+            "default": "kraft-midnight",
+            "randomize": true,
+            "options": [
+              {
+                "id": "kraft-midnight",
+                "prompt": "kraft brown, midnight blue, cream and a coral accent"
+              },
+              {
+                "id": "paper-citrus",
+                "prompt": "ivory, leaf green, ochre and tangerine"
+              },
+              {
+                "id": "ink-blush",
+                "prompt": "charcoal, blush pink, bone and moss green"
+              }
+            ]
+          },
+          "composition": {
+            "default": "layered-landscape",
+            "randomize": true,
+            "options": [
+              {
+                "id": "layered-landscape",
+                "prompt": "overlapping paper landscape planes with a wide quiet sky"
+              },
+              {
+                "id": "collage-figure",
+                "prompt": "one abstracted figure/creature built from cut shapes"
+              },
+              {
+                "id": "floating-shapes",
+                "prompt": "a loose constellation of meaningful cut shapes around an open field"
+              }
+            ]
+          },
+          "surface": {
+            "default": "fibrous-paper",
+            "randomize": true,
+            "options": [
+              {
+                "id": "fibrous-paper",
+                "prompt": "visible torn fibres and soft layered shadows"
+              },
+              {
+                "id": "smooth-cut",
+                "prompt": "clean scissor-cut edges with subtle paper grain"
+              },
+              {
+                "id": "printed-scrap",
+                "prompt": "recycled printed-paper fragments without readable text"
+              }
+            ]
+          }
+        }
+      },
+      "evidence": [
+        "design-intelligence L12 poster-looks-tested-recipes#torn-paper-portrait",
+        "book-interiors 01/cover-title-is-art",
+        "design-intelligence L14 thumbnail legibility"
+      ],
+      "quality_checks": [
+        "thumbnail-title-legibility",
+        "no-lettering-in-art",
+        "shape-silhouette-readability"
+      ],
+      "role": "cover",
+      "typography": {
+        "display_font": "literata",
+        "body_font": "andika",
+        "title_layout": "overlay",
+        "title_zone": "top",
+        "title_scale": 0.82,
+        "title_weight": 700,
+        "title_tracking": "-0.02em",
+        "title_line_height": 0.96,
+        "title_case": "none",
+        "subtitle_style": "sans",
+        "author_style": "byline",
+        "accent_rule": true
+      },
+      "image_effects": [
+        "paper-grain"
+      ]
+    },
+    {
+      "id": "dark-deco-cover",
+      "name": "Dark Deco Cover",
+      "summary": "Jewel-toned Art Deco geometry, symmetry and restrained metallic glamour.",
+      "aesthetic_refs": [
+        "reference-seeds#reference-seeds-dark-deco",
+        "historic-movements#historic-movements-art-deco-1925-1940-dark-deco",
+        "surfaces-materials-finishes#surfaces-materials-finishes-fluted-reeded-glass"
+      ],
+      "book_types": [
+        "novel",
+        "illustrated-nonfiction",
+        "chapter-book",
+        "prompt-journal",
+        "manga",
+        "webtoon"
+      ],
+      "medium": "either",
+      "recommended_routes": [
+        "programmatic-vector",
+        "image-tools-ai",
+        "live-type-composition",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_cover",
+      "prompt": {
+        "template": "Art Deco illustration for a story about {subject}. Symmetrical stepped geometric composition, deep jewel-toned palette with restrained metallic gold or brass linework, subtle fluted/reeded glass or lacquer texture, elegant elongated shapes and dramatic chiaroscuro, sophisticated 1920s-30s print artwork. {palette} {composition} {surface} Keep a quiet symmetrical panel for a calm open area; no typography, letters, numbers or monograms.",
+        "cover_instructions": "Use symmetry, stepped arches/rays and one central motif; keep a calm open area panel unornamented and high contrast. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks.",
+        "negative": "modern neon cyberpunk, messy asymmetry, photo, 3d render, ornate Victorian floral, excessive noise, typography, letters, numbers, logo, watermark, signature, border"
+      },
+      "form": {
+        "axes": {
+          "palette": {
+            "default": "emerald-brass",
+            "randomize": true,
+            "options": [
+              {
+                "id": "emerald-brass",
+                "prompt": "deep emerald, near-black and brass gold on cream"
+              },
+              {
+                "id": "sapphire-silver",
+                "prompt": "midnight sapphire, old silver and pale grey"
+              },
+              {
+                "id": "oxblood-gold",
+                "prompt": "oxblood burgundy, black lacquer and antique gold"
+              }
+            ]
+          },
+          "composition": {
+            "default": "stepped-arch",
+            "randomize": true,
+            "options": [
+              {
+                "id": "stepped-arch",
+                "prompt": "a stepped Deco arch framing a calm panel"
+              },
+              {
+                "id": "radiant-sunburst",
+                "prompt": "a restrained geometric sunburst behind a central motif"
+              },
+              {
+                "id": "tower-symmetry",
+                "prompt": "a tall symmetrical tower/column composition with quiet calm open area"
+              }
+            ]
+          },
+          "surface": {
+            "default": "lacquer-foil",
+            "randomize": true,
+            "options": [
+              {
+                "id": "lacquer-foil",
+                "prompt": "subtle lacquer sheen and restrained metallic foil accent"
+              },
+              {
+                "id": "reeded-glass",
+                "prompt": "soft fluted/reeded glass texture and fine print grain"
+              },
+              {
+                "id": "matte-deco",
+                "prompt": "matte art-deco illustration on textured cream stock"
+              }
+            ]
+          }
+        }
+      },
+      "evidence": [
+        "design-intelligence L12 reference-seeds#dark-deco",
+        "book-interiors 01/cover-title-is-art",
+        "design-intelligence L14 cover hierarchy"
+      ],
+      "quality_checks": [
+        "thumbnail-title-legibility",
+        "title-contrast-on-art",
+        "no-lettering-in-art"
+      ],
+      "role": "cover",
+      "typography": {
+        "display_font": "archivo",
+        "body_font": "literata",
+        "title_layout": "overlay",
+        "title_zone": "top",
+        "title_scale": 0.8,
+        "title_weight": 700,
+        "title_tracking": ".04em",
+        "title_line_height": 0.98,
+        "title_case": "uppercase",
+        "subtitle_style": "serif-italic",
+        "author_style": "byline",
+        "accent_rule": true
+      }
+    },
+    {
+      "id": "engraved-classic-cover",
+      "name": "Engraved Classic Cover",
+      "summary": "Fine steel-engraving / etching precision with restrained antique palette.",
+      "aesthetic_refs": [
+        "surfaces-materials-finishes#surfaces-materials-finishes-contour-lines",
+        "poster-look-fusions#poster-look-fusions-old-masters-oil-c-1400-1700",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ],
+      "book_types": [
+        "novel",
+        "illustrated-nonfiction",
+        "chapter-book",
+        "prompt-journal",
+        "exercise-workbook",
+        "activity-workbook",
+        "interactive-lesson"
+      ],
+      "medium": "either",
+      "recommended_routes": [
+        "image-tools-ai",
+        "programmatic-vector",
+        "live-type-composition",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_cover",
+      "prompt": {
+        "template": "Classical engraved illustration for a book about {subject}. Fine steel engraving and etching, precise crosshatching and stipple, restrained sepia/ink palette on antique paper, elegant central vignette or architectural/cabinet-of-curiosities framing, luxurious classic print feel. {palette} {composition} {surface} Reserve an uncluttered calm open area with calm paper; no lettering or text-like ornaments.",
+        "cover_instructions": "Use intricate craftsmanship as texture, not clutter: one main engraved subject, a symmetric or balanced frame, and a calm open area. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks.",
+        "negative": "photo, 3d render, neon, flat vector clipart, random clutter, dense detail behind title field, typography, letters, numbers, logo, watermark, signature, border"
+      },
+      "form": {
+        "axes": {
+          "palette": {
+            "default": "sepia-ink",
+            "randomize": true,
+            "options": [
+              {
+                "id": "sepia-ink",
+                "prompt": "warm sepia ink on antique ivory paper"
+              },
+              {
+                "id": "blue-black",
+                "prompt": "blue-black ink on cool bone paper"
+              },
+              {
+                "id": "oxblood-gold",
+                "prompt": "oxblood ink with muted antique gold on cream"
+              }
+            ]
+          },
+          "composition": {
+            "default": "central-vignette",
+            "randomize": true,
+            "options": [
+              {
+                "id": "central-vignette",
+                "prompt": "one detailed central vignette surrounded by generous paper"
+              },
+              {
+                "id": "architectural-frame",
+                "prompt": "a fine architectural or botanical frame with a central quiet field"
+              },
+              {
+                "id": "emblem-medallion",
+                "prompt": "a circular engraved medallion with open paper for a calm open area"
+              }
+            ]
+          },
+          "surface": {
+            "default": "antique-paper",
+            "randomize": true,
+            "options": [
+              {
+                "id": "antique-paper",
+                "prompt": "aged laid paper with subtle foxing and soft edge tone"
+              },
+              {
+                "id": "clean-engraving",
+                "prompt": "clean archival plate impression with minimal aging"
+              },
+              {
+                "id": "deep-ink",
+                "prompt": "rich embossed ink bite with strong hatch contrast"
+              }
+            ]
+          }
+        }
+      },
+      "evidence": [
+        "design-intelligence L12 surfaces#contour-lines",
+        "book-interiors 01/cover-title-is-art",
+        "design-intelligence L14 cover contrast"
+      ],
+      "quality_checks": [
+        "thumbnail-title-legibility",
+        "engraving-detail-discipline",
+        "no-lettering-in-art"
+      ],
+      "role": "cover",
+      "typography": {
+        "display_font": "literata",
+        "body_font": "literata",
+        "title_layout": "plinth",
+        "title_zone": "top",
+        "title_scale": 0.84,
+        "title_weight": 600,
+        "title_tracking": "-0.01em",
+        "title_line_height": 0.98,
+        "title_case": "none",
+        "subtitle_style": "serif-italic",
+        "author_style": "byline",
+        "accent_rule": true
+      },
+      "image_effects": [
+        "paper-grain",
+        "warm-paper"
+      ]
+    },
+    {
+      "id": "family-adventure-cover",
+      "name": "Family Adventure Cover",
+      "summary": "Warm middle-grade adventure cover with a determined young figure in motion, sweeping landscape and inviting wonder.",
+      "aesthetic_refs": [
+        "mood-print-looks#mood-print-looks-risograph",
+        "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+        "poster-look-fusions#poster-look-fusions-colour-woodblock-prints-c-1760-1860"
+      ],
+      "book_types": [
+        "chapter-book",
+        "early-reader",
+        "picture-book"
+      ],
+      "medium": "raster",
+      "recommended_routes": [
+        "image-tools-ai",
+        "live-type-composition",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_cover",
+      "prompt": {
+        "template": "Artwork-only illustration for a family adventure story about {subject}. Expressive illustrated adventure scene with one brave young figure in motion inside a sweeping landscape or journey, a sense of wonder and forward movement, warm approachable warm painted illustration with refined colour and clear shapes. {palette} {composition} {surface} Leave a calm upper area for calm open space and keep one focal figure; no letters, symbols, signs or lettering.",
+        "cover_instructions": "Middle-grade / family adventure energy: one clear heroine or hero seen from behind or in three-quarter view, strong motion and landscape depth, uncluttered sky or top field for calm area, thumbnail-readable silhouette. Avoid scary imagery, text, maps with labels, or cluttered cast. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks.",
+        "negative": "horror, realistic gore, dense crowd, readable signs, fake map labels, plastic 3d, stock photo, typography, letters, numbers, logo, watermark, signature, border"
+      },
+      "form": {
+        "axes": {
+          "palette": {
+            "default": "teal-amber-sun",
+            "randomize": true,
+            "options": [
+              {
+                "id": "teal-amber-sun",
+                "prompt": "deep teal, golden amber and warm sunlit cream"
+              },
+              {
+                "id": "plum-apricot-dusk",
+                "prompt": "plum, apricot and soft dusk lavender"
+              },
+              {
+                "id": "pine-saffron-sky",
+                "prompt": "pine green, saffron and open blue sky"
+              }
+            ]
+          },
+          "composition": {
+            "default": "figure-on-rise",
+            "randomize": true,
+            "options": [
+              {
+                "id": "figure-on-rise",
+                "prompt": "one small figure climbing or stepping forward on a rise with a wide open upper field"
+              },
+              {
+                "id": "journey-path",
+                "prompt": "a winding path leads one figure from lower corner toward a distant horizon"
+              },
+              {
+                "id": "close-wonder",
+                "prompt": "one figure in close three-quarter view looking toward something bright and distant"
+              }
+            ]
+          },
+          "surface": {
+            "default": "storybook-gouache",
+            "randomize": true,
+            "options": [
+              {
+                "id": "storybook-gouache",
+                "prompt": "luminous gouache with visible brushwork and paper texture"
+              },
+              {
+                "id": "print-texture",
+                "prompt": "warm spot-colour print texture with soft ink edges"
+              },
+              {
+                "id": "digital-ink-wash",
+                "prompt": "confident ink line and transparent watercolour wash"
+              }
+            ]
+          }
+        }
+      },
+      "evidence": [
+        "book-interiors 09/chapter-book-cover",
+        "book-interiors 08/hero-image-budget",
+        "design-intelligence L14 calm-zone cover design"
+      ],
+      "quality_checks": [
+        "thumbnail-title-legibility",
+        "single-focal-point",
+        "no-lettering-in-art",
+        "character-consistency"
+      ],
+      "role": "cover",
+      "typography": {
+        "display_font": "archivo",
+        "body_font": "andika",
+        "title_layout": "overlay",
+        "title_zone": "top",
+        "title_scale": 0.82,
+        "title_weight": 700,
+        "title_tracking": "-0.03em",
+        "title_line_height": 0.94,
+        "title_case": "none",
+        "subtitle_style": "sans",
+        "author_style": "byline",
+        "accent_rule": true
+      }
+    },
+    {
+      "id": "gouache-storybook-cover",
+      "name": "Gouache Storybook Cover",
+      "summary": "Luminous painted children's book cover with tactile pigment and one clear character/object.",
+      "aesthetic_refs": [
+        "poster-look-fusions#poster-look-fusions-old-masters-oil-c-1400-1700",
+        "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ],
+      "book_types": [
+        "picture-book",
+        "board-book",
+        "early-reader",
+        "chapter-book",
+        "activity-workbook",
+        "illustrated-nonfiction"
+      ],
+      "medium": "raster",
+      "recommended_routes": [
+        "image-tools-ai",
+        "live-type-composition",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_cover",
+      "prompt": {
+        "template": "Children's picture-book painting for a story about {subject}. Luminous gouache and colored-pencil illustration on textured paper, warm restrained palette, tactile pigment edges, loose confident brushwork, one clear focal character or object with a memorable silhouette, atmospheric depth and a calm pale wash area for a calm open area. {palette} {composition} {surface} No lettering or text in the image.",
+        "cover_instructions": "Make the single character/object irresistible at thumbnail size; keep the calm open area calm and simple (sky, wall or soft wash), with no small busy detail under it. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks.",
+        "negative": "generic clipart, plastic 3d, stock-vector look, oversaturated primary colours, clutter, busy all-over detail, tiny figures, typography, letters, numbers, logo, watermark, signature, border"
+      },
+      "form": {
+        "axes": {
+          "palette": {
+            "default": "warm-sunset",
+            "randomize": true,
+            "options": [
+              {
+                "id": "warm-sunset",
+                "prompt": "sun-warmed ochre, dusty rose, sage and cream"
+              },
+              {
+                "id": "twilight-blue",
+                "prompt": "deep twilight blue, milk-white moon, soft gold and teal"
+              },
+              {
+                "id": "fresh-garden",
+                "prompt": "leaf green, butter yellow, terracotta and warm white"
+              }
+            ]
+          },
+          "composition": {
+            "default": "close-character",
+            "randomize": true,
+            "options": [
+              {
+                "id": "close-character",
+                "prompt": "one close character or object against a calm colour wash"
+              },
+              {
+                "id": "wide-landscape",
+                "prompt": "a small figure in a wide atmospheric landscape with open sky for a calm open area"
+              },
+              {
+                "id": "interior-window",
+                "prompt": "a warm interior window scene with a quiet upper field"
+              }
+            ]
+          },
+          "surface": {
+            "default": "tactile-gouache",
+            "randomize": true,
+            "options": [
+              {
+                "id": "tactile-gouache",
+                "prompt": "visible gouache brushstrokes and watercolor paper tooth"
+              },
+              {
+                "id": "soft-pastel",
+                "prompt": "soft colored-pencil crosshatching and creamy gouache"
+              },
+              {
+                "id": "print-textured",
+                "prompt": "gentle printmaking texture with grainy pigment edges"
+              }
+            ]
+          }
+        }
+      },
+      "evidence": [
+        "book-interiors 01/text-zone-table",
+        "book-interiors 02/book-dash-type-table",
+        "design-intelligence L14 cover title legibility"
+      ],
+      "quality_checks": [
+        "thumbnail-title-legibility",
+        "single-focal-point",
+        "title-contrast-on-art",
+        "no-lettering-in-art"
+      ],
+      "role": "cover",
+      "typography": {
+        "display_font": "literata",
+        "body_font": "andika",
+        "title_layout": "overlay",
+        "title_zone": "top",
+        "title_scale": 0.8,
+        "title_weight": 700,
+        "title_tracking": "-0.02em",
+        "title_line_height": 0.96,
+        "title_case": "none",
+        "subtitle_style": "serif-italic",
+        "author_style": "byline",
+        "accent_rule": true
+      },
+      "image_effects": [
+        "paper-grain"
+      ]
+    },
+    {
+      "id": "graphic-novel-cover",
+      "name": "Graphic Novel Cover",
+      "summary": "Dynamic graphic-novel cover with bold ink shapes, limited palette, diagonal energy and one iconic figure or moment.",
+      "aesthetic_refs": [
+        "surfaces-materials-finishes#surfaces-materials-finishes-halftone",
+        "poster-looks-tested-recipes#duotone-anime",
+        "historic-movements#historic-movements-constructivism-agitprop-c-1915-1935"
+      ],
+      "book_types": [
+        "comic-graphic-novel",
+        "manga",
+        "webtoon",
+        "chapter-book"
+      ],
+      "medium": "either",
+      "recommended_routes": [
+        "image-tools-ai",
+        "programmatic-vector",
+        "live-type-composition",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_cover",
+      "prompt": {
+        "template": "Artwork-only illustration for a graphic about {subject}. Dynamic comic illustration: one iconic figure or pivotal moment in strong silhouette, bold ink line and graphic shadow, tilted diagonal composition, restrained two or three colour palette with halftone texture and energetic negative space for open calm space. {palette} {composition} {surface} No speech balloons, captions, sound effects, letters, numbers, logos or text-like symbols.",
+        "cover_instructions": "Graphic- artwork energy: one iconic figure or object, strong diagonal or low-angle composition, graphic ink and flat limited colour, clear calm open area, thumbnail-readable silhouette. Absolutely no speech balloons, panel borders with fake lettering, sound effects, logos or text. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks.",
+        "negative": "speech balloon, comic panel borders, sound effect letters, manga screentone text, busy crowd, photorealistic, fake typography, letters, numbers, logo, watermark, signature"
+      },
+      "form": {
+        "axes": {
+          "palette": {
+            "default": "ink-coral-cream",
+            "randomize": true,
+            "options": [
+              {
+                "id": "ink-coral-cream",
+                "prompt": "black ink, coral red and warm cream"
+              },
+              {
+                "id": "indigo-mustard-bone",
+                "prompt": "indigo, mustard yellow and bone white"
+              },
+              {
+                "id": "forest-pink-chalk",
+                "prompt": "deep forest, hot pink accent and chalk"
+              }
+            ]
+          },
+          "composition": {
+            "default": "diagonal-hero",
+            "randomize": true,
+            "options": [
+              {
+                "id": "diagonal-hero",
+                "prompt": "one dramatic figure rising on a strong diagonal with open calm open area above"
+              },
+              {
+                "id": "close-icon",
+                "prompt": "one iconic close-up object or figure edge with bold graphic shadow and open side field"
+              },
+              {
+                "id": "low-angle-moment",
+                "prompt": "a low-angle pivotal moment with sweeping motion lines and calm upper sky"
+              }
+            ]
+          },
+          "surface": {
+            "default": "ink-halftone",
+            "randomize": true,
+            "options": [
+              {
+                "id": "ink-halftone",
+                "prompt": "bold brush ink with visible halftone dots and paper tooth"
+              },
+              {
+                "id": "screenprint",
+                "prompt": "limited-colour screenprint with slight misregistration"
+              },
+              {
+                "id": "high-contrast-paint",
+                "prompt": "high-contrast gouache with graphic black shadow"
+              }
+            ]
+          }
+        }
+      },
+      "evidence": [
+        "book-interiors 03/three-tier-default",
+        "design-intelligence L12 poster-looks-tested-recipes#duotone-anime",
+        "design-intelligence L14 calm-zone cover design"
+      ],
+      "quality_checks": [
+        "thumbnail-title-legibility",
+        "single-focal-point",
+        "no-lettering-in-art",
+        "title-contrast-on-art"
+      ],
+      "role": "cover",
+      "typography": {
+        "display_font": "archivo",
+        "body_font": "archivo",
+        "title_layout": "overlay",
+        "title_zone": "top",
+        "title_scale": 0.82,
+        "title_weight": 700,
+        "title_tracking": "-0.03em",
+        "title_line_height": 0.94,
+        "title_case": "uppercase",
+        "subtitle_style": "sans",
+        "author_style": "byline",
+        "accent_rule": true
+      }
+    },
+    {
+      "id": "letterpress-abstract-cover",
+      "name": "Letterpress Abstract Cover",
+      "role": "cover",
+      "summary": "Tactile letterpress and relief-print abstraction with two or three inks, rough paper texture and a holding field for a serif title.",
+      "aesthetic_refs": [
+        "poster-looks-tested-recipes#editorial-brutalism",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper",
+        "poster-look-fusions#poster-look-fusions-colour-woodblock-prints-c-1760-1860"
+      ],
+      "book_types": [
+        "novel",
+        "chapter-book",
+        "illustrated-nonfiction",
+        "prompt-journal",
+        "activity-workbook",
+        "exercise-workbook"
+      ],
+      "medium": "either",
+      "recommended_routes": [
+        "image-tools-ai",
+        "programmatic-vector",
+        "live-type-composition",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_cover",
+      "prompt": {
+        "template": "Artwork-only relief-print abstraction for a book about {subject}. Two or three overprinted ink shapes and one quiet emblem or landscape fragment pressed into textured paper, visible letterpress bite and slight ink irregularity, generous open paper for live type. {palette} {composition} {surface} Render no lettering, letters, numerals, stamps or signatures.",
+        "cover_instructions": "Make the print feel physical and restrained: one bold shape or small emblem with imperfect ink and generous paper, enough calm field for a serif title. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks.",
+        "negative": "digital gradient, glossy mockup, many small shapes, cluttered collage, neon, plastic 3d, typography, letters, numbers, logo, watermark, signature, border, words, title text"
+      },
+      "form": {
+        "axes": {
+          "palette": {
+            "default": "two-ink-rust-ink",
+            "randomize": true,
+            "options": [
+              {
+                "id": "two-ink-rust-ink",
+                "prompt": "two-ink relief print in rust red and ink blue-black on warm cream paper"
+              },
+              {
+                "id": "ochre-slate-paper",
+                "prompt": "ochre and slate grey ink on toothy off-white paper"
+              },
+              {
+                "id": "forest-coral-cream",
+                "prompt": "deep forest green and muted coral on cream paper"
+              }
+            ]
+          },
+          "composition": {
+            "default": "one-emblem-low",
+            "randomize": true,
+            "options": [
+              {
+                "id": "one-emblem-low",
+                "prompt": "one small relief emblem low on the page with a large open paper field above"
+              },
+              {
+                "id": "horizon-block",
+                "randomize": true,
+                "prompt": "one broad abstract horizon or block across the lower third with generous empty paper"
+              },
+              {
+                "id": "side-stripe",
+                "prompt": "one bold printed stripe or arch along one side with a large calm field beside it"
+              }
+            ]
+          },
+          "surface": {
+            "default": "rough-paper",
+            "randomize": true,
+            "options": [
+              {
+                "id": "rough-paper",
+                "prompt": "rough cotton paper with visible tooth and uneven ink edges"
+              },
+              {
+                "id": "overprint",
+                "prompt": "slightly offset overprinted inks with soft show-through"
+              },
+              {
+                "id": "clean-impression",
+                "prompt": "crisp relief impression with subtle paper bite"
+              }
+            ]
+          }
+        }
+      },
+      "evidence": [
+        "templates/design/aesthetics poster-looks-tested-recipes#editorial-brutalism",
+        "book-interiors 06/cover-typography-hierarchy"
+      ],
+      "quality_checks": [
+        "thumbnail-title-legibility",
+        "live-type-field-clear",
+        "quiet-zone-contrast",
+        "no-lettering-in-art"
+      ],
+      "typography": {
+        "display_font": "literata",
+        "body_font": "literata",
+        "title_layout": "plinth",
+        "title_zone": "top",
+        "title_scale": 0.82,
+        "title_weight": 700,
+        "title_tracking": "0.01em",
+        "title_line_height": 1.02,
+        "title_case": "none",
+        "subtitle_style": "serif-italic",
+        "author_style": "caps",
+        "accent_rule": false
+      },
+      "image_effects": [
+        "paper-grain",
+        "muted-color"
+      ]
+    },
+    {
+      "id": "literary-clothbound-cover",
+      "name": "Literary Clothbound Cover",
+      "summary": "Tactile clothbound-classic cover with a woven ground and one embossed emblem or landscape vignette.",
+      "aesthetic_refs": [
+        "surfaces-materials-finishes#surfaces-materials-finishes-felt",
+        "mood-print-looks#mood-print-looks-dark-academia-tiktok-early-2020s",
+        "poster-look-fusions#poster-look-fusions-old-masters-oil-c-1400-1700"
+      ],
+      "book_types": [
+        "novel",
+        "chapter-book",
+        "illustrated-nonfiction",
+        "prompt-journal"
+      ],
+      "medium": "raster",
+      "recommended_routes": [
+        "image-tools-ai",
+        "live-type-composition",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_cover",
+      "prompt": {
+        "template": "Artwork-only illustration for a book about {subject}. Clothbound artwork: tactile woven cloth ground in a deep quiet colour, one small blind-embossed or foil-toned emblem, landscape vignette or botanical motif placed with classical restraint, paper fibre and subtle wear, generous uncluttered calm open area. {palette} {composition} {surface} Render no letters, numerals, borders or text-like marks.",
+        "cover_instructions": "Design for a premium clothbound or essay collection: tactile woven ground, one centered or low emblem with generous negative space for calm open space/author type in foil or ink. No busy photographic scenes. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks.",
+        "negative": "photographic scene, glossy 3d mockup, multiple competing motifs, neon colour, busy pattern, ornaments covering title field, typography, letters, numbers, logo, watermark, signature"
+      },
+      "form": {
+        "axes": {
+          "palette": {
+            "default": "oxblood-brass-linen",
+            "randomize": true,
+            "options": [
+              {
+                "id": "oxblood-brass-linen",
+                "prompt": "oxblood cloth, worn brass and raw linen"
+              },
+              {
+                "id": "forest-pale-gold",
+                "prompt": "deep forest cloth, pale gold and ivory"
+              },
+              {
+                "id": "midnight-silver-slate",
+                "prompt": "midnight blue cloth, slate and soft silver"
+              }
+            ]
+          },
+          "composition": {
+            "default": "low-emblem",
+            "randomize": true,
+            "options": [
+              {
+                "id": "low-emblem",
+                "prompt": "one small embossed emblem or vignette placed low with a large open calm open area above"
+              },
+              {
+                "id": "centered-medallion",
+                "prompt": "one centered medallion motif framed by woven texture and generous margins"
+              },
+              {
+                "id": "spine-echo",
+                "prompt": "a slim vertical motif at one edge and a tiny lower emblem"
+              }
+            ]
+          },
+          "surface": {
+            "default": "woven-cloth",
+            "randomize": true,
+            "options": [
+              {
+                "id": "woven-cloth",
+                "prompt": "visible fine woven cloth weave with soft wear at the edge"
+              },
+              {
+                "id": "debossed-paper",
+                "prompt": "matte paper grain with blind-debossed motif and subtle foil sheen"
+              },
+              {
+                "id": "aged-leather",
+                "prompt": "soft aged leather texture with restrained patina"
+              }
+            ]
+          }
+        }
+      },
+      "evidence": [
+        "book-interiors 09/novel-cover",
+        "design-intelligence L14 calm-zone cover design",
+        "design-intelligence L12 poster-look-fusions#old-masters"
+      ],
+      "quality_checks": [
+        "thumbnail-title-legibility",
+        "live-type-field-clear",
+        "single-focal-point",
+        "no-lettering-in-art"
+      ],
+      "role": "cover",
+      "typography": {
+        "display_font": "literata",
+        "body_font": "literata",
+        "title_layout": "overlay",
+        "title_zone": "top",
+        "title_scale": 0.88,
+        "title_weight": 600,
+        "title_tracking": "-0.005em",
+        "title_line_height": 0.98,
+        "title_case": "none",
+        "subtitle_style": "serif-italic",
+        "author_style": "byline",
+        "accent_rule": true
+      }
+    },
+    {
+      "id": "literary-landscape-cover",
+      "name": "Literary Landscape Cover",
+      "summary": "Contemporary literary fiction cover with an atmospheric landscape, a small human presence and painterly restraint.",
+      "aesthetic_refs": [
+        "poster-look-fusions#poster-look-fusions-old-masters-oil-c-1400-1700",
+        "surfaces-materials-finishes#surfaces-materials-finishes-single-hue-landscape",
+        "mood-print-looks#mood-print-looks-cottagecore-named-2018-surged-2020"
+      ],
+      "book_types": [
+        "novel",
+        "chapter-book",
+        "illustrated-nonfiction"
+      ],
+      "medium": "raster",
+      "recommended_routes": [
+        "image-tools-ai",
+        "live-type-composition",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_cover",
+      "prompt": {
+        "template": "Artwork-only illustration for a about {subject}. Atmospheric landscape painting: a wide quiet land or waterscape with one small human presence, painterly light and weather, restrained sophisticated colour, a calm simplified sky or water field for open calm space. {palette} {mood} {surface} No lettering, text, numerals, signage or logo marks.",
+        "cover_instructions": "Design for a literary scene: one expansive atmospheric scene, small human scale, generous quiet sky/water for calm open space, strong mood at thumbnail size. Avoid faces, crowds, buildings with signs, fantasy effects or photo stock. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks.",
+        "negative": "busy city street, readable signs, fantasy castle, crowded figures, oversaturated sunset, plastic 3d, stock photo collage, typography, letters, numbers, watermark, signature, border"
+      },
+      "form": {
+        "axes": {
+          "palette": {
+            "default": "slate-dusk-ochre",
+            "randomize": true,
+            "options": [
+              {
+                "id": "slate-dusk-ochre",
+                "prompt": "slate blue, dusk rose and faded ochre"
+              },
+              {
+                "id": "emerald-mist-cream",
+                "prompt": "emerald grey, soft mist and warm cream"
+              },
+              {
+                "id": "umber-sky-ivory",
+                "prompt": "umber, pale winter sky and ivory light"
+              }
+            ]
+          },
+          "mood": {
+            "default": "quiet-before-weather",
+            "randomize": true,
+            "options": [
+              {
+                "id": "quiet-before-weather",
+                "prompt": "quiet suspended moment before weather changes, soft luminous air"
+              },
+              {
+                "id": "late-summer-memory",
+                "prompt": "late-summer evening warmth with a gentle nostalgic haze"
+              },
+              {
+                "id": "winter-distance",
+                "prompt": "clear cold distance with restrained frosted light"
+              }
+            ]
+          },
+          "surface": {
+            "default": "thin-oil",
+            "randomize": true,
+            "options": [
+              {
+                "id": "thin-oil",
+                "prompt": "thin oil glazes with visible linen texture"
+              },
+              {
+                "id": "gouache-matte",
+                "prompt": "matte gouache with soft brush edges and paper grain"
+              },
+              {
+                "id": "soft-pastel",
+                "prompt": "velvety pastel haze with delicate granular texture"
+              }
+            ]
+          }
+        }
+      },
+      "evidence": [
+        "book-interiors 09/novel-cover",
+        "design-intelligence L12 poster-look-fusions#old-masters",
+        "design-intelligence L14 calm-zone cover design"
+      ],
+      "quality_checks": [
+        "thumbnail-title-legibility",
+        "single-focal-point",
+        "no-lettering-in-art",
+        "title-contrast-on-art"
+      ],
+      "role": "cover",
+      "typography": {
+        "display_font": "literata",
+        "body_font": "literata",
+        "title_layout": "overlay",
+        "title_zone": "top",
+        "title_scale": 0.68,
+        "title_weight": 600,
+        "title_tracking": "-0.01em",
+        "title_line_height": 0.96,
+        "title_case": "none",
+        "subtitle_style": "serif-italic",
+        "author_style": "byline",
+        "accent_rule": true,
+        "title_align": "right"
+      },
+      "image_effects": [
+        "vintage-film",
+        "soft-vignette"
+      ]
+    },
+    {
+      "id": "midcentury-modern-cover",
+      "name": "Mid-Century Modern Cover",
+      "summary": "Cut-paper geometric shapes, flat spot colours and confident negative space.",
+      "aesthetic_refs": [
+        "historic-movements#historic-movements-googie-mid-century-kitsch-1940-1960",
+        "poster-looks-tested-recipes#line-and-spectrum",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ],
+      "book_types": [
+        "picture-book",
+        "chapter-book",
+        "illustrated-nonfiction",
+        "novel",
+        "activity-workbook",
+        "exercise-workbook",
+        "prompt-journal",
+        "board-book",
+        "early-reader",
+        "comic-graphic-novel",
+        "webtoon",
+        "interactive-lesson"
+      ],
+      "medium": "either",
+      "recommended_routes": [
+        "image-tools-ai",
+        "programmatic-vector",
+        "live-type-composition",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_cover",
+      "prompt": {
+        "template": "Artwork-only illustration for a book about {subject}. Mid-century modern artwork, layered cut-paper geometric forms, simplified representational silhouette, limited spot-colour palette, generous flat colour and intentional negative space, subtle print grain and slight ink registration offset. {palette} {composition} {surface} Keep the calm open area flat and calm; no typography or symbols resembling letters.",
+        "cover_instructions": "Use strong shape hierarchy and one or two recognizable motifs; keep shapes clear of the trim and calm open area; the artwork must read as a confident poster at thumbnail size. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks.",
+        "negative": "photograph, 3d render, glossy gradient, complex texture, clutter, small figures, typography, letters, numbers, logo, watermark, signature, border"
+      },
+      "form": {
+        "axes": {
+          "palette": {
+            "default": "mustard-slate",
+            "randomize": true,
+            "options": [
+              {
+                "id": "mustard-slate",
+                "prompt": "mustard yellow, deep slate blue, warm cream and a burnt-orange accent"
+              },
+              {
+                "id": "teal-ochre",
+                "prompt": "teal, ochre, charcoal and ivory"
+              },
+              {
+                "id": "olive-coral",
+                "prompt": "olive green, coral red, bone white and near-black"
+              }
+            ]
+          },
+          "composition": {
+            "default": "diagonal-motif",
+            "randomize": true,
+            "options": [
+              {
+                "id": "diagonal-motif",
+                "prompt": "one bold diagonal motif crossing a calm flat field"
+              },
+              {
+                "id": "stacked-shapes",
+                "prompt": "stacked geometric landscape with a large quiet upper field"
+              },
+              {
+                "id": "emblem",
+                "prompt": "centered emblem-like motif with generous surrounding space"
+              }
+            ]
+          },
+          "surface": {
+            "default": "screenprint",
+            "randomize": true,
+            "options": [
+              {
+                "id": "screenprint",
+                "prompt": "subtle screenprint paper grain and slight ink misregistration"
+              },
+              {
+                "id": "flat-print",
+                "prompt": "clean flat spot-colour print with minimal grain"
+              },
+              {
+                "id": "risograph-paper",
+                "prompt": "soft risograph texture on uncoated stock"
+              }
+            ]
+          }
+        }
+      },
+      "evidence": [
+        "design-intelligence L12 poster-looks-tested-recipes#line-and-spectrum",
+        "book-interiors 01/book-form-families",
+        "design-intelligence L14 cover hierarchy"
+      ],
+      "quality_checks": [
+        "thumbnail-title-legibility",
+        "shape-silhouette-readability",
+        "no-lettering-in-art"
+      ],
+      "role": "cover",
+      "typography": {
+        "display_font": "archivo",
+        "body_font": "archivo",
+        "title_layout": "overlay",
+        "title_zone": "top",
+        "title_scale": 0.82,
+        "title_weight": 700,
+        "title_tracking": "-0.03em",
+        "title_line_height": 0.94,
+        "title_case": "none",
+        "subtitle_style": "sans",
+        "author_style": "byline",
+        "accent_rule": true
+      }
+    },
+    {
+      "id": "modern-workbook-cover",
+      "name": "Modern Workbook Cover",
+      "summary": "Bright system-led educational cover with one friendly motif, confident colour blocks and an open live-type field.",
+      "aesthetic_refs": [
+        "poster-looks-tested-recipes#neo-swiss",
+        "poster-looks-tested-recipes#supergraphics",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ],
+      "book_types": [
+        "activity-workbook",
+        "exercise-workbook",
+        "prompt-journal",
+        "illustrated-nonfiction",
+        "chapter-book",
+        "interactive-lesson"
+      ],
+      "medium": "raster",
+      "recommended_routes": [
+        "image-tools-ai",
+        "live-type-composition",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_cover",
+      "prompt": {
+        "template": "Artwork-only illustration for a book about {subject}. Crisp, optimistic educational illustration: one clear hero motif or object study with friendly character, simple confident shapes, disciplined flat colour blocks, subtle paper grain and excellent thumbnail clarity. {palette} {composition} {surface} Keep a generous uncluttered calm open area across the upper third for live type; render no letters, numerals or letter-like marks.",
+        "cover_instructions": "Design for immediate thumbnail recognition: one dominant motif, one accent colour family, generous open space in the calm area. Avoid busy classroom collage or cluttered stationery. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks.",
+        "negative": "cluttered classroom collage, tiny illegible detail, stock-photo children, plastic 3d render, gradients, neon rainbow, busy all-over pattern, typography, letters, numbers, logo, watermark, signature, border"
+      },
+      "form": {
+        "axes": {
+          "palette": {
+            "default": "marigold-navy-cream",
+            "randomize": true,
+            "options": [
+              {
+                "id": "marigold-navy-cream",
+                "prompt": "marigold yellow, deep navy and warm cream"
+              },
+              {
+                "id": "teal-coral-paper",
+                "prompt": "teal, coral red and soft paper white"
+              },
+              {
+                "id": "violet-ochre-mist",
+                "prompt": "violet, ochre and pale mist grey"
+              }
+            ]
+          },
+          "composition": {
+            "default": "single-hero-field",
+            "randomize": true,
+            "options": [
+              {
+                "id": "single-hero-field",
+                "prompt": "one large icon-like motif anchored in the lower two thirds with a clean calm open area above"
+              },
+              {
+                "id": "editorial-band",
+                "prompt": "a horizontal band of a few simple objects across the lower half and open calm space above"
+              },
+              {
+                "id": "bold-arc",
+                "prompt": "a bold simple arch or circle framing one small motif and generous empty space"
+              }
+            ]
+          },
+          "surface": {
+            "default": "screenprint-paper",
+            "randomize": true,
+            "options": [
+              {
+                "id": "screenprint-paper",
+                "prompt": "clean screen-print colour blocks with subtle uncoated paper texture"
+              },
+              {
+                "id": "risograph-grain",
+                "prompt": "slightly grainy risograph ink with soft misregistration"
+              },
+              {
+                "id": "cut-paper-flat",
+                "prompt": "matte cut-paper shapes with crisp edges and soft micro-shadow"
+              }
+            ]
+          }
+        }
+      },
+      "evidence": [
+        "design-intelligence L12 poster-looks-tested-recipes#neo-swiss",
+        "book-interiors 06/workbook-cover",
+        "design-intelligence L14 cover calm-zone"
+      ],
+      "quality_checks": [
+        "thumbnail-title-legibility",
+        "live-type-field-clear",
+        "single-focal-point",
+        "no-lettering-in-art"
+      ],
+      "role": "cover",
+      "typography": {
+        "display_font": "archivo",
+        "body_font": "andika",
+        "title_layout": "overlay",
+        "title_zone": "top",
+        "title_scale": 0.9,
+        "title_weight": 700,
+        "title_tracking": "-0.03em",
+        "title_line_height": 0.94,
+        "title_case": "none",
+        "subtitle_style": "sans",
+        "author_style": "byline",
+        "accent_rule": true
+      }
+    },
+    {
+      "id": "mystery-thriller-cover",
+      "name": "Mystery Thriller Cover",
+      "summary": "Cinematic suspense cover with a single ominous detail, deep atmosphere and a knife-clean title field.",
+      "aesthetic_refs": [
+        "surfaces-materials-finishes#surfaces-materials-finishes-blurred-photo",
+        "futurisms#futurisms-moody-corporate-futurism",
+        "surfaces-materials-finishes#surfaces-materials-finishes-grainy-gradient"
+      ],
+      "book_types": [
+        "novel",
+        "chapter-book",
+        "illustrated-nonfiction"
+      ],
+      "medium": "raster",
+      "recommended_routes": [
+        "image-tools-ai",
+        "live-type-composition",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_cover",
+      "prompt": {
+        "template": "Artwork-only illustration for a mystery or thriller about {subject}. Cinematic suspense composition: one single ominous detail or distant figure in a moody atmospheric landscape or interior, deep shadow and one sliver of cold light, restrained noir palette, filmic grain and a large calm dark field for open calm space. {palette} {light} {surface} No lettering, text, numerals, signs or logo marks.",
+        "cover_instructions": "Thriller artwork restraint: one unsettling detail, a lot of moody negative space for calm open space, strong contrast and thumbnail mystery. No gore, no busy action scene, no stock detective clichés, no readable signs or text. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks.",
+        "negative": "gore, horror monster, busy action scene, stock detective silhouette cliché, readable signs, splatter, plastic 3d, typography, letters, numbers, watermark, signature, border"
+      },
+      "form": {
+        "axes": {
+          "palette": {
+            "default": "midnight-steel-amber",
+            "randomize": true,
+            "options": [
+              {
+                "id": "midnight-steel-amber",
+                "prompt": "midnight blue, wet steel grey and one amber light"
+              },
+              {
+                "id": "charcoal-sage-cold",
+                "prompt": "charcoal, muted sage and cold window light"
+              },
+              {
+                "id": "oxblood-fog-cream",
+                "prompt": "oxblood shadow, fog grey and pale cream"
+              }
+            ]
+          },
+          "light": {
+            "default": "sliver-of-light",
+            "randomize": true,
+            "options": [
+              {
+                "id": "sliver-of-light",
+                "prompt": "one narrow sliver of cold light cutting through deep shadow"
+              },
+              {
+                "id": "distant-window",
+                "prompt": "one distant lit window or doorway in a dark haze"
+              },
+              {
+                "id": "overcast-glare",
+                "prompt": "flat overcast glare with a single long dark shadow"
+              }
+            ]
+          },
+          "surface": {
+            "default": "film-grain",
+            "randomize": true,
+            "options": [
+              {
+                "id": "film-grain",
+                "prompt": "fine cinematic film grain with soft blurred depth"
+              },
+              {
+                "id": "wet-glass",
+                "prompt": "rain-beaded wet glass distortion and muted reflection"
+              },
+              {
+                "id": "matte-noir",
+                "prompt": "matte noir paper grain with restrained painterly shadow"
+              }
+            ]
+          }
+        }
+      },
+      "evidence": [
+        "book-interiors 09/novel-cover",
+        "design-intelligence L12 futurisms#moody-corporate-futurism",
+        "design-intelligence L14 calm-zone cover design"
+      ],
+      "quality_checks": [
+        "thumbnail-title-legibility",
+        "single-focal-point",
+        "no-lettering-in-art",
+        "title-contrast-on-art"
+      ],
+      "role": "cover",
+      "typography": {
+        "display_font": "literata",
+        "body_font": "archivo",
+        "title_layout": "plinth",
+        "title_zone": "top",
+        "title_scale": 0.8,
+        "title_weight": 700,
+        "title_tracking": "-0.01em",
+        "title_line_height": 0.97,
+        "title_case": "none",
+        "subtitle_style": "sans",
+        "author_style": "byline",
+        "accent_rule": true
+      },
+      "image_effects": [
+        "film-grain"
+      ]
+    },
+    {
+      "id": "natural-history-atlas-cover",
+      "name": "Natural History Atlas Cover",
+      "summary": "Modern museum-atlas cover combining a richly observed specimen or terrain plate with cartographic order.",
+      "aesthetic_refs": [
+        "poster-looks-tested-recipes#botanical",
+        "style-fusions#style-fusions-vintage-type-botanical-prints",
+        "surfaces-materials-finishes#surfaces-materials-finishes-contour-lines"
+      ],
+      "book_types": [
+        "illustrated-nonfiction",
+        "chapter-book",
+        "picture-book",
+        "prompt-journal",
+        "novel",
+        "activity-workbook"
+      ],
+      "medium": "raster",
+      "recommended_routes": [
+        "image-tools-ai",
+        "live-type-composition",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_cover",
+      "prompt": {
+        "template": "Artwork-only illustration for a book about {subject}. Modern natural-history atlas plate: one richly observed specimen, landscape or map fragment painted with museum-plate precision, fine contour and contour-line cartography, layered translucent washes, restrained scientific colour and elegant negative space. {palette} {composition} {surface} Keep a clean calm field and a single clear focal subject; no letters, labels or numerals.",
+        "cover_instructions": "Compose like a contemporary museum atlas plate: one large focal specimen/landscape fully inside the trim, fine secondary contour lines, generous calm paper field for open calm space. Avoid crowded field-guide grids. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks.",
+        "negative": "cluttered field-guide grid, tiny unreadable labels, modern clipart, plastic 3d render, neon colour, dense all-over pattern, typography, letters, numbers, logo, watermark, signature, border"
+      },
+      "form": {
+        "axes": {
+          "palette": {
+            "default": "indigo-ochre-bone",
+            "randomize": true,
+            "options": [
+              {
+                "id": "indigo-ochre-bone",
+                "prompt": "indigo ink, ochre and warm bone paper"
+              },
+              {
+                "id": "moss-copper-cream",
+                "prompt": "deep moss green, copper and cream"
+              },
+              {
+                "id": "slate-sepia-sky",
+                "prompt": "slate blue, sepia and pale sky"
+              }
+            ]
+          },
+          "composition": {
+            "default": "specimen-hero",
+            "randomize": true,
+            "options": [
+              {
+                "id": "specimen-hero",
+                "prompt": "one large specimen or terrain study anchored low with calm paper above"
+              },
+              {
+                "id": "contour-island",
+                "prompt": "a small topographic island or landscape study surrounded by fine contour rings"
+              },
+              {
+                "id": "archival-vignette",
+                "prompt": "a compact archival plate vignette with generous empty margins and fine leader-line geometry"
+              }
+            ]
+          },
+          "surface": {
+            "default": "layered-wash",
+            "randomize": true,
+            "options": [
+              {
+                "id": "layered-wash",
+                "prompt": "layered transparent watercolour washes over fine ink"
+              },
+              {
+                "id": "lithograph-grain",
+                "prompt": "fine lithograph grain and soft chalk tone"
+              },
+              {
+                "id": "clean-museum-plate",
+                "prompt": "clean museum-plate paper with crisp ink and minimal texture"
+              }
+            ]
+          }
+        }
+      },
+      "evidence": [
+        "design-intelligence L14 cover craft",
+        "book-interiors 08/illustrated-nonfiction-cover",
+        "design-intelligence L12 poster-looks-tested-recipes#botanical"
+      ],
+      "quality_checks": [
+        "thumbnail-title-legibility",
+        "live-type-field-clear",
+        "single-focal-point",
+        "no-lettering-in-art"
+      ],
+      "role": "cover",
+      "typography": {
+        "display_font": "literata",
+        "body_font": "literata",
+        "title_layout": "overlay",
+        "title_zone": "top",
+        "title_scale": 0.86,
+        "title_weight": 700,
+        "title_tracking": "-0.015em",
+        "title_line_height": 0.97,
+        "title_case": "none",
+        "subtitle_style": "serif-italic",
+        "author_style": "byline",
+        "accent_rule": true
+      },
+      "image_effects": [
+        "paper-grain"
+      ]
+    },
+    {
+      "id": "night-botanical-cover",
+      "name": "Night Botanical Cover",
+      "role": "cover",
+      "summary": "Nocturnal botanical or landscape study in deep ink and muted moonlight, with delicate natural detail and a large calm field for live type.",
+      "aesthetic_refs": [
+        "poster-looks-tested-recipes#botanical",
+        "surfaces-materials-finishes#surfaces-materials-finishes-contour-lines",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ],
+      "book_types": [
+        "illustrated-nonfiction",
+        "novel",
+        "chapter-book",
+        "prompt-journal",
+        "picture-book",
+        "activity-workbook"
+      ],
+      "medium": "raster",
+      "recommended_routes": [
+        "image-tools-ai",
+        "live-type-composition",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_cover",
+      "prompt": {
+        "template": "Artwork-only night botanical or landscape illustration for a book about {subject}. One quiet plant, tree or small night scene observed in moonlight, deep ink shadows, restrained glowing accents, delicate botanical detail and a large calm field. {palette} {composition} {surface} Render no lettering, labels, numerals or marks resembling text.",
+        "cover_instructions": "Keep the night scene quiet and slightly mysterious: one clear focal specimen or small landscape, generous dark or pale calm field for live type, strong silhouette at thumbnail size. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks.",
+        "negative": "busy garden, many competing plants, daylight, oversaturated colour, plastic 3d, stock photo, typography, letters, numbers, logo, watermark, signature, border, words, title text"
+      },
+      "form": {
+        "axes": {
+          "palette": {
+            "default": "ink-moon-sage",
+            "randomize": true,
+            "options": [
+              {
+                "id": "ink-moon-sage",
+                "prompt": "deep ink blue, moonlit cream and muted sage"
+              },
+              {
+                "id": "night-plum-amber",
+                "prompt": "night plum, warm amber glow and soft grey-green"
+              },
+              {
+                "id": "slate-teal-cream",
+                "prompt": "slate blue, dark teal and pale cream"
+              }
+            ]
+          },
+          "composition": {
+            "default": "specimen-edge",
+            "randomize": true,
+            "options": [
+              {
+                "id": "specimen-edge",
+                "prompt": "one botanical specimen rising from the lower corner with a large quiet field above"
+              },
+              {
+                "id": "small-landscape",
+                "prompt": "a small night landscape along the bottom third beneath a wide calm sky"
+              },
+              {
+                "id": "centered-silhouette",
+                "prompt": "one centered tree or plant silhouette with generous dark margin"
+              }
+            ]
+          },
+          "surface": {
+            "default": "soft-night-wash",
+            "randomize": true,
+            "options": [
+              {
+                "id": "soft-night-wash",
+                "prompt": "soft watercolour night wash with fine ink detail and paper grain"
+              },
+              {
+                "id": "engraved-night",
+                "prompt": "fine engraved botanical line with dark ink and restrained glow"
+              },
+              {
+                "id": "painterly-grain",
+                "prompt": "painterly night pigment with subtle film grain and soft edges"
+              }
+            ]
+          }
+        }
+      },
+      "evidence": [
+        "templates/design/aesthetics surfaces-materials-finishes#surfaces-materials-finishes-contour-lines",
+        "book-interiors 08/hero-image-budget"
+      ],
+      "quality_checks": [
+        "thumbnail-title-legibility",
+        "live-type-field-clear",
+        "quiet-zone-contrast",
+        "no-lettering-in-art"
+      ],
+      "typography": {
+        "display_font": "literata",
+        "body_font": "literata",
+        "title_layout": "overlay",
+        "title_zone": "top",
+        "title_scale": 0.86,
+        "title_weight": 600,
+        "title_tracking": "0em",
+        "title_line_height": 1.0,
+        "title_case": "none",
+        "subtitle_style": "serif-italic",
+        "author_style": "byline",
+        "accent_rule": true
+      },
+      "image_effects": [
+        "soft-vignette",
+        "film-grain"
+      ]
+    },
+    {
+      "id": "paper-cut-childrens-cover",
+      "name": "Paper-Cut Children's Cover",
+      "summary": "Friendly uncluttered picture-book cover with one charming character and soft handmade shapes.",
+      "aesthetic_refs": [
+        "mood-print-looks#mood-print-looks-cottagecore-named-2018-surged-2020",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper",
+        "surfaces-materials-finishes#surfaces-materials-finishes-grass-cloud-sky"
+      ],
+      "book_types": [
+        "picture-book",
+        "board-book",
+        "early-reader",
+        "activity-workbook"
+      ],
+      "medium": "either",
+      "recommended_routes": [
+        "image-tools-ai",
+        "programmatic-vector",
+        "live-type-composition",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_cover",
+      "prompt": {
+        "template": "Children's picture-book illustration for a gentle story about {subject}. One clear charming character or object with a simple expressive silhouette, soft handmade cut-paper/gouache shapes, rounded friendly forms, warm harmonious palette, ample breathing room and a calm simple wash/sky area for a calm open area. {palette} {composition} {surface} No lettering, text or decorative badge; keep the composition simple enough for a 4-year-old to recognise at a glance.",
+        "cover_instructions": "Favour one big lovable subject and very few supporting elements; calm area must be plain and quiet, not detailed foliage or texture. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks.",
+        "negative": "busy scene, many small characters, scary detail, hyperrealistic texture, plastic 3d, saturated primary rainbow, cluttered border, typography, letters, numbers, logo, watermark, signature"
+      },
+      "form": {
+        "axes": {
+          "palette": {
+            "default": "meadow-warm",
+            "randomize": true,
+            "options": [
+              {
+                "id": "meadow-warm",
+                "prompt": "meadow green, butter yellow, soft coral and cream"
+              },
+              {
+                "id": "night-lullaby",
+                "prompt": "soft midnight blue, pale moon, amber and lilac"
+              },
+              {
+                "id": "seaside-soft",
+                "prompt": "seafoam, sand, pale sky blue and warm white"
+              }
+            ]
+          },
+          "composition": {
+            "default": "hero-character",
+            "randomize": true,
+            "options": [
+              {
+                "id": "hero-character",
+                "prompt": "one large expressive character centered low with open sky above"
+              },
+              {
+                "id": "small-world",
+                "prompt": "a tiny simple world scene with one clear hero and big quiet sky"
+              },
+              {
+                "id": "object-story",
+                "prompt": "one oversized meaningful object with a small accompanying character"
+              }
+            ]
+          },
+          "surface": {
+            "default": "soft-handmade",
+            "randomize": true,
+            "options": [
+              {
+                "id": "soft-handmade",
+                "prompt": "soft hand-cut/gouache texture with delicate paper grain"
+              },
+              {
+                "id": "clean-storybook",
+                "prompt": "clean warm storybook painting with subtle texture"
+              },
+              {
+                "id": "felt-paper",
+                "prompt": "felt-like soft paper shapes with gentle shadows"
+              }
+            ]
+          }
+        }
+      },
+      "evidence": [
+        "book-interiors 01/twelve-spread-recipe",
+        "book-interiors 02/words-per-spread-age-2-5",
+        "design-intelligence L14 cover title legibility"
+      ],
+      "quality_checks": [
+        "thumbnail-title-legibility",
+        "single-focal-point",
+        "no-lettering-in-art",
+        "age-appropriate-simplicity"
+      ],
+      "role": "cover",
+      "typography": {
+        "display_font": "literata",
+        "body_font": "andika",
+        "title_layout": "overlay",
+        "title_zone": "top",
+        "title_scale": 0.8,
+        "title_weight": 700,
+        "title_tracking": "-0.02em",
+        "title_line_height": 0.96,
+        "title_case": "none",
+        "subtitle_style": "serif-italic",
+        "author_style": "byline",
+        "accent_rule": true
+      },
+      "image_effects": [
+        "paper-grain"
+      ]
+    },
+    {
+      "id": "paper-essay-cover",
+      "name": "Paper Essay Cover",
+      "summary": "Minimal literary essay or poetry cover built from layered paper shapes, one quiet motif and generous open space.",
+      "aesthetic_refs": [
+        "historic-movements#historic-movements-minimalism",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper",
+        "surfaces-materials-finishes#surfaces-materials-finishes-water-ripples"
+      ],
+      "book_types": [
+        "novel",
+        "prompt-journal",
+        "chapter-book",
+        "illustrated-nonfiction"
+      ],
+      "medium": "either",
+      "recommended_routes": [
+        "image-tools-ai",
+        "programmatic-vector",
+        "live-type-composition",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_cover",
+      "prompt": {
+        "template": "Artwork-only illustration for a essay or poetry collection about {subject}. Minimal layered paper composition: one quiet abstract motif made from torn, cut and folded paper with delicate shadow and tactile fibre, generous empty field and restrained two-tone palette. {palette} {composition} {surface} Keep a large calm field for open calm space; no lettering, text, numerals, stamps or logos.",
+        "cover_instructions": "Quiet minimalism: one small paper motif or abstract horizon, 60-75% calm negative space for calm open space/author, tactile material depth, strong thumbnail silhouette. No busy pattern, no collage of many pieces, no handwriting. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks.",
+        "negative": "busy collage, many shapes, glitter, 3d mockup, gradient mesh, photo-edit, typography, letters, numbers, watermark, signature, border"
+      },
+      "form": {
+        "axes": {
+          "palette": {
+            "default": "bone-ink-rust",
+            "randomize": true,
+            "options": [
+              {
+                "id": "bone-ink-rust",
+                "prompt": "bone paper, soft charcoal ink and one rust accent"
+              },
+              {
+                "id": "sage-cream-ochre",
+                "prompt": "pale sage, cream and muted ochre"
+              },
+              {
+                "id": "dusty-blue-chalk",
+                "prompt": "dusty blue, chalk white and a narrow coral edge"
+              }
+            ]
+          },
+          "composition": {
+            "default": "low-quiet-motif",
+            "randomize": true,
+            "options": [
+              {
+                "id": "low-quiet-motif",
+                "prompt": "one small paper motif set low with a large empty field above"
+              },
+              {
+                "id": "rule-and-fold",
+                "prompt": "one long folded paper horizon and a tiny accent object below"
+              },
+              {
+                "id": "off-center-oval",
+                "prompt": "one off-center cut-paper oval or arch with delicate shadow"
+              }
+            ]
+          },
+          "surface": {
+            "default": "cotton-paper",
+            "randomize": true,
+            "options": [
+              {
+                "id": "cotton-paper",
+                "prompt": "soft cotton rag paper with visible fibre and tooth"
+              },
+              {
+                "id": "deckle-layers",
+                "prompt": "deckle-edged layered paper with soft cast shadow"
+              },
+              {
+                "id": "printed-grain",
+                "prompt": "subtle letterpress grain with slight ink bite"
+              }
+            ]
+          }
+        }
+      },
+      "evidence": [
+        "book-interiors 09/novel-cover",
+        "design-intelligence L12 historic-movements#minimalism",
+        "design-intelligence L14 calm-zone cover design"
+      ],
+      "quality_checks": [
+        "thumbnail-title-legibility",
+        "single-focal-point",
+        "no-lettering-in-art",
+        "title-contrast-on-art"
+      ],
+      "role": "cover",
+      "typography": {
+        "display_font": "literata",
+        "body_font": "literata",
+        "title_layout": "overlay",
+        "title_zone": "top",
+        "title_scale": 0.86,
+        "title_weight": 600,
+        "title_tracking": "-0.01em",
+        "title_line_height": 0.98,
+        "title_case": "none",
+        "subtitle_style": "serif-italic",
+        "author_style": "byline",
+        "accent_rule": true
+      }
+    },
+    {
+      "id": "photographic-literary-cover",
+      "name": "Photographic Literary Cover",
+      "summary": "Art-directed evocative photograph/painterly realism with cinematic quiet space.",
+      "aesthetic_refs": [
+        "reference-seeds#reference-seeds-1950s-fortune-covers",
+        "poster-look-fusions#poster-look-fusions-sports-photographs",
+        "surfaces-materials-finishes#surfaces-materials-finishes-blurred-photo"
+      ],
+      "book_types": [
+        "novel",
+        "illustrated-nonfiction",
+        "chapter-book",
+        "prompt-journal"
+      ],
+      "medium": "raster",
+      "recommended_routes": [
+        "image-tools-ai",
+        "live-type-composition",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_cover",
+      "prompt": {
+        "template": "Photographic artwork for a book about {subject}. Evocative editorial photograph / painterly photorealism with one telling object or place, cinematic restrained light, shallow depth, believable texture, film grain, muted sophisticated palette, and a large quiet low-detail region for a calm open area. {palette} {composition} {surface} Do not depict a recognizable real person or a stock-photo setup; no text or signage.",
+        "cover_instructions": "The image should suggest a story without illustrating plot mechanics; keep depth/contrast calm in the calm open area and avoid faces looking into the calm open area. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks.",
+        "negative": "stock-photo smile, corporate handshake, cluttered scene, busy background behind title, oversaturated Instagram look, plastic 3d, typography, letters, numbers, logo, watermark, signature, border"
+      },
+      "form": {
+        "axes": {
+          "palette": {
+            "default": "muted-film",
+            "randomize": true,
+            "options": [
+              {
+                "id": "muted-film",
+                "prompt": "muted olive, tobacco brown and soft cream light"
+              },
+              {
+                "id": "cool-noir",
+                "prompt": "cool blue-grey, pale concrete and warm window light"
+              },
+              {
+                "id": "sun-bleached",
+                "prompt": "sun-bleached sand, faded blue and dusty green"
+              }
+            ]
+          },
+          "composition": {
+            "default": "single-object",
+            "randomize": true,
+            "options": [
+              {
+                "id": "single-object",
+                "prompt": "one evocative object on a quiet surface with generous empty space"
+              },
+              {
+                "id": "landscape-place",
+                "prompt": "a wide atmospheric place with a small human trace"
+              },
+              {
+                "id": "interior-frame",
+                "prompt": "a quiet interior seen through a doorway or window"
+              }
+            ]
+          },
+          "surface": {
+            "default": "fine-film",
+            "randomize": true,
+            "options": [
+              {
+                "id": "fine-film",
+                "prompt": "fine 35mm film grain and gentle halation"
+              },
+              {
+                "id": "matte-paper",
+                "prompt": "matte photographic paper texture with soft tonal rolloff"
+              },
+              {
+                "id": "painterly-photo",
+                "prompt": "painterly photographic softness with subtle brush edge"
+              }
+            ]
+          }
+        }
+      },
+      "evidence": [
+        "design-intelligence L12 reference-seeds#1950s-Fortune-covers",
+        "book-interiors 01/cover-title-is-art",
+        "design-intelligence L14 cover calm-zone"
+      ],
+      "quality_checks": [
+        "thumbnail-title-legibility",
+        "title-contrast-on-art",
+        "no-lettering-in-art",
+        "no-recognizable-real-person"
+      ],
+      "role": "cover",
+      "typography": {
+        "display_font": "literata",
+        "body_font": "literata",
+        "title_layout": "overlay",
+        "title_zone": "auto",
+        "title_scale": 0.84,
+        "title_weight": 600,
+        "title_tracking": "-0.01em",
+        "title_line_height": 0.98,
+        "title_case": "none",
+        "subtitle_style": "serif-italic",
+        "author_style": "byline",
+        "accent_rule": false
+      },
+      "image_effects": [
+        "film-grain",
+        "halation"
+      ]
+    },
+    {
+      "id": "pulp-adventure-cover",
+      "name": "Pulp Adventure Cover",
+      "summary": "Vintage pulpy poster energy: bold diagonal action, 3-colour print and halftone.",
+      "aesthetic_refs": [
+        "reference-seeds#reference-seeds-1950s-fortune-covers",
+        "poster-look-fusions#poster-look-fusions-19th-century-display-type-c-1810-1890",
+        "surfaces-materials-finishes#surfaces-materials-finishes-halftone"
+      ],
+      "book_types": [
+        "novel",
+        "chapter-book",
+        "illustrated-nonfiction",
+        "comic-graphic-novel",
+        "manga"
+      ],
+      "medium": "raster",
+      "recommended_routes": [
+        "image-tools-ai",
+        "live-type-composition",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_cover",
+      "prompt": {
+        "template": "Vintage pulp adventure illustration for a story about {subject}. Dramatic graphic composition with bold diagonal movement, limited three-colour print palette, hand-painted pulp illustration energy, halftone and newsprint grain, one heroic focal scene, strong light/shadow shapes and generous calm open areas. {palette} {composition} {surface} No lettering, badges, prices or text-like marks.",
+        "cover_instructions": "Prioritize dramatic staging and a strong central silhouette; keep a calm top or bottom band for open calm space rather than painting words in. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks.",
+        "negative": "modern movie poster photorealistic collage, glossy 3d, excessive tiny detail, neon cyberpunk, typography, letters, numbers, logo, watermark, signature, border"
+      },
+      "form": {
+        "axes": {
+          "palette": {
+            "default": "teal-orange-pulp",
+            "randomize": true,
+            "options": [
+              {
+                "id": "teal-orange-pulp",
+                "prompt": "deep teal, burnt orange and cream paper"
+              },
+              {
+                "id": "crimson-ochre",
+                "prompt": "crimson, ochre yellow and black"
+              },
+              {
+                "id": "violet-lime",
+                "prompt": "violet, acid lime and warm cream"
+              }
+            ]
+          },
+          "composition": {
+            "default": "diagonal-action",
+            "randomize": true,
+            "options": [
+              {
+                "id": "diagonal-action",
+                "prompt": "a bold diagonal action scene with a large calm band above"
+              },
+              {
+                "id": "towering-landscape",
+                "prompt": "a towering landscape/object with a small figure for scale"
+              },
+              {
+                "id": "mystery-figure",
+                "prompt": "a mysterious silhouette or vehicle in a dramatic light field"
+              }
+            ]
+          },
+          "surface": {
+            "default": "newsprint-pulp",
+            "randomize": true,
+            "options": [
+              {
+                "id": "newsprint-pulp",
+                "prompt": "yellowed newsprint grain and faded ink"
+              },
+              {
+                "id": "halftone-poster",
+                "prompt": "bold halftone dots and limited-ink print texture"
+              },
+              {
+                "id": "painted-pulp",
+                "prompt": "loose painted pulp gouache with paper grain"
+              }
+            ]
+          }
+        }
+      },
+      "evidence": [
+        "design-intelligence L12 reference-seeds#1950s-Fortune-covers",
+        "book-interiors 01/cover-title-is-art",
+        "design-intelligence L14 cover contrast"
+      ],
+      "quality_checks": [
+        "thumbnail-title-legibility",
+        "title-contrast-on-art",
+        "no-lettering-in-art"
+      ],
+      "role": "cover",
+      "typography": {
+        "display_font": "literata",
+        "body_font": "literata",
+        "title_layout": "band",
+        "title_zone": "top",
+        "title_scale": 0.8,
+        "title_weight": 700,
+        "title_tracking": "-0.01em",
+        "title_line_height": 0.97,
+        "title_case": "uppercase",
+        "subtitle_style": "serif-italic",
+        "author_style": "byline",
+        "accent_rule": false
+      },
+      "image_effects": [
+        "paper-grain"
+      ]
+    },
+    {
+      "id": "quiet-journal-cover",
+      "name": "Quiet Journal Cover",
+      "summary": "Calm tactile still-life cover with soft daylight, restrained palette and generous space for reflective live type.",
+      "aesthetic_refs": [
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper",
+        "poster-looks-tested-recipes#botanical",
+        "poster-looks-tested-recipes#soft-focus-screened"
+      ],
+      "book_types": [
+        "prompt-journal",
+        "activity-workbook",
+        "exercise-workbook",
+        "novel",
+        "illustrated-nonfiction",
+        "chapter-book",
+        "interactive-lesson"
+      ],
+      "medium": "raster",
+      "recommended_routes": [
+        "image-tools-ai",
+        "live-type-composition",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_cover",
+      "prompt": {
+        "template": "Artwork-only illustration for a book about {subject}. Quiet contemporary still-life artwork painted as a calm still life or small landscape: soft natural window light, one modest meaningful object, gentle shadow, tactile paper and matte pigment, generous breathing room and a muted sophisticated palette. {palette} {composition} {surface} Reserve a large low-detail field for open calm space; render no lettering or marks resembling text.",
+        "cover_instructions": "Keep the image calm and slightly understated: one focal still-life object or small scene, generous negative space for calm area and author type, gentle tonal separation so both dark and light live type can be placed cleanly. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks.",
+        "negative": "busy desk clutter, many scattered objects, high-contrast speed lines, oversaturated colour, plastic 3d, stock-photo person, typography, letters, numbers, logo, watermark, signature, border"
+      },
+      "form": {
+        "axes": {
+          "palette": {
+            "default": "oat-sage-rust",
+            "randomize": true,
+            "options": [
+              {
+                "id": "oat-sage-rust",
+                "prompt": "oat cream, soft sage and a rust accent"
+              },
+              {
+                "id": "dusk-lilac-sand",
+                "prompt": "dusk lilac, warm sand and cool shadow"
+              },
+              {
+                "id": "ink-tea-apricot",
+                "prompt": "ink blue, tea brown and pale apricot"
+              }
+            ]
+          },
+          "composition": {
+            "default": "object-and-window",
+            "randomize": true,
+            "options": [
+              {
+                "id": "object-and-window",
+                "prompt": "one quiet still-life object beside a soft window shadow with wide empty margins"
+              },
+              {
+                "id": "low-horizon",
+                "prompt": "a small low still life or landscape anchoring the bottom third below a calm sky field"
+              },
+              {
+                "id": "overhead-margin",
+                "prompt": "a small overhead object study tucked into one corner with generous empty paper"
+              }
+            ]
+          },
+          "surface": {
+            "default": "matte-paper",
+            "randomize": true,
+            "options": [
+              {
+                "id": "matte-paper",
+                "prompt": "matte gouache and uncoated paper texture"
+              },
+              {
+                "id": "soft-pencil-wash",
+                "prompt": "soft pencil edge with a light watercolour wash"
+              },
+              {
+                "id": "quiet-photo",
+                "prompt": "quiet natural-light photograph with soft film grain"
+              }
+            ]
+          }
+        }
+      },
+      "evidence": [
+        "design-intelligence L14 calm-zone cover design",
+        "book-interiors 06/prompt-journal-cover",
+        "design-intelligence L12 poster-looks-tested-recipes#botanical"
+      ],
+      "quality_checks": [
+        "thumbnail-title-legibility",
+        "live-type-field-clear",
+        "quiet-zone-contrast",
+        "no-lettering-in-art"
+      ],
+      "role": "cover",
+      "typography": {
+        "display_font": "literata",
+        "body_font": "literata",
+        "title_layout": "overlay",
+        "title_zone": "top",
+        "title_scale": 0.84,
+        "title_weight": 600,
+        "title_tracking": "-0.01em",
+        "title_line_height": 0.98,
+        "title_case": "none",
+        "subtitle_style": "serif-italic",
+        "author_style": "byline",
+        "accent_rule": true
+      }
+    },
+    {
+      "id": "quiet-nocturne-cover",
+      "name": "Quiet Nocturne Cover",
+      "role": "cover",
+      "summary": "Atmospheric blue-hour scene with one lit window or lamp, deep quiet shadows and a clear title field.",
+      "aesthetic_refs": [
+        "poster-looks-tested-recipes#soft-focus-screened",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper",
+        "poster-looks-tested-recipes#botanical"
+      ],
+      "book_types": [
+        "novel",
+        "illustrated-nonfiction",
+        "chapter-book",
+        "prompt-journal",
+        "picture-book"
+      ],
+      "medium": "raster",
+      "recommended_routes": [
+        "image-tools-ai",
+        "live-type-composition",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_cover",
+      "prompt": {
+        "template": "Artwork-only blue-hour scene for a book about {subject}. One quiet lit window, lamp or path in a deep blue evening landscape, soft atmospheric depth, quiet shadows and a clear open sky or wall for live type. {palette} {composition} {surface} Render no lettering, signs with words, labels or numbers.",
+        "cover_instructions": "Keep the scene still and cinematic: one point of warm light in a deep blue field, plenty of calm space for live type, strong readable silhouette at thumbnail size. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks.",
+        "negative": "busy street, many lights, harsh neon, daylight, plastic 3d render, stock photo collage, typography, letters, numbers, logo, watermark, signature, border, words, title text"
+      },
+      "form": {
+        "axes": {
+          "palette": {
+            "default": "blue-hour-amber",
+            "randomize": true,
+            "options": [
+              {
+                "id": "blue-hour-amber",
+                "prompt": "deep blue-hour dusk, soft violet shadow and one warm amber light"
+              },
+              {
+                "id": "slate-rose-cream",
+                "prompt": "slate blue night, dusty rose horizon and pale cream light"
+              },
+              {
+                "id": "teal-indigo-gold",
+                "prompt": "dark teal, indigo and a single soft gold light"
+              }
+            ]
+          },
+          "composition": {
+            "default": "window-low",
+            "randomize": true,
+            "options": [
+              {
+                "id": "window-low",
+                "prompt": "one small lit window or lamp low in the frame beneath a wide quiet sky"
+              },
+              {
+                "id": "path-distance",
+                "prompt": "one soft lit path or road leading into the distance with open shadow above"
+              },
+              {
+                "id": "shore-horizon",
+                "prompt": "one quiet horizon with a single light near the edge and a large calm sky"
+              }
+            ]
+          },
+          "surface": {
+            "default": "soft-film",
+            "randomize": true,
+            "options": [
+              {
+                "id": "soft-film",
+                "prompt": "soft atmospheric photograph with gentle film grain and muted colour"
+              },
+              {
+                "id": "painterly-night",
+                "prompt": "quiet matte painting with soft brushed edges"
+              },
+              {
+                "id": "cool-wash",
+                "prompt": "cool watercolour dusk wash with restrained ink"
+              }
+            ]
+          }
+        }
+      },
+      "evidence": [
+        "templates/design/aesthetics poster-looks-tested-recipes#soft-focus-screened",
+        "book-interiors 08/hero-image-budget"
+      ],
+      "quality_checks": [
+        "thumbnail-title-legibility",
+        "live-type-field-clear",
+        "quiet-zone-contrast",
+        "no-lettering-in-art"
+      ],
+      "typography": {
+        "display_font": "literata",
+        "body_font": "literata",
+        "title_layout": "overlay",
+        "title_zone": "top",
+        "title_scale": 0.88,
+        "title_weight": 600,
+        "title_tracking": "0em",
+        "title_line_height": 1.0,
+        "title_case": "none",
+        "subtitle_style": "serif-italic",
+        "author_style": "byline",
+        "accent_rule": true
+      },
+      "image_effects": [
+        "vintage-film"
+      ]
+    },
+    {
+      "id": "risograph-zine-cover",
+      "name": "Risograph Zine Cover",
+      "summary": "Fluorescent-ish spot inks, halftone grain and joyful graphic clarity.",
+      "aesthetic_refs": [
+        "mood-print-looks#mood-print-looks-risograph",
+        "surfaces-materials-finishes#surfaces-materials-finishes-halftone",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ],
+      "book_types": [
+        "picture-book",
+        "prompt-journal",
+        "chapter-book",
+        "illustrated-nonfiction",
+        "activity-workbook",
+        "exercise-workbook",
+        "interactive-lesson"
+      ],
+      "medium": "raster",
+      "recommended_routes": [
+        "image-tools-ai",
+        "live-type-composition",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_cover",
+      "prompt": {
+        "template": "Risograph zine artwork for a book about {subject}. Two or three spot inks printed with visible misregistration, coarse halftone and paper grain, bold simplified shapes and playful hand-cut character, uncoated paper warmth, strong graphic silhouette. {palette} {composition} {surface} Leave an uncluttered calm open area; render no typography or text-like marks.",
+        "cover_instructions": "Celebrate the two-ink print process and imperfect registration; keep the composition simple and poster-like, with one dominant motif and a clear calm open area. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks.",
+        "negative": "smooth digital gradient, glossy 3d render, photorealistic detail, many colours, tiny clutter, typography, letters, numbers, logo, watermark, signature, border"
+      },
+      "form": {
+        "axes": {
+          "palette": {
+            "default": "fluorescent-pink-teal",
+            "randomize": true,
+            "options": [
+              {
+                "id": "fluorescent-pink-teal",
+                "prompt": "fluorescent pink, cobalt teal and warm cream paper"
+              },
+              {
+                "id": "orange-blue",
+                "prompt": "riso orange, bright blue and off-white"
+              },
+              {
+                "id": "green-black-yellow",
+                "prompt": "grass green, black and riso yellow on cream"
+              }
+            ]
+          },
+          "composition": {
+            "default": "central-motif",
+            "randomize": true,
+            "options": [
+              {
+                "id": "central-motif",
+                "prompt": "one playful central motif with generous irregular white border"
+              },
+              {
+                "id": "overlap-cutout",
+                "prompt": "two or three large overlapping cut-out shapes"
+              },
+              {
+                "id": "borderless-scene",
+                "prompt": "a simple flat scene filling most of the artwork with a calm open area"
+              }
+            ]
+          },
+          "surface": {
+            "default": "misregistered-riso",
+            "randomize": true,
+            "options": [
+              {
+                "id": "misregistered-riso",
+                "prompt": "visible slight misregistration, halftone dots and paper fibre"
+              },
+              {
+                "id": "clean-riso",
+                "prompt": "clean two-ink riso with light grain"
+              },
+              {
+                "id": "heavy-grain",
+                "prompt": "heavy uncoated paper grain and ink bite"
+              }
+            ]
+          }
+        }
+      },
+      "evidence": [
+        "design-intelligence L12 mood-print-looks#risograph",
+        "book-interiors 01/cover-title-is-art",
+        "design-intelligence L14 thumbnail legibility"
+      ],
+      "quality_checks": [
+        "thumbnail-title-legibility",
+        "no-lettering-in-art",
+        "spot-colour-discipline"
+      ],
+      "role": "cover",
+      "typography": {
+        "display_font": "archivo",
+        "body_font": "archivo",
+        "title_layout": "overlay",
+        "title_zone": "top",
+        "title_scale": 0.88,
+        "title_weight": 700,
+        "title_tracking": "-0.035em",
+        "title_line_height": 0.94,
+        "title_case": "none",
+        "subtitle_style": "sans",
+        "author_style": "byline",
+        "accent_rule": true
+      },
+      "image_effects": [
+        "paper-grain"
+      ]
+    },
+    {
+      "id": "science-field-guide-cover",
+      "name": "Science Field-Guide Cover",
+      "summary": "Modern illustrated field-guide cover: one clearly observed specimen or natural system with crisp scientific confidence and open title space.",
+      "aesthetic_refs": [
+        "poster-looks-tested-recipes#botanical",
+        "poster-look-fusions#poster-look-fusions-colour-woodblock-prints-c-1760-1860",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ],
+      "book_types": [
+        "illustrated-nonfiction",
+        "chapter-book",
+        "exercise-workbook",
+        "novel",
+        "prompt-journal",
+        "interactive-lesson"
+      ],
+      "medium": "raster",
+      "recommended_routes": [
+        "image-tools-ai",
+        "live-type-composition",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_cover",
+      "prompt": {
+        "template": "Artwork-only illustration for a science field guide about {subject}. One exquisitely observed central specimen or natural system with accurate scientific detail and quiet editorial clarity, layered like a museum plate but contemporary, generous paper margin and a calm open area. {palette} {composition} {surface} Leave one clean low-detail calm open area and one strong focal subject; no typography, labels, numbers or letter-like symbols.",
+        "cover_instructions": "Design like a contemporary science/nature field guide: single specimen or system, crisp detail at the focal point, calm paper field for calm open space and subtitle, strong silhouette at 100 px tall. No fake labels, arrows, captions or specimen tags with lettering. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks.",
+        "negative": "messy scrapbook, multiple competing specimens, fake labels, tiny text, neon colour, plastic 3d render, stock photo collage, typography, letters, numbers, logo, watermark, signature, border"
+      },
+      "form": {
+        "axes": {
+          "palette": {
+            "default": "mineral-teal-cream",
+            "randomize": true,
+            "options": [
+              {
+                "id": "mineral-teal-cream",
+                "prompt": "mineral teal, slate ink and warm cream paper"
+              },
+              {
+                "id": "moss-ochre-ivory",
+                "prompt": "moss green, ochre and soft ivory"
+              },
+              {
+                "id": "indigo-coral-paper",
+                "prompt": "deep indigo, coral accent and pale paper"
+              }
+            ]
+          },
+          "composition": {
+            "default": "specimen-offset",
+            "randomize": true,
+            "options": [
+              {
+                "id": "specimen-offset",
+                "prompt": "one observant specimen placed toward the lower right with a wide clean field above left"
+              },
+              {
+                "id": "system-arc",
+                "prompt": "a small connected natural system arcing gently around an open upper calm open area"
+              },
+              {
+                "id": "single-plate",
+                "prompt": "one centered vertical plate with a disciplined margin of untouched paper"
+              }
+            ]
+          },
+          "surface": {
+            "default": "matte-plate",
+            "randomize": true,
+            "options": [
+              {
+                "id": "matte-plate",
+                "prompt": "matte museum plate paper with fine grain and subtle ink depth"
+              },
+              {
+                "id": "risograph-grain",
+                "prompt": "delicate risograph grain with two-colour overprint"
+              },
+              {
+                "id": "cut-paper-depth",
+                "prompt": "soft layered cut-paper shadows with clean edges"
+              }
+            ]
+          }
+        }
+      },
+      "evidence": [
+        "book-interiors 08/three-weights-of-illustration",
+        "design-intelligence L12 poster-looks-tested-recipes#botanical",
+        "design-intelligence L14 calm-zone cover design"
+      ],
+      "quality_checks": [
+        "thumbnail-title-legibility",
+        "single-focal-point",
+        "no-lettering-in-art",
+        "title-contrast-on-art"
+      ],
+      "role": "cover",
+      "typography": {
+        "display_font": "literata",
+        "body_font": "literata",
+        "title_layout": "overlay",
+        "title_zone": "top",
+        "title_scale": 0.88,
+        "title_weight": 700,
+        "title_tracking": "-0.015em",
+        "title_line_height": 0.97,
+        "title_case": "none",
+        "subtitle_style": "serif-italic",
+        "author_style": "byline",
+        "accent_rule": true
+      },
+      "image_effects": [
+        "paper-grain"
+      ]
+    },
+    {
+      "id": "swiss-editorial-cover",
+      "name": "Swiss Editorial Cover",
+      "summary": "Type-led grid discipline, restrained colour and one precise image or mark.",
+      "aesthetic_refs": [
+        "historic-movements#historic-movements-swiss-international-typographic-style-1945-1985",
+        "poster-looks-tested-recipes#neo-swiss",
+        "surfaces-materials-finishes#surfaces-materials-finishes-blueprint-grid"
+      ],
+      "book_types": [
+        "novel",
+        "illustrated-nonfiction",
+        "activity-workbook",
+        "exercise-workbook",
+        "chapter-book",
+        "prompt-journal",
+        "comic-graphic-novel",
+        "webtoon",
+        "interactive-lesson"
+      ],
+      "medium": "either",
+      "recommended_routes": [
+        "programmatic-vector",
+        "image-tools-ai",
+        "live-type-composition",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_cover",
+      "prompt": {
+        "template": "Artwork-only illustration for a book about {subject}. Swiss International Typographic Style graphic discipline: strict asymmetric grid, one precise geometric or photographic motif, restrained paper ground, strong red/black or blue/cream accent, generous white space, crisp edges and subtle offset-print texture. {palette} {composition} {surface} Keep a clean empty calm field for open calm space; do not render any letters or numbers.",
+        "cover_instructions": "Design the art as one disciplined composition with a clear calm open area that can carry large live type; keep only one accent gesture and no decorative noise. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks.",
+        "negative": "ornamental flourish, vintage texture overload, multiple competing images, gradients, 3d render, typography, letters, numbers, logo, watermark, signature, border"
+      },
+      "form": {
+        "axes": {
+          "palette": {
+            "default": "red-black-cream",
+            "randomize": true,
+            "options": [
+              {
+                "id": "red-black-cream",
+                "prompt": "signal red, near-black and warm paper white"
+              },
+              {
+                "id": "blue-cream-black",
+                "prompt": "cobalt blue, cream paper and black"
+              },
+              {
+                "id": "green-white-black",
+                "prompt": "deep green, off-white and black"
+              }
+            ]
+          },
+          "composition": {
+            "default": "single-motif",
+            "randomize": true,
+            "options": [
+              {
+                "id": "single-motif",
+                "prompt": "one precise motif isolated in the lower or right grid field"
+              },
+              {
+                "id": "horizon-band",
+                "prompt": "a narrow photographic or geometric band across a mostly empty field"
+              },
+              {
+                "id": "grid-poster",
+                "prompt": "a structured grid of a few simple shapes with one dominant element"
+              }
+            ]
+          },
+          "surface": {
+            "default": "offset-paper",
+            "randomize": true,
+            "options": [
+              {
+                "id": "offset-paper",
+                "prompt": "gentle offset print grain and ink-absorbed paper edge"
+              },
+              {
+                "id": "clean-vector",
+                "prompt": "crisp clean vector print with minimal texture"
+              },
+              {
+                "id": "halftone-print",
+                "prompt": "subtle coarse halftone texture on paper"
+              }
+            ]
+          }
+        }
+      },
+      "evidence": [
+        "design-intelligence L12 poster-looks-tested-recipes#neo-swiss",
+        "book-interiors 01/cover-title-is-art",
+        "design-intelligence L14 cover calm-zone"
+      ],
+      "quality_checks": [
+        "thumbnail-title-legibility",
+        "live-type-field-clear",
+        "no-lettering-in-art"
+      ],
+      "role": "cover",
+      "typography": {
+        "display_font": "archivo",
+        "body_font": "archivo",
+        "title_layout": "overlay",
+        "title_zone": "top",
+        "title_scale": 0.78,
+        "title_weight": 700,
+        "title_tracking": "-0.04em",
+        "title_line_height": 0.94,
+        "title_case": "none",
+        "subtitle_style": "sans",
+        "author_style": "byline",
+        "accent_rule": true
+      }
+    },
+    {
+      "id": "woodcut-folk-cover",
+      "name": "Woodcut & Folk Print Cover",
+      "summary": "Bold carved linocut/woodblock shapes and hand-printed texture.",
+      "aesthetic_refs": [
+        "poster-look-fusions#poster-look-fusions-colour-woodblock-prints-c-1760-1860",
+        "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+      ],
+      "book_types": [
+        "picture-book",
+        "chapter-book",
+        "illustrated-nonfiction",
+        "novel",
+        "prompt-journal",
+        "activity-workbook",
+        "manga",
+        "webtoon"
+      ],
+      "medium": "either",
+      "recommended_routes": [
+        "programmatic-vector",
+        "image-tools-ai",
+        "live-type-composition",
+        "deterministic-ops"
+      ],
+      "image_tool_preset": "book_art_cover",
+      "prompt": {
+        "template": "Artwork-only illustration for a folk woodcut story about {subject}. Bold carved linocut and woodblock print with confident gouge marks, simplified flat forms, limited ink palette, hand-pressed texture and slightly irregular edges, strong readable silhouette and rhythm. {palette} {composition} {surface} Keep a quiet uncarved field for a calm open area; no lettering, numbers or emblems resembling text.",
+        "cover_instructions": "Think carved negative space: use positive/negative shape contrast and keep one hero motif; the calm open area should read as calm uncarved paper. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks.",
+        "negative": "photographic detail, smooth airbrushed gradient, 3d render, delicate vector clipart, many colors, clutter, typography, letters, numbers, logo, watermark, signature, border"
+      },
+      "form": {
+        "axes": {
+          "palette": {
+            "default": "black-vermilion",
+            "randomize": true,
+            "options": [
+              {
+                "id": "black-vermilion",
+                "prompt": "black, vermilion red and cream paper"
+              },
+              {
+                "id": "indigo-ochre",
+                "prompt": "indigo, ochre and warm unbleached paper"
+              },
+              {
+                "id": "forest-rust",
+                "prompt": "forest green, rust red and bone white"
+              }
+            ]
+          },
+          "composition": {
+            "default": "folk-scene",
+            "randomize": true,
+            "options": [
+              {
+                "id": "folk-scene",
+                "prompt": "a compact folk scene with large carved shapes and a quiet sky field"
+              },
+              {
+                "id": "emblem-creature",
+                "prompt": "one carved emblem-like creature or plant centered in open paper"
+              },
+              {
+                "id": "layered-hills",
+                "prompt": "rhythmic carved hills/trees with a calm foreground calm open area"
+              }
+            ]
+          },
+          "surface": {
+            "default": "hand-pressed",
+            "randomize": true,
+            "options": [
+              {
+                "id": "hand-pressed",
+                "prompt": "visible hand-press texture, ink squash and paper fibre"
+              },
+              {
+                "id": "rough-gouge",
+                "prompt": "rough expressive gouge marks with uneven carved edges"
+              },
+              {
+                "id": "clean-carve",
+                "prompt": "clean woodblock impression with crisp carved shapes"
+              }
+            ]
+          }
+        }
+      },
+      "evidence": [
+        "design-intelligence L12 poster-look-fusions#colour-woodblock-prints",
+        "book-interiors 01/cover-title-is-art",
+        "design-intelligence L14 thumbnail legibility"
+      ],
+      "quality_checks": [
+        "thumbnail-title-legibility",
+        "shape-silhouette-readability",
+        "no-lettering-in-art"
+      ],
+      "role": "cover",
+      "typography": {
+        "display_font": "literata",
+        "body_font": "literata",
+        "title_layout": "overlay",
+        "title_zone": "top",
+        "title_scale": 0.84,
+        "title_weight": 700,
+        "title_tracking": "-0.015em",
+        "title_line_height": 0.97,
+        "title_case": "none",
+        "subtitle_style": "serif-italic",
+        "author_style": "byline",
+        "accent_rule": true
+      },
+      "image_effects": [
+        "paper-grain"
+      ]
+    }
+  ]
+}

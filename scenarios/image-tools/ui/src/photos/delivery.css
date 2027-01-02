@@ -1,0 +1,36 @@
+.tz-sheet:has(.tz-export){overflow:hidden}
+.tz-sheet:has(.tz-export)>section{display:flex;flex-direction:column;max-height:calc(88dvh - env(safe-area-inset-bottom));padding-block:8px}
+.tz-sheet:has(.tz-export)>section>header{padding-bottom:4px}
+.tz-export-content{overflow:auto;overscroll-behavior:contain;padding:6px;margin-inline:-6px;scroll-padding-block:8px}
+.tz-export-content .tz-empty{padding:10px 0;margin:0;gap:5px}
+.tz-output-preview{display:grid;grid-template-columns:32% minmax(0,1fr);align-items:center;gap:14px}
+.tz-output-frame{display:grid;place-items:center;container-type:size;min-width:0;height:clamp(76px,14dvh,122px);background:var(--field);border-radius:10px;overflow:hidden}
+.tz-output-frame img{object-fit:cover;height:auto;max-width:100%;max-height:100%;background:repeating-conic-gradient(#ddd 0 25%,#fff 0 50%) 0 0 / 16px 16px}
+.tz-output-frame img[data-format=jpeg]{background:white}
+.tz-output-preview figcaption{min-width:0;display:grid;gap:2px;overflow-wrap:anywhere}
+.tz-output-preview figcaption>bdi:first-child{font-weight:650;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.tz-output-preview small{font-size:.875rem;color:var(--soft)}
+.tz-output-preview strong{font-size:.875rem;font-weight:650}
+.tz-deliver{display:flex;flex-wrap:wrap;align-items:center;gap:4px;border-block-start:1px solid var(--line);padding-block:8px 2px}
+.tz-deliver [role=status]{flex:1;min-width:0;font-size:.875rem;overflow-wrap:anywhere}
+.tz-deliver button{padding-inline:10px;white-space:normal;overflow-wrap:anywhere}
+.tz-deliver .solid{flex:auto}
+.tz-deliver .tz-export-permissions{width:100%;padding-inline:0;color:var(--ink);text-decoration:underline}
+@media(min-width:760px){
+ .tz-sheet:has(.tz-export){width:min(830px,96%);max-height:min(92dvh,100%)}
+ .tz-sheet:has(.tz-export)>section{padding-block:12px;max-height:92dvh}
+ .tz-export{grid-template-columns:minmax(0,1fr) minmax(340px,1fr);gap:24px}
+ .tz-output-preview{grid-template-columns:100%;align-self:start;position:sticky;top:0}
+ .tz-output-frame{height:clamp(130px,46dvh,430px)}
+ .tz-deliver{gap:10px}
+ .tz-deliver button{padding-inline:16px}
+ .tz-deliver .solid{flex:none;margin-inline-start:auto}
+ .tz-deliver .tz-export-permissions{width:auto}
+}
+@media(max-width:759px){
+ .tz-deliver button{padding-inline:8px;gap:5px}
+ .tz-deliver [role=status].soft{flex-basis:100%}
+}
+@media(min-width:760px) and (max-height:540px){
+ .tz-output-frame{height:clamp(70px,calc(92dvh - 240px),200px)}
+}

@@ -1,0 +1,1933 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "args": {
+    "fields": []
+  },
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "caption": "Resources",
+        "defaultSortId": "updated",
+        "density": "comfortable",
+        "description": "Keep operational work visible, searchable, and ready for the next decision.",
+        "emptyDetail": "Clear the search or choose another filter to see more resources.",
+        "emptyMessage": "No resources match",
+        "enableSelection": true,
+        "errorMessage": "The resource service could not be reached. Your search and filters are still here.",
+        "pageSize": 3,
+        "rows": [
+          {
+            "health": 98,
+            "id": "atlas",
+            "name": "Atlas workspace",
+            "owner": "Maya Chen",
+            "status": "Ready",
+            "updated": "8 min ago"
+          },
+          {
+            "health": 72,
+            "id": "beacon",
+            "name": "Beacon workspace",
+            "owner": "Noah Williams",
+            "status": "Needs attention",
+            "updated": "21 min ago"
+          },
+          {
+            "health": 94,
+            "id": "cinder",
+            "name": "Cinder workspace",
+            "owner": "Avery Singh",
+            "status": "Ready",
+            "updated": "42 min ago"
+          },
+          {
+            "health": 84,
+            "id": "drift",
+            "name": "Drift workspace",
+            "owner": "Lucía Santos",
+            "status": "Paused",
+            "updated": "1 hr ago"
+          },
+          {
+            "health": 91,
+            "id": "ember",
+            "name": "Ember workspace",
+            "owner": "Theo Okafor",
+            "status": "Ready",
+            "updated": "2 hrs ago"
+          },
+          {
+            "health": 68,
+            "id": "flint",
+            "name": "Flint workspace",
+            "owner": "Sam Rivera",
+            "status": "Needs attention",
+            "updated": "Yesterday"
+          }
+        ],
+        "sortOptions": [
+          {
+            "id": "updated",
+            "label": "Recently updated"
+          },
+          {
+            "id": "name",
+            "label": "Name"
+          },
+          {
+            "id": "health",
+            "label": "Health"
+          }
+        ],
+        "status": "idle",
+        "title": "Resources",
+        "views": [
+          {
+            "count": 6,
+            "id": "all",
+            "label": "All resources"
+          },
+          {
+            "count": 2,
+            "id": "attention",
+            "label": "My attention"
+          }
+        ]
+      },
+      "composition": {
+        "specimen": {
+          "export": "Collection",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Resources",
+          "role": "heading"
+        },
+        {
+          "kind": "role",
+          "name": "Search resources",
+          "role": "search"
+        },
+        {
+          "kind": "text",
+          "value": "6 results"
+        },
+        {
+          "attribute": "data-rcl-resource-collection-status",
+          "kind": "attribute",
+          "selector": "[data-testid='patterns.resource-collection']",
+          "value": "idle"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Searchable resource list",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "caption": "Resources",
+        "defaultSortId": "updated",
+        "density": "comfortable",
+        "description": "Keep operational work visible, searchable, and ready for the next decision.",
+        "emptyDetail": "Clear the search or choose another filter to see more resources.",
+        "emptyMessage": "No resources match",
+        "enableSelection": true,
+        "errorMessage": "The resource service could not be reached. Your search and filters are still here.",
+        "pageSize": 3,
+        "rows": [
+          {
+            "health": 98,
+            "id": "atlas",
+            "name": "Atlas workspace",
+            "owner": "Maya Chen",
+            "status": "Ready",
+            "updated": "8 min ago"
+          },
+          {
+            "health": 72,
+            "id": "beacon",
+            "name": "Beacon workspace",
+            "owner": "Noah Williams",
+            "status": "Needs attention",
+            "updated": "21 min ago"
+          },
+          {
+            "health": 94,
+            "id": "cinder",
+            "name": "Cinder workspace",
+            "owner": "Avery Singh",
+            "status": "Ready",
+            "updated": "42 min ago"
+          },
+          {
+            "health": 84,
+            "id": "drift",
+            "name": "Drift workspace",
+            "owner": "Lucía Santos",
+            "status": "Paused",
+            "updated": "1 hr ago"
+          },
+          {
+            "health": 91,
+            "id": "ember",
+            "name": "Ember workspace",
+            "owner": "Theo Okafor",
+            "status": "Ready",
+            "updated": "2 hrs ago"
+          },
+          {
+            "health": 68,
+            "id": "flint",
+            "name": "Flint workspace",
+            "owner": "Sam Rivera",
+            "status": "Needs attention",
+            "updated": "Yesterday"
+          }
+        ],
+        "sortOptions": [
+          {
+            "id": "updated",
+            "label": "Recently updated"
+          },
+          {
+            "id": "name",
+            "label": "Name"
+          },
+          {
+            "id": "health",
+            "label": "Health"
+          }
+        ],
+        "status": "success",
+        "title": "Resources",
+        "views": [
+          {
+            "count": 6,
+            "id": "all",
+            "label": "All resources"
+          },
+          {
+            "count": 2,
+            "id": "attention",
+            "label": "My attention"
+          }
+        ]
+      },
+      "axis": "status",
+      "composition": {
+        "specimen": {
+          "export": "Collection",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "success"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-rcl-resource-collection-status",
+          "kind": "attribute",
+          "selector": "[data-testid='patterns.resource-collection']",
+          "value": "success"
+        }
+      ],
+      "id": "status-success",
+      "name": "Change saved",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "caption": "Resources",
+        "defaultSortId": "updated",
+        "density": "comfortable",
+        "description": "Keep operational work visible, searchable, and ready for the next decision.",
+        "emptyDetail": "Clear the search or choose another filter to see more resources.",
+        "emptyMessage": "No resources match",
+        "enableSelection": true,
+        "errorMessage": "The resource service could not be reached. Your search and filters are still here.",
+        "pageSize": 3,
+        "rows": [
+          {
+            "health": 98,
+            "id": "atlas",
+            "name": "Atlas workspace",
+            "owner": "Maya Chen",
+            "status": "Ready",
+            "updated": "8 min ago"
+          },
+          {
+            "health": 72,
+            "id": "beacon",
+            "name": "Beacon workspace",
+            "owner": "Noah Williams",
+            "status": "Needs attention",
+            "updated": "21 min ago"
+          },
+          {
+            "health": 94,
+            "id": "cinder",
+            "name": "Cinder workspace",
+            "owner": "Avery Singh",
+            "status": "Ready",
+            "updated": "42 min ago"
+          },
+          {
+            "health": 84,
+            "id": "drift",
+            "name": "Drift workspace",
+            "owner": "Lucía Santos",
+            "status": "Paused",
+            "updated": "1 hr ago"
+          },
+          {
+            "health": 91,
+            "id": "ember",
+            "name": "Ember workspace",
+            "owner": "Theo Okafor",
+            "status": "Ready",
+            "updated": "2 hrs ago"
+          },
+          {
+            "health": 68,
+            "id": "flint",
+            "name": "Flint workspace",
+            "owner": "Sam Rivera",
+            "status": "Needs attention",
+            "updated": "Yesterday"
+          }
+        ],
+        "sortOptions": [
+          {
+            "id": "updated",
+            "label": "Recently updated"
+          },
+          {
+            "id": "name",
+            "label": "Name"
+          },
+          {
+            "id": "health",
+            "label": "Health"
+          }
+        ],
+        "status": "loading",
+        "title": "Resources",
+        "views": [
+          {
+            "count": 6,
+            "id": "all",
+            "label": "All resources"
+          },
+          {
+            "count": 2,
+            "id": "attention",
+            "label": "My attention"
+          }
+        ]
+      },
+      "axis": "status",
+      "composition": {
+        "specimen": {
+          "export": "Collection",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "loading"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-rcl-resource-collection-status",
+          "kind": "attribute",
+          "selector": "[data-testid='patterns.resource-collection']",
+          "value": "loading"
+        }
+      ],
+      "id": "status-loading",
+      "name": "Loading resources",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "caption": "Resources",
+        "defaultSortId": "updated",
+        "density": "comfortable",
+        "description": "Keep operational work visible, searchable, and ready for the next decision.",
+        "emptyDetail": "Clear the search or choose another filter to see more resources.",
+        "emptyMessage": "No resources match",
+        "enableSelection": true,
+        "errorMessage": "The resource service could not be reached. Your search and filters are still here.",
+        "pageSize": 3,
+        "rows": [
+          {
+            "health": 98,
+            "id": "atlas",
+            "name": "Atlas workspace",
+            "owner": "Maya Chen",
+            "status": "Ready",
+            "updated": "8 min ago"
+          },
+          {
+            "health": 72,
+            "id": "beacon",
+            "name": "Beacon workspace",
+            "owner": "Noah Williams",
+            "status": "Needs attention",
+            "updated": "21 min ago"
+          },
+          {
+            "health": 94,
+            "id": "cinder",
+            "name": "Cinder workspace",
+            "owner": "Avery Singh",
+            "status": "Ready",
+            "updated": "42 min ago"
+          },
+          {
+            "health": 84,
+            "id": "drift",
+            "name": "Drift workspace",
+            "owner": "Lucía Santos",
+            "status": "Paused",
+            "updated": "1 hr ago"
+          },
+          {
+            "health": 91,
+            "id": "ember",
+            "name": "Ember workspace",
+            "owner": "Theo Okafor",
+            "status": "Ready",
+            "updated": "2 hrs ago"
+          },
+          {
+            "health": 68,
+            "id": "flint",
+            "name": "Flint workspace",
+            "owner": "Sam Rivera",
+            "status": "Needs attention",
+            "updated": "Yesterday"
+          }
+        ],
+        "sortOptions": [
+          {
+            "id": "updated",
+            "label": "Recently updated"
+          },
+          {
+            "id": "name",
+            "label": "Name"
+          },
+          {
+            "id": "health",
+            "label": "Health"
+          }
+        ],
+        "status": "refreshing",
+        "statusMessage": "Checking resource health",
+        "title": "Resources",
+        "views": [
+          {
+            "count": 6,
+            "id": "all",
+            "label": "All resources"
+          },
+          {
+            "count": 2,
+            "id": "attention",
+            "label": "My attention"
+          }
+        ]
+      },
+      "axis": "status",
+      "composition": {
+        "specimen": {
+          "export": "Collection",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "refreshing"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-rcl-resource-collection-status",
+          "kind": "attribute",
+          "selector": "[data-testid='patterns.resource-collection']",
+          "value": "refreshing"
+        },
+        {
+          "kind": "text",
+          "value": "Checking resource health"
+        }
+      ],
+      "id": "status-refreshing",
+      "name": "Refreshing in place",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "caption": "Resources",
+        "defaultSortId": "updated",
+        "density": "comfortable",
+        "description": "Keep operational work visible, searchable, and ready for the next decision.",
+        "emptyDetail": "Clear the search or choose another filter to see more resources.",
+        "emptyMessage": "No resources match",
+        "enableSelection": true,
+        "errorMessage": "The resource service could not be reached. Your search and filters are still here.",
+        "pageSize": 3,
+        "rows": [
+          {
+            "health": 98,
+            "id": "atlas",
+            "name": "Atlas workspace",
+            "owner": "Maya Chen",
+            "status": "Ready",
+            "updated": "8 min ago"
+          },
+          {
+            "health": 72,
+            "id": "beacon",
+            "name": "Beacon workspace",
+            "owner": "Noah Williams",
+            "status": "Needs attention",
+            "updated": "21 min ago"
+          },
+          {
+            "health": 94,
+            "id": "cinder",
+            "name": "Cinder workspace",
+            "owner": "Avery Singh",
+            "status": "Ready",
+            "updated": "42 min ago"
+          },
+          {
+            "health": 84,
+            "id": "drift",
+            "name": "Drift workspace",
+            "owner": "Lucía Santos",
+            "status": "Paused",
+            "updated": "1 hr ago"
+          },
+          {
+            "health": 91,
+            "id": "ember",
+            "name": "Ember workspace",
+            "owner": "Theo Okafor",
+            "status": "Ready",
+            "updated": "2 hrs ago"
+          },
+          {
+            "health": 68,
+            "id": "flint",
+            "name": "Flint workspace",
+            "owner": "Sam Rivera",
+            "status": "Needs attention",
+            "updated": "Yesterday"
+          }
+        ],
+        "sortOptions": [
+          {
+            "id": "updated",
+            "label": "Recently updated"
+          },
+          {
+            "id": "name",
+            "label": "Name"
+          },
+          {
+            "id": "health",
+            "label": "Health"
+          }
+        ],
+        "status": "partial",
+        "title": "Resources",
+        "views": [
+          {
+            "count": 6,
+            "id": "all",
+            "label": "All resources"
+          },
+          {
+            "count": 2,
+            "id": "attention",
+            "label": "My attention"
+          }
+        ]
+      },
+      "axis": "status",
+      "composition": {
+        "specimen": {
+          "export": "Collection",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "partial"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-rcl-resource-collection-status",
+          "kind": "attribute",
+          "selector": "[data-testid='patterns.resource-collection']",
+          "value": "partial"
+        }
+      ],
+      "id": "status-partial",
+      "name": "Some rows could not load",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "caption": "Resources",
+        "defaultSortId": "updated",
+        "density": "comfortable",
+        "description": "Keep operational work visible, searchable, and ready for the next decision.",
+        "emptyDetail": "Clear the search or choose another filter to see more resources.",
+        "emptyMessage": "No resources match",
+        "enableSelection": true,
+        "errorMessage": "The resource service could not be reached. Your search and filters are still here.",
+        "pageSize": 3,
+        "rows": [
+          {
+            "health": 98,
+            "id": "atlas",
+            "name": "Atlas workspace",
+            "owner": "Maya Chen",
+            "status": "Ready",
+            "updated": "8 min ago"
+          },
+          {
+            "health": 72,
+            "id": "beacon",
+            "name": "Beacon workspace",
+            "owner": "Noah Williams",
+            "status": "Needs attention",
+            "updated": "21 min ago"
+          },
+          {
+            "health": 94,
+            "id": "cinder",
+            "name": "Cinder workspace",
+            "owner": "Avery Singh",
+            "status": "Ready",
+            "updated": "42 min ago"
+          },
+          {
+            "health": 84,
+            "id": "drift",
+            "name": "Drift workspace",
+            "owner": "Lucía Santos",
+            "status": "Paused",
+            "updated": "1 hr ago"
+          },
+          {
+            "health": 91,
+            "id": "ember",
+            "name": "Ember workspace",
+            "owner": "Theo Okafor",
+            "status": "Ready",
+            "updated": "2 hrs ago"
+          },
+          {
+            "health": 68,
+            "id": "flint",
+            "name": "Flint workspace",
+            "owner": "Sam Rivera",
+            "status": "Needs attention",
+            "updated": "Yesterday"
+          }
+        ],
+        "sortOptions": [
+          {
+            "id": "updated",
+            "label": "Recently updated"
+          },
+          {
+            "id": "name",
+            "label": "Name"
+          },
+          {
+            "id": "health",
+            "label": "Health"
+          }
+        ],
+        "status": "stale",
+        "title": "Resources",
+        "views": [
+          {
+            "count": 6,
+            "id": "all",
+            "label": "All resources"
+          },
+          {
+            "count": 2,
+            "id": "attention",
+            "label": "My attention"
+          }
+        ]
+      },
+      "axis": "status",
+      "composition": {
+        "specimen": {
+          "export": "Collection",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "stale"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-rcl-resource-collection-status",
+          "kind": "attribute",
+          "selector": "[data-testid='patterns.resource-collection']",
+          "value": "stale"
+        }
+      ],
+      "id": "status-stale",
+      "name": "Showing older data",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "caption": "Resources",
+        "defaultSortId": "updated",
+        "density": "comfortable",
+        "description": "Keep operational work visible, searchable, and ready for the next decision.",
+        "emptyDetail": "Clear the search or choose another filter to see more resources.",
+        "emptyMessage": "No resources match",
+        "enableSelection": true,
+        "errorMessage": "The resource service could not be reached. Your search and filters are still here.",
+        "pageSize": 3,
+        "rows": [
+          {
+            "health": 98,
+            "id": "atlas",
+            "name": "Atlas workspace",
+            "owner": "Maya Chen",
+            "status": "Ready",
+            "updated": "8 min ago"
+          },
+          {
+            "health": 72,
+            "id": "beacon",
+            "name": "Beacon workspace",
+            "owner": "Noah Williams",
+            "status": "Needs attention",
+            "updated": "21 min ago"
+          },
+          {
+            "health": 94,
+            "id": "cinder",
+            "name": "Cinder workspace",
+            "owner": "Avery Singh",
+            "status": "Ready",
+            "updated": "42 min ago"
+          },
+          {
+            "health": 84,
+            "id": "drift",
+            "name": "Drift workspace",
+            "owner": "Lucía Santos",
+            "status": "Paused",
+            "updated": "1 hr ago"
+          },
+          {
+            "health": 91,
+            "id": "ember",
+            "name": "Ember workspace",
+            "owner": "Theo Okafor",
+            "status": "Ready",
+            "updated": "2 hrs ago"
+          },
+          {
+            "health": 68,
+            "id": "flint",
+            "name": "Flint workspace",
+            "owner": "Sam Rivera",
+            "status": "Needs attention",
+            "updated": "Yesterday"
+          }
+        ],
+        "sortOptions": [
+          {
+            "id": "updated",
+            "label": "Recently updated"
+          },
+          {
+            "id": "name",
+            "label": "Name"
+          },
+          {
+            "id": "health",
+            "label": "Health"
+          }
+        ],
+        "status": "offline",
+        "title": "Resources",
+        "views": [
+          {
+            "count": 6,
+            "id": "all",
+            "label": "All resources"
+          },
+          {
+            "count": 2,
+            "id": "attention",
+            "label": "My attention"
+          }
+        ]
+      },
+      "axis": "status",
+      "composition": {
+        "specimen": {
+          "export": "Collection",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "offline"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-rcl-resource-collection-status",
+          "kind": "attribute",
+          "selector": "[data-testid='patterns.resource-collection']",
+          "value": "offline"
+        },
+        {
+          "kind": "text",
+          "value": "Showing saved resources"
+        }
+      ],
+      "id": "status-offline",
+      "name": "Offline with saved rows",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "caption": "Resources",
+        "defaultSortId": "updated",
+        "density": "comfortable",
+        "description": "Keep operational work visible, searchable, and ready for the next decision.",
+        "emptyDetail": "Clear the search or choose another filter to see more resources.",
+        "emptyMessage": "No resources match",
+        "enableSelection": true,
+        "errorMessage": "The resource service could not be reached. Your search and filters are still here.",
+        "pageSize": 3,
+        "rows": [
+          {
+            "health": 98,
+            "id": "atlas",
+            "name": "Atlas workspace",
+            "owner": "Maya Chen",
+            "status": "Ready",
+            "updated": "8 min ago"
+          },
+          {
+            "health": 72,
+            "id": "beacon",
+            "name": "Beacon workspace",
+            "owner": "Noah Williams",
+            "status": "Needs attention",
+            "updated": "21 min ago"
+          },
+          {
+            "health": 94,
+            "id": "cinder",
+            "name": "Cinder workspace",
+            "owner": "Avery Singh",
+            "status": "Ready",
+            "updated": "42 min ago"
+          },
+          {
+            "health": 84,
+            "id": "drift",
+            "name": "Drift workspace",
+            "owner": "Lucía Santos",
+            "status": "Paused",
+            "updated": "1 hr ago"
+          },
+          {
+            "health": 91,
+            "id": "ember",
+            "name": "Ember workspace",
+            "owner": "Theo Okafor",
+            "status": "Ready",
+            "updated": "2 hrs ago"
+          },
+          {
+            "health": 68,
+            "id": "flint",
+            "name": "Flint workspace",
+            "owner": "Sam Rivera",
+            "status": "Needs attention",
+            "updated": "Yesterday"
+          }
+        ],
+        "sortOptions": [
+          {
+            "id": "updated",
+            "label": "Recently updated"
+          },
+          {
+            "id": "name",
+            "label": "Name"
+          },
+          {
+            "id": "health",
+            "label": "Health"
+          }
+        ],
+        "status": "request-error",
+        "title": "Resources",
+        "views": [
+          {
+            "count": 6,
+            "id": "all",
+            "label": "All resources"
+          },
+          {
+            "count": 2,
+            "id": "attention",
+            "label": "My attention"
+          }
+        ]
+      },
+      "axis": "status",
+      "composition": {
+        "specimen": {
+          "export": "Collection",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "request-error"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-rcl-resource-collection-status",
+          "kind": "attribute",
+          "selector": "[data-testid='patterns.resource-collection']",
+          "value": "request-error"
+        },
+        {
+          "kind": "role",
+          "role": "alert"
+        },
+        {
+          "kind": "text",
+          "value": "Try again"
+        }
+      ],
+      "id": "status-request-error",
+      "name": "Request failed",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "caption": "Resources",
+        "defaultSortId": "updated",
+        "density": "comfortable",
+        "description": "Keep operational work visible, searchable, and ready for the next decision.",
+        "emptyDetail": "Clear the search or choose another filter to see more resources.",
+        "emptyMessage": "No resources match",
+        "enableSelection": true,
+        "errorMessage": "The resource service could not be reached. Your search and filters are still here.",
+        "pageSize": 3,
+        "rows": [
+          {
+            "health": 98,
+            "id": "atlas",
+            "name": "Atlas workspace",
+            "owner": "Maya Chen",
+            "status": "Ready",
+            "updated": "8 min ago"
+          },
+          {
+            "health": 72,
+            "id": "beacon",
+            "name": "Beacon workspace",
+            "owner": "Noah Williams",
+            "status": "Needs attention",
+            "updated": "21 min ago"
+          },
+          {
+            "health": 94,
+            "id": "cinder",
+            "name": "Cinder workspace",
+            "owner": "Avery Singh",
+            "status": "Ready",
+            "updated": "42 min ago"
+          },
+          {
+            "health": 84,
+            "id": "drift",
+            "name": "Drift workspace",
+            "owner": "Lucía Santos",
+            "status": "Paused",
+            "updated": "1 hr ago"
+          },
+          {
+            "health": 91,
+            "id": "ember",
+            "name": "Ember workspace",
+            "owner": "Theo Okafor",
+            "status": "Ready",
+            "updated": "2 hrs ago"
+          },
+          {
+            "health": 68,
+            "id": "flint",
+            "name": "Flint workspace",
+            "owner": "Sam Rivera",
+            "status": "Needs attention",
+            "updated": "Yesterday"
+          }
+        ],
+        "sortOptions": [
+          {
+            "id": "updated",
+            "label": "Recently updated"
+          },
+          {
+            "id": "name",
+            "label": "Name"
+          },
+          {
+            "id": "health",
+            "label": "Health"
+          }
+        ],
+        "status": "retry",
+        "title": "Resources",
+        "views": [
+          {
+            "count": 6,
+            "id": "all",
+            "label": "All resources"
+          },
+          {
+            "count": 2,
+            "id": "attention",
+            "label": "My attention"
+          }
+        ]
+      },
+      "axis": "status",
+      "composition": {
+        "specimen": {
+          "export": "Collection",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "retry"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-rcl-resource-collection-status",
+          "kind": "attribute",
+          "selector": "[data-testid='patterns.resource-collection']",
+          "value": "retry"
+        }
+      ],
+      "id": "status-retry",
+      "name": "Waiting on a retry",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "caption": "Resources",
+        "defaultSortId": "updated",
+        "density": "comfortable",
+        "description": "Keep operational work visible, searchable, and ready for the next decision.",
+        "emptyDetail": "Clear the search or choose another filter to see more resources.",
+        "emptyMessage": "No resources match",
+        "enableSelection": true,
+        "errorMessage": "The resource service could not be reached. Your search and filters are still here.",
+        "pageSize": 3,
+        "rows": [
+          {
+            "health": 98,
+            "id": "atlas",
+            "name": "Atlas workspace",
+            "owner": "Maya Chen",
+            "status": "Ready",
+            "updated": "8 min ago"
+          },
+          {
+            "health": 72,
+            "id": "beacon",
+            "name": "Beacon workspace",
+            "owner": "Noah Williams",
+            "status": "Needs attention",
+            "updated": "21 min ago"
+          },
+          {
+            "health": 94,
+            "id": "cinder",
+            "name": "Cinder workspace",
+            "owner": "Avery Singh",
+            "status": "Ready",
+            "updated": "42 min ago"
+          },
+          {
+            "health": 84,
+            "id": "drift",
+            "name": "Drift workspace",
+            "owner": "Lucía Santos",
+            "status": "Paused",
+            "updated": "1 hr ago"
+          },
+          {
+            "health": 91,
+            "id": "ember",
+            "name": "Ember workspace",
+            "owner": "Theo Okafor",
+            "status": "Ready",
+            "updated": "2 hrs ago"
+          },
+          {
+            "health": 68,
+            "id": "flint",
+            "name": "Flint workspace",
+            "owner": "Sam Rivera",
+            "status": "Needs attention",
+            "updated": "Yesterday"
+          }
+        ],
+        "sortOptions": [
+          {
+            "id": "updated",
+            "label": "Recently updated"
+          },
+          {
+            "id": "name",
+            "label": "Name"
+          },
+          {
+            "id": "health",
+            "label": "Health"
+          }
+        ],
+        "status": "permission-denied",
+        "title": "Resources",
+        "views": [
+          {
+            "count": 6,
+            "id": "all",
+            "label": "All resources"
+          },
+          {
+            "count": 2,
+            "id": "attention",
+            "label": "My attention"
+          }
+        ]
+      },
+      "axis": "status",
+      "composition": {
+        "specimen": {
+          "export": "Collection",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "permission-denied"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-rcl-resource-collection-status",
+          "kind": "attribute",
+          "selector": "[data-testid='patterns.resource-collection']",
+          "value": "permission-denied"
+        }
+      ],
+      "id": "status-permission-denied",
+      "name": "Not allowed to see resources",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "caption": "Resources",
+        "defaultSortId": "updated",
+        "density": "comfortable",
+        "description": "Keep operational work visible, searchable, and ready for the next decision.",
+        "emptyDetail": "Clear the search or choose another filter to see more resources.",
+        "emptyMessage": "No resources match",
+        "enableSelection": true,
+        "errorMessage": "The resource service could not be reached. Your search and filters are still here.",
+        "pageSize": 3,
+        "rows": [
+          {
+            "health": 98,
+            "id": "atlas",
+            "name": "Atlas workspace",
+            "owner": "Maya Chen",
+            "status": "Ready",
+            "updated": "8 min ago"
+          },
+          {
+            "health": 72,
+            "id": "beacon",
+            "name": "Beacon workspace",
+            "owner": "Noah Williams",
+            "status": "Needs attention",
+            "updated": "21 min ago"
+          },
+          {
+            "health": 94,
+            "id": "cinder",
+            "name": "Cinder workspace",
+            "owner": "Avery Singh",
+            "status": "Ready",
+            "updated": "42 min ago"
+          },
+          {
+            "health": 84,
+            "id": "drift",
+            "name": "Drift workspace",
+            "owner": "Lucía Santos",
+            "status": "Paused",
+            "updated": "1 hr ago"
+          },
+          {
+            "health": 91,
+            "id": "ember",
+            "name": "Ember workspace",
+            "owner": "Theo Okafor",
+            "status": "Ready",
+            "updated": "2 hrs ago"
+          },
+          {
+            "health": 68,
+            "id": "flint",
+            "name": "Flint workspace",
+            "owner": "Sam Rivera",
+            "status": "Needs attention",
+            "updated": "Yesterday"
+          }
+        ],
+        "sortOptions": [
+          {
+            "id": "updated",
+            "label": "Recently updated"
+          },
+          {
+            "id": "name",
+            "label": "Name"
+          },
+          {
+            "id": "health",
+            "label": "Health"
+          }
+        ],
+        "status": "empty",
+        "title": "Resources",
+        "views": [
+          {
+            "count": 6,
+            "id": "all",
+            "label": "All resources"
+          },
+          {
+            "count": 2,
+            "id": "attention",
+            "label": "My attention"
+          }
+        ]
+      },
+      "axis": "status",
+      "composition": {
+        "specimen": {
+          "export": "Collection",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "empty"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-rcl-resource-collection-status",
+          "kind": "attribute",
+          "selector": "[data-testid='patterns.resource-collection']",
+          "value": "empty"
+        },
+        {
+          "kind": "text",
+          "value": "No resources match"
+        }
+      ],
+      "id": "status-empty",
+      "name": "Status says empty",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "caption": "Resources",
+        "defaultSortId": "updated",
+        "density": "comfortable",
+        "description": "Keep operational work visible, searchable, and ready for the next decision.",
+        "emptyDetail": "Clear the search or choose another filter to see more resources.",
+        "emptyMessage": "No resources match",
+        "enableSelection": true,
+        "errorMessage": "The resource service could not be reached. Your search and filters are still here.",
+        "pageSize": 3,
+        "rows": [
+          {
+            "health": 98,
+            "id": "atlas",
+            "name": "Atlas workspace",
+            "owner": "Maya Chen",
+            "status": "Ready",
+            "updated": "8 min ago"
+          },
+          {
+            "health": 72,
+            "id": "beacon",
+            "name": "Beacon workspace",
+            "owner": "Noah Williams",
+            "status": "Needs attention",
+            "updated": "21 min ago"
+          },
+          {
+            "health": 94,
+            "id": "cinder",
+            "name": "Cinder workspace",
+            "owner": "Avery Singh",
+            "status": "Ready",
+            "updated": "42 min ago"
+          },
+          {
+            "health": 84,
+            "id": "drift",
+            "name": "Drift workspace",
+            "owner": "Lucía Santos",
+            "status": "Paused",
+            "updated": "1 hr ago"
+          },
+          {
+            "health": 91,
+            "id": "ember",
+            "name": "Ember workspace",
+            "owner": "Theo Okafor",
+            "status": "Ready",
+            "updated": "2 hrs ago"
+          },
+          {
+            "health": 68,
+            "id": "flint",
+            "name": "Flint workspace",
+            "owner": "Sam Rivera",
+            "status": "Needs attention",
+            "updated": "Yesterday"
+          }
+        ],
+        "sortOptions": [
+          {
+            "id": "updated",
+            "label": "Recently updated"
+          },
+          {
+            "id": "name",
+            "label": "Name"
+          },
+          {
+            "id": "health",
+            "label": "Health"
+          }
+        ],
+        "status": "submitting",
+        "title": "Resources",
+        "views": [
+          {
+            "count": 6,
+            "id": "all",
+            "label": "All resources"
+          },
+          {
+            "count": 2,
+            "id": "attention",
+            "label": "My attention"
+          }
+        ]
+      },
+      "axis": "status",
+      "composition": {
+        "specimen": {
+          "export": "Collection",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "submitting"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-rcl-resource-collection-status",
+          "kind": "attribute",
+          "selector": "[data-testid='patterns.resource-collection']",
+          "value": "submitting"
+        }
+      ],
+      "id": "status-submitting",
+      "name": "A change is being submitted",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "caption": "Resources",
+        "defaultSortId": "updated",
+        "density": "compact",
+        "description": "Keep operational work visible, searchable, and ready for the next decision.",
+        "emptyDetail": "Clear the search or choose another filter to see more resources.",
+        "emptyMessage": "No resources match",
+        "enableSelection": true,
+        "errorMessage": "The resource service could not be reached. Your search and filters are still here.",
+        "pageSize": 3,
+        "rows": [
+          {
+            "health": 98,
+            "id": "atlas",
+            "name": "Atlas workspace",
+            "owner": "Maya Chen",
+            "status": "Ready",
+            "updated": "8 min ago"
+          },
+          {
+            "health": 72,
+            "id": "beacon",
+            "name": "Beacon workspace",
+            "owner": "Noah Williams",
+            "status": "Needs attention",
+            "updated": "21 min ago"
+          },
+          {
+            "health": 94,
+            "id": "cinder",
+            "name": "Cinder workspace",
+            "owner": "Avery Singh",
+            "status": "Ready",
+            "updated": "42 min ago"
+          },
+          {
+            "health": 84,
+            "id": "drift",
+            "name": "Drift workspace",
+            "owner": "Lucía Santos",
+            "status": "Paused",
+            "updated": "1 hr ago"
+          },
+          {
+            "health": 91,
+            "id": "ember",
+            "name": "Ember workspace",
+            "owner": "Theo Okafor",
+            "status": "Ready",
+            "updated": "2 hrs ago"
+          },
+          {
+            "health": 68,
+            "id": "flint",
+            "name": "Flint workspace",
+            "owner": "Sam Rivera",
+            "status": "Needs attention",
+            "updated": "Yesterday"
+          }
+        ],
+        "sortOptions": [
+          {
+            "id": "updated",
+            "label": "Recently updated"
+          },
+          {
+            "id": "name",
+            "label": "Name"
+          },
+          {
+            "id": "health",
+            "label": "Health"
+          }
+        ],
+        "status": "idle",
+        "title": "Resources",
+        "views": [
+          {
+            "count": 6,
+            "id": "all",
+            "label": "All resources"
+          },
+          {
+            "count": 2,
+            "id": "attention",
+            "label": "My attention"
+          }
+        ]
+      },
+      "axis": "density",
+      "composition": {
+        "specimen": {
+          "export": "Collection",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "density": [
+          "compact"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Resources",
+          "role": "heading"
+        }
+      ],
+      "id": "density-compact",
+      "name": "Compact rows",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "caption": "Resources",
+        "defaultSortId": "updated",
+        "density": "comfortable",
+        "description": "Keep operational work visible, searchable, and ready for the next decision.",
+        "emptyDetail": "Clear the search or choose another filter to see more resources.",
+        "emptyMessage": "No resources match",
+        "enableSelection": true,
+        "errorMessage": "The resource service could not be reached. Your search and filters are still here.",
+        "pageSize": 3,
+        "rows": [],
+        "sortOptions": [
+          {
+            "id": "updated",
+            "label": "Recently updated"
+          },
+          {
+            "id": "name",
+            "label": "Name"
+          },
+          {
+            "id": "health",
+            "label": "Health"
+          }
+        ],
+        "status": "idle",
+        "title": "Resources",
+        "views": [
+          {
+            "count": 6,
+            "id": "all",
+            "label": "All resources"
+          },
+          {
+            "count": 2,
+            "id": "attention",
+            "label": "My attention"
+          }
+        ]
+      },
+      "composition": {
+        "specimen": {
+          "export": "Collection",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "No resources match"
+        },
+        {
+          "kind": "text",
+          "value": "Clear the search"
+        }
+      ],
+      "id": "items-empty",
+      "name": "No resources",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "caption": "Resources",
+        "defaultSortId": "updated",
+        "density": "comfortable",
+        "description": "Keep operational work visible, searchable, and ready for the next decision.",
+        "emptyDetail": "Clear the search or choose another filter to see more resources.",
+        "emptyMessage": "No resources match",
+        "enableSelection": true,
+        "errorMessage": "The resource service could not be reached. Your search and filters are still here.",
+        "pageSize": 3,
+        "rows": [
+          {
+            "health": 98,
+            "id": "atlas",
+            "name": "Atlas workspace",
+            "owner": "Maya Chen",
+            "status": "Ready",
+            "updated": "8 min ago"
+          }
+        ],
+        "sortOptions": [
+          {
+            "id": "updated",
+            "label": "Recently updated"
+          },
+          {
+            "id": "name",
+            "label": "Name"
+          },
+          {
+            "id": "health",
+            "label": "Health"
+          }
+        ],
+        "status": "idle",
+        "title": "Resources",
+        "views": [
+          {
+            "count": 6,
+            "id": "all",
+            "label": "All resources"
+          },
+          {
+            "count": 2,
+            "id": "attention",
+            "label": "My attention"
+          }
+        ]
+      },
+      "composition": {
+        "specimen": {
+          "export": "Collection",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "1 result"
+        }
+      ],
+      "id": "items-one",
+      "name": "One resource",
+      "role": "boundary",
+      "states": [
+        "one"
+      ]
+    },
+    {
+      "args": {
+        "caption": "Resources",
+        "defaultSortId": "updated",
+        "density": "comfortable",
+        "description": "Keep operational work visible, searchable, and ready for the next decision.",
+        "emptyDetail": "Clear the search or choose another filter to see more resources.",
+        "emptyMessage": "No resources match",
+        "enableSelection": true,
+        "errorMessage": "The resource service could not be reached. Your search and filters are still here.",
+        "pageSize": 5,
+        "rows": [
+          {
+            "health": 98,
+            "id": "atlas",
+            "name": "Atlas workspace",
+            "owner": "Maya Chen",
+            "status": "Ready",
+            "updated": "8 min ago"
+          },
+          {
+            "health": 72,
+            "id": "beacon",
+            "name": "Beacon workspace",
+            "owner": "Noah Williams",
+            "status": "Needs attention",
+            "updated": "21 min ago"
+          },
+          {
+            "health": 94,
+            "id": "cinder",
+            "name": "Cinder workspace",
+            "owner": "Avery Singh",
+            "status": "Ready",
+            "updated": "42 min ago"
+          },
+          {
+            "health": 84,
+            "id": "drift",
+            "name": "Drift workspace",
+            "owner": "Lucía Santos",
+            "status": "Paused",
+            "updated": "1 hr ago"
+          },
+          {
+            "health": 91,
+            "id": "ember",
+            "name": "Ember workspace",
+            "owner": "Theo Okafor",
+            "status": "Ready",
+            "updated": "2 hrs ago"
+          },
+          {
+            "health": 68,
+            "id": "flint",
+            "name": "Flint workspace",
+            "owner": "Sam Rivera",
+            "status": "Needs attention",
+            "updated": "Yesterday"
+          },
+          {
+            "health": 96,
+            "id": "grove",
+            "name": "Grove workspace",
+            "owner": "Ida Novak",
+            "status": "Ready",
+            "updated": "Yesterday"
+          },
+          {
+            "health": 80,
+            "id": "harbor",
+            "name": "Harbor workspace",
+            "owner": "Kofi Mensah",
+            "status": "Paused",
+            "updated": "2 days ago"
+          },
+          {
+            "health": 93,
+            "id": "iris",
+            "name": "Iris workspace",
+            "owner": "Ana Lima",
+            "status": "Ready",
+            "updated": "2 days ago"
+          },
+          {
+            "health": 89,
+            "id": "jade",
+            "name": "Jade workspace",
+            "owner": "Ravi Patel",
+            "status": "Ready",
+            "updated": "3 days ago"
+          },
+          {
+            "health": 70,
+            "id": "kite",
+            "name": "Kite workspace",
+            "owner": "Mei Tanaka",
+            "status": "Needs attention",
+            "updated": "3 days ago"
+          },
+          {
+            "health": 97,
+            "id": "lumen",
+            "name": "Lumen workspace",
+            "owner": "Omar Haddad",
+            "status": "Ready",
+            "updated": "4 days ago"
+          }
+        ],
+        "sortOptions": [
+          {
+            "id": "updated",
+            "label": "Recently updated"
+          },
+          {
+            "id": "name",
+            "label": "Name"
+          },
+          {
+            "id": "health",
+            "label": "Health"
+          }
+        ],
+        "status": "idle",
+        "title": "Resources",
+        "views": [
+          {
+            "count": 6,
+            "id": "all",
+            "label": "All resources"
+          },
+          {
+            "count": 2,
+            "id": "attention",
+            "label": "My attention"
+          }
+        ]
+      },
+      "composition": {
+        "specimen": {
+          "export": "Collection",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "12 results"
+        }
+      ],
+      "id": "items-many",
+      "name": "Twelve resources over several pages",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    },
+    {
+      "args": {
+        "caption": "Resources",
+        "defaultSortId": "updated",
+        "density": "comfortable",
+        "description": "Keep operational work visible, searchable, and ready for the next decision.",
+        "emptyDetail": "Clear the search or choose another filter to see more resources.",
+        "emptyMessage": "No resources match",
+        "enableSelection": true,
+        "errorMessage": "The resource service could not be reached. Your search and filters are still here.",
+        "pageSize": 3,
+        "rows": [
+          {
+            "health": 98,
+            "id": "atlas",
+            "name": "Atlas workspace for the quarterly portfolio adoption review and every collaborator invited to it",
+            "owner": "Maya Chen",
+            "status": "Ready",
+            "updated": "8 min ago"
+          },
+          {
+            "health": 72,
+            "id": "beacon",
+            "name": "Beacon workspace",
+            "owner": "Noah Williams",
+            "status": "Needs attention",
+            "updated": "21 min ago"
+          },
+          {
+            "health": 94,
+            "id": "cinder",
+            "name": "Cinder workspace",
+            "owner": "Avery Singh",
+            "status": "Ready",
+            "updated": "42 min ago"
+          },
+          {
+            "health": 84,
+            "id": "drift",
+            "name": "Drift workspace",
+            "owner": "Lucía Santos",
+            "status": "Paused",
+            "updated": "1 hr ago"
+          },
+          {
+            "health": 91,
+            "id": "ember",
+            "name": "Ember workspace",
+            "owner": "Theo Okafor",
+            "status": "Ready",
+            "updated": "2 hrs ago"
+          },
+          {
+            "health": 68,
+            "id": "flint",
+            "name": "Flint workspace",
+            "owner": "Sam Rivera",
+            "status": "Needs attention",
+            "updated": "Yesterday"
+          }
+        ],
+        "sortOptions": [
+          {
+            "id": "updated",
+            "label": "Recently updated"
+          },
+          {
+            "id": "name",
+            "label": "Name"
+          },
+          {
+            "id": "health",
+            "label": "Health"
+          }
+        ],
+        "status": "idle",
+        "title": "Resources across every workspace the portfolio team has opened, shared or archived since the quarterly adoption review began",
+        "views": [
+          {
+            "count": 6,
+            "id": "all",
+            "label": "All resources"
+          },
+          {
+            "count": 2,
+            "id": "attention",
+            "label": "My attention"
+          }
+        ]
+      },
+      "composition": {
+        "specimen": {
+          "export": "Collection",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Resources across every workspace the portfolio team has opened, shared or archived since the quarterly adoption review began"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='patterns.resource-collection']"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long title and cell content stay inside",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "ResourceCollection"
+}

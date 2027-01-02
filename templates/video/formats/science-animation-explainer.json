@@ -1,0 +1,123 @@
+{
+  "schema_version": "vrooli.video.format/v1",
+  "id": "science-animation-explainer",
+  "name": "Animated Science Explainer",
+  "category": "longform-education",
+  "description": "A drawn long-form film that turns one measured fact about the world into a humane, slightly wondrous story of scale and consequence.",
+  "promise": "The viewer feels a large scientific idea made human, and remembers the number or mechanism a week later.",
+  "runtime_seconds": {
+    "min": 300,
+    "max": 900,
+    "default": 480
+  },
+  "aspect_ratios": [
+    "16:9",
+    "9:16"
+  ],
+  "channels": [
+    "youtube",
+    "youtube-shorts"
+  ],
+  "hook": {
+    "archetype": "magician-stun-gun",
+    "first_seconds": 8,
+    "guidance": "Open on a startling scale or consequence of an ordinary thing in a drawn scene, and ask the question the film answers."
+  },
+  "structure": [
+    {
+      "role": "startling-frame",
+      "seconds": [
+        0,
+        20
+      ],
+      "guidance": "One drawn image of the consequence; the why-question in one line."
+    },
+    {
+      "role": "ordinary-mechanism",
+      "seconds": [
+        20,
+        140
+      ],
+      "guidance": "Explain the ordinary thing first, with the mechanism drawn as a metaphor, before the big claim."
+    },
+    {
+      "role": "zoom-to-scale",
+      "seconds": [
+        140,
+        300
+      ],
+      "guidance": "Change scale or time to make the size of the thing physical; keep one continuous metaphor."
+    },
+    {
+      "role": "the-turn",
+      "seconds": [
+        300,
+        420
+      ],
+      "guidance": "The bittersweet or surprising turn; one tonal sting; no new jargon."
+    },
+    {
+      "role": "consequence-and-hope",
+      "seconds": [
+        420,
+        480
+      ],
+      "guidance": "What it means for the viewer, ending on honest hope or a question, never a summary slide."
+    }
+  ],
+  "visual_grammar": "Layered flat-vector scenes on a deep saturated ground with one accent; depth from parallax, never 3D shading; characters are readable silhouettes; the metaphor is drawn, not bulleted.",
+  "typography": "Bold rounded sans for the rare on-screen word; the metaphor carries meaning; captions optional and unobtrusive.",
+  "motion": "Hand-paced entrances with slight overshoot, character pops, continuous parallax and layered reveals; holds run longer than ad pacing.",
+  "sound": "Cinematic felt/pad music under a warm narrator; subtle whooshes on arrivals; one tonal sting on the turn.",
+  "design_aesthetics": [
+    "space-age",
+    "mood-print-looks-botanical-general"
+  ],
+  "quality_rules": [
+    "First frame is never black or a bare logo; the first seconds name the subject, artefact or question.",
+    "Every factual claim traces to a cited source or a captured artefact, or is explicitly marked as a gap or an intuition.",
+    "No page chrome: no section labels, slide numbers, headers, footers, counters or progress bars ever appear in frame.",
+    "One idea per beat; every beat resolves before the next begins.",
+    "Type is legible at phone width and stays inside platform masks; captions are timed to the mix."
+  ],
+  "technologies": [
+    "html-film",
+    "ffmpeg",
+    "image-tools",
+    "blender"
+  ],
+  "skills": [
+    "video-research",
+    "video-prose",
+    "video-voice",
+    "video-music",
+    "video-styles",
+    "video-review",
+    "video-channel-kurzgesagt",
+    "video-kit-science-explainer"
+  ],
+  "workflow": [
+    "Research the fact to primary sources; script the mechanism before the big claim and have the numbers checked.",
+    "Draw the metaphor: beat-map the scenes, then build layered flat-vector plates with seeded motion.",
+    "Record narration after the script is stable; keep music and effects as separate stems.",
+    "Render deterministically, audit for chrome/legibility, and check scale metaphors still read muted at phone width.",
+    "Register the exact master with cited sources and the illustration provenance; package the title and thumbnail."
+  ],
+  "failure_modes": [
+    "Leading with the big claim before the ordinary mechanism is understood",
+    "3D shading or photoreal texture that breaks the flat-vector world",
+    "Uniform corporate motion instead of hand-paced character acting",
+    "A palette with many competing accent colours",
+    "Uncited numbers presented as settled fact"
+  ],
+  "skill_description": "Produce a drawn long-form science explainer that teaches the ordinary mechanism first, builds one continuous visual metaphor, and cites every number.",
+  "disclosure": "Cite the sources for every number on screen; disclose when a scene is a dramatisation rather than a measurement.",
+  "sources": [
+    "templates/video/channels/kurzgesagt.json",
+    "templates/video/styles/catalog.json",
+    "docs/research/video/corpora/video-production-craft/lists/16-explainer-motion-design.md"
+  ],
+  "evidence_grade": "directional",
+  "status": "active",
+  "generate_skill": true
+}

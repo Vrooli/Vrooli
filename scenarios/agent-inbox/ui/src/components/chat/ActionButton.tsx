@@ -1,4 +1,4 @@
-import { Tooltip } from "../ui/tooltip";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@vrooli/react-component-library/Tooltip/1";
 
 export interface ActionButtonProps {
   icon: React.ReactNode;
@@ -10,7 +10,7 @@ export interface ActionButtonProps {
 
 export function ActionButton({ icon, tooltip, onClick, isActive, className }: ActionButtonProps) {
   return (
-    <Tooltip content={tooltip} side="top">
+    <Tooltip placement="top" delay={300}><TooltipTrigger asChild>
       <button
         onClick={onClick}
         className={`p-1.5 rounded-md transition-colors ${
@@ -22,6 +22,6 @@ export function ActionButton({ icon, tooltip, onClick, isActive, className }: Ac
       >
         {icon}
       </button>
-    </Tooltip>
+    </TooltipTrigger><TooltipContent>{tooltip}</TooltipContent></Tooltip>
   );
 }

@@ -2,17 +2,21 @@ package preflight
 
 import (
 	"encoding/json"
-	"scenario-to-desktop-runtime/health"
 	"time"
 
-	bundleruntime "scenario-to-desktop-runtime"
-	runtimeapi "scenario-to-desktop-runtime/api"
+	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/health"
 
-	bundlemanifest "scenario-to-desktop-runtime/manifest"
+	bundleruntime "github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime"
+	runtimeapi "github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/api"
+
+	bundlemanifest "github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/manifest"
 )
 
 // Request asks the API to dry-run the bundle runtime.
 type Request struct {
+	// Match the desktop startup gate in private development builds only.
+	// External preflight requests always check every bundled service.
+	CriticalOnly       bool              `json:"-"`
 	BundleManifestPath string            `json:"bundle_manifest_path"`
 	BundleRoot         string            `json:"bundle_root,omitempty"`
 	Secrets            map[string]string `json:"secrets,omitempty"`
@@ -78,11 +82,12 @@ type Check struct {
 
 // Ready captures readiness results from the runtime control API.
 type Ready struct {
-	Ready         bool                     `json:"ready"`
-	Details       map[string]health.Status `json:"details"`
-	GPU           GPU                      `json:"gpu,omitempty"`
-	SnapshotAt    string                   `json:"snapshot_at,omitempty"`
-	WaitedSeconds int                      `json:"waited_seconds,omitempty"`
+	StartupFailure int                      `json:"startup_failure,omitempty"`
+	Ready          bool                     `json:"ready"`
+	Details        map[string]health.Status `json:"details"`
+	GPU            GPU                      `json:"gpu,omitempty"`
+	SnapshotAt     string                   `json:"snapshot_at,omitempty"`
+	WaitedSeconds  int                      `json:"waited_seconds,omitempty"`
 }
 
 // GPU surfaces GPU detection info from the runtime.

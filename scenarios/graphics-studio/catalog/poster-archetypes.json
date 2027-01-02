@@ -1,0 +1,908 @@
+{
+  "schema": "vrooli.video.poster-archetypes/v1",
+  "source": "docs/research/video/corpora/marketing-creative/lists/07-static-ads-and-posters.md#pick-or-randomise-table",
+  "note": "Sixteen poster archetypes from the static/poster research corpus. Each record names the picture/type relation, copy length, colour and type family; executable packaging checks live in packages/video-floors (domain: poster).",
+  "randomisation": {
+    "rules": [
+      "Draw one archetype, one colour strategy and one typeface family; reject hard-banned AI faces.",
+      "Draw headline length from the archetype range; write the headline last.",
+      "Reject any layout that puts the headline alone in a band above the picture.",
+      "Run all poster floor checks before export; operator approval still outranks checks."
+    ],
+    "hard_banned_typefaces": [
+      "Inter",
+      "Instrument Serif"
+    ],
+    "warning_typefaces": [
+      "Geist",
+      "Space Grotesk",
+      "Bricolage Grotesque",
+      "Instrument Sans",
+      "JetBrains Mono",
+      "Space Mono",
+      "Open Sans",
+      "Montserrat",
+      "Poppins",
+      "Lato",
+      "DM Sans",
+      "DM Serif",
+      "Plus Jakarta Sans",
+      "Outfit",
+      "Syne",
+      "Cormorant",
+      "Lora",
+      "Crimson",
+      "Newsreader",
+      "IBM Plex Sans",
+      "IBM Plex Serif",
+      "IBM Plex Mono",
+      "Fraunces",
+      "Playfair"
+    ]
+  },
+  "palettes": [
+    {
+      "id": "cream-vermilion",
+      "name": "Cream + vermilion + ink",
+      "ground": "#f1e8d6",
+      "ink": "#151410",
+      "surface": "#fffaf0",
+      "on_surface": "#151410",
+      "accent": "#c92d21",
+      "on_accent": "#fff8ee",
+      "muted": "#7a6f5c"
+    },
+    {
+      "id": "butter-moss",
+      "name": "Butter + moss + black",
+      "ground": "#efdf6e",
+      "ink": "#172116",
+      "surface": "#fbf6d8",
+      "on_surface": "#172116",
+      "accent": "#3f6b38",
+      "on_accent": "#f7f5df",
+      "muted": "#5f6a49"
+    },
+    {
+      "id": "cobalt-cream",
+      "name": "Cobalt + cream + amber",
+      "ground": "#1f49c4",
+      "ink": "#f7f0df",
+      "surface": "#0b1a54",
+      "on_surface": "#f7f0df",
+      "accent": "#f0b429",
+      "on_accent": "#141414",
+      "muted": "#9bb0ec"
+    },
+    {
+      "id": "tomato-indigo",
+      "name": "Tomato + indigo + cream",
+      "ground": "#f4ede3",
+      "ink": "#1c1a45",
+      "surface": "#fff8ee",
+      "on_surface": "#1c1a45",
+      "accent": "#c2311e",
+      "on_accent": "#fff8ee",
+      "muted": "#6d6987"
+    },
+    {
+      "id": "sage-charcoal",
+      "name": "Sage + charcoal + citron",
+      "ground": "#cfd6bd",
+      "ink": "#1c211c",
+      "surface": "#f4f2e8",
+      "on_surface": "#1c211c",
+      "accent": "#d7ee3c",
+      "on_accent": "#1c211c",
+      "muted": "#66705f"
+    },
+    {
+      "id": "oxblood-sand",
+      "name": "Oxblood + sand + bone",
+      "ground": "#e7dcc7",
+      "ink": "#3a1317",
+      "surface": "#faf4e9",
+      "on_surface": "#3a1317",
+      "accent": "#8f2f2c",
+      "on_accent": "#faf4e9",
+      "muted": "#897964"
+    },
+    {
+      "id": "ultramarine-white",
+      "name": "Ultramarine + white + orange",
+      "ground": "#1736a3",
+      "ink": "#f8f7f2",
+      "surface": "#0c1b52",
+      "on_surface": "#f8f7f2",
+      "accent": "#ff7a2f",
+      "on_accent": "#1a1207",
+      "muted": "#b7c4f0"
+    },
+    {
+      "id": "black-lime",
+      "name": "Near-black + acid lime + paper",
+      "ground": "#111310",
+      "ink": "#f3f2e8",
+      "surface": "#23261f",
+      "on_surface": "#f3f2e8",
+      "accent": "#c8f24b",
+      "on_accent": "#10130d",
+      "muted": "#a0a69a"
+    },
+    {
+      "id": "pink-teal",
+      "name": "Pink + teal + cream",
+      "ground": "#f1b9cf",
+      "ink": "#103b3e",
+      "surface": "#fff6ef",
+      "on_surface": "#103b3e",
+      "accent": "#0a6563",
+      "on_accent": "#fff6ef",
+      "muted": "#845f6d"
+    },
+    {
+      "id": "newsprint-red",
+      "name": "Newsprint + red + black",
+      "ground": "#e8e2d2",
+      "ink": "#171717",
+      "surface": "#f5f0e4",
+      "on_surface": "#171717",
+      "accent": "#c9261d",
+      "on_accent": "#f9f4ea",
+      "muted": "#716c62"
+    }
+  ],
+  "typefaces": [
+    {
+      "id": "archivo",
+      "family": "Archivo",
+      "roles": [
+        "neutral-grotesk",
+        "wide-grotesk",
+        "condensed-grotesk",
+        "geometric-sans",
+        "slab",
+        "bold-caps"
+      ]
+    },
+    {
+      "id": "literata",
+      "family": "Literata",
+      "roles": [
+        "transitional-serif",
+        "tracked-serif",
+        "display-serif",
+        "editorial-serif",
+        "period-display"
+      ]
+    },
+    {
+      "id": "andika",
+      "family": "Andika",
+      "roles": [
+        "humanist-sans",
+        "quiet-caption",
+        "soft-rounded",
+        "system-face"
+      ]
+    },
+    {
+      "id": "mono",
+      "family": "Monospace",
+      "roles": [
+        "mono",
+        "pixel",
+        "system",
+        "ui-parody"
+      ]
+    }
+  ],
+  "archetypes": [
+    {
+      "id": "pictorial-analogy",
+      "code": "A1",
+      "name": "Pictorial analogy",
+      "idea_type": "one object drawn or built as another",
+      "layout": "picture 70-85%, endline bottom-right",
+      "layout_template": "image-bottom-caption",
+      "picture_share": [
+        70,
+        85
+      ],
+      "headline_words": [
+        2,
+        8
+      ],
+      "headline_size_share": [
+        0.05,
+        0.06
+      ],
+      "headline_case": "sentence",
+      "headline_weight": 700,
+      "headline_tracking": "-0.02em",
+      "headline_align": "left",
+      "type_picture_relation": "caption",
+      "colour_strategy": "picture's own colour, one accent",
+      "colour_strategy_id": "two-colours-plus-neutral",
+      "logo": "bottom-right, 4-8% width",
+      "typeface_family": "neutral grotesk",
+      "font_role": "neutral-grotesk",
+      "design_aesthetics": [
+        "neo-swiss",
+        "japanese-swiss",
+        "visible-grid"
+      ],
+      "exemplars": [
+        "AOTW 27143",
+        "AOTW 53919",
+        "AOTW 26578",
+        "AOTW 53417"
+      ],
+      "art_requirement": "required",
+      "headline_treatment": "plain",
+      "art_brief": "One object that physically embodies or performs another so the benefit reads in about three seconds; single subject, quiet ground, no baked text or logo."
+    },
+    {
+      "id": "extreme-situation",
+      "code": "A2",
+      "name": "Extreme situation",
+      "idea_type": "exaggerated benefit shown as a staged scene",
+      "layout": "full-bleed picture, endline in foot",
+      "layout_template": "image-bottom-caption",
+      "picture_share": [
+        75,
+        88
+      ],
+      "headline_words": [
+        5,
+        9
+      ],
+      "headline_size_share": [
+        0.05,
+        0.065
+      ],
+      "headline_case": "sentence",
+      "headline_weight": 700,
+      "headline_tracking": "-0.015em",
+      "headline_align": "left",
+      "type_picture_relation": "overprint",
+      "colour_strategy": "desaturated picture with one warm light",
+      "colour_strategy_id": "two-colours-plus-neutral",
+      "logo": "foot, small",
+      "typeface_family": "humanist sans",
+      "font_role": "humanist-sans",
+      "design_aesthetics": [
+        "magazine-cover",
+        "american-dynamism",
+        "hard-tech"
+      ],
+      "exemplars": [
+        "AOTW 54225",
+        "AOTW 53955",
+        "AOTW 28382"
+      ],
+      "art_requirement": "required",
+      "headline_treatment": "plain",
+      "art_brief": "A praiseworthy benefit pushed into an absurd staged scene; the exaggeration lives in the picture, not in the headline; leave quiet ground for two lines."
+    },
+    {
+      "id": "consequence",
+      "code": "A3",
+      "name": "Consequence",
+      "idea_type": "show what happens when the rule is broken",
+      "layout": "picture 80%, copy tucked into the world",
+      "layout_template": "image-overprint-center",
+      "picture_share": [
+        75,
+        88
+      ],
+      "headline_words": [
+        1,
+        3
+      ],
+      "headline_size_share": [
+        0.08,
+        0.12
+      ],
+      "headline_case": "upper",
+      "headline_weight": 800,
+      "headline_tracking": "0.01em",
+      "headline_align": "left",
+      "type_picture_relation": "type-in-picture-world",
+      "colour_strategy": "monochrome plus one accent",
+      "colour_strategy_id": "two-colours-plus-neutral",
+      "logo": "corner, tiny",
+      "typeface_family": "face owned by the object",
+      "font_role": "bold-caps",
+      "design_aesthetics": [
+        "editorial-brutalism",
+        "visible-grid",
+        "neo-swiss"
+      ],
+      "exemplars": [
+        "AOTW 25504",
+        "AOTW 46385",
+        "AOTW 25969"
+      ],
+      "art_requirement": "required",
+      "headline_treatment": "plain",
+      "art_brief": "The consequence shown inside the picture world (a road marking, object or scene) with a calm area for the short headline; no product beauty shot."
+    },
+    {
+      "id": "typographic-poster",
+      "code": "A4",
+      "name": "Typographic poster",
+      "idea_type": "the headline is the picture",
+      "layout": "giant type 40-100%, crop at edge allowed",
+      "layout_template": "giant-type-crop",
+      "picture_share": [
+        0,
+        20
+      ],
+      "headline_words": [
+        1,
+        4
+      ],
+      "headline_size_share": [
+        0.22,
+        0.34
+      ],
+      "headline_case": "upper",
+      "headline_weight": 900,
+      "headline_tracking": "-0.055em",
+      "headline_align": "left",
+      "type_picture_relation": "type-as-the-subject",
+      "colour_strategy": "two colours plus ground",
+      "colour_strategy_id": "brand-colour-as-picture",
+      "logo": "bottom or absent",
+      "typeface_family": "wide or condensed grotesk, or high-contrast serif",
+      "font_role": "wide-grotesk",
+      "design_aesthetics": [
+        "supergraphics",
+        "neo-swiss",
+        "historic-movements-swiss-international-typographic-style-1945-1985"
+      ],
+      "exemplars": [
+        "AOTW 25551",
+        "AOTW 26212",
+        "AOTW 26371",
+        "FIU 27393",
+        "FIU 29634"
+      ],
+      "art_requirement": "none",
+      "headline_treatment": "plain",
+      "art_brief": "No artwork is required: the headline is set at display scale with balanced lines and deliberate small furniture."
+    },
+    {
+      "id": "made-of",
+      "code": "A5",
+      "name": "Made of",
+      "idea_type": "word or figure built from the product material",
+      "layout": "centred, about 70% of the sheet",
+      "layout_template": "made-of-type",
+      "picture_share": [
+        55,
+        75
+      ],
+      "headline_words": [
+        1,
+        4
+      ],
+      "headline_size_share": [
+        0.16,
+        0.26
+      ],
+      "headline_case": "upper",
+      "headline_weight": 800,
+      "headline_tracking": "0.02em",
+      "headline_align": "center",
+      "type_picture_relation": "type-is-picture",
+      "colour_strategy": "the material's own colours",
+      "colour_strategy_id": "two-colours-plus-neutral",
+      "logo": "bottom",
+      "typeface_family": "rendered, not a font",
+      "font_role": "wide-grotesk",
+      "design_aesthetics": [
+        "botanical",
+        "stamp",
+        "visible-grid"
+      ],
+      "exemplars": [
+        "AOTW 74302",
+        "AOTW 46039",
+        "AOTW 46484",
+        "AOTW 46424"
+      ],
+      "art_requirement": "none",
+      "headline_treatment": "plain",
+      "art_brief": "No artwork is required: the headline glyphs are filled with a seeded material pattern, not an external font or clip-art."
+    },
+    {
+      "id": "product-as-hero",
+      "code": "A6",
+      "name": "Product as hero",
+      "idea_type": "one object lit like fashion",
+      "layout": "centred, 55-75% height, plinth or hand",
+      "layout_template": "editorial-split",
+      "picture_share": [
+        55,
+        75
+      ],
+      "headline_words": [
+        2,
+        6
+      ],
+      "headline_size_share": [
+        0.07,
+        0.1
+      ],
+      "headline_case": "sentence",
+      "headline_weight": 600,
+      "headline_tracking": "-0.02em",
+      "headline_align": "center",
+      "type_picture_relation": "caption",
+      "colour_strategy": "brand colour ground",
+      "colour_strategy_id": "two-colours-plus-neutral",
+      "logo": "on product plus wordmark line",
+      "typeface_family": "transitional serif, thin italic",
+      "font_role": "tracked-serif",
+      "design_aesthetics": [
+        "magazine-cover",
+        "torn-paper-portrait",
+        "soft-focus-screened"
+      ],
+      "exemplars": [
+        "AOTW 119830",
+        "AOTW 119823",
+        "AOTW 100141",
+        "AOTW 101639",
+        "FIU 38408",
+        "FIU 44567"
+      ],
+      "art_requirement": "required",
+      "headline_treatment": "plain",
+      "art_brief": "One product lit like an editorial still on a controlled ground; product large and readable, no added copy, no hands or stock props unless the material is the idea."
+    },
+    {
+      "id": "brand-device-as-picture",
+      "code": "A7",
+      "name": "Brand device as picture",
+      "idea_type": "logo or pack shape placed in the world",
+      "layout": "picture 80%, title below",
+      "layout_template": "editorial-split",
+      "picture_share": [
+        70,
+        82
+      ],
+      "headline_words": [
+        2,
+        5
+      ],
+      "headline_size_share": [
+        0.075,
+        0.11
+      ],
+      "headline_case": "upper",
+      "headline_weight": 800,
+      "headline_tracking": "-0.02em",
+      "headline_align": "left",
+      "type_picture_relation": "headline-under-picture",
+      "colour_strategy": "brand colours",
+      "colour_strategy_id": "brand-colour-as-picture",
+      "logo": "is the picture",
+      "typeface_family": "brand face",
+      "font_role": "wide-grotesk",
+      "design_aesthetics": [
+        "supergraphics",
+        "stamp",
+        "line-and-spectrum"
+      ],
+      "exemplars": [
+        "AOTW 119822",
+        "AOTW 119824",
+        "AOTW 112154",
+        "FIU 41499"
+      ],
+      "art_requirement": "required",
+      "headline_treatment": "plain",
+      "art_brief": "The brand mark, pack shape or device acting as the picture in a grounded set; no text or logo baked into the art."
+    },
+    {
+      "id": "community-faces",
+      "code": "A8",
+      "name": "Community faces",
+      "idea_type": "many real faces, one boxed line",
+      "layout": "grid or crowd, brand centred, line in a box",
+      "layout_template": "image-overprint-center",
+      "picture_share": [
+        65,
+        85
+      ],
+      "headline_words": [
+        4,
+        7
+      ],
+      "headline_size_share": [
+        0.055,
+        0.08
+      ],
+      "headline_case": "upper",
+      "headline_weight": 700,
+      "headline_tracking": "0em",
+      "headline_align": "center",
+      "type_picture_relation": "boxed-overprint",
+      "colour_strategy": "natural tones plus one brand colour",
+      "colour_strategy_id": "two-colours-plus-neutral",
+      "logo": "centre",
+      "typeface_family": "slab or serif capitals",
+      "font_role": "slab",
+      "design_aesthetics": [
+        "duotone-anime",
+        "magazine-cover",
+        "visible-grid"
+      ],
+      "exemplars": [
+        "AOTW 119895",
+        "AOTW 117553"
+      ],
+      "art_requirement": "required",
+      "headline_treatment": "boxed",
+      "art_brief": "A group of real people at consistent scale, natural light, one quiet centred zone for a boxed headline; keep faces visible around the box."
+    },
+    {
+      "id": "ui-parody",
+      "code": "A9",
+      "name": "UI parody",
+      "idea_type": "the ad is shaped like a software surface",
+      "layout": "screen fills the sheet",
+      "layout_template": "ui-window",
+      "picture_share": [
+        55,
+        80
+      ],
+      "headline_words": [
+        1,
+        3
+      ],
+      "headline_size_share": [
+        0.08,
+        0.14
+      ],
+      "headline_case": "upper",
+      "headline_weight": 700,
+      "headline_tracking": "-0.01em",
+      "headline_align": "left",
+      "type_picture_relation": "type-is-the-interface",
+      "colour_strategy": "the UI's own palette",
+      "colour_strategy_id": "two-colours-plus-neutral",
+      "logo": "inside the UI",
+      "typeface_family": "pixel, mono or system face",
+      "font_role": "mono",
+      "design_aesthetics": [
+        "screen-internet-retro-web-win95",
+        "screen-internet-web-brutalism",
+        "bitmap-editorial"
+      ],
+      "exemplars": [
+        "AOTW 101576",
+        "AOTW 112607",
+        "AOTW 119870",
+        "FIU 81339"
+      ],
+      "art_requirement": "optional",
+      "headline_treatment": "ui",
+      "art_brief": "Optional real screenshot placed in the interface window; if omitted the compiler renders a neutral application surface without invented claims."
+    },
+    {
+      "id": "period-pastiche",
+      "code": "A10",
+      "name": "Period pastiche",
+      "idea_type": "borrow a period's grammar and say something new",
+      "layout": "picture 60-70%, title overlaps picture",
+      "layout_template": "image-overprint-center",
+      "picture_share": [
+        60,
+        72
+      ],
+      "headline_words": [
+        2,
+        5
+      ],
+      "headline_size_share": [
+        0.085,
+        0.14
+      ],
+      "headline_case": "upper",
+      "headline_weight": 700,
+      "headline_tracking": "0.06em",
+      "headline_align": "center",
+      "type_picture_relation": "title-overlaps-picture",
+      "colour_strategy": "three to five period inks on cream",
+      "colour_strategy_id": "period-palette",
+      "logo": "corner, small",
+      "typeface_family": "Art Deco, WPA or B-movie display",
+      "font_role": "period-display",
+      "design_aesthetics": [
+        "historic-movements-art-deco-1925-1940-dark-deco",
+        "reference-seeds-nasa-graphics-standards-manual",
+        "space-age"
+      ],
+      "exemplars": [
+        "WC Kepler-186f",
+        "WC Kepler-16b",
+        "WC TRAPPIST-1e",
+        "WC Gamma Ray 27x39",
+        "WC Constancy"
+      ],
+      "art_requirement": "optional",
+      "headline_treatment": "period",
+      "art_brief": "A limited-ink period illustration or landscape with a flat palette; the title overlaps the picture world, never a clean band above it.",
+      "fallback_art": "period-landscape"
+    },
+    {
+      "id": "imperative-portrait",
+      "code": "A11",
+      "name": "Imperative portrait",
+      "idea_type": "figure points or looks directly at the viewer",
+      "layout": "figure 60-75% height, headline above, action below",
+      "layout_template": "image-overprint-center",
+      "picture_share": [
+        60,
+        76
+      ],
+      "headline_words": [
+        3,
+        6
+      ],
+      "headline_size_share": [
+        0.1,
+        0.16
+      ],
+      "headline_case": "upper",
+      "headline_weight": 900,
+      "headline_tracking": "0.01em",
+      "headline_align": "center",
+      "type_picture_relation": "headline-over-figure",
+      "colour_strategy": "three inks plus cream",
+      "colour_strategy_id": "period-palette",
+      "logo": "foot imprint",
+      "typeface_family": "bold capitals, slab",
+      "font_role": "slab",
+      "design_aesthetics": [
+        "historic-movements-constructivism-agitprop-c-1915-1935",
+        "american-dynamism",
+        "neighbouring-looks-hard-tech-american-dynamism-space-age"
+      ],
+      "exemplars": [
+        "WC I Want You",
+        "WC BRITONS wants YOU",
+        "WC We Can Do It!"
+      ],
+      "art_requirement": "required",
+      "headline_treatment": "plain",
+      "art_brief": "One figure pointing at or facing the viewer, waist-up, with quiet space above and below for the headline and action line."
+    },
+    {
+      "id": "title-card",
+      "code": "A12",
+      "name": "Title card",
+      "idea_type": "lock-up over a still or atmospheric ground",
+      "layout": "centred or lower-left with 30%+ quiet ground",
+      "layout_template": "image-lower-left-title",
+      "picture_share": [
+        70,
+        90
+      ],
+      "headline_words": [
+        2,
+        6
+      ],
+      "headline_size_share": [
+        0.09,
+        0.18
+      ],
+      "headline_case": "sentence",
+      "headline_weight": 650,
+      "headline_tracking": "0.01em",
+      "headline_align": "left",
+      "type_picture_relation": "overprint",
+      "colour_strategy": "dark or photo ground plus one white or hot colour",
+      "colour_strategy_id": "dark-field-one-glow",
+      "logo": "lock-up",
+      "typeface_family": "tracked serif or heavy condensed",
+      "font_role": "tracked-serif",
+      "design_aesthetics": [
+        "magazine-cover",
+        "soft-focus-screened",
+        "ethereal-night-glow"
+      ],
+      "exemplars": [
+        "AOTW 119892",
+        "AOTW 119830",
+        "AOTW 101510",
+        "AOTW 101551",
+        "AOTW 112535"
+      ],
+      "art_requirement": "optional",
+      "headline_treatment": "plain",
+      "art_brief": "A still or atmospheric ground with at least 30% quiet area in the lower-left for the title lockup.",
+      "fallback_art": "atmospheric"
+    },
+    {
+      "id": "event-system",
+      "code": "A13",
+      "name": "Event system",
+      "idea_type": "information-only poster",
+      "layout": "1-4 text blocks, tiles or crop; type is the art",
+      "layout_template": "tile-grid",
+      "picture_share": [
+        0,
+        35
+      ],
+      "headline_words": [
+        1,
+        4
+      ],
+      "headline_size_share": [
+        0.12,
+        0.2
+      ],
+      "headline_case": "upper",
+      "headline_weight": 800,
+      "headline_tracking": "-0.03em",
+      "headline_align": "left",
+      "type_picture_relation": "type-is-the-art",
+      "colour_strategy": "two colours plus ground, fluoro or gradient",
+      "colour_strategy_id": "full-saturation-fluoro",
+      "logo": "none or small",
+      "typeface_family": "Druk, Ogg or Suisse class",
+      "font_role": "wide-grotesk",
+      "design_aesthetics": [
+        "reference-seeds-mexico-68-optical-art",
+        "neo-swiss",
+        "supergraphics"
+      ],
+      "exemplars": [
+        "FIU 18226",
+        "FIU 42976",
+        "FIU 12886",
+        "FIU 54648",
+        "FIU 45368"
+      ],
+      "art_requirement": "none",
+      "headline_treatment": "plain",
+      "art_brief": "No artwork is required: a modular tile field and display type carry the event information."
+    },
+    {
+      "id": "cut-up-collage",
+      "code": "A14",
+      "name": "Cut-up / collage",
+      "idea_type": "pasted or ransom type",
+      "layout": "edge-to-edge, dense",
+      "layout_template": "cutup-collage",
+      "picture_share": [
+        20,
+        50
+      ],
+      "headline_words": [
+        5,
+        9
+      ],
+      "headline_size_share": [
+        0.08,
+        0.13
+      ],
+      "headline_case": "upper",
+      "headline_weight": 800,
+      "headline_tracking": "-0.01em",
+      "headline_align": "left",
+      "type_picture_relation": "type-in-the-picture",
+      "colour_strategy": "three to four loud colours",
+      "colour_strategy_id": "full-saturation-fluoro",
+      "logo": "sticker",
+      "typeface_family": "mixed",
+      "font_role": "bold-caps",
+      "design_aesthetics": [
+        "editorial-brutalism",
+        "torn-paper-portrait",
+        "bitmap-editorial"
+      ],
+      "exemplars": [
+        "AOTW 25507",
+        "FIU 40482",
+        "FIU 4889"
+      ],
+      "art_requirement": "none",
+      "headline_treatment": "plain",
+      "art_brief": "No artwork is required: paper scraps and typographic fragments are composed on a measured grid."
+    },
+    {
+      "id": "quiet-caption",
+      "code": "A15",
+      "name": "Quiet caption",
+      "idea_type": "the picture is the idea, type nearly silent",
+      "layout": "picture 90%, caption 1.7-2.2% short side",
+      "layout_template": "image-bottom-caption",
+      "picture_share": [
+        86,
+        94
+      ],
+      "headline_words": [
+        1,
+        6
+      ],
+      "headline_size_share": [
+        0.05,
+        0.055
+      ],
+      "headline_case": "sentence",
+      "headline_weight": 500,
+      "headline_tracking": "0em",
+      "headline_align": "left",
+      "type_picture_relation": "caption",
+      "colour_strategy": "picture's own colour",
+      "colour_strategy_id": "two-colours-plus-neutral",
+      "logo": "tiny",
+      "typeface_family": "one neutral sans",
+      "font_role": "quiet-caption",
+      "design_aesthetics": [
+        "soft-focus-bare",
+        "halftone-poem",
+        "surfaces-materials-finishes-paper"
+      ],
+      "exemplars": [
+        "WC 55 Cancri e",
+        "FIU 44567",
+        "DI13 #34"
+      ],
+      "art_requirement": "required",
+      "headline_treatment": "quiet",
+      "art_brief": "A photograph or illustration that carries the whole idea; leaves a quiet lower-left region for a short caption; no baked-in text or watermark."
+    },
+    {
+      "id": "app-hero",
+      "code": "A16",
+      "name": "App hero",
+      "idea_type": "device or UI hero on a plain ground",
+      "layout": "device 50-70%, headline on shared ground",
+      "layout_template": "app-device",
+      "picture_share": [
+        50,
+        70
+      ],
+      "headline_words": [
+        3,
+        8
+      ],
+      "headline_size_share": [
+        0.065,
+        0.09
+      ],
+      "headline_case": "sentence",
+      "headline_weight": 700,
+      "headline_tracking": "-0.025em",
+      "headline_align": "left",
+      "type_picture_relation": "shared-ground-overlap",
+      "colour_strategy": "brand colour ground",
+      "colour_strategy_id": "brand-colour-as-picture",
+      "logo": "top-left",
+      "typeface_family": "geometric or humanist sans with mono accent",
+      "font_role": "geometric-sans",
+      "design_aesthetics": [
+        "screen-internet-bento-grid-2023",
+        "screen-internet-liquid-glass-2025-ios-26",
+        "japanese-swiss"
+      ],
+      "exemplars": [
+        "FIU 1478",
+        "FIU 9788",
+        "FIU 11754",
+        "FIU 74482"
+      ],
+      "art_requirement": "optional",
+      "headline_treatment": "plain",
+      "art_brief": "Optional real app screenshot for the device screen; otherwise the compiler draws a neutral UI sketch on the same solid field."
+    }
+  ],
+  "layouts": "catalog/poster-layouts.json"
+}

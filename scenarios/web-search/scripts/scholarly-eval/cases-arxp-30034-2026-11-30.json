@@ -1,0 +1,110 @@
+{
+  "version": "scholarly-discovery-arxp-30034-2026-11-30",
+  "cases": [
+    {
+      "id": "arxp-30034-parent-source",
+      "split": "regression",
+      "kind": "lookup",
+      "query": "arXiv:2404.02236v1",
+      "identifier": "2404.02236v1",
+      "version": "1",
+      "queries": {"delphi": "id:arxiv/2404.02236"},
+      "sources": ["arxiv", "delphi", "openalex"],
+      "exact": [{
+        "label": "Coutinho–Guo survey containing the path mixing question in arXiv v1 §4.2",
+        "keys": ["arxiv:2404.02236", "doi:10.1515/spma-2024-0025"]
+      }],
+      "evidence": ["https://arxiv.org/html/2404.02236v1#S4.SS2", "https://doi.org/10.1515/spma-2024-0025"]
+    },
+    {
+      "id": "arxp-30034-path-mixing-prior-work",
+      "split": "regression",
+      "kind": "search",
+      "query": "continuous time quantum walk uniform average mixing path graphs random time",
+      "queries": {"arxiv": "all:\"uniform average mixing\" AND all:path"},
+      "sources": ["arxiv", "delphi", "openalex"],
+      "exact": [{
+        "label": "Kang family results for uniform average mixing under random observation times",
+        "keys": ["arxiv:2609.14463"]
+      }],
+      "support": [{
+        "label": "Kang obstruction for P11 only",
+        "keys": ["arxiv:2607.25490"]
+      }, {
+        "label": "Open PR #1963 with partial positive path families",
+        "keys": ["github:okidoki9903/unsolved-science#1963"]
+      }],
+      "context": [{
+        "label": "Coutinho–Guo problem source",
+        "keys": ["arxiv:2404.02236", "doi:10.1515/spma-2024-0025"]
+      }],
+      "neighbors": [{
+        "label": "Instantaneous cycle mixing",
+        "keys": ["arxiv:2607.04207", "arxiv:2607.28345"]
+      }],
+      "evidence": ["https://arxiv.org/abs/2609.14463v1", "https://arxiv.org/abs/2607.25490v1", "https://github.com/Okidoki9903/unsolved-science/pull/1963"],
+      "note": "The gold target addresses the same path-graph observable in the one-excitation XY chain and gives positive and obstructed families. Retrieval does not establish a complete classification of paths."
+    },
+    {
+      "id": "arxp-30034-xy-chain-alias",
+      "split": "regression",
+      "kind": "search",
+      "query": "readout time XY chain Bohr frequencies uniform mixing",
+      "queries": {"arxiv": "all:\"readout time\" AND all:\"Bohr frequencies\""},
+      "sources": ["arxiv", "delphi", "openalex"],
+      "exact": [{
+        "label": "Same Kang paper found via XY chain and readout-time terminology",
+        "keys": ["arxiv:2609.14463"]
+      }],
+      "support": [{
+        "label": "Kang obstruction for P11 only",
+        "keys": ["arxiv:2607.25490"]
+      }],
+      "evidence": ["https://arxiv.org/abs/2609.14463v1", "https://arxiv.org/html/2609.14463v1"],
+      "note": "This is a second discovery pass for the same work. Match the work identifier across provider records."
+    },
+    {
+      "id": "arxp-30034-p11-obstruction",
+      "split": "regression",
+      "kind": "search",
+      "query": "uniform average mixing path P11 exact obstruction random observation time",
+      "queries": {"arxiv": "ti:\"uniform average mixing\" AND all:obstruction"},
+      "sources": ["arxiv", "delphi", "openalex"],
+      "exact": [{
+        "label": "Kang exact obstruction to uniform average mixing on P11",
+        "keys": ["arxiv:2607.25490"]
+      }],
+      "support": [{
+        "label": "Later Kang paper covering multiple path families",
+        "keys": ["arxiv:2609.14463"]
+      }],
+      "evidence": ["https://arxiv.org/abs/2607.25490v1", "https://arxiv.org/abs/2609.14463v1"]
+    },
+    {
+      "id": "arxp-30034-random-time-paths-pr",
+      "split": "regression",
+      "kind": "search",
+      "query": "ARXP-30034 exact uniform random-time quantum mixing on paths Unsolved Science",
+      "queries": {"github": "repo:Okidoki9903/unsolved-science is:pr \"ARXP-30034\""},
+      "sources": ["github", "delphi"],
+      "exact": [{
+        "label": "Open PR #1963 reporting partial positive families and the P8 construction",
+        "keys": ["github:okidoki9903/unsolved-science#1963"]
+      }],
+      "neighbors": [{
+        "label": "ARXP-30034 work on rank of the Cesàro average or the instantaneous nine-cycle",
+        "keys": ["github:okidoki9903/unsolved-science#1219", "github:okidoki9903/unsolved-science#1224", "github:okidoki9903/unsolved-science#1185"]
+      }],
+      "support": [{
+        "label": "Paper on the same random-time path phenomenon",
+        "keys": ["arxiv:2609.14463"]
+      }],
+      "context": [{
+        "label": "Coutinho–Guo problem source",
+        "keys": ["arxiv:2404.02236", "doi:10.1515/spma-2024-0025"]
+      }],
+      "evidence": ["https://github.com/Okidoki9903/unsolved-science/pull/1963", "https://arxiv.org/html/2404.02236v1#S4.SS2"],
+      "note": "GitHub showed this contribution open on the corpus date. The PR reports positive results for several families and P8, and includes a general test. Its existence does not establish acceptance or an all-path theorem."
+    }
+  ]
+}

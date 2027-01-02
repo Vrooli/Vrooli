@@ -1,3 +1,4 @@
+import { type CSSProperties } from 'react';
 import { Plus, Edit, Archive, Trash2, Sparkles, Eye, AlertTriangle, ArrowUpRight, ArrowDownRight, Minus, Search, Palette } from 'lucide-react';
 import { AdminLayout } from '../components/AdminLayout';
 import { PageHeader } from '../components/PageHeader';
@@ -7,15 +8,18 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../..
 import { Button } from '../../../shared/ui/button';
 import { ErrorBoundary } from '../../../shared/ui/ErrorBoundary';
 import { InlineAlert } from '../../../shared/ui/InlineAlert';
+import { useActionDialogs } from '../../../shared/ui/ActionDialogProvider';
 import type { Variant, VariantStats } from '../../../shared/api';
 import { useCustomizationPage } from '../hooks/useCustomizationPage';
 import { STALE_VARIANT_DAYS, DAY_MS, type WeightStatus, type StaleVariantEntry } from '../controllers/customizationController';
 
 const getTrendGlyph = (trend?: VariantStats['trend']) => {
-  if (trend === 'up') return <ArrowUpRight className="h-3 w-3 text-emerald-300" />;
-  if (trend === 'down') return <ArrowDownRight className="h-3 w-3 text-rose-300" />;
-  return <Minus className="h-3 w-3 text-slate-400" />;
+  if (trend === 'up') return <ArrowUpRight className="h-3 w-3 text-app-success" />;
+  if (trend === 'down') return <ArrowDownRight className="h-3 w-3 text-app-danger" />;
+  return <Minus className="h-3 w-3 text-app-muted-foreground" />;
 };
+
+const widthStyle = (percent: number): CSSProperties => ({ width: `${String(percent)}%` });
 
 /**
  * Customization home page - implements OT-P0-010 (≤ 3 clicks to any customization card)
@@ -24,6 +28,7 @@ const getTrendGlyph = (trend?: VariantStats['trend']) => {
  * [REQ:ADMIN-NAV] [REQ:VARIANT-MGMT]
  */
 export function Customization() {
+  const { requestConfirmation } = useActionDialogs();
   const {
     activeVariants,
     archivedVariants,
@@ -67,14 +72,14 @@ export function Customization() {
   } = useCustomizationPage();
 
   const onArchive = async (slug: string) => {
-    if (!confirm('Archive this variant? It will no longer be shown to visitors but analytics will be preserved.')) {
+    if (!await requestConfirmation({ title: 'Archive variant?', message: 'It will no longer be shown to visitors but analytics will be preserved.', danger: false })) {
       return;
     }
     await handleArchive(slug);
   };
 
   const onDelete = async (slug: string) => {
-    if (!confirm('Permanently delete this variant? This action cannot be undone and all analytics data will be lost.')) {
+    if (!await requestConfirmation({ title: 'Delete variant permanently?', message: 'This action cannot be undone and all analytics data will be lost.', danger: true })) {
       return;
     }
     await handleDelete(slug);
@@ -84,7 +89,7 @@ export function Customization() {
     return (
       <AdminLayout>
         <div className="flex items-center justify-center min-h-[400px]">
-          <p className="text-slate-400">Loading variants...</p>
+          <p className="text-app-muted-foreground">Loading variants...</p>
         </div>
       </AdminLayout>
     );
@@ -93,9 +98,9 @@ export function Customization() {
   if (error) {
     return (
       <AdminLayout>
-        <div className="rounded-xl border border-red-500/20 bg-red-500/10 p-4">
-          <p className="text-red-400">Error: {error}</p>
-          <Button onClick={fetchVariants} variant="outline" className="mt-4">
+        <div className="rounded-xl border border-app-danger/20 bg-app-danger/10 p-4">
+          <p className="text-app-danger">Error: {error}</p>
+          <Button onClick={() => { void fetchVariants(); }} variant="outline" className="mt-4">
             Retry
           </Button>
         </div>
@@ -109,12 +114,11 @@ export function Customization() {
         <RuntimeSignalStrip mode="compact" />
 
         <PageHeader
-          variant="icon-title"
           title="Customization"
           description="Manage A/B test variants and customize landing page content. Weights are relative (0 disables; all-zero = even split)."
           icon={Palette}
-          iconBgClass="bg-cyan-500/10"
-          iconColorClass="text-cyan-400"
+          iconBgClass="bg-app-info/10"
+          iconColorClass="text-app-info"
           testId="customization-header"
           actions={
             <div className="flex gap-3">
@@ -143,7 +147,7 @@ export function Customization() {
           query={variantQuery}
           onQueryChange={setVariantQuery}
           attentionOnly={attentionOnly}
-          onAttentionToggle={() => setAttentionOnly(!attentionOnly)}
+          onAttentionToggle={() => { setAttentionOnly(!attentionOnly); }}
           hasFilters={Boolean(variantQuery) || attentionOnly}
           onClearFilters={clearVariantFilters}
         />
@@ -167,10 +171,9 @@ export function Customization() {
           neverUpdatedVariants={neverUpdatedVariants}
           underperforming={underperformingInfo}
           analyticsRangeDays={snapshotDays}
-          onEditVariant={navigateToVariantEditor}
           onViewAnalytics={navigateToAnalytics}
           onHighlightVariant={highlightVariantInList}
-          onEditSection={navigateToSectionEditor}
+          onEditSection={(slug, options) => { void navigateToSectionEditor(slug, options); }}
         />
       </ErrorBoundary>
 
@@ -183,8 +186,8 @@ export function Customization() {
       />
 
         {analyticsError && (
-          <div className="mb-6 rounded-xl border border-amber-500/20 bg-amber-500/10 px-4 py-3 flex items-center gap-3 text-sm text-amber-100">
-            <AlertTriangle className="h-4 w-4 text-amber-300" />
+          <div className="mb-6 rounded-xl border border-app-warning/20 bg-app-warning/10 px-4 py-3 flex items-center gap-3 text-sm text-app-warning">
+            <AlertTriangle className="h-4 w-4 text-app-warning" />
             <span>Metrics snapshot unavailable right now. Variant cards show configuration only.</span>
           </div>
         )}
@@ -192,13 +195,13 @@ export function Customization() {
         <Card className="mb-8 ${LAYOUT.card.base}">
           <CardHeader>
             <CardTitle>Live Traffic Split</CardTitle>
-            <CardDescription className="text-slate-400">
+            <CardDescription className="text-app-muted-foreground">
               Normalized allocation across active variants. Totals above/below 100% are proportionally redistributed by the API.
             </CardDescription>
           </CardHeader>
           <CardContent>
             {activeVariants.length === 0 ? (
-              <p className="text-slate-400 text-sm">No active variants. Create a variant to route traffic.</p>
+              <p className="text-app-muted-foreground text-sm">No active variants. Create a variant to route traffic.</p>
             ) : (
               <div className="space-y-2">
                 {activeVariants.map((variant) => {
@@ -208,19 +211,19 @@ export function Customization() {
                   return (
                     <div
                       key={variant.slug}
-                      className="flex flex-col gap-2 rounded-lg border border-white/10 bg-slate-900/40 px-3 py-2 md:flex-row md:items-center md:justify-between"
+                      className="flex flex-col gap-2 rounded-lg border border-app-foreground/10 bg-app-surface/40 px-3 py-2 md:flex-row md:items-center md:justify-between"
                     >
                       <div>
-                        <div className="text-sm font-medium text-white">{variant.name ?? variant.slug}</div>
-                        <div className="text-xs text-slate-400">
+                        <div className="text-sm font-medium text-app-foreground">{variant.name}</div>
+                        <div className="text-xs text-app-muted-foreground">
                           Weight {weight}% • Normalized {share.toFixed(1)}%
                         </div>
                       </div>
                       <div className="flex flex-1 items-center gap-3 md:justify-end">
-                        <div className="w-32 h-2 rounded-full bg-slate-800 overflow-hidden">
+                        <div className="w-32 h-2 rounded-full bg-app-surface overflow-hidden">
                           <div
-                            className="h-2 bg-sky-400 transition-all"
-                            style={{ width: `${Math.min(share, 100)}%` }}
+                            className="h-2 bg-app-info transition-all"
+                            style={widthStyle(Math.min(share, 100))}
                             aria-label={`Normalized share ${share.toFixed(1)}%`}
                           />
                         </div>
@@ -231,16 +234,16 @@ export function Customization() {
                           value={weight}
                           disabled={saving}
                           className="w-36"
-                          onChange={(e) => setWeightDraft(variant.slug, parseInt(e.target.value, 10) || 0)}
-                          onMouseUp={(e) => persistWeight(variant.slug, parseInt((e.target as HTMLInputElement).value, 10) || 0)}
+                          onChange={(e) => { setWeightDraft(variant.slug, parseInt(e.target.value, 10) || 0); }}
+                          onMouseUp={(e) => { void persistWeight(variant.slug, parseInt((e.target as HTMLInputElement).value, 10) || 0); }}
                           onTouchEnd={(e) => {
                             const target = e.target as HTMLInputElement;
-                            persistWeight(variant.slug, parseInt(target.value, 10) || 0);
+                            void persistWeight(variant.slug, parseInt(target.value, 10) || 0);
                           }}
                           data-testid={`live-weight-slider-${variant.slug}`}
                         />
-                        <div className="text-xs text-slate-300 w-12 text-right">{weight}%</div>
-                        {saving && <div className="text-[11px] text-slate-400">Saving…</div>}
+                        <div className="text-xs text-app-muted-foreground w-12 text-right">{weight}%</div>
+                        {saving && <div className="text-[11px] text-app-muted-foreground">Saving…</div>}
                       </div>
                     </div>
                   );
@@ -255,13 +258,13 @@ export function Customization() {
           <div className="flex items-center justify-between mb-3">
             <h2 className="text-xl font-semibold">Active Variants</h2>
             {(variantQuery || attentionOnly) && (
-              <p className="text-xs text-slate-500">Showing {filteredActiveVariants.length} of {activeVariants.length}</p>
+              <p className="text-xs text-app-muted-foreground">Showing {filteredActiveVariants.length} of {activeVariants.length}</p>
             )}
           </div>
           {activeVariants.length === 0 ? (
             <Card className="${LAYOUT.card.base}">
               <CardContent className="text-center py-12">
-                <p className="text-slate-400 mb-4">No active variants yet</p>
+                <p className="text-app-muted-foreground mb-4">No active variants yet</p>
                 <Button onClick={navigateToNewVariant}>
                   Create Your First Variant
                 </Button>
@@ -270,7 +273,7 @@ export function Customization() {
           ) : filteredActiveVariants.length === 0 ? (
             <Card className="${LAYOUT.card.base}">
               <CardContent className="text-center py-12 space-y-3">
-                <p className="text-slate-400">No variants match your filters.</p>
+                <p className="text-app-muted-foreground">No variants match your filters.</p>
                 <Button variant="outline" size="sm" onClick={clearVariantFilters} data-testid="clear-variant-filters">
                   Reset filters
                 </Button>
@@ -284,23 +287,23 @@ export function Customization() {
                 return (
                   <Card
                     key={variant.id}
-                    className="${LAYOUT.card.base} hover:bg-white/10 transition-colors"
+                    className="${LAYOUT.card.base} hover:bg-app-foreground/10 transition-colors"
                     data-testid={`variant-card-${variant.slug}`}
                   >
                     <CardHeader>
                         <div className="flex items-start justify-between">
                           <div className="flex-1">
                             <CardTitle className="text-lg">{variant.name}</CardTitle>
-                            <CardDescription className="text-slate-400 text-sm mt-1">
+                            <CardDescription className="text-app-muted-foreground text-sm mt-1">
                               {variant.slug}
                             </CardDescription>
                           </div>
-                          <div className="flex items-center gap-1 px-2 py-1 rounded text-xs bg-blue-500/20 text-blue-400">
+                          <div className="flex items-center gap-1 px-2 py-1 rounded text-xs bg-app-primary/20 text-app-primary">
                           Weight: {weight}% · Norm: {share.toFixed(1)}%
                           </div>
                         </div>
                       {variant.description && (
-                        <p className="text-sm text-slate-300 mt-2">{variant.description}</p>
+                        <p className="text-sm text-app-muted-foreground mt-2">{variant.description}</p>
                       )}
                     </CardHeader>
                     <CardContent>
@@ -317,27 +320,30 @@ export function Customization() {
                       {variant.axes && (
                         <div className="flex flex-wrap gap-2 mb-4">
                           {Object.entries(variant.axes).map(([axisId, axisValue]) => (
-                            <span key={axisId} className="text-xs px-2 py-1 rounded-full bg-blue-500/15 text-blue-200">
+                            <span key={axisId} className="text-xs px-2 py-1 rounded-full bg-app-primary/15 text-app-primary">
                               {axisId}: {axisValue}
                             </span>
                           ))}
                         </div>
                       )}
-                      <div className="flex gap-2">
+                      <div className="flex flex-wrap gap-2">
                         <Button
                           variant="outline"
                           size="sm"
+                          aria-label={`Edit ${variant.name}`}
                           className="flex-1 gap-2"
-                          onClick={() => navigateToVariantEditor(variant.slug)}
+                          onClick={() => { void navigateToSectionEditor(variant.slug); }}
                           data-testid={`edit-variant-${variant.slug}`}
                         >
                           <Edit className="h-4 w-4" />
-                          Edit
+                          Edit Presentation
                         </Button>
+                        <Button variant="ghost" size="sm" aria-label={`Metadata for ${variant.name}`} onClick={() => { navigateToVariantEditor(variant.slug); }}>Metadata</Button>
                         <Button
                           variant="outline"
                           size="sm"
-                          onClick={() => openVariantPreview(variant.slug)}
+                          aria-label={`Preview ${variant.name}`}
+                          onClick={() => { openVariantPreview(variant.slug); }}
                           data-testid={`preview-variant-${variant.slug}`}
                         >
                           <Eye className="h-4 w-4" />
@@ -345,7 +351,8 @@ export function Customization() {
                         <Button
                           variant="outline"
                           size="sm"
-                          onClick={() => onArchive(variant.slug)}
+                          aria-label={`Archive ${variant.name}`}
+                          onClick={() => { void onArchive(variant.slug); }}
                           data-testid={`archive-variant-${variant.slug}`}
                         >
                           <Archive className="h-4 w-4" />
@@ -353,7 +360,7 @@ export function Customization() {
                         <Button
                           variant="ghost"
                           size="sm"
-                          onClick={() => navigateToAnalytics(variant.slug)}
+                          onClick={() => { navigateToAnalytics(variant.slug); }}
                           data-testid={`variant-analytics-${variant.slug}`}
                         >
                           View Analytics
@@ -370,7 +377,7 @@ export function Customization() {
         {/* Archived Variants */}
         {archivedVariants.length > 0 && (
           <div>
-            <h2 className="text-xl font-semibold mb-4 text-slate-400">Archived Variants</h2>
+            <h2 className="text-xl font-semibold mb-4 text-app-muted-foreground">Archived Variants</h2>
             <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
               {archivedVariants.map((variant) => (
                 <Card
@@ -380,7 +387,7 @@ export function Customization() {
                 >
                   <CardHeader>
                     <CardTitle className="text-lg">{variant.name}</CardTitle>
-                    <CardDescription className="text-slate-400 text-sm">
+                    <CardDescription className="text-app-muted-foreground text-sm">
                       {variant.slug} • Archived {variant.archived_at ? new Date(variant.archived_at).toLocaleDateString() : ''}
                     </CardDescription>
                   </CardHeader>
@@ -388,7 +395,7 @@ export function Customization() {
                     {variant.axes && (
                       <div className="flex flex-wrap gap-2 mb-4">
                         {Object.entries(variant.axes).map(([axisId, axisValue]) => (
-                          <span key={axisId} className="text-xs px-2 py-1 rounded-full bg-slate-700/60 text-slate-200">
+                          <span key={axisId} className="text-xs px-2 py-1 rounded-full bg-app-surface/60 text-app-muted-foreground">
                             {axisId}: {axisValue}
                           </span>
                         ))}
@@ -397,8 +404,8 @@ export function Customization() {
                     <Button
                       variant="outline"
                       size="sm"
-                      onClick={() => onDelete(variant.slug)}
-                      className="w-full gap-2 text-red-400 hover:text-red-300"
+                      onClick={() => { void onDelete(variant.slug); }}
+                      className="w-full gap-2 text-app-danger hover:text-app-danger"
                       data-testid={`delete-variant-${variant.slug}`}
                     >
                       <Trash2 className="h-4 w-4" />
@@ -426,16 +433,16 @@ interface VariantFilterBarProps {
 
 function VariantFilterBar({ query, onQueryChange, attentionOnly, onAttentionToggle, hasFilters, onClearFilters }: VariantFilterBarProps) {
   return (
-    <div className="mb-8 rounded-2xl border border-white/10 bg-white/5 p-4" data-testid="variant-filter-bar">
+    <div className="mb-8 rounded-2xl border border-app-foreground/10 bg-app-foreground/5 p-4" data-testid="variant-filter-bar">
       <div className="flex flex-col gap-4 md:flex-row md:items-center">
         <label className="relative flex-1" aria-label="Search variants">
-          <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+          <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-app-muted-foreground" />
           <input
             type="text"
             value={query}
-            onChange={(event) => onQueryChange(event.target.value)}
+            onChange={(event) => { onQueryChange(event.target.value); }}
             placeholder="Search by name or slug"
-            className="w-full rounded-full border border-white/10 bg-slate-950/60 py-3 pl-11 pr-4 text-sm focus:border-blue-500 focus:outline-none"
+            className="w-full rounded-full border border-app-foreground/10 bg-app-surface/60 py-3 pl-11 pr-4 text-sm focus:border-app-primary focus:outline-none"
             data-testid="variant-search-input"
           />
         </label>
@@ -455,7 +462,7 @@ function VariantFilterBar({ query, onQueryChange, attentionOnly, onAttentionTogg
           )}
         </div>
       </div>
-      <p className="mt-3 text-xs text-slate-500">
+      <p className="mt-3 text-xs text-app-muted-foreground">
         Filters apply to the Active Variants grid. Needs attention surfaces variants that are never customized, stale for 10+ days, or currently the weakest conversion.
       </p>
     </div>
@@ -479,35 +486,35 @@ function VariantListSummary({ activeCount, archivedCount, attentionCount, totalW
       return 'Traffic is fully allocated across variants. Weights are interpreted as proportions.';
     }
     if (weightStatus === 'under') {
-      return `Weights sum to ${totalWeight}%. API will normalize; increase weights if you want more skew.`;
+      return `Weights sum to ${String(totalWeight)}%. API will normalize; increase weights if you want more skew.`;
     }
     if (weightStatus === 'over') {
-      return `Weights exceed 100% by ${totalWeight - 100}%. API normalizes, but trim to express intent.`;
+      return `Weights exceed 100% by ${String(totalWeight - 100)}%. API normalizes, but trim to express intent.`;
     }
     return 'Assign weights to control where visitors land. 0% disables a variant.';
   })();
 
   return (
-    <div className="mb-6 rounded-2xl border border-white/10 bg-white/5 p-4" data-testid="variant-list-summary">
+    <div className="mb-6 rounded-2xl border border-app-foreground/10 bg-app-foreground/5 p-4" data-testid="variant-list-summary">
       <div className="grid gap-4 text-center sm:grid-cols-2 lg:grid-cols-4">
         <div>
-          <p className="text-xs uppercase tracking-[0.3em] text-slate-500">Active</p>
-          <p className="text-2xl font-semibold text-white">{activeCount}</p>
+          <p className="text-xs uppercase tracking-[0.3em] text-app-muted-foreground">Active</p>
+          <p className="text-2xl font-semibold text-app-foreground">{activeCount}</p>
         </div>
         <div>
-          <p className="text-xs uppercase tracking-[0.3em] text-slate-500">Attention</p>
-          <p className="text-2xl font-semibold text-amber-300">{attentionCount}</p>
+          <p className="text-xs uppercase tracking-[0.3em] text-app-muted-foreground">Attention</p>
+          <p className="text-2xl font-semibold text-app-warning">{attentionCount}</p>
         </div>
         <div>
-          <p className="text-xs uppercase tracking-[0.3em] text-slate-500">Archived</p>
-          <p className="text-2xl font-semibold text-slate-300">{archivedCount}</p>
+          <p className="text-xs uppercase tracking-[0.3em] text-app-muted-foreground">Archived</p>
+          <p className="text-2xl font-semibold text-app-muted-foreground">{archivedCount}</p>
         </div>
         <div>
-          <p className="text-xs uppercase tracking-[0.3em] text-slate-500">Traffic assigned</p>
-          <p className="text-2xl font-semibold text-white">{Math.max(0, totalWeight).toFixed(0)}%</p>
+          <p className="text-xs uppercase tracking-[0.3em] text-app-muted-foreground">Traffic assigned</p>
+          <p className="text-2xl font-semibold text-app-foreground">{Math.max(0, totalWeight).toFixed(0)}%</p>
         </div>
       </div>
-      <p className="mt-4 text-xs text-slate-500 text-center">{weightCopy}</p>
+      <p className="mt-4 text-xs text-app-muted-foreground text-center">{weightCopy}</p>
     </div>
   );
 }
@@ -520,10 +527,9 @@ interface ExperienceOpsPanelProps {
   neverUpdatedVariants: Variant[];
   underperforming: { stats: VariantStats; variant?: Variant } | null;
   analyticsRangeDays: number;
-  onEditVariant: (slug: string) => void;
   onViewAnalytics: (slug: string) => void;
   onHighlightVariant?: (slug?: string) => void;
-  onEditSection?: (slug: string, options?: { sectionId?: number; sectionType?: string }) => void;
+  onEditSection: (slug: string, options?: { sectionId?: number; sectionType?: string }) => void;
 }
 
 function ExperienceOpsPanel({
@@ -534,7 +540,6 @@ function ExperienceOpsPanel({
   neverUpdatedVariants,
   underperforming,
   analyticsRangeDays,
-  onEditVariant,
   onViewAnalytics,
   onHighlightVariant,
   onEditSection,
@@ -549,9 +554,9 @@ function ExperienceOpsPanel({
       return 'All visitor traffic is allocated. Weights act as proportions across active variants.';
     }
     if (weightStatus === 'under') {
-      return `Weights sum to ${totalWeight}%. The API normalizes proportions; increase weights for clearer intent.`;
+      return `Weights sum to ${String(totalWeight)}%. The API normalizes proportions; increase weights for clearer intent.`;
     }
-    return `${totalWeight}% of traffic is assigned, exceeding 100% by ${remainder}%. API still normalizes; trim weights to reflect the split you want.`;
+    return `${String(totalWeight)}% of traffic is assigned, exceeding 100% by ${String(remainder)}%. API still normalizes; trim weights to reflect the split you want.`;
   })();
   const neverTouchedNames = neverUpdatedVariants.map((variant) => variant.name || variant.slug);
   const underperformingSlug = underperforming?.stats.variant_slug;
@@ -561,51 +566,47 @@ function ExperienceOpsPanel({
     <Card className="mb-8 ${LAYOUT.card.base}" data-testid="experience-ops-panel">
       <CardHeader>
         <CardTitle>Experiment Ops Snapshot</CardTitle>
-        <CardDescription className="text-slate-400">
+        <CardDescription className="text-app-muted-foreground">
           Align traffic, freshness, and optimization actions so customization and analytics flows stay connected.
         </CardDescription>
       </CardHeader>
       <CardContent>
         <div className="grid gap-6 lg:grid-cols-3">
           <div className="space-y-3">
-            <p className="text-sm font-semibold text-slate-200">Traffic Allocation</p>
+            <p className="text-sm font-semibold text-app-muted-foreground">Traffic Allocation</p>
             <div className="text-3xl font-bold">{Math.max(0, totalWeight).toFixed(0)}%</div>
-            <div className="h-2 rounded-full bg-white/5 overflow-hidden">
+            <div className="h-2 rounded-full bg-app-foreground/5 overflow-hidden">
               <div
-                className={`h-2 ${weightStatus === 'balanced' ? 'bg-emerald-400' : 'bg-amber-400'} transition-all`}
-                style={{ width: `${progressWidth}%` }}
+                className={`h-2 ${weightStatus === 'balanced' ? 'bg-app-success' : 'bg-app-warning'} transition-all`}
+                style={widthStyle(progressWidth)}
               />
             </div>
-            <p className="text-sm text-slate-400">{weightMessage}</p>
+            <p className="text-sm text-app-muted-foreground">{weightMessage}</p>
           </div>
 
           <div className="space-y-3">
-            <p className="text-sm font-semibold text-slate-200">Content Freshness</p>
+            <p className="text-sm font-semibold text-app-muted-foreground">Content Freshness</p>
             {staleVariants.length === 0 && neverTouchedNames.length === 0 ? (
-              <p className="text-sm text-slate-400">All active variants have been edited within the last {STALE_VARIANT_DAYS} days.</p>
+              <p className="text-sm text-app-muted-foreground">All active variants have been edited within the last {STALE_VARIANT_DAYS} days.</p>
             ) : (
               <div className="space-y-2">
                 {staleVariants.map(({ variant, daysSinceUpdate }) => (
-                  <div key={variant.slug} className="flex items-center justify-between bg-slate-900/60 border border-white/10 rounded-lg px-3 py-2">
+                  <div key={variant.slug} className="flex items-center justify-between bg-app-surface/60 border border-app-foreground/10 rounded-lg px-3 py-2">
                     <div>
-                      <p className="text-sm font-medium text-white">{variant.name ?? variant.slug}</p>
-                      <p className="text-xs text-slate-400">Updated {daysSinceUpdate} day{daysSinceUpdate === 1 ? '' : 's'} ago</p>
+                      <p className="text-sm font-medium text-app-foreground">{variant.name}</p>
+                      <p className="text-xs text-app-muted-foreground">Updated {daysSinceUpdate} day{daysSinceUpdate === 1 ? '' : 's'} ago</p>
                     </div>
                     <Button
                       size="sm"
                       variant="outline"
-                      onClick={() =>
-                        onEditSection
-                          ? onEditSection(variant.slug, { sectionType: 'hero' })
-                          : onEditVariant(variant.slug)
-                      }
+                      onClick={() => { onEditSection(variant.slug, { sectionType: 'hero' }); }}
                     >
                       Refresh copy
                     </Button>
                   </div>
                 ))}
                 {neverTouchedNames.length > 0 && (
-                  <div className="text-xs text-amber-200 bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-2">
+                  <div className="text-xs text-app-warning bg-app-warning/10 border border-app-warning/20 rounded-lg px-3 py-2">
                     Never customized: {neverTouchedNames.join(', ')}
                   </div>
                 )}
@@ -614,29 +615,25 @@ function ExperienceOpsPanel({
           </div>
 
           <div className="space-y-3">
-            <p className="text-sm font-semibold text-slate-200">Needs Attention</p>
+            <p className="text-sm font-semibold text-app-muted-foreground">Needs Attention</p>
             {underperforming && underperformingSlug ? (
-              <div className="rounded-xl border border-white/10 bg-slate-900/60 p-4 space-y-3">
+              <div className="rounded-xl border border-app-foreground/10 bg-app-surface/60 p-4 space-y-3">
                 <div>
-                  <p className="text-xs uppercase tracking-[0.3em] text-slate-500">Lowest conversion</p>
-                  <p className="text-xl font-semibold text-white">{underperformingName}</p>
-                  <p className="text-2xl font-bold text-rose-300">
+                  <p className="text-xs uppercase tracking-[0.3em] text-app-muted-foreground">Lowest conversion</p>
+                  <p className="text-xl font-semibold text-app-foreground">{underperformingName}</p>
+                  <p className="text-2xl font-bold text-app-danger">
                     {underperforming.stats.conversion_rate.toFixed(2)}%
-                    <span className="text-xs text-slate-400 ml-2">last {analyticsRangeDays} day{analyticsRangeDays === 1 ? '' : 's'}</span>
+                    <span className="text-xs text-app-muted-foreground ml-2">last {analyticsRangeDays} day{analyticsRangeDays === 1 ? '' : 's'}</span>
                   </p>
                 </div>
                 <div className="flex flex-col gap-2">
-                  <Button size="sm" className="gap-2" onClick={() => onViewAnalytics(underperformingSlug)}>
+                  <Button size="sm" className="gap-2" onClick={() => { onViewAnalytics(underperformingSlug); }}>
                     Inspect analytics
                   </Button>
                   <Button
                     size="sm"
                     variant="outline"
-                    onClick={() =>
-                      onEditSection
-                        ? onEditSection(underperformingSlug, { sectionType: 'hero' })
-                        : onEditVariant(underperformingSlug)
-                    }
+                    onClick={() => { onEditSection(underperformingSlug, { sectionType: 'hero' }); }}
                   >
                     Tune copy
                   </Button>
@@ -644,7 +641,7 @@ function ExperienceOpsPanel({
                     <Button
                       size="sm"
                       variant="ghost"
-                      onClick={() => onHighlightVariant(underperformingSlug)}
+                      onClick={() => { onHighlightVariant(underperformingSlug); }}
                       data-testid="needs-attention-focus"
                     >
                       Highlight in list
@@ -653,7 +650,7 @@ function ExperienceOpsPanel({
                 </div>
               </div>
             ) : (
-              <p className="text-sm text-slate-400">Drive traffic to gather enough data before surfacing experiment insights.</p>
+              <p className="text-sm text-app-muted-foreground">Drive traffic to gather enough data before surfacing experiment insights.</p>
             )}
           </div>
         </div>
@@ -671,7 +668,7 @@ interface VariantPerformanceSummaryProps {
 function VariantPerformanceSummary({ slug, stats, loading }: VariantPerformanceSummaryProps) {
   if (loading && !stats) {
     return (
-      <div className="mb-4 rounded-lg border border-white/5 bg-white/5 p-3 text-xs text-slate-400" data-testid={`variant-performance-${slug}`}>
+      <div className="mb-4 rounded-lg border border-app-foreground/5 bg-app-foreground/5 p-3 text-xs text-app-muted-foreground" data-testid={`variant-performance-${slug}`}>
         Syncing analytics snapshot...
       </div>
     );
@@ -679,30 +676,30 @@ function VariantPerformanceSummary({ slug, stats, loading }: VariantPerformanceS
 
   if (!stats) {
     return (
-      <div className="mb-4 rounded-lg border border-white/5 bg-white/5 p-3 text-xs text-slate-400" data-testid={`variant-performance-${slug}`}>
+      <div className="mb-4 rounded-lg border border-app-foreground/5 bg-app-foreground/5 p-3 text-xs text-app-muted-foreground" data-testid={`variant-performance-${slug}`}>
         No analytics events captured yet. Drive traffic to see performance indicators here.
       </div>
     );
   }
 
   return (
-    <div className="mb-4 rounded-lg border border-white/10 bg-slate-900/40 p-3" data-testid={`variant-performance-${slug}`}>
-      <div className="flex items-center justify-between text-xs text-slate-400 mb-2">
+    <div className="mb-4 rounded-lg border border-app-foreground/10 bg-app-surface/40 p-3" data-testid={`variant-performance-${slug}`}>
+      <div className="flex items-center justify-between text-xs text-app-muted-foreground mb-2">
         <span>Last 7 days</span>
-        <div className="flex items-center gap-1 capitalize text-slate-300">
+        <div className="flex items-center gap-1 capitalize text-app-muted-foreground">
           {getTrendGlyph(stats.trend)}
           <span>{stats.trend ?? 'stable'}</span>
         </div>
       </div>
-      <div className="flex flex-wrap gap-4 text-sm text-slate-200">
+      <div className="flex flex-wrap gap-4 text-sm text-app-muted-foreground">
         <div>
-          <span className="font-semibold text-white">{stats.views.toLocaleString()}</span> views
+          <span className="font-semibold text-app-foreground">{stats.views.toLocaleString()}</span> views
         </div>
         <div>
-          <span className="font-semibold text-white">{stats.conversions.toLocaleString()}</span> conversions
+          <span className="font-semibold text-app-foreground">{stats.conversions.toLocaleString()}</span> conversions
         </div>
         <div>
-          <span className="font-semibold text-white">{stats.conversion_rate.toFixed(2)}%</span> CVR
+          <span className="font-semibold text-app-foreground">{stats.conversion_rate.toFixed(2)}%</span> CVR
         </div>
       </div>
     </div>
@@ -725,7 +722,7 @@ function formatVariantUpdatedLabel(updatedAt?: string | null) {
   if (diffDays === 1) {
     return 'Updated yesterday';
   }
-  return `Updated ${diffDays} days ago`;
+  return `Updated ${String(diffDays)} days ago`;
 }
 
 interface VariantStatusBadgesProps {
@@ -737,9 +734,9 @@ interface VariantStatusBadgesProps {
 function VariantStatusBadges({ slug, lastUpdatedLabel, attentionReasons }: VariantStatusBadgesProps) {
   return (
     <div className="mb-4 flex flex-wrap gap-2 text-xs" data-testid={`variant-status-${slug}`}>
-      <span className="rounded-full border border-white/10 bg-slate-900/60 px-3 py-1 text-slate-300">{lastUpdatedLabel}</span>
+      <span className="rounded-full border border-app-foreground/10 bg-app-surface/60 px-3 py-1 text-app-muted-foreground">{lastUpdatedLabel}</span>
       {attentionReasons.map((reason) => (
-        <span key={`${slug}-${reason}`} className="rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-amber-200">
+        <span key={`${slug}-${reason}`} className="rounded-full border border-app-warning/30 bg-app-warning/10 px-3 py-1 text-app-warning">
           {reason}
         </span>
       ))}

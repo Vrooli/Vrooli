@@ -1,0 +1,51 @@
+{
+  "id": "big-number-one-line",
+  "order": 17,
+  "detector": "pageRuleCheck",
+  "severity": "info",
+  "threshold": {
+    "maxViolations": 0,
+    "minimumFontSizePx": 32
+  },
+  "fixTemplate": "Keep large numeric values on one line and reduce their size when space is tight.",
+  "pastFailure": "A large metric wrapped and became difficult to scan as one value.",
+  "source": "L01.117",
+  "calibration": "big-number-one-line.json",
+  "reportProfiles": [
+    "page-detector/v1"
+  ],
+  "copy": {
+    "labelKey": "workbench.component.fitLabelBigNumberOneLine",
+    "label": "Big numbers stay on one line",
+    "detailKey": "workbench.component.fitDetailBigNumberOneLineFail",
+    "detail": "Large numeric text should remain on one line.",
+    "report": {
+      "probes": [
+        "{\"violations\":1,\"lineCount\":2,\"sample\":\"123456789012\"}"
+      ]
+    },
+    "details": [
+      {
+        "verdict": "fail",
+        "key": "workbench.component.fitDetailBigNumberOneLineFail",
+        "fallback": "A large numeric value wraps across lines."
+      },
+      {
+        "verdict": "pass",
+        "key": "workbench.component.fitDetailBigNumberOneLinePass",
+        "fallback": "Large numeric values stay on one line."
+      },
+      {
+        "verdict": "unmeasured",
+        "key": "workbench.component.fitDetailNoStage",
+        "fallback": "Nothing was rendered to measure.",
+        "reason": "no-stage"
+      },
+      {
+        "verdict": "unmeasured",
+        "key": "workbench.component.fitDetailUnreported",
+        "fallback": "The preview harness did not report this check."
+      }
+    ]
+  }
+}

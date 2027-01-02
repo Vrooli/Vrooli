@@ -1,0 +1,10 @@
+{
+  "principals": [
+    {
+      "name": "experience-manager-bas-capture",
+      "resource": "device-control",
+      "audience": "scenario-authenticator:device-control",
+      "scopes": ["device-control:capture"]
+    }
+  ]
+}

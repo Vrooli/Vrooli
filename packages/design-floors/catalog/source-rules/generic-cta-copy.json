@@ -1,0 +1,15 @@
+{
+  "id": "generic-cta-copy",
+  "kind": "source",
+  "source": "L01.735",
+  "detector": "source-text",
+  "severity": "warning",
+  "pastFailure": "A button used a generic action phrase that did not tell the user what the action would do.",
+  "remediation": "Name the specific action or outcome in the button label.",
+  "threshold": {
+    "operation": "generic-copy",
+    "phrases": ["Click here", "Learn more", "Get started", "Submit", "OK", "Continue", "Read more"],
+    "extensions": [".ts", ".tsx"]
+  },
+  "calibration": "source-generic-cta-copy.json"
+}

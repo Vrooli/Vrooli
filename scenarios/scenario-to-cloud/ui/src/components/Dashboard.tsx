@@ -1,3 +1,4 @@
+import { VerificationHost } from "./VerificationHost";
 import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -7,16 +8,15 @@ import {
   Cloud,
   Server,
   CheckCircle2,
-  AlertCircle,
   History,
   Trash2,
 } from "lucide-react";
 import { fetchHealth } from "../lib/api";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "./ui/card";
-import { Button } from "./ui/button";
-import { Badge } from "./ui/badge";
-import { Alert } from "./ui/alert";
-import { EmptyState } from "./ui/empty-state";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@vrooli/react-component-library/Card/1";
+import { Button } from "./ui/button-adapter";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
+import { Alert } from "@vrooli/react-component-library/Alert/1";
+import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
 
 const STORAGE_KEY = "scenario-to-cloud:deployment";
 
@@ -30,7 +30,10 @@ function loadSavedDeployment(): SavedDeployment | null {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved) {
-      return JSON.parse(saved);
+      const value = JSON.parse(saved) as Partial<SavedDeployment> | null;
+      if (typeof value?.manifestJson === "string" && typeof value.currentStep === "number" && typeof value.timestamp === "number") {
+        return { manifestJson: value.manifestJson, currentStep: value.currentStep, timestamp: value.timestamp };
+      }
     }
   } catch {
     // Ignore parse errors
@@ -72,10 +75,13 @@ export function Dashboard({ onStartNew, onResume }: DashboardProps) {
   const savedScenarioInfo = savedDeployment
     ? (() => {
         try {
-          const manifest = JSON.parse(savedDeployment.manifestJson);
+          const manifest = JSON.parse(savedDeployment.manifestJson) as {
+            scenario?: { id?: unknown };
+            edge?: { domain?: unknown };
+          } | null;
           return {
-            scenarioId: manifest?.scenario?.id ?? "Unknown",
-            domain: manifest?.edge?.domain ?? "Not set",
+            scenarioId: typeof manifest?.scenario?.id === "string" ? manifest.scenario.id : "Unknown",
+            domain: typeof manifest?.edge?.domain === "string" ? manifest.edge.domain : "Not set",
             step: savedDeployment.currentStep,
             timestamp: new Date(savedDeployment.timestamp).toLocaleString(),
           };
@@ -91,13 +97,13 @@ export function Dashboard({ onStartNew, onResume }: DashboardProps) {
     <div className="space-y-8">
       {/* Hero Section */}
       <div className="text-center py-8">
-        <div className="mx-auto w-20 h-20 rounded-2xl bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center mb-6">
-          <Cloud className="h-10 w-10 text-white" />
+        <div className="mx-auto w-20 h-20 rounded-2xl bg-gradient-to-br from-[color:var(--color-primary-blue-500)] to-[color:var(--color-accent-purple-600)] flex items-center justify-center mb-6">
+          <Cloud className="h-10 w-10 text-[color:var(--color-contrast-light)]" />
         </div>
-        <h1 className="text-3xl font-bold text-white mb-3">
+        <h1 className="text-3xl font-bold text-[color:var(--color-contrast-light)] mb-3">
           Deploy Scenarios to the Cloud
         </h1>
-        <p className="text-slate-400 max-w-lg mx-auto">
+        <p className="text-[color:var(--color-neutral-slate-400)] max-w-lg mx-auto">
           Package and deploy Vrooli scenarios to VPS infrastructure with automated
           bundle building, preflight checks, and HTTPS configuration.
         </p>
@@ -106,11 +112,11 @@ export function Dashboard({ onStartNew, onResume }: DashboardProps) {
       {/* Quick Actions */}
       <div className="grid gap-4 md:grid-cols-2">
         {/* New Deployment Card */}
-        <Card className="hover:border-white/20 transition-colors">
+        <Card className="hover:border-[color:var(--color-contrast-light)]/20 transition-colors">
           <CardHeader>
             <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-blue-500/20">
-                <Rocket className="h-5 w-5 text-blue-400" />
+              <div className="p-2 rounded-lg bg-[color:var(--color-primary-blue-500)]/20">
+                <Rocket className="h-5 w-5 text-[color:var(--color-primary-blue-400)]" />
               </div>
               <div>
                 <CardTitle>New Deployment</CardTitle>
@@ -132,16 +138,16 @@ export function Dashboard({ onStartNew, onResume }: DashboardProps) {
 
         {/* Resume Card */}
         {savedDeployment && savedScenarioInfo ? (
-          <Card className="border-amber-500/30 hover:border-amber-500/50 transition-colors">
+          <Card className="border-[color:var(--color-warning-amber-500)]/30 hover:border-[color:var(--color-warning-amber-500)]/50 transition-colors">
             <CardHeader>
               <div className="flex items-center gap-3">
-                <div className="p-2 rounded-lg bg-amber-500/20">
-                  <History className="h-5 w-5 text-amber-400" />
+                <div className="p-2 rounded-lg bg-[color:var(--color-warning-amber-500)]/20">
+                  <History className="h-5 w-5 text-[color:var(--color-warning-amber-400)]" />
                 </div>
                 <div className="flex-1 min-w-0">
                   <CardTitle className="flex items-center gap-2">
                     Resume Deployment
-                    <Badge variant="warning">In Progress</Badge>
+                    <Badge tone="warning">In Progress</Badge>
                   </CardTitle>
                   <CardDescription>Continue where you left off</CardDescription>
                 </div>
@@ -150,19 +156,19 @@ export function Dashboard({ onStartNew, onResume }: DashboardProps) {
             <CardContent>
               <div className="space-y-3 mb-4">
                 <div className="flex items-center gap-2 text-sm">
-                  <Server className="h-4 w-4 text-slate-500" />
-                  <span className="text-slate-400">Scenario:</span>
-                  <span className="text-slate-200 font-mono text-xs">{savedScenarioInfo.scenarioId}</span>
+                  <Server className="h-4 w-4 text-[color:var(--color-neutral-slate-500)]" />
+                  <span className="text-[color:var(--color-neutral-slate-400)]">Scenario:</span>
+                  <span className="text-[color:var(--color-neutral-slate-200)] font-mono text-xs">{savedScenarioInfo.scenarioId}</span>
                 </div>
                 <div className="flex items-center gap-2 text-sm">
-                  <Clock className="h-4 w-4 text-slate-500" />
-                  <span className="text-slate-400">Last saved:</span>
-                  <span className="text-slate-200">{savedScenarioInfo.timestamp}</span>
+                  <Clock className="h-4 w-4 text-[color:var(--color-neutral-slate-500)]" />
+                  <span className="text-[color:var(--color-neutral-slate-400)]">Last saved:</span>
+                  <span className="text-[color:var(--color-neutral-slate-200)]">{savedScenarioInfo.timestamp}</span>
                 </div>
                 <div className="flex items-center gap-2 text-sm">
-                  <CheckCircle2 className="h-4 w-4 text-slate-500" />
-                  <span className="text-slate-400">Current step:</span>
-                  <span className="text-slate-200">{stepLabels[savedScenarioInfo.step]}</span>
+                  <CheckCircle2 className="h-4 w-4 text-[color:var(--color-neutral-slate-500)]" />
+                  <span className="text-[color:var(--color-neutral-slate-400)]">Current step:</span>
+                  <span className="text-[color:var(--color-neutral-slate-200)]">{stepLabels[savedScenarioInfo.step]}</span>
                 </div>
               </div>
               <div className="flex items-center gap-2">
@@ -188,11 +194,14 @@ export function Dashboard({ onStartNew, onResume }: DashboardProps) {
                 icon={<History className="h-12 w-12" />}
                 title="No Saved Progress"
                 description="Start a new deployment to begin. Your progress will be saved automatically."
+                density="compact"
               />
             </CardContent>
           </Card>
         )}
       </div>
+
+      <VerificationHost />
 
       {/* API Status Section */}
       <Card>
@@ -204,16 +213,16 @@ export function Dashboard({ onStartNew, onResume }: DashboardProps) {
             <div className="flex items-center gap-3">
               {healthLoading && (
                 <>
-                  <div className="w-3 h-3 rounded-full bg-slate-500 animate-pulse" />
-                  <span className="text-sm text-slate-400">Checking API status...</span>
+                  <div className="w-3 h-3 rounded-full bg-[color:var(--color-neutral-slate-500)] animate-pulse" />
+                  <span className="text-sm text-[color:var(--color-neutral-slate-400)]">Checking API status...</span>
                 </>
               )}
               {!healthLoading && healthError && (
                 <>
-                  <div className="w-3 h-3 rounded-full bg-red-500" />
+                  <div className="w-3 h-3 rounded-full bg-[color:var(--color-danger-red-500)]" />
                   <div>
-                    <span className="text-sm text-red-400">API Offline</span>
-                    <p className="text-xs text-slate-500 mt-0.5">
+                    <span className="text-sm text-[color:var(--color-danger-red-400)]">API Offline</span>
+                    <p className="text-xs text-[color:var(--color-neutral-slate-400)] mt-0.5">
                       Start the scenario with: vrooli scenario start scenario-to-cloud
                     </p>
                   </div>
@@ -221,17 +230,17 @@ export function Dashboard({ onStartNew, onResume }: DashboardProps) {
               )}
               {!healthLoading && health && (
                 <>
-                  <div className="w-3 h-3 rounded-full bg-emerald-500" />
+                  <div className="w-3 h-3 rounded-full bg-[color:var(--color-success-emerald-500)]" />
                   <div>
-                    <span className="text-sm text-emerald-400">API Online</span>
-                    <p className="text-xs text-slate-500 mt-0.5">
+                    <span className="text-sm text-[color:var(--color-success-emerald-400)]">API Online</span>
+                    <p className="text-xs text-[color:var(--color-neutral-slate-400)] mt-0.5">
                       {health.service} - {new Date(health.timestamp).toLocaleTimeString()}
                     </p>
                   </div>
                 </>
               )}
             </div>
-            <Badge variant={health ? "success" : healthError ? "error" : "default"}>
+            <Badge tone={health ? "success" : healthError ? "danger" : "neutral"}>
               {health ? "Ready" : healthError ? "Offline" : "Checking..."}
             </Badge>
           </div>
@@ -240,15 +249,15 @@ export function Dashboard({ onStartNew, onResume }: DashboardProps) {
 
       {/* API Offline Warning */}
       {healthError && (
-        <Alert variant="warning" title="API Not Available">
+        <Alert tone="warning" title="API Not Available" descriptionAs="div" description={<>
           <p>
             The scenario-to-cloud API is not running. You can still configure your deployment
             manifest, but validation and bundle building will fail until the API is started.
           </p>
-          <div className="mt-2 p-2 rounded bg-slate-800/50 font-mono text-xs">
+          <div className="mt-2 p-2 rounded bg-[color:var(--color-neutral-slate-800)]/50 font-mono text-xs">
             vrooli scenario start scenario-to-cloud
           </div>
-        </Alert>
+        </>} />
       )}
 
       {/* How It Works */}
@@ -271,14 +280,14 @@ export function Dashboard({ onStartNew, onResume }: DashboardProps) {
             ].map((item) => (
               <div
                 key={item.step}
-                className="flex items-start gap-3 p-3 rounded-lg bg-slate-800/30"
+                className="flex items-start gap-3 p-3 rounded-lg bg-[color:var(--color-neutral-slate-800)]/30"
               >
-                <div className="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center flex-shrink-0">
-                  <span className="text-sm font-medium text-slate-300">{item.step}</span>
+                <div className="w-8 h-8 rounded-full bg-[color:var(--color-neutral-slate-700)] flex items-center justify-center flex-shrink-0">
+                  <span className="text-sm font-medium text-[color:var(--color-neutral-slate-300)]">{item.step}</span>
                 </div>
                 <div>
-                  <p className="text-sm font-medium text-slate-200">{item.title}</p>
-                  <p className="text-xs text-slate-500">{item.desc}</p>
+                  <p className="text-sm font-medium text-[color:var(--color-neutral-slate-200)]">{item.title}</p>
+                  <p className="text-xs text-[color:var(--color-neutral-slate-400)]">{item.desc}</p>
                 </div>
               </div>
             ))}

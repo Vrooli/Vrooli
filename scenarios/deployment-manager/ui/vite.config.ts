@@ -1,18 +1,9 @@
-import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { scenarioViteConfig } from "../../../packages/react-component-library/tooling/scenario-vite-config.mjs";
 
-export default defineConfig({
-  // ╔══════════════════════════════════════════════════════════════╗
-  // ║  INTEROP-CRITICAL: Relative base for proxy/tunnel contexts  ║
-  // ║                                                              ║
-  // ║  When served through app-monitor's proxy at                  ║
-  // ║  /apps/<name>/proxy/, absolute asset URLs (base: '/')        ║
-  // ║  resolve to the domain root, breaking all JS/CSS loading.    ║
-  // ║  Relative base ('./') makes assets resolve from the          ║
-  // ║  current directory, which works in all three contexts.       ║
-  // ║                                                              ║
-  // ║  DO NOT change to '/' or remove this setting.                ║
-  // ╚══════════════════════════════════════════════════════════════╝
-  base: './',
-  plugins: [react()],
-});
+export default scenarioViteConfig([react()], ({ mode }) => ({
+  profileAliases: false,
+  resolve: { alias: mode === "profile" ? [{ find: "react-dom/client", replacement: new URL("./node_modules/react-dom/profiling.js", import.meta.url).pathname }] : [] },
+  esbuild: { keepNames: true },
+  test: { minWorkers: 1, maxWorkers: 1 },
+}));

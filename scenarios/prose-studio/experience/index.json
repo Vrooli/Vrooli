@@ -1,0 +1,153 @@
+{
+  "$schema": "../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-index",
+  "contract": {
+    "kind": "scenario-experience",
+    "schema": "scenario-experience-spec/v1"
+  },
+  "schemaVersion": "1.0.0",
+  "scenario": "prose-studio",
+  "description": "The library opens a private workspace for drafting, feedback and release. Training and service permissions have independent controls. Classic tools retain existing links and operations.",
+  "pages": [
+    {
+      "id": "library",
+      "path": "pages/library.json",
+      "title": "Your library",
+      "status": "active"
+    },
+    {
+      "id": "intake",
+      "path": "pages/intake.json",
+      "title": "Start a piece",
+      "status": "active"
+    },
+    {
+      "id": "project",
+      "path": "pages/project.json",
+      "title": "Project",
+      "status": "active"
+    },
+    {
+      "id": "editor",
+      "path": "pages/editor.json",
+      "title": "Manuscript",
+      "status": "active"
+    },
+    {
+      "id": "review-link",
+      "path": "pages/review-link.json",
+      "title": "Open a review",
+      "status": "active"
+    },
+    {
+      "id": "training",
+      "path": "pages/training.json",
+      "title": "Training sets",
+      "status": "active"
+    },
+    {
+      "id": "settings",
+      "path": "pages/settings.json",
+      "title": "Settings",
+      "status": "active"
+    },
+    {
+      "id": "dashboard",
+      "path": "pages/dashboard.json",
+      "title": "Writing tools",
+      "status": "active"
+    },
+    {
+      "id": "variation-board",
+      "path": "pages/variation-board.json",
+      "title": "Variation Board",
+      "status": "active"
+    },
+    {
+      "id": "style-library",
+      "path": "pages/style-library.json",
+      "title": "Style library",
+      "status": "active"
+    },
+    {
+      "id": "document-workspace",
+      "path": "pages/document-workspace.json",
+      "title": "Document Workspace",
+      "status": "active"
+    },
+    {
+      "id": "declaration-registry",
+      "path": "pages/declaration-registry.json",
+      "title": "Declaration Registry",
+      "status": "active"
+    },
+    {
+      "id": "jobs",
+      "path": "pages/jobs.json",
+      "title": "Job preparation",
+      "status": "active"
+    },
+    {
+      "id": "classic",
+      "path": "pages/classic.json",
+      "title": "Classic writing",
+      "status": "active"
+    },
+    {
+      "id": "classic-review",
+      "path": "pages/classic-review.json",
+      "title": "Review ledger",
+      "status": "active"
+    },
+    {
+      "id": "classic-settings",
+      "path": "pages/classic-settings.json",
+      "title": "Classic settings",
+      "status": "active"
+    }
+  ],
+  "journeys": [
+    {
+      "id": "recover-a-passage",
+      "path": "journeys/recover-a-passage.json",
+      "title": "Find an earlier passage",
+      "status": "active"
+    },
+    {
+      "id": "start-a-piece",
+      "path": "journeys/start-a-piece.json",
+      "title": "Start a manuscript",
+      "status": "active"
+    },
+    {
+      "id": "review-a-delivery",
+      "path": "journeys/review-a-delivery.json",
+      "title": "Review the delivered version",
+      "status": "active"
+    },
+    {
+      "id": "prepare-private-training",
+      "path": "journeys/prepare-private-training.json",
+      "title": "Review a private writing set",
+      "status": "active"
+    },
+    {
+      "id": "restore-a-copy",
+      "path": "journeys/restore-a-copy.json",
+      "title": "Recover an independent project",
+      "status": "active"
+    },
+    {
+      "id": "converge-a-single-passage",
+      "path": "journeys/converge-a-single-passage.json",
+      "title": "Compare classic alternatives",
+      "status": "active"
+    },
+    {
+      "id": "check-a-declaration",
+      "path": "journeys/check-a-declaration.json",
+      "title": "Check a declaration",
+      "status": "active"
+    }
+  ]
+}

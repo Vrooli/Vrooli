@@ -11,9 +11,10 @@
  * - Graceful handling of validation errors
  */
 
-import { api } from '@/lib/api'
+import { Code, ConnectError } from '@connectrpc/connect'
+import * as agentsApi from '@/lib/api/agents'
 import { createCacheManager } from '@/lib/cache'
-import { ValidationError } from '@/lib/schemas'
+import { ValidationError } from '@/lib/schemas/safeParse'
 import type {
   Agent,
   CreateAgentRequest,
@@ -21,12 +22,12 @@ import type {
   AgentFileEntry,
   AgentFileCreateRequest,
   AgentFileRenameRequest,
-  AgentFileTemplate,
   PromptPreviewResponse,
   StructuredPromptPreviewResponse,
   AgentTeamMembership,
   TeamPromptMatrixResponse,
-} from '@/lib/schemas'
+} from '@/lib/schemas/agent.schema'
+import type { AgentFileTemplate } from '@/lib/schemas/template.schema'
 
 // Create cache for agents list
 const agentsCache = createCacheManager<Agent[]>()
@@ -51,7 +52,7 @@ export async function getAgents(forceRefresh = false): Promise<Agent[]> {
   }
 
   try {
-    const data = await api.getAgents()
+    const data = await agentsApi.getAgents()
     agentsCache.set(data)
     return data
   } catch (error) {
@@ -80,7 +81,7 @@ export async function getAgent(id: string): Promise<Agent | undefined> {
 
   // Fetch from API
   try {
-    return await api.getAgent(id)
+    return await agentsApi.getAgent(id)
   } catch (error) {
     if (error instanceof ValidationError) {
       console.warn(`[agentService] Invalid API response for agent ${id}:`, error.message)
@@ -99,7 +100,7 @@ export async function getAgent(id: string): Promise<Agent | undefined> {
  * @throws ValidationError if API response is invalid
  */
 export async function createAgent(request: CreateAgentRequest): Promise<Agent> {
-  const agent = await api.createAgent(request)
+  const agent = await agentsApi.createAgent(request)
   invalidateCache()
   return agent
 }
@@ -113,31 +114,89 @@ export async function createAgent(request: CreateAgentRequest): Promise<Agent> {
  * @throws ValidationError if API response is invalid
  */
 export async function updateAgent(id: string, updates: UpdateAgentRequest): Promise<Agent> {
-  const agent = await api.updateAgent(id, updates)
+  const agent = await agentsApi.updateAgent(id, updates)
   invalidateCache()
   return agent
 }
 
 /**
- * Get SOUL.md content for an agent.
+ * Get AGENT.md content for an agent.
  */
 export async function getAgentSoul(agentId: string): Promise<string> {
-  const response = await api.getAgentSoul(agentId)
+  const response = await agentsApi.getAgentSoul(agentId)
   return response.content
 }
 
 /**
- * Update SOUL.md content for an agent.
+ * Update AGENT.md content for an agent.
  */
 export async function setAgentSoul(agentId: string, content: string): Promise<void> {
-  await api.setAgentSoul(agentId, content)
+  await agentsApi.setAgentSoul(agentId, content)
+}
+
+/**
+ * Distinct failure reasons the Files tab can present for a file request.
+ * `empty` is a successful response with zero entries and is not an error.
+ */
+export type AgentFilesErrorKind = 'missing' | 'denied' | 'unavailable'
+
+export interface AgentFilesError {
+  kind: AgentFilesErrorKind
+  /** Short heading shown in the Files sidebar. */
+  title: string
+  /** Human-readable, non-technical explanation. */
+  description: string
+}
+
+/**
+ * Classify a file-request failure at the transport boundary so the UI can show
+ * an accurate state (missing / denied / unavailable) instead of one generic
+ * "Unable to load files" message for every cause.
+ */
+export function classifyAgentFilesError(error: unknown): AgentFilesError {
+  if (error instanceof ConnectError) {
+    switch (error.code) {
+      case Code.NotFound:
+        return {
+          kind: 'missing',
+          title: 'Agent not found',
+          description: 'This agent is missing or was removed, so its files cannot be shown.',
+        }
+      case Code.PermissionDenied:
+      case Code.Unauthenticated:
+        return {
+          kind: 'denied',
+          title: 'Files access denied',
+          description: 'You do not have permission to view this agent\u2019s files.',
+        }
+      case Code.Unavailable:
+      case Code.DeadlineExceeded:
+        return {
+          kind: 'unavailable',
+          title: 'Files unavailable',
+          description: 'The server is unreachable. Check that the API is running and try again.',
+        }
+    }
+  }
+  if (error instanceof ValidationError) {
+    return {
+      kind: 'unavailable',
+      title: 'Files unavailable',
+      description: 'The server returned an unexpected files response. Retry or check the API version.',
+    }
+  }
+  return {
+    kind: 'unavailable',
+    title: 'Unable to load files',
+    description: 'Check the API server and try again.',
+  }
 }
 
 /**
  * List files in an agent folder.
  */
 export async function listAgentFiles(agentId: string): Promise<AgentFileEntry[]> {
-  const response = await api.listAgentFiles(agentId)
+  const response = await agentsApi.listAgentFiles(agentId)
   return response.files
 }
 
@@ -145,7 +204,7 @@ export async function listAgentFiles(agentId: string): Promise<AgentFileEntry[]>
  * List available agent file templates.
  */
 export async function listAgentFileTemplates(): Promise<AgentFileTemplate[]> {
-  const response = await api.getAgentFileTemplates()
+  const response = await agentsApi.getAgentFileTemplates()
   return response.templates
 }
 
@@ -153,7 +212,7 @@ export async function listAgentFileTemplates(): Promise<AgentFileTemplate[]> {
  * Get file content for an agent file.
  */
 export async function getAgentFileContent(agentId: string, path: string): Promise<string> {
-  const response = await api.getAgentFileContent(agentId, path)
+  const response = await agentsApi.getAgentFileContent(agentId, path)
   return response.content
 }
 
@@ -161,49 +220,49 @@ export async function getAgentFileContent(agentId: string, path: string): Promis
  * Update file content for an agent file.
  */
 export async function setAgentFileContent(agentId: string, path: string, content: string): Promise<void> {
-  await api.setAgentFileContent(agentId, path, content)
+  await agentsApi.setAgentFileContent(agentId, path, content)
 }
 
 /**
  * Create a new file for an agent.
  */
 export async function createAgentFile(agentId: string, request: AgentFileCreateRequest): Promise<void> {
-  await api.createAgentFile(agentId, request)
+  await agentsApi.createAgentFile(agentId, request)
 }
 
 /**
  * Rename an agent file.
  */
 export async function renameAgentFile(agentId: string, request: AgentFileRenameRequest): Promise<void> {
-  await api.renameAgentFile(agentId, request)
+  await agentsApi.renameAgentFile(agentId, request)
 }
 
 /**
  * Delete an agent file.
  */
 export async function deleteAgentFile(agentId: string, path: string): Promise<void> {
-  await api.deleteAgentFile(agentId, path)
+  await agentsApi.deleteAgentFile(agentId, path)
 }
 
 /**
  * Preview the constructed prompt for an agent.
  */
 export async function previewAgentPrompt(agentId: string, teamId?: string): Promise<PromptPreviewResponse> {
-  return api.previewPrompt(agentId, teamId)
+  return agentsApi.previewPrompt(agentId, teamId)
 }
 
 /**
  * Preview the constructed prompt for an agent as structured sections.
  */
 export async function previewAgentPromptStructured(agentId: string, teamId?: string): Promise<StructuredPromptPreviewResponse> {
-  return api.previewPromptStructured(agentId, teamId)
+  return agentsApi.previewPromptStructured(agentId, teamId)
 }
 
 /**
  * Get the prompt matrix for all agents in a team.
  */
 export async function getTeamPromptMatrix(teamId: string): Promise<TeamPromptMatrixResponse> {
-  return api.getTeamPromptMatrix(teamId)
+  return agentsApi.getTeamPromptMatrix(teamId)
 }
 
 /**
@@ -214,7 +273,7 @@ export async function getTeamPromptMatrix(teamId: string): Promise<TeamPromptMat
  */
 export async function getAgentTeams(agentId: string): Promise<AgentTeamMembership[]> {
   try {
-    const response = await api.getAgentTeams(agentId)
+    const response = await agentsApi.getAgentTeams(agentId)
     return response.memberships
   } catch (error) {
     if (error instanceof ValidationError) {
@@ -232,18 +291,8 @@ export async function getAgentTeams(agentId: string): Promise<AgentTeamMembershi
  * @param id - Agent ID to delete
  */
 export async function deleteAgent(id: string): Promise<void> {
-  await api.deleteAgent(id)
+  await agentsApi.deleteAgent(id)
   invalidateCache()
 }
 
 // Re-export animation utilities from agentAnimationService for convenience
-export {
-  AgentStateMachine,
-  calculateLookRotation,
-  calculateIdleSway,
-  calculateWaveAnimation,
-  calculateCelebrationAnimation,
-  easing,
-  lerp,
-  lerpPosition,
-} from './agentAnimationService'

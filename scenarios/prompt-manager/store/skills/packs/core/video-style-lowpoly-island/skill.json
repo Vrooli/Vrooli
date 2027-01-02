@@ -1,0 +1,36 @@
+{
+  "createdAt": "2026-12-16T00:00:00Z",
+  "description": "Code-drawn film style: Low-Poly Isometric World. Faceted low-poly miniature landscape with soft directional light, tiny stylized trees/buildings and a gently drifting isometric camera.",
+  "entry": "SKILL.md",
+  "icon": "palette",
+  "id": "video-style-lowpoly-island",
+  "kind": "skill",
+  "license": "CC-BY-4.0",
+  "modes": [
+    "practice"
+  ],
+  "name": "video-style-lowpoly-island",
+  "origin": {
+    "kind": "authored"
+  },
+  "requires": {
+    "commands": [
+      "python3 tools/media-production/video_registry.py styles show",
+      "python3 tools/media-production/html_film.py render --audit"
+    ],
+    "scenarios": [
+      "prompt-manager",
+      "video-studio"
+    ]
+  },
+  "revision": 1,
+  "schemaVersion": 1,
+  "status": "active",
+  "tags": [
+    "video",
+    "style",
+    "code-drawn",
+    "games-miniature"
+  ],
+  "updatedAt": "2026-12-16T00:00:00Z"
+}

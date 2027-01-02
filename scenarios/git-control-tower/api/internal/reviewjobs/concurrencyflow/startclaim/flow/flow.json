@@ -1,0 +1,544 @@
+{
+  "schemaVersion": 6,
+  "kind": "temporal",
+  "flowId": "git-control-tower.queue-start-claim.concurrent.api",
+  "domain": "reviewjobs",
+  "description": "Start claim lease contract: same-key resume, different-key conflict, expiry/takeover fencing, one-time consume, with the existing commit-head lifecycle.",
+  "model": {
+    "module": "QueueStartClaimConcurrency",
+    "seed": "2026121001",
+    "maxSteps": 1,
+    "traceCount": 1,
+    "verify": {
+      "invariants": [
+        "TypeOK",
+        "IllegalTransitionsPreserveState",
+        "ClaimFence",
+        "ProductClaimCleanup",
+        "ProductClaimOwnerFence"
+      ]
+    }
+  },
+  "states": [
+    {
+      "id": "idle",
+      "quint": "Idle",
+      "initial": true
+    }
+  ],
+  "events": [
+    {
+      "id": "claim_start",
+      "quint": "ClaimStart"
+    },
+    {
+      "id": "resume_same_key",
+      "quint": "ResumeSameKey"
+    },
+    {
+      "id": "different_key_conflict",
+      "quint": "DifferentKeyConflict"
+    },
+    {
+      "id": "stale_claim_consume",
+      "quint": "StaleClaimConsume"
+    },
+    {
+      "id": "expire_claim",
+      "quint": "ExpireClaim"
+    },
+    {
+      "id": "takeover_claim",
+      "quint": "TakeoverClaim"
+    },
+    {
+      "id": "attach_job",
+      "quint": "AttachJob"
+    },
+    {
+      "id": "reserve_head",
+      "quint": "ReserveHead"
+    },
+    {
+      "id": "retire_head",
+      "quint": "RetireHead"
+    }
+  ],
+  "transitionDefaults": {
+    "invalid": {
+      "to": "self",
+      "wantError": true
+    },
+    "terminal": {
+      "to": "self",
+      "wantError": true
+    }
+  },
+  "transitions": [
+    {
+      "from": "idle",
+      "event": "claim_start",
+      "to": "idle"
+    },
+    {
+      "from": "idle",
+      "event": "resume_same_key",
+      "to": "idle"
+    },
+    {
+      "from": "idle",
+      "event": "expire_claim",
+      "to": "idle"
+    },
+    {
+      "from": "idle",
+      "event": "takeover_claim",
+      "to": "idle"
+    },
+    {
+      "from": "idle",
+      "event": "attach_job",
+      "to": "idle"
+    },
+    {
+      "from": "idle",
+      "event": "reserve_head",
+      "to": "idle"
+    },
+    {
+      "from": "idle",
+      "event": "retire_head",
+      "to": "idle"
+    }
+  ],
+  "invariants": [
+    {
+      "id": "type_ok",
+      "quint": "TypeOK",
+      "description": "Claim and commit fields remain in their declared finite domains."
+    },
+    {
+      "id": "illegal_transitions_preserve_state",
+      "quint": "IllegalTransitionsPreserveState",
+      "description": "Different-key conflicts and stale-owner actions preserve durable product state."
+    },
+    {
+      "id": "claim_fence",
+      "quint": "ClaimFence",
+      "description": "Only the current lease generation may attach a job; consumption clears the active claim."
+    }
+  ],
+  "traces": [
+    {
+      "name": "claim_resume_conflict_takeover_consume_and_commit",
+      "initial": "idle",
+      "steps": [
+        {
+          "event": "claim_start",
+          "want": "idle",
+          "wantError": false
+        },
+        {
+          "event": "resume_same_key",
+          "want": "idle",
+          "wantError": false
+        },
+        {
+          "event": "different_key_conflict",
+          "want": "idle",
+          "wantError": true
+        },
+        {
+          "event": "expire_claim",
+          "want": "idle",
+          "wantError": false
+        },
+        {
+          "event": "takeover_claim",
+          "want": "idle",
+          "wantError": false
+        },
+        {
+          "event": "stale_claim_consume",
+          "want": "idle",
+          "wantError": true
+        },
+        {
+          "event": "attach_job",
+          "want": "idle",
+          "wantError": false
+        },
+        {
+          "event": "reserve_head",
+          "want": "idle",
+          "wantError": false
+        },
+        {
+          "event": "retire_head",
+          "want": "idle",
+          "wantError": false
+        }
+      ]
+    }
+  ],
+  "runtime": {
+    "go": {
+      "package": "flow",
+      "statusType": "QueueStartClaimStatus",
+      "eventType": "QueueStartClaimEvent",
+      "constantPrefix": "QueueStartClaim"
+    }
+  },
+  "replay": {
+    "transition": {
+      "function": "TransitionQueueStartClaim",
+      "stateType": "QueueStartClaimState",
+      "statusField": "Status"
+    }
+  },
+  "product": {
+    "variables": [
+      {
+        "id": "commit_head",
+        "quint": "commitHead",
+        "values": [
+          {
+            "id": "staged",
+            "quint": "ClaimHeadStaged"
+          },
+          {
+            "id": "commit_pending",
+            "quint": "ClaimHeadCommitPending"
+          },
+          {
+            "id": "committed",
+            "quint": "ClaimHeadCommitted"
+          }
+        ]
+      },
+      {
+        "id": "start_claim",
+        "quint": "startClaim",
+        "values": [
+          {
+            "id": "unclaimed",
+            "quint": "StartUnclaimed"
+          },
+          {
+            "id": "request_one",
+            "quint": "StartRequestOne"
+          },
+          {
+            "id": "expired_one",
+            "quint": "StartExpiredOne"
+          },
+          {
+            "id": "request_two",
+            "quint": "StartRequestTwo"
+          },
+          {
+            "id": "consumed",
+            "quint": "StartConsumed"
+          }
+        ]
+      },
+      {
+        "id": "queue_job",
+        "quint": "queueJob",
+        "values": [
+          {
+            "id": "no_job",
+            "quint": "QueueNoJob"
+          },
+          {
+            "id": "job_attached",
+            "quint": "QueueJobAttached"
+          }
+        ]
+      }
+    ],
+    "initial": {
+      "commit_head": "staged",
+      "start_claim": "unclaimed",
+      "queue_job": "no_job"
+    },
+    "transitions": [
+      {
+        "fromStatus": "idle",
+        "event": "claim_start",
+        "from": {
+          "commit_head": "staged",
+          "start_claim": "unclaimed",
+          "queue_job": "no_job"
+        },
+        "toStatus": "idle",
+        "to": {
+          "commit_head": "staged",
+          "start_claim": "request_one",
+          "queue_job": "no_job"
+        }
+      },
+      {
+        "fromStatus": "idle",
+        "event": "resume_same_key",
+        "from": {
+          "commit_head": "staged",
+          "start_claim": "request_one",
+          "queue_job": "no_job"
+        },
+        "toStatus": "idle",
+        "to": {
+          "commit_head": "staged",
+          "start_claim": "request_one",
+          "queue_job": "no_job"
+        }
+      },
+      {
+        "fromStatus": "idle",
+        "event": "expire_claim",
+        "from": {
+          "commit_head": "staged",
+          "start_claim": "request_one",
+          "queue_job": "no_job"
+        },
+        "toStatus": "idle",
+        "to": {
+          "commit_head": "staged",
+          "start_claim": "expired_one",
+          "queue_job": "no_job"
+        }
+      },
+      {
+        "fromStatus": "idle",
+        "event": "takeover_claim",
+        "from": {
+          "commit_head": "staged",
+          "start_claim": "expired_one",
+          "queue_job": "no_job"
+        },
+        "toStatus": "idle",
+        "to": {
+          "commit_head": "staged",
+          "start_claim": "request_two",
+          "queue_job": "no_job"
+        }
+      },
+      {
+        "fromStatus": "idle",
+        "event": "attach_job",
+        "from": {
+          "commit_head": "staged",
+          "start_claim": "request_two",
+          "queue_job": "no_job"
+        },
+        "toStatus": "idle",
+        "to": {
+          "commit_head": "staged",
+          "start_claim": "consumed",
+          "queue_job": "job_attached"
+        }
+      },
+      {
+        "fromStatus": "idle",
+        "event": "reserve_head",
+        "from": {
+          "commit_head": "staged",
+          "start_claim": "consumed",
+          "queue_job": "job_attached"
+        },
+        "toStatus": "idle",
+        "to": {
+          "commit_head": "commit_pending",
+          "start_claim": "consumed",
+          "queue_job": "job_attached"
+        }
+      },
+      {
+        "fromStatus": "idle",
+        "event": "retire_head",
+        "from": {
+          "commit_head": "commit_pending",
+          "start_claim": "consumed",
+          "queue_job": "job_attached"
+        },
+        "toStatus": "idle",
+        "to": {
+          "commit_head": "committed",
+          "start_claim": "consumed",
+          "queue_job": "job_attached"
+        }
+      }
+    ],
+    "invariants": [
+      {
+        "id": "claim_cleanup",
+        "quint": "ProductClaimCleanup",
+        "description": "Claim consumption and queued-job attachment are atomic; no active claim remains after the job attaches.",
+        "expression": "queueJob == QueueJobAttached implies startClaim == StartConsumed"
+      },
+      {
+        "id": "claim_owner_fence",
+        "quint": "ProductClaimOwnerFence",
+        "description": "The stale generation cannot consume after takeover; attachment consumes the current generation and clears its active claim.",
+        "expression": "startClaim == StartConsumed implies queueJob == QueueJobAttached"
+      }
+    ],
+    "traces": [
+      {
+        "name": "sqlite_queue_claim_takeover_then_commit",
+        "initialStatus": "idle",
+        "initial": {
+          "commit_head": "staged",
+          "start_claim": "unclaimed",
+          "queue_job": "no_job"
+        },
+        "steps": [
+          {
+            "event": "claim_start",
+            "wantStatus": "idle",
+            "wantError": false,
+            "state": {
+              "commit_head": "staged",
+              "start_claim": "request_one",
+              "queue_job": "no_job"
+            },
+            "effects": {
+              "start_claims": 1,
+              "queued_jobs": 0,
+              "commit_pending_entries": 0,
+              "active_entries": 2
+            }
+          },
+          {
+            "event": "resume_same_key",
+            "wantStatus": "idle",
+            "wantError": false,
+            "state": {
+              "commit_head": "staged",
+              "start_claim": "request_one",
+              "queue_job": "no_job"
+            },
+            "effects": {
+              "start_claims": 1,
+              "queued_jobs": 0,
+              "commit_pending_entries": 0,
+              "active_entries": 2
+            }
+          },
+          {
+            "event": "different_key_conflict",
+            "wantStatus": "idle",
+            "wantError": true,
+            "state": {
+              "commit_head": "staged",
+              "start_claim": "request_one",
+              "queue_job": "no_job"
+            },
+            "effects": {
+              "start_claims": 1,
+              "queued_jobs": 0,
+              "commit_pending_entries": 0,
+              "active_entries": 2
+            }
+          },
+          {
+            "event": "expire_claim",
+            "wantStatus": "idle",
+            "wantError": false,
+            "state": {
+              "commit_head": "staged",
+              "start_claim": "expired_one",
+              "queue_job": "no_job"
+            },
+            "effects": {
+              "start_claims": 1,
+              "queued_jobs": 0,
+              "commit_pending_entries": 0,
+              "active_entries": 2
+            }
+          },
+          {
+            "event": "takeover_claim",
+            "wantStatus": "idle",
+            "wantError": false,
+            "state": {
+              "commit_head": "staged",
+              "start_claim": "request_two",
+              "queue_job": "no_job"
+            },
+            "effects": {
+              "start_claims": 1,
+              "queued_jobs": 0,
+              "commit_pending_entries": 0,
+              "active_entries": 2
+            }
+          },
+          {
+            "event": "stale_claim_consume",
+            "wantStatus": "idle",
+            "wantError": true,
+            "state": {
+              "commit_head": "staged",
+              "start_claim": "request_two",
+              "queue_job": "no_job"
+            },
+            "effects": {
+              "start_claims": 1,
+              "queued_jobs": 0,
+              "commit_pending_entries": 0,
+              "active_entries": 2
+            }
+          },
+          {
+            "event": "attach_job",
+            "wantStatus": "idle",
+            "wantError": false,
+            "state": {
+              "commit_head": "staged",
+              "start_claim": "consumed",
+              "queue_job": "job_attached"
+            },
+            "effects": {
+              "start_claims": 0,
+              "queued_jobs": 1,
+              "commit_pending_entries": 0,
+              "active_entries": 2
+            }
+          },
+          {
+            "event": "reserve_head",
+            "wantStatus": "idle",
+            "wantError": false,
+            "state": {
+              "commit_head": "commit_pending",
+              "start_claim": "consumed",
+              "queue_job": "job_attached"
+            },
+            "effects": {
+              "start_claims": 0,
+              "queued_jobs": 1,
+              "commit_pending_entries": 1,
+              "active_entries": 2
+            }
+          },
+          {
+            "event": "retire_head",
+            "wantStatus": "idle",
+            "wantError": false,
+            "state": {
+              "commit_head": "committed",
+              "start_claim": "consumed",
+              "queue_job": "job_attached"
+            },
+            "effects": {
+              "start_claims": 0,
+              "queued_jobs": 1,
+              "commit_pending_entries": 0,
+              "active_entries": 1
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

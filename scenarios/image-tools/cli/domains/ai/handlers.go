@@ -1,0 +1,702 @@
+package ai
+
+import (
+	"cmp"
+	"context"
+	"encoding/json"
+	"fmt"
+	"math"
+	"os"
+	"strconv"
+	"strings"
+	"time"
+
+	"connectrpc.com/connect"
+	"github.com/vrooli/cli-core/cliapp"
+	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/types/known/structpb"
+	"image-tools/cli/internal/jobstate"
+	"image-tools/cli/internal/opid"
+	"image-tools/cli/internal/verdictfmt"
+
+	aiv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/ai"
+	aiconnect "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/ai/ai_v1connect"
+	modelsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/models"
+	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/shared"
+)
+
+type handlers struct {
+	core *cliapp.ScenarioApp
+}
+
+func newHandlers(core *cliapp.ScenarioApp) *handlers { return &handlers{core: core} }
+
+// list mirrors AIService.ListAIOperations (the Connect discovery RPC).
+func (h *handlers) list(ctx cliapp.RunContext) error {
+	httpClient, baseURL := cliapp.NewConnectHTTPClient(h.core)
+	client := aiconnect.NewAIServiceClient(httpClient, baseURL)
+	resp, err := client.ListAIOperations(context.Background(), connect.NewRequest(&aiv1.ListAIOperationsRequest{}))
+	if err != nil {
+		return cliapp.WrapAPIError("list ai operations", err, nil)
+	}
+	results := make([]string, 0, len(resp.Msg.Operations))
+	for _, op := range resp.Msg.Operations {
+		results = append(results, formatOperation(op))
+	}
+	return cliapp.RenderProtoList(ctx, resp.Msg, cliapp.ListReport{
+		Summary:        []string{fmt.Sprintf("%d AI operations.", len(resp.Msg.Operations))},
+		ResultsHeading: "Operations",
+		Results:        results,
+		RetrievalHints: []string{
+			"the default is the model a submit would run now (`models select <op>` agrees); the label after it is its verdict",
+			"`models get <id>` — see the evidence behind a verdict",
+		},
+	})
+}
+
+// formatOperation renders one discovery row: the model a submit would run now
+// with its verdict, or why no model can run the operation.
+func formatOperation(op *aiv1.AIOperationInfo) string {
+	row := fmt.Sprintf("%-18s [%s] %s", op.Name, op.Category, op.Summary)
+	if op.DefaultModelId == "" {
+		reason := op.DefaultUnavailable
+		if reason == "" {
+			reason = "no model selected"
+		}
+		return row + " (no default: " + reason + ")"
+	}
+	return fmt.Sprintf("%s (default: %s, %s)", row, op.DefaultModelId, verdictfmt.Label(op.DefaultVerdict.GetGrade()))
+}
+
+// submit binds one tool’s declared files and options to the AI handler.
+func (h *handlers) submit(spec submitSpec) func(cliapp.RunContext) error {
+	operation := spec.Op
+	return func(ctx cliapp.RunContext) error {
+		if boolOr(ctx, "pose-control") && !spec.NeedsInput {
+			return fmt.Errorf("--pose-control requires an input-image command such as ai img2img or ai edit")
+		}
+		// --explain is a read-only dry-run: resolve which model/technique would run
+		// and exit 0 without submitting (or requiring an input image/mask).
+		if boolOr(ctx, "explain") {
+			return h.explainResolution(ctx, operation)
+		}
+		input := ""
+		if spec.NeedsInput {
+			input = ctx.Positional("input")
+			if input == "" {
+				return fmt.Errorf("an input image path is required")
+			}
+		}
+		mask := ""
+		if spec.NeedsMask || ctx.FlagDeclared("mask") {
+			mask = ctx.Flag("mask")
+			if spec.NeedsMask && mask == "" {
+				return fmt.Errorf("--mask is required for %s", operation)
+			}
+		}
+		reference := ""
+		if spec.NeedsReference || ctx.FlagDeclared("reference") {
+			reference = ctx.Flag("reference")
+			if spec.NeedsReference && reference == "" {
+				return fmt.Errorf("--reference is required for %s: the image that supplies the face", operation)
+			}
+		}
+		params, err := buildParams(ctx)
+		if err != nil {
+			return err
+		}
+		controls, err := spec.controls(ctx)
+		if err != nil {
+			return err
+		}
+		if err := mergeOpParams(params, controls); err != nil {
+			return err
+		}
+		var removalRegions []string
+		if ctx.FlagDeclared("remove-region") {
+			removalRegions = ctx.FlagValues("remove-region")
+		}
+		if raw := flagOr(ctx, "mask-expansion"); raw != "" || len(removalRegions) > 0 {
+			expansion := uint64(0)
+			if raw != "" {
+				parsed, err := strconv.ParseUint(raw, 10, 32)
+				if err != nil || parsed > 64 {
+					return fmt.Errorf("invalid --mask-expansion %q: expected 0..64", raw)
+				}
+				expansion = parsed
+			}
+			repair := map[string]any{"maskExpansionPixels": float64(expansion)}
+			regions := make([]any, 0, len(removalRegions))
+			for _, raw := range removalRegions {
+				var box map[string]any
+				if err := json.Unmarshal([]byte(raw), &box); err != nil {
+					return fmt.Errorf("invalid --remove-region: %w", err)
+				}
+				regions = append(regions, box)
+			}
+			if len(regions) > 0 {
+				repair["removalRegions"] = regions
+			}
+			if err := mergeOpParams(params, map[string]any{"background_repair": repair}); err != nil {
+				return err
+			}
+		}
+		if raw := flagOr(ctx, "selection"); raw != "" {
+			var prompt map[string]any
+			if err := json.Unmarshal([]byte(raw), &prompt); err != nil {
+				return fmt.Errorf("invalid --selection: %w", err)
+			}
+			if err := mergeOpParams(params, map[string]any{"segmentation": prompt}); err != nil {
+				return err
+			}
+		}
+		if phrase := flagOr(ctx, "text"); phrase != "" {
+			if flagOr(ctx, "selection") != "" {
+				return fmt.Errorf("--text and --selection cannot be combined")
+			}
+			if err := mergeOpParams(params, map[string]any{"segmentation": map[string]any{"text": phrase}}); err != nil {
+				return err
+			}
+		}
+		if raw := flagOr(ctx, "support-roi"); raw != "" {
+			var box map[string]any
+			if err := json.Unmarshal([]byte(raw), &box); err != nil {
+				return fmt.Errorf("invalid --support-roi: %w", err)
+			}
+			// Accept either a bare rectangle or the historical {"supportRoi": {...}} wrapper.
+			if inner, ok := box["supportRoi"].(map[string]any); ok {
+				box = inner
+			}
+			if err := mergeOpParams(params, map[string]any{"support_roi": box}); err != nil {
+				return err
+			}
+		}
+		if len(spec.Stages) > 0 {
+			widthIn, err := strconv.ParseFloat(ctx.Flag("width-in"), 64)
+			if err != nil || math.IsNaN(widthIn) || math.IsInf(widthIn, 0) || widthIn <= 0 {
+				return fmt.Errorf("book-art recipes require a positive --width-in")
+			}
+			heightIn, err := strconv.ParseFloat(ctx.Flag("height-in"), 64)
+			if err != nil || math.IsNaN(heightIn) || math.IsInf(heightIn, 0) || heightIn <= 0 {
+				return fmt.Errorf("book-art recipes require a positive --height-in")
+			}
+			return runBookArtRecipe(ctx, h.core, spec, params, widthIn, heightIn)
+		}
+		resp, err := submitAI(h.core, operation, input, mask, reference, params, flagOr(ctx, "operation-id"))
+		if err != nil {
+			return err
+		}
+
+		out := flagOr(ctx, "out")
+		wait := boolOr(ctx, "wait")
+		if !wait {
+			// --json emits the typed SubmitAIResponse so a caller can read the
+			// job id, ETA, model, tier and warnings without parsing prose.
+			if ctx.JSON() {
+				return cliapp.PrintProtoJSON(ctx.Stdout(), resp)
+			}
+			return ctx.RenderMutation(cliapp.MutationReport{
+				Result: []string{fmt.Sprintf("Submitted %s as job %s (~%ds) on %s/%s", operation, resp.JobId, resp.EstimatedSeconds, resp.ModelId, resp.Tier)},
+				Changes: append(warnLines(resp.Warnings),
+					fmt.Sprintf("wait: image-tools jobs wait %s", resp.JobId)),
+			})
+		}
+		downloadPath := out
+		if operation == opid.Caption {
+			// Caption results are structured text, not image bytes. Do not write
+			// their JSON blob to a path that may have an image extension.
+			downloadPath = ""
+		}
+		if !ctx.JSON() {
+			fmt.Fprintf(ctx.Stderr(), "Waiting for job %s. Follow progress with image-tools jobs watch %s.\n", resp.JobId, resp.JobId)
+		}
+		job, written, werr := waitAndDownload(h.core, resp.JobId, downloadPath)
+		if werr != nil {
+			return werr
+		}
+		var caption *captionOutput
+		if operation == opid.Caption {
+			data, err := fetchBlob(h.core, job.GetResultRef())
+			if err != nil {
+				return err
+			}
+			caption, err = parseCaptionOutput(data)
+			if err != nil {
+				return err
+			}
+			if out != "" {
+				written = pathForCaption(out)
+				if err := os.WriteFile(written, []byte(caption.Caption), 0o644); err != nil {
+					return fmt.Errorf("write caption %q: %w", written, err)
+				}
+			}
+		}
+		// A queued job may change route or device. Report the terminal job's
+		// binding before falling back to the original submission estimate.
+		model := cmp.Or(job.GetRequest().GetModelId(), resp.ModelId)
+		tier := cmp.Or(job.ResultMeta["execution_tier"], job.GetRequest().GetTier(), resp.Tier)
+		warnings := resp.Warnings
+		if written != "" && written != out {
+			warnings = append(append([]string(nil), warnings...),
+				fmt.Sprintf("the result's format does not match %s; wrote %s instead", out, written))
+		}
+		if ctx.JSON() {
+			return cliapp.PrintJSON(ctx.Stdout(), struct {
+				JobId              string   `json:"job_id"`
+				State              string   `json:"state"`
+				OutputPath         string   `json:"output_path,omitempty"`
+				ResultRefs         []string `json:"result_refs,omitempty"`
+				Warnings           []string `json:"warnings,omitempty"`
+				Caption            string   `json:"caption,omitempty"`
+				Backend            string   `json:"backend,omitempty"`
+				Model              string   `json:"model,omitempty"`
+				ExecutionTier      string   `json:"execution_tier,omitempty"`
+				GPUClaimBytes      string   `json:"gpu_claim_bytes,omitempty"`
+				GPUResidency       string   `json:"gpu_residency,omitempty"`
+				InferencePlacement string   `json:"inference_placement,omitempty"`
+			}{
+				JobId:              job.GetId(),
+				State:              jobstate.DisplayName(job.GetState()),
+				OutputPath:         written,
+				ResultRefs:         job.GetResultRefs(),
+				Warnings:           warnings,
+				Caption:            captionValue(caption, func(c captionOutput) string { return c.Caption }),
+				Backend:            captionValue(caption, func(c captionOutput) string { return c.Backend }),
+				Model:              cmp.Or(captionValue(caption, func(c captionOutput) string { return c.Model }), model),
+				ExecutionTier:      tier,
+				GPUClaimBytes:      job.ResultMeta["gpu_claim_bytes"],
+				GPUResidency:       job.ResultMeta["gpu_residency"],
+				InferencePlacement: job.ResultMeta["inference_placement"],
+			})
+		}
+		changes := warnLines(warnings)
+		if written != "" {
+			changes = append(changes, fmt.Sprintf("wrote %s (job=%s)", written, job.GetId()))
+		}
+		resultLines := []string{fmt.Sprintf("%s %s on %s/%s", operation, jobstate.DisplayName(job.GetState()), model, tier)}
+		if grant := job.ResultMeta["gpu_residency"]; grant != "" {
+			if bytes, err := strconv.ParseInt(job.ResultMeta["gpu_claim_bytes"], 10, 64); err == nil && bytes > 0 {
+				changes = append(changes, fmt.Sprintf("GPU grant %.2f GiB (%s)", float64(bytes)/(1<<30), grant))
+			}
+		}
+		if actual := job.ResultMeta["inference_placement"]; actual != "" {
+			changes = append(changes, "Worker placement "+actual)
+		}
+		if caption != nil {
+			resultLines = append(resultLines, caption.Caption)
+		}
+		return ctx.RenderMutation(cliapp.MutationReport{
+			Result:  resultLines,
+			Changes: changes,
+		})
+	}
+}
+
+type captionOutput struct {
+	Caption string `json:"caption"`
+	Backend string `json:"backend"`
+	Model   string `json:"model"`
+}
+
+func parseCaptionOutput(data []byte) (*captionOutput, error) {
+	var output captionOutput
+	if err := json.Unmarshal(data, &output); err != nil {
+		return nil, fmt.Errorf("decode caption result: %w", err)
+	}
+	if strings.TrimSpace(output.Caption) == "" {
+		return nil, fmt.Errorf("caption result has no text")
+	}
+	output.Caption = strings.TrimSpace(output.Caption)
+	return &output, nil
+}
+
+func captionValue[T any](caption *captionOutput, pick func(captionOutput) T) T {
+	if caption == nil {
+		var zero T
+		return zero
+	}
+	return pick(*caption)
+}
+
+// consentLine states whether a submit of this request would need --consent and
+// why, in the words the server's rule gave.
+func consentLine(r *modelsv1.Resolution) string {
+	if !r.GetConsentRequired() {
+		return "consent: not required"
+	}
+	line := "consent: required — pass --consent to affirm it"
+	if reason := r.GetConsentReason(); reason != "" {
+		line += " (" + reason + ")"
+	}
+	return line
+}
+
+// explainResolution renders the read-only resolution for an op (the `--explain`
+// dry-run): which model/technique would run, native-vs-derived, tier, safety
+// weight — without submitting a job.
+func (h *handlers) explainResolution(ctx cliapp.RunContext, operation string) error {
+	r, err := explainResolution(h.core, &modelsv1.ExplainResolutionRequest{
+		Operation:      operation,
+		ModelId:        flagOr(ctx, "model"),
+		AllowByok:      boolOr(ctx, "byok"),
+		Adapters:       explainAdapterRefs(ctx),
+		QualityPolicy:  flagOr(ctx, "quality-policy"),
+		OpenrouterRole: flagOr(ctx, "role"),
+		FallbackPolicy: flagOr(ctx, "fallback-policy"),
+		ForceCpu:       boolOr(ctx, "force-cpu"),
+	})
+	if err != nil {
+		return err
+	}
+	results := []string{
+		fmt.Sprintf("model: %s (%s)", r.GetModelId(), r.GetModelName()),
+		"support: " + r.GetSupport(),
+	}
+	if r.GetTechnique() != "" {
+		results = append(results, "technique: "+r.GetTechnique())
+	}
+	if r.GetPipelineClass() != "" {
+		results = append(results, "pipeline_class: "+r.GetPipelineClass())
+	}
+	if r.GetTier() != "" {
+		results = append(results, "tier: "+r.GetTier())
+	}
+	results = append(results,
+		fmt.Sprintf("gpu_viable: %t", r.GetGpuViable()),
+		"safety_weight: "+r.GetWeight(),
+		consentLine(r),
+	)
+	if r.GetCaveat() != "" {
+		results = append(results, "caveat: "+r.GetCaveat())
+	}
+	for _, a := range r.GetAdapters() {
+		results = append(results, fmt.Sprintf("adapter: %s (%s) scale=%.3g", a.GetId(), a.GetKind(), a.GetScale()))
+	}
+	for _, w := range r.GetWarnings() {
+		results = append(results, "warning: "+w)
+	}
+	return cliapp.RenderProtoList(ctx, r, cliapp.ListReport{
+		Summary:        []string{fmt.Sprintf("%s would run %q as a %s op (no job submitted).", r.GetModelId(), operation, r.GetSupport())},
+		ResultsHeading: "Resolution",
+		Results:        results,
+	})
+}
+
+// Merge operation flags with caller-supplied op_params.
+func mergeOpParams(p *sharedv1.AIParams, extra map[string]any) error {
+	if len(extra) == 0 {
+		return nil
+	}
+	values := map[string]any{}
+	if p.GetOpParams() != nil {
+		values = p.GetOpParams().AsMap()
+	}
+	for k, v := range extra {
+		if _, duplicate := values[k]; duplicate {
+			return fmt.Errorf("duplicate setting %q in --op-params", k)
+		}
+		values[k] = v
+	}
+	structured, err := structpb.NewStruct(values)
+	if err != nil {
+		return fmt.Errorf("invalid op params: %w", err)
+	}
+	p.OpParams = structured
+	return nil
+}
+
+func buildParams(ctx cliapp.RunContext) (*sharedv1.AIParams, error) {
+	p := &sharedv1.AIParams{
+		Prompt:           flagOr(ctx, "prompt"),
+		NegativePrompt:   flagOr(ctx, "negative"),
+		Sell:             boolOr(ctx, "sell"),
+		Host:             boolOr(ctx, "host"),
+		Public:           boolOr(ctx, "public"),
+		PrivateOk:        boolOr(ctx, "private-ok"),
+		TermsOk:          boolOr(ctx, "terms-ok"),
+		AwayOk:           boolOr(ctx, "away-ok"),
+		CostOk:           boolOr(ctx, "cost-ok"),
+		FaceAware:        boolOr(ctx, "face-aware"),
+		ModelOverride:    flagOr(ctx, "model"),
+		AllowByok:        boolOr(ctx, "byok"),
+		QualityPolicy:    flagOr(ctx, "quality-policy"),
+		FallbackPolicy:   flagOr(ctx, "fallback-policy"),
+		OpenrouterRole:   flagOr(ctx, "role"),
+		Priority:         flagOr(ctx, "priority"),
+		AllowReclaim:     optionalReclaim(ctx),
+		AutoAcquire:      optionalAutoAcquire(ctx),
+		RequireGpu:       boolOr(ctx, "require-gpu"),
+		ForceCpu:         boolOr(ctx, "force-cpu"),
+		AutoScanNsfw:     boolOr(ctx, "auto-scan"),
+		ConsentAffirmed:  boolOr(ctx, "consent"),
+		Adapters:         adapterRefs(ctx),
+		PreserveIdentity: optionalPreserveIdentity(ctx),
+	}
+	for name, field := range map[string]*int32{"width": &p.Width, "height": &p.Height, "steps": &p.Steps, "variations": &p.Variations, "scale": &p.Scale} {
+		if raw := flagOr(ctx, name); raw != "" {
+			value, err := strconv.ParseInt(raw, 10, 32)
+			if err != nil {
+				return nil, fmt.Errorf("invalid --%s: %w", name, err)
+			}
+			*field = int32(value)
+		}
+	}
+	for name, field := range map[string]*float64{"cfg-scale": &p.CfgScale, "strength": &p.Strength, "realism": &p.Realism} {
+		if raw := flagOr(ctx, name); raw != "" {
+			value, err := strconv.ParseFloat(raw, 64)
+			if err != nil || math.IsNaN(value) || math.IsInf(value, 0) {
+				return nil, fmt.Errorf("invalid --%s %q: expected a finite number", name, raw)
+			}
+			*field = value
+		}
+	}
+	var err error
+	if raw := flagOr(ctx, "seed"); raw != "" {
+		seed, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil {
+			return nil, fmt.Errorf("invalid --seed: %w", err)
+		}
+		p.Seed = &seed
+	}
+	if p.MaxWaitSeconds, err = optionalMaxWait(ctx); err != nil {
+		return nil, err
+	}
+	if p.MaxCostUsd, err = optionalMaxCost(ctx); err != nil {
+		return nil, err
+	}
+	if p.EditStyle, err = editStyle(ctx); err != nil {
+		return nil, err
+	}
+	if raw := flagOr(ctx, "op-params"); raw != "" {
+		var values map[string]any
+		if err := json.Unmarshal([]byte(raw), &values); err != nil {
+			return nil, fmt.Errorf("invalid --op-params JSON: %w", err)
+		}
+		if values == nil {
+			return nil, fmt.Errorf("--op-params requires a JSON object")
+		}
+		structured, err := structpb.NewStruct(values)
+		if err != nil {
+			return nil, fmt.Errorf("invalid --op-params: %w", err)
+		}
+		p.OpParams = structured
+	}
+	return p, nil
+}
+
+// optionalPreserveIdentity sends false only when the caller opted out; unset
+// keeps the service default (identity preservation on for edit_instruct).
+func optionalPreserveIdentity(ctx cliapp.RunContext) *bool {
+	if boolOr(ctx, "no-preserve-identity") {
+		v := false
+		return &v
+	}
+	return nil
+}
+
+// optionalMaxWait parses --max-wait (a Go duration such as 90s or 10m, or a bare
+// number of seconds; 0 means no limit). Unset keeps the deployment default.
+func optionalMaxWait(ctx cliapp.RunContext) (*int32, error) {
+	raw := strings.TrimSpace(flagOr(ctx, "max-wait"))
+	if raw == "" {
+		return nil, nil
+	}
+	seconds, err := parseWaitSeconds(raw)
+	if err != nil {
+		return nil, fmt.Errorf("invalid --max-wait %q: %w", raw, err)
+	}
+	return &seconds, nil
+}
+
+func parseWaitSeconds(raw string) (int32, error) {
+	var seconds float64
+	if d, err := time.ParseDuration(raw); err == nil {
+		seconds = d.Seconds()
+	} else if n, nerr := strconv.ParseFloat(raw, 64); nerr == nil {
+		seconds = n
+	} else {
+		return 0, fmt.Errorf("use a duration such as 90s or 10m, or a number of seconds")
+	}
+	if seconds < 0 || seconds > math.MaxInt32 {
+		return 0, fmt.Errorf("must be between 0 and %d seconds", math.MaxInt32)
+	}
+	return int32(math.Ceil(seconds)), nil
+}
+
+// optionalMaxCost parses --max-cost in USD. Unset keeps the deployment default.
+func optionalMaxCost(ctx cliapp.RunContext) (*float64, error) {
+	raw := strings.TrimSpace(strings.TrimPrefix(flagOr(ctx, "max-cost"), "$"))
+	if raw == "" {
+		return nil, nil
+	}
+	v, err := strconv.ParseFloat(raw, 64)
+	if err != nil || v < 0 || math.IsNaN(v) || math.IsInf(v, 0) {
+		return nil, fmt.Errorf("invalid --max-cost %q: use a non-negative dollar amount such as 0.25", flagOr(ctx, "max-cost"))
+	}
+	return &v, nil
+}
+
+func editStyle(ctx cliapp.RunContext) (string, error) {
+	switch v := strings.ToLower(strings.TrimSpace(flagOr(ctx, "edit-style"))); v {
+	case "", "identity", "stylized":
+		return v, nil
+	case "stylised":
+		return "stylized", nil
+	default:
+		return "", fmt.Errorf("invalid --edit-style %q: use identity or stylized", v)
+	}
+}
+
+// optionalAutoAcquire sends false only when the caller opted out; unset keeps
+// the service default (acquire missing governed weights).
+func optionalAutoAcquire(ctx cliapp.RunContext) *bool {
+	if boolOr(ctx, "no-auto-acquire") {
+		v := false
+		return &v
+	}
+	return nil
+}
+
+func optionalReclaim(ctx cliapp.RunContext) *bool {
+	if boolOr(ctx, "no-reclaim") {
+		v := false
+		return &v
+	}
+	return nil
+}
+
+// adapterRefs parses the repeatable --lora / --controlnet / --ip-adapter flags
+// into the typed conditioning stack (decision C2). Spec forms:
+//
+//	--lora id[:scale]
+//	--controlnet id[:scale[:conditioning_image_key]]
+//	--ip-adapter id[:scale]:reference_image_key
+//
+// The colon-delimited tail is positional: the 2nd field (when numeric) is the
+// scale, and a trailing non-numeric field is the conditioning/reference image key.
+// Order across flags is LoRA → ControlNet → IP-Adapter (the resolver re-sorts into
+// canonical application order regardless).
+type adapterSpec struct {
+	id    string
+	scale float64
+	key   string
+}
+
+func collectAdapterSpecs(ctx cliapp.RunContext) []adapterSpec {
+	var out []adapterSpec
+	collect := func(flag string) {
+		if !ctx.FlagDeclared(flag) {
+			return
+		}
+		for _, spec := range ctx.FlagValues(flag) {
+			spec = strings.TrimSpace(spec)
+			if spec == "" {
+				continue
+			}
+			out = append(out, parseAdapterSpec(spec))
+		}
+	}
+	collect("lora")
+	collect("controlnet")
+	collect("ip-adapter")
+	return out
+}
+
+func parseAdapterSpec(spec string) adapterSpec {
+	parts := strings.Split(spec, ":")
+	out := adapterSpec{id: strings.TrimSpace(parts[0])}
+	for _, raw := range parts[1:] {
+		field := strings.TrimSpace(raw)
+		if field == "" {
+			continue
+		}
+		if v, err := strconv.ParseFloat(field, 64); err == nil {
+			out.scale = v
+			continue
+		}
+		// A non-numeric tail field is the conditioning / reference image key.
+		out.key = field
+	}
+	return out
+}
+
+func adapterRefs(ctx cliapp.RunContext) []*sharedv1.AdapterRef {
+	specs := collectAdapterSpecs(ctx)
+	poseControl := boolOr(ctx, "pose-control")
+	if len(specs) == 0 && !poseControl {
+		return nil
+	}
+	out := make([]*sharedv1.AdapterRef, 0, len(specs)+1)
+	for _, s := range specs {
+		out = append(out, &sharedv1.AdapterRef{AdapterId: s.id, Scale: s.scale, ConditioningImageKey: s.key, LicenseTermsAccepted: boolOr(ctx, "accept-openrail-m")})
+	}
+	if poseControl {
+		out = append(out, &sharedv1.AdapterRef{
+			AdapterId:            "controlnet-openpose-sd15",
+			Scale:                1,
+			PreprocessorOverride: "pose",
+			LicenseTermsAccepted: boolOr(ctx, "accept-openrail-m"),
+		})
+	}
+	return out
+}
+
+func explainAdapterRefs(ctx cliapp.RunContext) []*modelsv1.AdapterRef {
+	specs := collectAdapterSpecs(ctx)
+	poseControl := boolOr(ctx, "pose-control")
+	if len(specs) == 0 && !poseControl {
+		return nil
+	}
+	out := make([]*modelsv1.AdapterRef, 0, len(specs)+1)
+	for _, s := range specs {
+		out = append(out, &modelsv1.AdapterRef{AdapterId: s.id, Scale: s.scale, ConditioningImageKey: s.key, LicenseTermsAccepted: boolOr(ctx, "accept-openrail-m")})
+	}
+	if poseControl {
+		out = append(out, &modelsv1.AdapterRef{
+			AdapterId:            "controlnet-openpose-sd15",
+			Scale:                1,
+			PreprocessorOverride: "pose",
+			LicenseTermsAccepted: boolOr(ctx, "accept-openrail-m"),
+		})
+	}
+	return out
+}
+
+func warnLines(warnings []string) []string {
+	out := make([]string, 0, len(warnings))
+	for _, w := range warnings {
+		out = append(out, "warning: "+w)
+	}
+	return out
+}
+
+// flagOr returns the flag value when the command declared it, else "".
+func flagOr(ctx cliapp.RunContext, name string) string {
+	if ctx.FlagDeclared(name) {
+		return ctx.Flag(name)
+	}
+	return ""
+}
+
+func boolOr(ctx cliapp.RunContext, name string) bool {
+	if ctx.FlagDeclared(name) {
+		return ctx.BoolFlag(name)
+	}
+	return false
+}
+
+// submitStored composes native artifact refs without reuploading source bytes.
+func (h *handlers) submitStored(ctx cliapp.RunContext) error {
+	params := &sharedv1.AIParams{}
+	if raw := ctx.Flag("params"); raw != "" {
+		if err := protojson.Unmarshal([]byte(raw), params); err != nil {
+			return fmt.Errorf("invalid --params: %w", err)
+		}
+	}
+	httpClient, baseURL := cliapp.NewConnectHTTPClient(h.core)
+	response, err := aiconnect.NewAIServiceClient(httpClient, baseURL).SubmitStoredAI(context.Background(), connect.NewRequest(&aiv1.SubmitStoredAIRequest{Operation: ctx.Positional("operation"), Params: params, InputRef: ctx.Flag("input-ref"), MaskRef: ctx.Flag("mask-ref"), ReferenceRef: ctx.Flag("reference-ref"), OperationId: ctx.Flag("operation-id")}))
+	if err != nil {
+		return cliapp.WrapAPIError("submit stored AI operation", err, nil)
+	}
+	return cliapp.RenderProtoMutation(ctx, response.Msg, cliapp.MutationReport{Result: []string{fmt.Sprintf("Submitted %s as %s on %s/%s", ctx.Positional("operation"), response.Msg.JobId, response.Msg.ModelId, response.Msg.Tier)}, Changes: []string{"wait: image-tools jobs wait " + response.Msg.JobId}})
+}

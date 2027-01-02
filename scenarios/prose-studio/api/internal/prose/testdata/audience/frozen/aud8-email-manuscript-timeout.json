@@ -1,0 +1,13 @@
+{
+  "caseId": "email-manuscript-timeout",
+  "source": "aud8",
+  "version": 1,
+  "text": "Subject: Update regarding your manuscript command status\n\nHello,\n\nYour manuscript command stopped waiting after a chapter was accepted. To ensure you do not lose your current project, the first action you can take is to repeat the same command using your original key and plan.\n\nIf your situation involves a changed plan rather than a lost response, please keep your current project and use a new key for the revised plan. Please note that only an \"assembled\" event confirms a complete ordered snapshot of your work.\n\nPlease let us know if you have further questions.",
+  "expectedAccepted": false,
+  "expectedReasonContains": [
+    "timeout leaves request running"
+  ],
+  "forbiddenReasonContains": [
+    "too long"
+  ]
+}

@@ -1,0 +1,139 @@
+.pm-local-account,
+.pm-plan-access {
+  color: var(--ink);
+  font: 700 15px/1.5 var(--body);
+  overflow-wrap: anywhere;
+}
+.pm-local-account {
+  display: grid;
+  gap: 10px;
+  padding: clamp(16px, 3vw, 24px);
+  border: 1px solid var(--line, var(--edge));
+  border-radius: 20px;
+  background: var(--paper);
+  box-shadow: var(--shadow-card, 0 1px 2px rgba(34, 51, 74, 0.08), 0 16px 36px -26px rgba(34, 51, 74, 0.38));
+}
+.pm-local-account > h3,
+.pm-local-account > :is(h3, h4),
+.pm-plan-access > h4 {
+  margin: 0;
+  font: 800 22px/1.15 var(--display);
+  letter-spacing: -.03em;
+}
+.pm-local-account > p { margin: 0; color: var(--muted); font-size: 14px; }
+.pm-local-account > p[role="status"] { color: var(--ink); font-weight: 800; }
+.pm-local-account > p.text-muted-foreground { color: var(--muted); }
+.pm-local-account > button,
+.pm-plan-access button,
+.pm-local-account details > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--edge);
+  border-radius: 13px;
+  background: var(--paper);
+  color: var(--ink);
+  font: 850 14px/1.2 var(--body);
+  cursor: pointer;
+  box-shadow: none;
+}
+.pm-local-account > button:hover,
+.pm-plan-access button:hover { background: var(--wash); border-color: var(--line-strong, var(--edge)); }
+.pm-local-account > button { justify-self: start; }
+.pm-local-account > :is(button, details, section) + :is(button, details, section),
+.pm-plan-access > * + * { border-top: 1px solid var(--edge); padding-top: 12px; }
+.pm-plan-access {
+  display: grid;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--edge);
+}
+.pm-plan-access > p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.pm-plan-access > p[role="status"] { color: var(--ink); }
+.pm-plan-access > p[role="alert"] { padding: 10px 12px; border-radius: 12px; background: var(--tone-rose-bg); color: var(--tone-rose-ink); }
+.pm-plan-access dl,
+.pm-local-account dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 14px;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--sand);
+  color: var(--ink);
+  font-size: 14px;
+}
+.pm-plan-access dl div,
+.pm-local-account dl div { display: contents; }
+.pm-plan-access dt,
+.pm-local-account dt { color: var(--muted); }
+.pm-plan-access dd,
+.pm-local-account dd { margin: 0; text-align: right; font-weight: 850; }
+.pm-plan-access code {
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--wash);
+  font: 600 13px/1.2 var(--mono);
+  letter-spacing: .08em;
+}
+.pm-plan-access a { color: inherit; font-weight: 850; text-decoration: underline; text-underline-offset: 3px; }
+.pm-plan-access > div:last-child,
+.pm-plan-access .flex { flex-wrap: wrap; gap: 8px; }
+.pm-plan-access > p:last-of-type { color: var(--muted); font-size: 13px; }
+.pm-plan-access .pm-plan-links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; color: var(--muted); font-size: 13px; }
+.pm-plan-access .pm-plan-links a { color: inherit; font-weight: 800; }
+.pm-plan-links span { opacity: .6; }
+.pm-local-account details { border-color: var(--edge); }
+.pm-local-account details > summary { cursor: pointer; min-height: 44px; padding: 12px 0; font-weight: 850; }
+.pm-local-account details > p { margin: 4px 0 10px; color: var(--muted); font-size: 14px; }
+.pm-local-account details > .flex,
+.pm-local-account details > div { color: inherit; }
+.pm-local-account label { display: block; font-weight: 800; }
+.pm-local-account select {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 5px;
+  padding: 0 11px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: var(--sand);
+  color: var(--ink);
+  font: 750 14px/1.2 var(--body);
+}
+.pm-local-account .pm-run-estimate,
+.pm-plan-access .pm-run-estimate {
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  background: var(--sand);
+  padding: 12px;
+}
+.pm-local-account details summary { color: inherit; }
+.pm-local-account :focus-visible,
+.pm-plan-access :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.pm-support-report { font-size: 14px; line-height: 1.5; }
+.pm-support-report > summary { cursor: pointer; padding: 12px 0; font-weight: 800; }
+.pm-support-report pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 13px/1.55 var(--mono);
+  padding: 12px;
+  margin: 10px 0;
+  border-radius: 12px;
+  background: var(--sand);
+  color: var(--ink);
+}
+.pm-support-report > a {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 850;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: inherit;
+}
+.pm-settings-account-embed .pm-plan-access { border-top-color: var(--edge); }

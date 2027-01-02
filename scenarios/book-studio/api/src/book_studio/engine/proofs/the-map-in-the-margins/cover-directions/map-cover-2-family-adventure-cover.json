@@ -1,0 +1,141 @@
+{
+  "variant": 1,
+  "role": "cover",
+  "title": "The Map in the Margins",
+  "subject": "a folded hand-drawn town map with a brass compass and a folded paper boat on a sunlit wooden table, pale harbour town window behind",
+  "style_id": "family-adventure-cover",
+  "style_name": "Family Adventure Cover",
+  "summary": "Warm middle-grade adventure cover with a determined young figure in motion, sweeping landscape and inviting wonder.",
+  "medium": "raster",
+  "aesthetic_refs": [
+    "mood-print-looks#mood-print-looks-risograph",
+    "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+    "poster-look-fusions#poster-look-fusions-colour-woodblock-prints-c-1760-1860"
+  ],
+  "form": {
+    "palette": {
+      "option": "teal-amber-sun",
+      "prompt": "deep teal, golden amber and warm sunlit cream",
+      "source": "random"
+    },
+    "composition": {
+      "option": "close-wonder",
+      "prompt": "one figure in close three-quarter view looking toward something bright and distant",
+      "source": "random"
+    },
+    "surface": {
+      "option": "storybook-gouache",
+      "prompt": "luminous gouache with visible brushwork and paper texture",
+      "source": "random"
+    }
+  },
+  "form_axis_sources": {
+    "palette": "random",
+    "composition": "random",
+    "surface": "random"
+  },
+  "prompt": "Standalone illustration artwork only: one visual scene, never a poster, mockup or typographic layout. Do not draw any writing, lettering, signage, labels, banners or letter-like marks anywhere. Wordless illustration of a folded hand-drawn town map with a brass compass and a folded paper boat on a sunlit wooden table, pale harbour town window behind. Expressive illustrated adventure scene with one brave young figure in motion inside a sweeping landscape or journey, a sense of wonder and forward movement, warm approachable warm painted illustration with refined colour and clear shapes. deep teal, golden amber and warm sunlit cream one figure in close three-quarter view looking toward something bright and distant luminous gouache with visible brushwork and paper texture Leave a calm upper area for calm open space and keep one focal figure; no letters, symbols, signs or lettering. Middle-grade / family adventure energy: one clear heroine or hero seen from behind or in three-quarter view, strong motion and landscape depth, uncluttered sky or top field for calm area, thumbnail-readable silhouette. Avoid scary imagery, text, maps with labels, or cluttered cast. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type.",
+  "negative": "horror, realistic gore, dense crowd, readable signs, fake map labels, plastic 3d, stock photo, typography, letters, numbers, logo, watermark, signature, border, words, letters, title text, author name, typography",
+  "route": {
+    "id": "image-tools-ai",
+    "name": "Image Tools (local AI image generation)",
+    "why": "One command; hardware-aware selection picks the best installed fitting model; durable recipe generates, upscales and print_preps in one route; provenance and prompt/seed are retained.",
+    "owner": "scenarios/image-tools",
+    "model_policy": {
+      "operation": "text_to_image",
+      "selection": "installed_best_fit",
+      "rationale": "image-tools selector ranks GPU-fit quality-tier models above CPU fallbacks; query the live selector rather than hardcoding a checkpoint. Presets use model:auto so they inherit this choice.",
+      "reference_defaults": [
+        {
+          "when": "16GB NVIDIA GPU + installed quality tier",
+          "expected": "flux-2-klein-4b",
+          "why": "Apache-2.0, installed, recommended verdict, 4-step generation"
+        },
+        {
+          "when": "no GPU / CPU fallback",
+          "expected": "sd-1.5",
+          "why": "CPU-capable seeded default"
+        }
+      ],
+      "verify_command": "image-tools models select text_to_image --json"
+    },
+    "fallback_route": "programmatic-vector"
+  },
+  "post_routes": [
+    "live-type-composition",
+    "deterministic-ops"
+  ],
+  "image_tools": {
+    "preset_id": "book_art_cover",
+    "command": [
+      "image-tools",
+      "ai",
+      "book-art-cover",
+      "--prompt",
+      "Standalone illustration artwork only: one visual scene, never a poster, mockup or typographic layout. Do not draw any writing, lettering, signage, labels, banners or letter-like marks anywhere. Wordless illustration of a folded hand-drawn town map with a brass compass and a folded paper boat on a sunlit wooden table, pale harbour town window behind. Expressive illustrated adventure scene with one brave young figure in motion inside a sweeping landscape or journey, a sense of wonder and forward movement, warm approachable warm painted illustration with refined colour and clear shapes. deep teal, golden amber and warm sunlit cream one figure in close three-quarter view looking toward something bright and distant luminous gouache with visible brushwork and paper texture Leave a calm upper area for calm open space and keep one focal figure; no letters, symbols, signs or lettering. Middle-grade / family adventure energy: one clear heroine or hero seen from behind or in three-quarter view, strong motion and landscape depth, uncluttered sky or top field for calm area, thumbnail-readable silhouette. Avoid scary imagery, text, maps with labels, or cluttered cast. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type.",
+      "--negative",
+      "horror, realistic gore, dense crowd, readable signs, fake map labels, plastic 3d, stock photo, typography, letters, numbers, logo, watermark, signature, border, words, letters, title text, author name, typography",
+      "--width",
+      "992",
+      "--height",
+      "1536",
+      "--seed",
+      "1387111501",
+      "--width-in",
+      "5.5",
+      "--height-in",
+      "8.5",
+      "--wait",
+      "--out",
+      "out/family-adventure-cover-v1.png"
+    ],
+    "shell_preview": "image-tools ai book-art-cover --prompt \"Standalone illustration artwork only: one visual scene, never a poster, mockup or typographic layout. Do not draw any writing, lettering, signage, labels, banners or letter-like marks anywhere. Wordless illustration of a folded hand-drawn town map with a brass compass and a folded paper boat on a sunlit wooden table, pale harbour town window behind. Expressive illustrated adventure scene with one brave young figure in motion inside a sweeping landscape or journey, a sense of wonder and forward movement, warm approachable warm painted illustration with refined colour and clear shapes. deep teal, golden amber and warm sunlit cream one figure in close three-quarter view looking toward something bright and distant luminous gouache with visible brushwork and paper texture Leave a calm upper area for calm open space and keep one focal figure; no letters, symbols, signs or lettering. Middle-grade / family adventure energy: one clear heroine or hero seen from behind or in three-quarter view, strong motion and landscape depth, uncluttered sky or top field for calm area, thumbnail-readable silhouette. Avoid scary imagery, text, maps with labels, or cluttered cast. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type.\" --negative \"horror, realistic gore, dense crowd, readable signs, fake map labels, plastic 3d, stock photo, typography, letters, numbers, logo, watermark, signature, border, words, letters, title text, author name, typography\" --width 992 --height 1536 --seed 1387111501 --width-in 5.5 --height-in 8.5 --wait --out out/family-adventure-cover-v1.png",
+    "model_selection": "auto (resolved by image-tools models select text_to_image)"
+  },
+  "output": {
+    "width_px": 992,
+    "height_px": 1536,
+    "dpi": 300,
+    "print_box_in": {
+      "width": 5.5,
+      "height": 8.5
+    },
+    "placement": "cover",
+    "live_type": "compose separately with book-studio live-type-composition using packages/design-fonts"
+  },
+  "provenance": {
+    "style_source": "packages/asset-generation/styles",
+    "prompt_sha256": "7825b5de055355ea53f775e33b723b353b7997debe0eb4961ac07f2aa8f00c05",
+    "negative_sha256": "f1a70e781154c016fab5a59edfd9151e4520b387ed5b6f71a5cf19a0abce2ce3",
+    "seed": 1387111501,
+    "aesthetic_refs": [
+      "mood-print-looks#mood-print-looks-risograph",
+      "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+      "poster-look-fusions#poster-look-fusions-colour-woodblock-prints-c-1760-1860"
+    ],
+    "retain": [
+      "prompt",
+      "negative",
+      "model",
+      "seed",
+      "width_px",
+      "height_px",
+      "output_sha256",
+      "rights"
+    ]
+  },
+  "checks": [
+    "thumbnail-title-legibility",
+    "single-focal-point",
+    "no-lettering-in-art",
+    "character-consistency"
+  ],
+  "evidence": [
+    "book-interiors 09/chapter-book-cover",
+    "book-interiors 08/hero-image-budget",
+    "design-intelligence L14 calm-zone cover design"
+  ],
+  "defaults_why": "Generate multiple complete cover directions by default using distinct styles; art route follows the style medium and tool availability, and live type is always composed separately.",
+  "book_type": "chapter-book",
+  "job_name": "mcover2"
+}

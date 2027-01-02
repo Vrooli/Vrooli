@@ -1,0 +1,36 @@
+{
+  "schema": "vrooli.video.adapter/v1",
+  "id": "image-tools",
+  "name": "Image Tools",
+  "kind": "asset",
+  "owner_type": "scenario",
+  "owner": "vrooli",
+  "description": "Deterministic image generation, edit, resize, crop and analysis backend for frames, thumbnails and references.",
+  "capabilities": [
+    "image-generate",
+    "image-edit",
+    "crop",
+    "resize",
+    "analysis"
+  ],
+  "inputs": [
+    "prompt",
+    "reference-image",
+    "recipe"
+  ],
+  "outputs": [
+    "png",
+    "jpg",
+    "webp",
+    "receipt"
+  ],
+  "aspect_ratios": [
+    "any"
+  ],
+  "deterministic_seed": true,
+  "source_project_export": true,
+  "render_receipts": true,
+  "cost": "local",
+  "status": "available",
+  "notes": "scenarios/image-tools owns image operations; outputs register in Asset Studio/Video Studio."
+}

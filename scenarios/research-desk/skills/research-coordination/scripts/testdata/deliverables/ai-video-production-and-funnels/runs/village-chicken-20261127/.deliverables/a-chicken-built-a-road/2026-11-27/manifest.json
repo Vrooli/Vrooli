@@ -1,0 +1,27 @@
+{
+  "at": "2026-11-27",
+  "bytes": 113553920,
+  "deliverable_id": "a-chicken-built-a-road",
+  "evidence": {
+    "bytes": 642,
+    "path": "operator-feedback.json",
+    "sha256": "708c0a39483e73911f8ab509b0543dc544fbbcc94cddd64421cec87154234f18"
+  },
+  "kind": "film",
+  "note": "Operator rated this private Minecraft research cut 7/10. The original feedback remains with the run.",
+  "path": "a-chicken-built-a-road.mp4",
+  "preview": {
+    "bytes": 246223,
+    "path": "contact-sheet.jpg",
+    "sha256": "b6298ea00c5ae4fbc971aebbf8d1417e68e18a0c6dd350a2373630b4a760323e"
+  },
+  "provenance": {
+    "ref": "~/.vrooli/research/topics/ai-video-production-and-funnels/runs/village-chicken-20261127/operator-feedback.json",
+    "source": "owner-evidence"
+  },
+  "recorded_at": "2026-11-30T07:00:46.520092Z",
+  "schema_version": 1,
+  "sha256": "1e765d31374d5c322538c4c2d943b2aeafb9ed96b30810d0672a4c9e7682cee7",
+  "title": "A Chicken Built a Road",
+  "version": "2026-11-27"
+}

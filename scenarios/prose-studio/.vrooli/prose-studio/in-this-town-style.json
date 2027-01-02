@@ -1,0 +1,28 @@
+{
+  "schema_version": "1",
+  "kind": "style",
+  "key": "prose-studio/in-this-town",
+  "created_by": "prose-studio",
+  "record": {
+    "directives": [
+      "Write a spoken video script, one sentence per line; each line is one shot the video can show.",
+      "Return the lines as plain text: do not wrap the script in quotes, JSON, or code fences, and never print escaped characters such as a backslash-n.",
+      "Open with the town rule on its own line, said as if it were normal: begin with 'In this town,' (or 'In this school,' / 'In this world,').",
+      "Follow the beat order that the hits use: the rule; how it works, shown with one concrete example and a number; the stakes, a small case and a huge case; town life under the rule, a legend or a habit; the hero's place in it, very often the exception, '... except me'; a named person it introduces, with two or three details that come back later; the problem, three tries that fail, and one last chance; the big moment; and a twist that flips the opening or explains the planted details.",
+      "Write every number as words, never digits.",
+      "Prefer names and exact numbers over vague words.",
+      "Put spoken dialogue in quotes when a line is someone speaking.",
+      "Every line must be showable: if the viewer cannot picture it, rewrite it or turn it into a visible insert such as a sign, a clock, or a phone.",
+      "Aim for a script a lively narrator can read in about sixty to one hundred twenty seconds, at roughly three and a half to five words per second.",
+      "Plant two or three details early that pay off at the end.",
+      "End on a line that invites a comment or a part two."
+    ],
+    "exemplars": [
+      "In this town, nobody is allowed to be happy after eight at night.\nThe mayor made the rule in nineteen eighty-one, after the carnival.\nBreak it, and the streetlights follow you home.\nI have lived here my whole life, and I am the only one who smiles after dark.",
+      "In this town, every door leads to the same hallway.\nCount the doors in your house, and count the hallways you have walked through.\nThey will never match."
+    ],
+    "anti_patterns": ["hype", "vague setup", "unshowable description", "ai register", "moralizing", "assistant register"],
+    "lexicon": ["In this town"],
+    "targets": {"mattr": 0.46}
+  }
+}

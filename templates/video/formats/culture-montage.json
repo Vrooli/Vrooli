@@ -1,0 +1,110 @@
+{
+  "schema_version": "vrooli.video.format/v1",
+  "id": "culture-montage",
+  "name": "Culture Montage",
+  "category": "story",
+  "description": "Found, archival or crowd footage in its own colour with the product as a question or cultural backdrop, not a feature proof.",
+  "promise": "The viewer feels the cultural moment and sees the brand as part of it.",
+  "runtime_seconds": {
+    "min": 60,
+    "max": 210,
+    "default": 120
+  },
+  "aspect_ratios": [
+    "16:9",
+    "9:16",
+    "1:1"
+  ],
+  "channels": [
+    "youtube",
+    "landing-page",
+    "x"
+  ],
+  "hook": {
+    "archetype": "cultural-question-open",
+    "first_seconds": 2,
+    "guidance": "Open on a strong real cultural image or movement; hold before any product or logo."
+  },
+  "structure": [
+    {
+      "role": "world",
+      "seconds": [
+        0,
+        20
+      ],
+      "guidance": "A fast, specific cultural opening that names the moment or question."
+    },
+    {
+      "role": "run",
+      "seconds": [
+        20,
+        90
+      ],
+      "guidance": "A curated run of real footage and moments that develop the question."
+    },
+    {
+      "role": "product",
+      "seconds": [
+        90,
+        108
+      ],
+      "guidance": "The product or platform appears as a small form of the question, not a feature demo."
+    },
+    {
+      "role": "close",
+      "seconds": [
+        108,
+        120
+      ],
+      "guidance": "Name and one-line thought; no feature list."
+    }
+  ],
+  "visual_grammar": "Real archival/found/licensed footage in its own colour and texture; changes format with the story; no unifying fake grade; product appears sparingly and honestly.",
+  "typography": "One quiet family for query/thought capsules at 4-5% frame height; no big marketing cards over the footage.",
+  "motion": "Cut to the track and the story; 6-14 shots per 10 s in the fastest section; let archival format changes read; no decorative glitch spam.",
+  "sound": "Licensed music carries the film; real sound bites/media audio where relevant; no generic voiceover tour.",
+  "design_aesthetics": [
+    "magazine-cover",
+    "surfaces-materials-finishes-blurred-photo",
+    "halftone-poem"
+  ],
+  "quality_rules": [
+    "All footage is licensed, public-domain or owned; record licence and attribution.",
+    "Do not use borrowed creator footage or real people's likeness without rights.",
+    "The product stays a question or small presence, not a feature demo.",
+    "Music and archival audio are cleared; no fabricated quotes.",
+    "Disclose AI-generated inserts where used and never pass them as archive.",
+    "End with name and one thought, not a feature list."
+  ],
+  "technologies": [
+    "ffmpeg",
+    "audio-tools",
+    "image-tools",
+    "remotion"
+  ],
+  "skills": [
+    "video-production"
+  ],
+  "generate_skill": true,
+  "skill_icon": "video",
+  "skill_description": "The viewer feels the cultural moment and sees the brand as part of it.",
+  "workflow": [
+    "Define the cultural question and find/clear the footage that carries it.",
+    "Map the run to a licensed track and decide where the product belongs.",
+    "Edit from real formats and colours; avoid a fake unifying grade.",
+    "Mix licensed audio and caption any archival speech accurately.",
+    "Export with rights, attribution and disclosure."
+  ],
+  "failure_modes": [
+    "Unlicensed archival footage",
+    "Fake historical footage passed as real",
+    "Product feature tour in the middle",
+    "One generic grade flattening all sources"
+  ],
+  "disclosure": "If any footage, voice or imagery is AI-generated, disclose at birth and apply the destination platform label.",
+  "sources": [
+    "docs/research/video/corpora/marketing-creative/lists/01-video-style-vocabulary.md#culture-montage"
+  ],
+  "evidence_grade": "E1",
+  "status": "active"
+}

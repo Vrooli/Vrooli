@@ -1,24 +1,7 @@
-import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import stringsCodegen from "./scripts/vite-plugin-strings-codegen.mjs";
+import { scenarioViteConfig } from "../../../packages/react-component-library/tooling/scenario-vite-config.mjs";
 
-export default defineConfig({
-  // INTEROP-CRITICAL: base path required for tunnel/proxy contexts in app-monitor
-  base: './',
-  plugins: [react()],
-  test: {
-    globals: true,
-    environment: 'jsdom',
-    setupFiles: ['./src/test-utils/setup.ts'],
-    coverage: {
-      provider: 'v8',
-      reporter: ['json-summary', 'json', 'text'],
-      reportOnFailure: true,
-      thresholds: {
-        lines: 0,
-        functions: 0,
-        branches: 0,
-        statements: 0
-      }
-    }
-  }
-});
+export default scenarioViteConfig([react(), stringsCodegen()], { test: {
+        server: { deps: { inline: [/@vrooli\/api-base/] } }
+    } });

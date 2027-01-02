@@ -1,0 +1,95 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "args": {
+    "fields": []
+  },
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "primary": "Primary",
+        "primaryLabel": "Primary content",
+        "secondary": "Secondary",
+        "secondaryLabel": "Secondary content"
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Primary content",
+          "role": "region"
+        },
+        {
+          "kind": "role",
+          "name": "Secondary content",
+          "role": "region"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-split-view-region]",
+          "value": "2"
+        }
+      ],
+      "id": "default",
+      "name": "Two labelled regions side by side",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "primary": "",
+        "primaryLabel": "Primary content",
+        "secondary": "",
+        "secondaryLabel": "Secondary content"
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-split-view-region]:empty",
+          "value": "2"
+        },
+        {
+          "kind": "role",
+          "name": "Primary content",
+          "role": "region"
+        }
+      ],
+      "id": "empty",
+      "name": "Both regions without content",
+      "reason": "Both regions are empty grid cells with no content or chrome, so the split view has no painted box.",
+      "rendersNothing": true,
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "primary": "Review and apply every pending workspace configuration change before publishing the next adoption report to all collaborators.",
+        "primaryLabel": "Primary content with a deliberately long accessible name that still has to be announced",
+        "secondary": "Review and apply every pending workspace configuration change before publishing the next adoption report to all collaborators.",
+        "secondaryLabel": "Secondary content"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Review and apply every pending workspace configuration change before publishing the next adoption report to all collaborators."
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='navigation.split-view']"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long content stays inside its region",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "SplitView"
+}

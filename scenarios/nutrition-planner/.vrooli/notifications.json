@@ -1,0 +1,10 @@
+{
+  "displayName": "Nutrition Planner",
+  "icon": "nutrition-planner",
+  "appDelivery": true,
+  "categories": [
+    { "key": "meal-prep", "displayName": "Meal prep", "description": "Time to prep a batch you planned, when Personal Planner is not already reminding you.", "defaultEnabled": true, "defaultMinUrgency": "normal" },
+    { "key": "cooking", "displayName": "Cooking", "description": "Time to start cooking a planned meal, when Personal Planner is not already reminding you.", "defaultEnabled": true, "defaultMinUrgency": "normal" },
+    { "key": "meals", "displayName": "Meals", "description": "Your planned meal is coming up at your usual time.", "defaultEnabled": true, "defaultMinUrgency": "normal" }
+  ]
+}

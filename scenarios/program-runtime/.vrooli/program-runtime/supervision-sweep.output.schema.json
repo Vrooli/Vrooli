@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Program Runtime supervision sweep output",
+  "type": "object",
+  "required": ["program", "version", "status", "phase", "inputs", "signals", "errors", "evidence"],
+  "properties": {
+    "program": {"const": "program-runtime.supervision-sweep"},
+    "version": {"const": "2"},
+    "status": {"enum": ["ok", "partial", "unavailable", "failed"]},
+    "phase": {"enum": ["validate", "collect", "classify", "report"]},
+    "inputs": {"type": "object"},
+    "signals": {
+      "type": "object",
+      "required": ["requested", "found", "running", "healthy", "attention", "truncated", "source_truncated"],
+      "properties": {
+        "requested": {"type": "integer", "minimum": 0, "maximum": 160},
+        "found": {"type": "integer", "minimum": 0},
+        "running": {"type": "integer", "minimum": 0},
+        "healthy": {"type": "integer", "minimum": 0},
+        "attention": {"type": "array", "items": {"type": "object", "required": ["name", "status", "health"], "properties": {"name": {"type": "string"}, "status": {"type": "string"}, "health": {"type": "string"}}}},
+        "scenarios": {"type": "array", "items": {"type": "object", "required": ["name", "status", "health"], "properties": {"name": {"type": "string"}, "status": {"type": "string"}, "health": {"type": "string"}}}},
+        "truncated": {"type": "boolean"},
+        "source_truncated": {"type": "boolean"}
+      }
+    },
+    "errors": {"type": "array"},
+    "evidence": {"type": "array"}
+  }
+}

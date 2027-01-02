@@ -1,0 +1,29 @@
+{
+  "$schema": "../../../../../.vrooli/schemas/component-manifest.schema.json",
+  "assetKind": "component",
+  "catalogId": "visualization.capture-grid",
+  "deprecatedVersions": [
+    "1.0.4",
+    "1.0.5"
+  ],
+  "description": "A responsive matrix of declared viewport and theme evidence captures.",
+  "designStyles": [
+    {
+      "affinity": "native",
+      "reason": "token-native operational-console baseline",
+      "styleId": "vrooli-default"
+    }
+  ],
+  "displayName": "CaptureGrid",
+  "draft": "",
+  "evictedVersions": [
+    "1.0.4",
+    "1.0.5",
+    "1.0.0",
+    "1.0.7",
+    "1.0.6"
+  ],
+  "latest": "1.0.8",
+  "libraryId": "react-component-library:CaptureGrid",
+  "tags": []
+}

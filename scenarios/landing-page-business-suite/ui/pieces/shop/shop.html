@@ -1,0 +1,30 @@
+<!doctype html><meta charset=utf-8><style>
+@font-face{font-family:News;src:url(../../src/fonts/newsreader.woff2);font-weight:200 800}
+@font-face{font-family:Jak;src:url(../../src/fonts/jakarta.woff2);font-weight:300 800}
+*{box-sizing:border-box;margin:0}body{width:1120px;height:760px;overflow:hidden;font:500 17px/1.5 Jak;color:#2b2a25;background:#f7f2e8;position:relative}
+nav{height:76px;display:flex;align-items:center;padding:0 44px;gap:34px;font-size:16px}nav b{font:600 30px News;letter-spacing:-.03em;margin-right:auto}
+.bag{border:1.5px solid #2b2a25;border-radius:99px;padding:7px 18px;font-weight:700}
+.p{display:grid;grid-template-columns:600px 1fr;height:684px}.p .im{background:url(kettle.jpg) center/cover}.p div.t{padding:52px 44px}
+h1{font:500 58px/1 News;letter-spacing:-.035em}h2{font:500 42px/1 News;letter-spacing:-.03em}.pr{font-size:27px;margin:20px 0 22px;font-weight:600}
+.sw{display:flex;gap:12px;margin:26px 0 30px}.sw i{width:38px;height:38px;border-radius:50%;border:3px solid #f7f2e8;outline:2px solid transparent}.sw i:first-child{outline-color:#2b2a25}
+.btn{display:grid;place-items:center;height:64px;border-radius:12px;background:#35543f;color:#fff;font-weight:700;font-size:19px}
+.also{display:flex;gap:14px;margin-top:34px}.also span{width:118px;height:118px;border-radius:12px;background-size:cover}
+.shade{position:absolute;inset:0;background:#2b2a2566}.drawer{position:absolute;right:0;top:0;bottom:0;width:440px;background:#fffdf8;padding:38px 36px;display:flex;flex-direction:column}
+.row{display:flex;gap:18px;margin-top:30px;align-items:center}.row span{width:104px;height:104px;border-radius:12px;background:url(kettle.jpg) center/cover}
+.sum{margin-top:auto;display:flex;justify-content:space-between;font-size:23px;font-weight:700;margin-bottom:20px}
+.c{display:grid;grid-template-columns:1fr 420px;height:684px;gap:0}.f{padding:26px 54px 0 44px}.f label{display:block;font-size:15px;font-weight:700;margin:18px 0 7px}.in{height:56px;border:1.5px solid #cbc3b2;border-radius:10px;background:#fffdf8;padding:0 18px;display:flex;align-items:center;font-size:18px}.in.on{border-color:#35543f;box-shadow:0 0 0 4px #35543f26}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}.side{background:#eee6d6;padding:36px 34px}.side .row{margin-top:18px}.ln{display:flex;justify-content:space-between;padding:11px 0;border-top:1px solid #d6ccb8}.ln.t{font-weight:800;font-size:22px}
+.spin{width:26px;height:26px;border:3.5px solid #ffffff55;border-top-color:#fff;border-radius:50%}
+.ok{height:684px;display:grid;grid-template-columns:1fr 440px;align-items:center;padding:0 54px 40px 60px;gap:50px}.tick{width:74px;height:74px;border-radius:50%;background:#35543f;display:grid;place-items:center;margin-bottom:26px}
+.rec{background:#fffdf8;border-radius:16px;padding:26px 30px;box-shadow:0 20px 50px #2b2a2514}.one{background:#dfeadb;margin:14px -14px 0;padding:14px;border-radius:10px;display:flex;justify-content:space-between;font-weight:800}
+</style><body><script>
+const s=+location.hash.slice(1);
+const nav=(n)=>`<nav><b>Larch & Lane</b><span>Kitchen</span><span>Table</span><span>Light</span><span class=bag>Bag ${n}</span></nav>`;
+const item=`<div class=row><span></span><div><b>Hob kettle</b><br>Sage, 1.6 litres<br><b>$64</b></div></div>`;
+const product=nav(s?1:0)+`<div class=p><div class=im></div><div class=t><h1>Hob kettle</h1><p class=pr>$64</p><p>Enamel on steel, with a beech handle. It whistles, but politely.</p><div class=sw><i style="background:#8c9a7c"></i><i style="background:#d9cbb0"></i><i style="background:#b5553a"></i></div><div class=btn>Add to bag</div><div class=also><span style="background-image:url(mug.jpg)"></span><span style="background-image:url(lamp.jpg)"></span></div></div></div>`;
+const F=["","","","ana@example.com","ana@example.com","ana@example.com"][s]||"",G=s>3;
+const inp=(l,v,on)=>`<label>${l}</label><div class="in ${on?"on":""}">${v}</div>`;
+const pay=nav(1)+`<div class=c><div class=f><h2>Checkout</h2>${inp("Email",F,s==2||s==3)}${inp("Deliver to",G?"14 Mill Row, Hebden":"")}<div class=two><div>${inp("Card",G?"Test card 4242":"")}</div><div>${inp("Expiry",G?"12 / 30":"")}</div></div><div class=btn style="margin-top:30px">${s==5?"<span class=spin></span>":"Pay $64"}</div></div><div class=side><b>Your bag</b>${item}<div style="height:150px"></div><div class=ln><span>Delivery</span><span>Free</span></div><div class="ln t"><span>Total</span><span>$64</span></div></div></div>`;
+const done=nav(0)+`<div class=ok><div><div class=tick><svg width=38 viewBox="0 0 24 24" fill=none stroke=#fff stroke-width=3 stroke-linecap=round stroke-linejoin=round><path d="m4 12.5 5 5L20 6.5"/></svg></div><h1>Thank you, Ana.</h1><p style="margin-top:18px;font-size:19px">Your kettle leaves tomorrow.</p></div><div class=rec><b>Order 1042</b><div class=ln style="margin-top:14px"><span>Hob kettle</span><span>$64</span></div><div class=ln><span>Delivery</span><span>Free</span></div><div class=one><span>Charged once</span><span>$64</span></div></div></div>`;
+document.body.innerHTML=s<2?product+(s==1?`<div class=shade></div><div class=drawer><h2>Your bag</h2>${item}<div class=sum><span>Total</span><span>$64</span></div><div class=btn>Check out</div></div>`:""):s<6?pay:done;
+</script>

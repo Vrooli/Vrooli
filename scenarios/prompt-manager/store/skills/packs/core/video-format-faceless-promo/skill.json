@@ -1,0 +1,34 @@
+{
+  "createdAt": "2026-12-16T00:00:00Z",
+  "description": "Build a faceless YouTube/TikTok promo or affiliate short for a niche: useful payoff, consistent channel kit, honest offer bridge and discovery-to-product loop.",
+  "entry": "SKILL.md",
+  "icon": "megaphone",
+  "id": "video-format-faceless-promo",
+  "kind": "skill",
+  "license": "CC-BY-4.0",
+  "modes": [
+    "practice"
+  ],
+  "name": "video-format-faceless-promo",
+  "origin": {
+    "kind": "authored"
+  },
+  "requires": {
+    "commands": [
+      "prompt-manager skill read",
+      "python3 tools/media-production/video_registry.py"
+    ],
+    "scenarios": [
+      "prompt-manager"
+    ]
+  },
+  "revision": 1,
+  "schemaVersion": 1,
+  "status": "active",
+  "tags": [
+    "video",
+    "format",
+    "direct-response"
+  ],
+  "updatedAt": "2026-12-16T00:00:00Z"
+}

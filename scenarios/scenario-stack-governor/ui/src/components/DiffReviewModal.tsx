@@ -1,6 +1,6 @@
 import type { FixResult } from "../lib/api";
-import { DiffViewer } from "./DiffViewer";
-import { Button } from "./ui/button";
+import { DiffViewer } from "@vrooli/react-component-library/DiffViewer/1";
+import { Button } from "@vrooli/react-component-library/Button/2";
 
 export function DiffReviewModal({
   open,
@@ -19,9 +19,8 @@ export function DiffReviewModal({
 
   // Deduplicate by file_path — Makefile fix returns 3 results for same file
   const seen = new Set<string>();
-  const uniqueResults = results.filter((r) => {
-    if (!r.diff || !r.fixed) return false;
-    if (seen.has(r.file_path)) return false;
+  const uniqueResults = results.filter((r): r is FixResult & { diff: NonNullable<FixResult["diff"]> } => {
+    if (!r.diff || !r.fixed || seen.has(r.file_path)) return false;
     seen.add(r.file_path);
     return true;
   });
@@ -39,15 +38,18 @@ export function DiffReviewModal({
           </p>
         </div>
         <div className="flex-1 overflow-auto p-6 space-y-4">
-          {uniqueResults.map((r) => (
-            <DiffViewer key={r.file_path} before={r.diff!.before} after={r.diff!.after} filePath={r.file_path} />
+          {uniqueResults.map(({ file_path, diff }) => (
+            <section key={file_path} aria-label={file_path}>
+              <h4 className="font-mono text-xs">{file_path}</h4>
+              <DiffViewer before={diff.before} after={diff.after} mode="unified" />
+            </section>
           ))}
           {uniqueResults.length === 0 && (
             <p className="text-sm text-slate-400">No file changes to review.</p>
           )}
         </div>
         <div className="p-6 border-t border-white/10 flex justify-end gap-3">
-          <Button variant="outline" size="sm" onClick={onCancel} disabled={applying}>
+          <Button variant="ghost" size="sm" onClick={onCancel} disabled={applying}>
             Cancel
           </Button>
           <Button size="sm" onClick={onApply} disabled={applying || uniqueResults.length === 0}>

@@ -1,0 +1,47 @@
+{
+  "id": "ios",
+  "name": "App Store",
+  "building": "flat",
+  "reviewer": "Apple",
+  "accepts": [
+    "ios"
+  ],
+  "papers": [
+    "Apple Developer Program"
+  ],
+  "limits": {
+    "name": 30,
+    "short": 30,
+    "description": 4000,
+    "keyword_bytes": 100,
+    "pictures_min": 1,
+    "pictures_max": 10
+  },
+  "required": [
+    "name",
+    "short",
+    "help",
+    "privacy",
+    "description",
+    "category",
+    "brand",
+    "pictures"
+  ],
+  "questions": {
+    "collect": "What information does the app collect?",
+    "sharing": "Who receives it?",
+    "deletion": "How do people delete their account?",
+    "age": "Who is the app for?"
+  },
+  "small_start": "Phased updates over seven days",
+  "stop": "Pause the rollout. People keep the version they installed.",
+  "back": "Submit a replacement version",
+  "review_time": "Allow time for App Review",
+  "fee": "Depends on program and region",
+  "fee_source": "https://developer.apple.com/programs/",
+  "checked_on": "2026-12-25",
+  "human_jobs": [
+    "Make the app page",
+    "Confirm the privacy answers"
+  ]
+}

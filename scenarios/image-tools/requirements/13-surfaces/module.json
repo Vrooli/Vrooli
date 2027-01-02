@@ -1,0 +1,37 @@
+{
+  "_metadata": {
+    "schema_version": "1.0.0",
+    "module": "surfaces"
+  },
+  "requirements": [
+    {
+      "id": "IMG-P0-013",
+      "title": "One tool list",
+      "status": "complete",
+      "prd_ref": "OT-P0-013",
+      "category": "core",
+      "description": "A new tool appears in the UI, service, CLI and typed calls from one declaration. Existing callers can exercise the built service.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/capability/conformance_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/capability/opids_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/outside_callers_test.go",
+          "phase": "integration",
+          "status": "implemented"
+        }
+      ],
+      "criticality": "P0"
+    }
+  ]
+}

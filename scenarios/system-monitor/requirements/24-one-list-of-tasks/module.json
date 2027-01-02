@@ -1,0 +1,212 @@
+{
+  "_metadata": {
+    "description": "Requirements for the one list of tasks on every computer.",
+    "module": "one-list-of-tasks",
+    "priority": "P0",
+    "schema_version": "1.0.0"
+  },
+  "requirements": [
+    {
+      "id": "SM-P0-111",
+      "title": "A task that is sent twice runs once",
+      "prd_ref": "OT-P0-011",
+      "status": "in_progress",
+      "criticality": "P0",
+      "description": "A task sent twice, or whose answer was lost, MUST run once. A task for a computer that is off MUST be sent once when it returns. A task on a computer that is parked MUST stay with it, MUST be out of that computer's queue before its image is saved, and MUST run once after the return. A task on a rental that another computer took over from MUST go on there and keep its time. A task that ran on a rental that ended otherwise MUST go back to waiting and start over where a person says. One that was only planned there MAY move to a free computer, and MUST NOT rent one.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/tasks/tasks_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Lost answers, restarts, moves between computers and rentals that ended"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/tasks/two_computers_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Two real queue processes with separate stores, one stopped and started again"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/tasks/rest_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Computers that are parked and come back, are not parked after all, or are ended while parked"
+        }
+      ]
+    },
+    {
+      "id": "SM-P0-112",
+      "title": "The list is honest",
+      "prd_ref": "OT-P0-011",
+      "status": "in_progress",
+      "criticality": "P0",
+      "description": "The list MUST show a computer that does not answer with its last known state and time, and MUST name every computer and app it could not read.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/tasks/tasks_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Away computers, unread apps, and thirty computers with two that never answer"
+        }
+      ]
+    },
+    {
+      "id": "SM-P0-113",
+      "title": "Repeating tasks keep their hour",
+      "prd_ref": "OT-P0-011",
+      "status": "in_progress",
+      "criticality": "P0",
+      "description": "A repeating task MUST keep its local hour when the clocks change, and a round MUST be skippable and restorable.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/tasks/rounds_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Rounds across both clock changes"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/tasks/tasks_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "A week of nights with one left out"
+        }
+      ]
+    },
+    {
+      "id": "SM-P0-114",
+      "title": "A stopped task rents nothing more",
+      "prd_ref": "OT-P0-011",
+      "status": "in_progress",
+      "criticality": "P0",
+      "description": "This app MUST NOT rent a round itself. A change to a repeating task on rented computers MUST be refused, and the task left as it was, while Compute Manager cannot take the later rounds back.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/tasks/approval_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Nights on rented computers, one skipped, a month's end, and Compute Manager off"
+        }
+      ]
+    },
+    {
+      "id": "SM-P0-115",
+      "title": "Planning works without signing in, money does not",
+      "prd_ref": "OT-P0-011",
+      "status": "in_progress",
+      "criticality": "P0",
+      "description": "Someone at this computer MUST be able to plan on owned computers without signing in. A caller from the network, at home too, through a tunnel, under another name or from somebody else's page MUST sign in. A change that rents MUST ask for the owner's own proof and leave nothing behind without it. An unverified agent MUST be refused.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/server/auth_policy_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Someone here, each way of only seeming to be here, a signed-in owner elsewhere, and agents"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/handlers/tasks_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Every relayed call without proof"
+        }
+      ]
+    },
+    {
+      "id": "SM-P0-116",
+      "title": "A folder goes along and comes home",
+      "prd_ref": "OT-P0-011",
+      "status": "in_progress",
+      "criticality": "P0",
+      "description": "A task MUST start only once its folder has arrived. A failed return MUST NOT turn a finished task into a failed one. The folder on the other computer MUST stay until its files are home and checked.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/tasks/files_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "There and back, a return that fails, rounds that keep their folders, and a run that never ran"
+        }
+      ]
+    },
+    {
+      "id": "SM-P0-117",
+      "title": "Plan shows every computer and never guesses",
+      "prd_ref": "OT-P0-011",
+      "status": "in_progress",
+      "criticality": "P0",
+      "description": "Plan MUST show every computer's tasks on one timeline and as a list, MUST name what does not answer, MUST show a price and the most it can cost before anything is rented, and MUST show where work fits while it is still being chosen.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "ui/src/features/plan/PlanPage.test.tsx",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "All computers, one computer, missing answers, a price that changed, and signing in"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/features/plan/planModel.test.ts",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Clock changes, free time and later rounds"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/tasks/tasks_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Places are shown while a task is still being chosen, and an unfinished one cannot be planned"
+        }
+      ]
+    },
+    {
+      "id": "SM-P0-118",
+      "title": "Another computer proves who asks and keeps to the limit set here",
+      "prd_ref": "OT-P0-011",
+      "status": "in_progress",
+      "criticality": "P0",
+      "description": "A call that Bridge brings from another computer MUST be refused without the control plane's proof, whatever the sign-in setting is. With proof it MAY do everything, unless a person at this computer set a limit, and then the limit MUST decide. An app that asks with nobody there MUST reach the task calls only.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/server/carried_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Missing, wrong, changed, used and old proof in each sign-in mode, no limit, and each limit for a person and for an app"
+        }
+      ]
+    },
+    {
+      "id": "SM-P0-119",
+      "title": "A device at home needs no sign-in to look and change; from elsewhere only plain readings show",
+      "prd_ref": "OT-P0-011",
+      "status": "in_progress",
+      "criticality": "P0",
+      "description": "Where no sign-in is set up, a device in the home network MUST be able to see and change everything except tasks, renting, joining computers and the queue. A foreign name, a foreign page, a public or second caller address, a tunnel and a call from Bridge MUST NOT count as at home. Without a sign-in, a caller from elsewhere MUST NOT see more than plain readings. A read that nobody classified MUST need a sign-in. A refusal that the owner's sign-in lifts MUST say so.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/server/reads_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Walks every read route and procedure, here, at home, from elsewhere, and signed in"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/server/auth_policy_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Walks every change from a phone at home, and each way of only seeming to be at home"
+        }
+      ]
+    }
+  ]
+}

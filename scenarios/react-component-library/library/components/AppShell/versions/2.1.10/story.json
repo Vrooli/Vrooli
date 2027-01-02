@@ -1,0 +1,1070 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "args": {
+    "fields": []
+  },
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "brand": "Switchboard",
+        "children": "Routed content. The shell pins its own chrome and this pane scrolls.",
+        "density": "sidebar",
+        "items": [
+          {
+            "current": true,
+            "href": "#home",
+            "id": "home",
+            "label": "Home"
+          },
+          {
+            "href": "#threads",
+            "id": "threads",
+            "label": "Threads"
+          },
+          {
+            "href": "#agents",
+            "id": "agents",
+            "label": "Agents"
+          },
+          {
+            "href": "#people",
+            "id": "people",
+            "label": "People"
+          },
+          {
+            "href": "#channels",
+            "id": "channels",
+            "label": "Channels"
+          }
+        ],
+        "mainMode": "scroll",
+        "mobileNav": "tabs",
+        "utility": "Signed in as MH"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Shell",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "role": "navigation"
+        },
+        {
+          "kind": "role",
+          "role": "main"
+        },
+        {
+          "attribute": "data-density",
+          "kind": "attribute",
+          "selector": "[data-testid='navigation.app-shell']",
+          "value": "sidebar"
+        },
+        {
+          "attribute": "data-mobile-nav",
+          "kind": "attribute",
+          "selector": "[data-testid='navigation.app-shell']",
+          "value": "tabs"
+        },
+        {
+          "attribute": "data-main-mode",
+          "kind": "attribute",
+          "selector": "[data-testid='navigation.app-shell']",
+          "value": "scroll"
+        }
+      ],
+      "geometry": {
+        "archetype": "page"
+      },
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Sidebar with phone tabs",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "brand": "Switchboard",
+        "children": "Routed content. The shell pins its own chrome and this pane scrolls.",
+        "density": "rail",
+        "items": [
+          {
+            "current": true,
+            "href": "#home",
+            "id": "home",
+            "label": "Home"
+          },
+          {
+            "href": "#threads",
+            "id": "threads",
+            "label": "Threads"
+          },
+          {
+            "href": "#agents",
+            "id": "agents",
+            "label": "Agents"
+          },
+          {
+            "href": "#people",
+            "id": "people",
+            "label": "People"
+          },
+          {
+            "href": "#channels",
+            "id": "channels",
+            "label": "Channels"
+          }
+        ],
+        "mainMode": "scroll",
+        "mobileNav": "tabs",
+        "utility": "Signed in as MH"
+      },
+      "axis": "density",
+      "composition": {
+        "specimen": {
+          "export": "Shell",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "density": [
+          "rail"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-density",
+          "kind": "attribute",
+          "selector": "[data-testid='navigation.app-shell']",
+          "value": "rail"
+        },
+        {
+          "kind": "role",
+          "role": "navigation"
+        }
+      ],
+      "geometry": {
+        "archetype": "page"
+      },
+      "id": "density",
+      "name": "Icon rail",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "brand": "Switchboard",
+        "children": "Routed content. The shell pins its own chrome and this pane scrolls.",
+        "density": "sidebar",
+        "items": [
+          {
+            "current": true,
+            "href": "#home",
+            "id": "home",
+            "label": "Home"
+          },
+          {
+            "href": "#threads",
+            "id": "threads",
+            "label": "Threads"
+          },
+          {
+            "href": "#agents",
+            "id": "agents",
+            "label": "Agents"
+          },
+          {
+            "href": "#people",
+            "id": "people",
+            "label": "People"
+          },
+          {
+            "href": "#channels",
+            "id": "channels",
+            "label": "Channels"
+          }
+        ],
+        "mainMode": "scroll",
+        "mobileNav": "drawer",
+        "utility": "Signed in as MH"
+      },
+      "axis": "mobileNav",
+      "composition": {
+        "specimen": {
+          "export": "Shell",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "mobileNav": [
+          "drawer"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-mobile-nav",
+          "kind": "attribute",
+          "selector": "[data-testid='navigation.app-shell']",
+          "value": "drawer"
+        },
+        {
+          "kind": "role",
+          "role": "main"
+        }
+      ],
+      "geometry": {
+        "archetype": "page"
+      },
+      "id": "mobile-nav",
+      "name": "Drawer behind a menu button",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "brand": "Switchboard",
+        "children": "Routed content. The shell pins its own chrome and this pane scrolls.",
+        "density": "sidebar",
+        "items": [
+          {
+            "current": true,
+            "href": "#home",
+            "id": "home",
+            "label": "Home"
+          },
+          {
+            "href": "#threads",
+            "id": "threads",
+            "label": "Threads"
+          },
+          {
+            "href": "#agents",
+            "id": "agents",
+            "label": "Agents"
+          },
+          {
+            "href": "#people",
+            "id": "people",
+            "label": "People"
+          },
+          {
+            "href": "#channels",
+            "id": "channels",
+            "label": "Channels"
+          }
+        ],
+        "mainMode": "scroll",
+        "mobileNav": "menu-tabs",
+        "utility": "Signed in as MH"
+      },
+      "axis": "mobileNav",
+      "composition": {
+        "specimen": {
+          "export": "Shell",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "mobileNav": [
+          "menu-tabs"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-mobile-nav",
+          "kind": "attribute",
+          "selector": "[data-testid='navigation.app-shell']",
+          "value": "menu-tabs"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='navigation.app-shell-menu']",
+          "value": "1"
+        }
+      ],
+      "geometry": {
+        "archetype": "page"
+      },
+      "id": "mobile-nav-menu-tabs",
+      "name": "Destination disclosure and tabs",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "brand": "Switchboard",
+        "children": "Routed content. The shell pins its own chrome and this pane scrolls.",
+        "density": "sidebar",
+        "items": [
+          {
+            "current": true,
+            "href": "#home",
+            "id": "home",
+            "label": "Home"
+          },
+          {
+            "href": "#threads",
+            "id": "threads",
+            "label": "Threads"
+          },
+          {
+            "href": "#agents",
+            "id": "agents",
+            "label": "Agents"
+          },
+          {
+            "href": "#people",
+            "id": "people",
+            "label": "People"
+          },
+          {
+            "href": "#channels",
+            "id": "channels",
+            "label": "Channels"
+          }
+        ],
+        "mainMode": "fill",
+        "mobileNav": "tabs",
+        "utility": "Signed in as MH"
+      },
+      "axis": "mainMode",
+      "composition": {
+        "specimen": {
+          "export": "Shell",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "mainMode": [
+          "fill"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-main-mode",
+          "kind": "attribute",
+          "selector": "[data-testid='navigation.app-shell']",
+          "value": "fill"
+        }
+      ],
+      "geometry": {
+        "archetype": "page"
+      },
+      "id": "main-mode",
+      "name": "Page owns the pane",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "brand": "Switchboard",
+        "children": "Routed content. The shell pins its own chrome and this pane scrolls.",
+        "density": "sidebar",
+        "header": "Workspace: production",
+        "items": [
+          {
+            "current": true,
+            "href": "#home",
+            "id": "home",
+            "label": "Home"
+          },
+          {
+            "href": "#threads",
+            "id": "threads",
+            "label": "Threads"
+          },
+          {
+            "href": "#agents",
+            "id": "agents",
+            "label": "Agents"
+          },
+          {
+            "href": "#people",
+            "id": "people",
+            "label": "People"
+          },
+          {
+            "href": "#channels",
+            "id": "channels",
+            "label": "Channels"
+          }
+        ],
+        "mainMode": "scroll",
+        "mobileNav": "tabs",
+        "utility": "Signed in as MH"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Shell",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Workspace: production"
+        },
+        {
+          "kind": "visible",
+          "selector": "[data-testid='navigation.app-shell-header']"
+        }
+      ],
+      "geometry": {
+        "archetype": "page"
+      },
+      "id": "with-header",
+      "name": "Header strip above the content",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "brand": "Switchboard",
+        "children": "Routed content. The shell pins its own chrome and this pane scrolls.",
+        "density": "sidebar",
+        "items": [
+          {
+            "badge": {
+              "label": "3 waiting",
+              "tone": "warning",
+              "value": 3
+            },
+            "current": true,
+            "href": "#home",
+            "id": "home",
+            "label": "Home"
+          },
+          {
+            "badge": {
+              "label": "12 unread",
+              "tone": "neutral",
+              "value": 12
+            },
+            "href": "#threads",
+            "id": "threads",
+            "label": "Threads"
+          },
+          {
+            "href": "#agents",
+            "id": "agents",
+            "label": "Agents"
+          },
+          {
+            "href": "#people",
+            "id": "people",
+            "label": "People"
+          },
+          {
+            "href": "#channels",
+            "id": "channels",
+            "label": "Channels"
+          }
+        ],
+        "mainMode": "scroll",
+        "mobileNav": "tabs",
+        "utility": "Signed in as MH"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Shell",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "3"
+        },
+        {
+          "kind": "text",
+          "value": "12"
+        }
+      ],
+      "geometry": {
+        "archetype": "page"
+      },
+      "id": "badges",
+      "name": "Counts on navigation items",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "brand": "Switchboard",
+        "children": "Routed content. The shell pins its own chrome and this pane scrolls.",
+        "density": "sidebar",
+        "items": [],
+        "mainMode": "scroll",
+        "mobileNav": "tabs",
+        "utility": "Signed in as MH"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Shell",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "role": "main"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-app-shell-column] nav a",
+          "value": "0"
+        }
+      ],
+      "geometry": {
+        "archetype": "page"
+      },
+      "id": "items-empty",
+      "name": "No destinations",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "brand": "Switchboard",
+        "children": "Routed content. The shell pins its own chrome and this pane scrolls.",
+        "density": "sidebar",
+        "items": [
+          {
+            "current": true,
+            "href": "#home",
+            "id": "home",
+            "label": "Home"
+          }
+        ],
+        "mainMode": "scroll",
+        "mobileNav": "tabs",
+        "utility": "Signed in as MH"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Shell",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-app-shell-column] a[aria-current='page']",
+          "value": "1"
+        }
+      ],
+      "geometry": {
+        "archetype": "page"
+      },
+      "id": "items-one",
+      "name": "One destination",
+      "role": "boundary",
+      "states": [
+        "one"
+      ]
+    },
+    {
+      "args": {
+        "brand": "Switchboard",
+        "children": "Routed content. The shell pins its own chrome and this pane scrolls.",
+        "density": "sidebar",
+        "items": [
+          {
+            "current": true,
+            "href": "#home",
+            "id": "home",
+            "label": "Home"
+          },
+          {
+            "href": "#threads",
+            "id": "threads",
+            "label": "Threads"
+          },
+          {
+            "href": "#agents",
+            "id": "agents",
+            "label": "Agents"
+          },
+          {
+            "href": "#people",
+            "id": "people",
+            "label": "People"
+          },
+          {
+            "href": "#channels",
+            "id": "channels",
+            "label": "Channels"
+          },
+          {
+            "href": "#billing",
+            "id": "billing",
+            "label": "Billing",
+            "mobile": false
+          },
+          {
+            "href": "#audit",
+            "id": "audit",
+            "label": "Audit log",
+            "mobile": false
+          },
+          {
+            "href": "#settings",
+            "id": "settings",
+            "label": "Settings",
+            "mobile": false
+          }
+        ],
+        "mainMode": "scroll",
+        "mobileNav": "tabs",
+        "utility": "Signed in as MH"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Shell",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-app-shell-column] nav a",
+          "value": "8"
+        }
+      ],
+      "geometry": {
+        "archetype": "page"
+      },
+      "id": "items-many",
+      "name": "More destinations than the phone shows",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    },
+    {
+      "args": {
+        "brand": "Switchboard",
+        "children": "Routed content. The shell pins its own chrome and this pane scrolls.",
+        "density": "sidebar",
+        "items": [
+          {
+            "current": true,
+            "href": "#home",
+            "id": "home",
+            "label": "Home"
+          },
+          {
+            "href": "#threads",
+            "id": "threads",
+            "label": "Conversations across every channel, including the archived ones nobody has opened since last quarter",
+            "shortLabel": "Threads"
+          },
+          {
+            "href": "#agents",
+            "id": "agents",
+            "label": "Agents"
+          },
+          {
+            "href": "#people",
+            "id": "people",
+            "label": "People"
+          },
+          {
+            "href": "#channels",
+            "id": "channels",
+            "label": "Channels"
+          }
+        ],
+        "mainMode": "scroll",
+        "mobileNav": "tabs",
+        "utility": "Signed in as MH"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Shell",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Home"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='navigation.app-shell']"
+        }
+      ],
+      "geometry": {
+        "archetype": "page"
+      },
+      "id": "long-labels",
+      "name": "Long labels truncate in the column",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    },
+    {
+      "args": {
+        "brand": "Switchboard",
+        "children": "",
+        "density": "sidebar",
+        "items": [
+          {
+            "current": true,
+            "href": "#home",
+            "id": "home",
+            "label": "Home"
+          },
+          {
+            "href": "#threads",
+            "id": "threads",
+            "label": "Threads"
+          },
+          {
+            "href": "#agents",
+            "id": "agents",
+            "label": "Agents"
+          },
+          {
+            "href": "#people",
+            "id": "people",
+            "label": "People"
+          },
+          {
+            "href": "#channels",
+            "id": "channels",
+            "label": "Channels"
+          }
+        ],
+        "mainMode": "scroll",
+        "mobileNav": "tabs",
+        "utility": "Signed in as MH"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Shell",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "role": "main"
+        },
+        {
+          "kind": "role",
+          "role": "navigation"
+        }
+      ],
+      "geometry": {
+        "archetype": "page"
+      },
+      "id": "content-empty",
+      "name": "Nothing routed into the pane",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "brand": "Switchboard",
+        "children": "Routed content that keeps going well past one line so the pane has to wrap it instead of widening the shell around it, which is the only thing this story asks.",
+        "density": "sidebar",
+        "items": [
+          {
+            "current": true,
+            "href": "#home",
+            "id": "home",
+            "label": "Home"
+          },
+          {
+            "href": "#threads",
+            "id": "threads",
+            "label": "Threads"
+          },
+          {
+            "href": "#agents",
+            "id": "agents",
+            "label": "Agents"
+          },
+          {
+            "href": "#people",
+            "id": "people",
+            "label": "People"
+          },
+          {
+            "href": "#channels",
+            "id": "channels",
+            "label": "Channels"
+          }
+        ],
+        "mainMode": "scroll",
+        "mobileNav": "tabs",
+        "utility": "Signed in as MH"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Shell",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Routed content that keeps going well past one line so the pane has to wrap it instead of widening the shell around it, which is the only thing this story asks."
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='navigation.app-shell']"
+        }
+      ],
+      "geometry": {
+        "archetype": "page"
+      },
+      "id": "content-overflow",
+      "name": "Long routed content wraps in the pane",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    },
+    {
+      "args": {
+        "brand": "Switchboard",
+        "children": "Routed content. The shell pins its own chrome and this pane scrolls.",
+        "density": "sidebar",
+        "items": [
+          {
+            "current": true,
+            "href": "#home",
+            "id": "home",
+            "label": "Home"
+          },
+          {
+            "href": "#threads",
+            "id": "threads",
+            "label": "Threads"
+          },
+          {
+            "href": "#agents",
+            "id": "agents",
+            "label": "Agents"
+          },
+          {
+            "href": "#people",
+            "id": "people",
+            "label": "People"
+          },
+          {
+            "disabled": true,
+            "href": "#channels",
+            "id": "channels",
+            "label": "Channels"
+          }
+        ],
+        "mainMode": "scroll",
+        "mobileNav": "tabs",
+        "utility": "Signed in as MH"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Shell",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-app-shell-column] [aria-disabled='true']",
+          "value": "1"
+        }
+      ],
+      "geometry": {
+        "archetype": "page"
+      },
+      "id": "item-disabled",
+      "name": "A disabled destination stays inert",
+      "role": "boundary",
+      "states": [
+        "disabled"
+      ]
+    },
+    {
+      "args": {
+        "brand": "Switchboard",
+        "children": "Routed content. The shell pins its own chrome and this pane scrolls.",
+        "density": "sidebar",
+        "items": [
+          {
+            "current": true,
+            "href": "#home",
+            "id": "home",
+            "label": "Home"
+          },
+          {
+            "href": "#threads",
+            "id": "threads",
+            "label": "Threads"
+          },
+          {
+            "href": "#agents",
+            "id": "agents",
+            "label": "Agents"
+          },
+          {
+            "href": "#people",
+            "id": "people",
+            "label": "People"
+          },
+          {
+            "href": "#channels",
+            "id": "channels",
+            "label": "Channels"
+          }
+        ],
+        "mainMode": "scroll",
+        "mobileNav": "tabs",
+        "utility": "Signed in as MH"
+      },
+      "composition": {
+        "specimen": {
+          "export": "RightToLeft",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "role": "main"
+        },
+        {
+          "attribute": "data-density",
+          "kind": "attribute",
+          "selector": "[data-testid='navigation.app-shell']",
+          "value": "sidebar"
+        },
+        {
+          "attribute": "dir",
+          "kind": "attribute",
+          "selector": "[data-testid='story-rtl']",
+          "value": "rtl"
+        }
+      ],
+      "geometry": {
+        "archetype": "page"
+      },
+      "id": "right-to-left",
+      "name": "Column anchored to the inline start",
+      "role": "boundary",
+      "states": [
+        "rtl"
+      ]
+    },
+    {
+      "args": {
+        "brand": "Switchboard",
+        "children": "Routed content. The shell pins its own chrome and this pane scrolls.",
+        "density": "sidebar",
+        "items": [
+          {
+            "current": true,
+            "href": "#home",
+            "id": "home",
+            "label": "Home"
+          },
+          {
+            "href": "#threads",
+            "id": "threads",
+            "label": "Threads"
+          },
+          {
+            "href": "#agents",
+            "id": "agents",
+            "label": "Agents"
+          },
+          {
+            "href": "#people",
+            "id": "people",
+            "label": "People"
+          },
+          {
+            "href": "#channels",
+            "id": "channels",
+            "label": "Channels"
+          }
+        ],
+        "mainMode": "scroll",
+        "mobileNav": "tabs",
+        "utility": "Signed in as MH"
+      },
+      "composition": {
+        "specimen": {
+          "export": "SkipActivation",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "visible",
+          "selector": "[data-testid='navigation.app-shell-main']:focus"
+        },
+        {
+          "attribute": "data-navigation-count",
+          "kind": "attribute",
+          "selector": "[data-testid='story-skip-status']",
+          "value": "0"
+        },
+        {
+          "attribute": "data-default-prevented",
+          "kind": "attribute",
+          "selector": "[data-testid='story-skip-status']",
+          "value": "true"
+        },
+        {
+          "attribute": "data-skip-activations",
+          "kind": "attribute",
+          "selector": "[data-testid='story-skip-status']",
+          "value": "1"
+        }
+      ],
+      "geometry": {
+        "archetype": "page"
+      },
+      "id": "skip-primary-focus",
+      "interactions": [
+        {
+          "kind": "settle"
+        },
+        {
+          "kind": "focus",
+          "target": {
+            "selector": "[data-testid='navigation.app-shell-skip']"
+          }
+        },
+        {
+          "kind": "click",
+          "target": {
+            "selector": "[data-testid='navigation.app-shell-skip']"
+          }
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Skip link moves focus without navigating",
+      "role": "boundary"
+    }
+  ],
+  "title": "AppShell"
+}

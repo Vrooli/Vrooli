@@ -1,0 +1,168 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "your-apps",
+    "title": "Your apps",
+    "routes": [
+      "/apps"
+    ],
+    "purpose": "Every app of this computer in one list, with one control for how each one runs.",
+    "prd_refs": [
+      "OT-P0-002",
+      "OT-P0-003",
+      "OT-P0-008"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "Each app says in words whether it is on, asleep or put away."
+    },
+    {
+      "statement": "One control sets how an app runs, and says what each answer means."
+    },
+    {
+      "statement": "Any app is found by a few letters."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "description": "Yours, the attic, what came along with others, and what keeps the house standing.",
+      "setup": {
+        "route": "/apps"
+      }
+    },
+    {
+      "id": "many",
+      "description": "Above a dozen apps: folded by kind, with a search and filters."
+    },
+    {
+      "id": "empty",
+      "description": "Nothing here yet, and the way to get the first app."
+    },
+    {
+      "id": "no-match",
+      "description": "Nothing fits what was typed. What to try is said."
+    },
+    {
+      "id": "permission-denied",
+      "description": "A computer where the person may only look. Every control is off and the screen says why."
+    },
+    {
+      "id": "loading",
+      "description": "The answer is on its way. The title says what is being fetched."
+    },
+    {
+      "id": "request-error",
+      "description": "The computer did not answer. The reason is said, with one button to ask again."
+    }
+  ],
+  "elements": [
+    {
+      "id": "title",
+      "role": "heading",
+      "description": "The one sentence that says where you are or what is going on."
+    },
+    {
+      "id": "places",
+      "role": "navigation",
+      "description": "Home, Apps, Keys, Rules, Computers."
+    },
+    {
+      "id": "computer",
+      "role": "link",
+      "description": "The name of the computer this is about."
+    },
+    {
+      "id": "get-more",
+      "role": "link",
+      "description": "The way to more apps."
+    },
+    {
+      "id": "shared-parts",
+      "role": "link",
+      "description": "The way under the floor."
+    },
+    {
+      "id": "find",
+      "role": "searchbox",
+      "description": "Finds an app by name or by what it does."
+    }
+  ],
+  "claims": [
+    {
+      "id": "says-where-you-are",
+      "type": "element-present",
+      "statement": "One title says in a whole sentence or a name what this screen is about.",
+      "tier": "machine",
+      "elements": [
+        "title"
+      ],
+      "states": [
+        "default"
+      ]
+    },
+    {
+      "id": "the-places-stay",
+      "type": "element-present",
+      "statement": "The five places and the name of the computer are in view on every screen.",
+      "tier": "machine",
+      "elements": [
+        "places",
+        "computer"
+      ],
+      "states": [
+        "default"
+      ]
+    },
+    {
+      "id": "three-lists-one-place",
+      "type": "element-present",
+      "statement": "More apps and shared parts are one press away.",
+      "tier": "machine",
+      "elements": [
+        "get-more",
+        "shared-parts"
+      ],
+      "states": [
+        "default"
+      ]
+    },
+    {
+      "id": "harmless-goes-through",
+      "type": "custom",
+      "statement": "A change that loses nothing happens at once and can be undone for 12 seconds.",
+      "tier": "manual"
+    },
+    {
+      "id": "locked-says-why",
+      "type": "custom",
+      "statement": "An app the house stands on has a lock and a reason in place of the control.",
+      "tier": "manual"
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "title": {
+        "selector": "main h1"
+      },
+      "places": {
+        "testid": "shell-nav"
+      },
+      "computer": {
+        "testid": "shell-computer"
+      },
+      "get-more": {
+        "selector": "main a[href*='apps/more']"
+      },
+      "shared-parts": {
+        "selector": "main a[href*='apps/parts']"
+      },
+      "find": {
+        "testid": "apps-find"
+      }
+    }
+  }
+}

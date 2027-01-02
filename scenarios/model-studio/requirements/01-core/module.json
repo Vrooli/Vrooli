@@ -1,0 +1,282 @@
+{
+  "_metadata": {
+    "module": "core-targets",
+    "description": "Requirement claims for the Model Studio read and control surface.",
+    "priority": "P0",
+    "schema_version": "1.0.0"
+  },
+  "requirements": [
+    {
+      "id": "MS-READ-001",
+      "title": "Read projection covers the transformation plane",
+      "status": "complete",
+      "criticality": "P0",
+      "prd_ref": "OT-P0-001",
+      "description": "The report endpoint returns the studio report with jobs, experiments, adapters, variants, serving plans, and attention; the dashboard renders each section.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/server_test.go",
+          "status": "implemented",
+          "phase": "unit",
+          "notes": "[REQ:MS-READ-001] TestReportAndActionsThroughFakeForge proves the report proxy and dashboard asset."
+        }
+      ]
+    },
+    {
+      "id": "MS-CONTROL-001",
+      "title": "Mutations are delegated to supported forge commands",
+      "status": "complete",
+      "criticality": "P0",
+      "prd_ref": "OT-P0-002",
+      "description": "Every action maps to one closed model-forge argv; unknown actions and missing required fields are refused before execution.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/server_test.go",
+          "status": "implemented",
+          "phase": "unit",
+          "notes": "[REQ:MS-CONTROL-001] Action argument and refusal tables cover compare, promote, rollback, adapter, engine, and dataset actions."
+        }
+      ]
+    },
+    {
+      "id": "MS-HEALTH-001",
+      "title": "Standard health envelope reports the forge dependency",
+      "status": "complete",
+      "criticality": "P0",
+      "prd_ref": "OT-P0-003",
+      "description": "The lifecycle health endpoint uses the Vrooli health envelope; a missing forge binary degrades the dependency without making the API unreachable.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/server_test.go",
+          "status": "implemented",
+          "phase": "unit",
+          "notes": "[REQ:MS-HEALTH-001] TestHealthDegradedWhenForgeMissing and the live scenario start verify the envelope."
+        }
+      ]
+    },
+    {
+      "id": "MS-SEC-001",
+      "title": "Local-only, argv-based control surface",
+      "status": "complete",
+      "criticality": "P0",
+      "prd_ref": "OT-P0-004",
+      "description": "The API binds loopback, accepts a closed action vocabulary, and never composes a shell string from request data.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/server_test.go",
+          "status": "implemented",
+          "phase": "unit",
+          "notes": "[REQ:MS-SEC-001] The fake-forge tests assert exact argv and refusal behavior; main.go binds 127.0.0.1."
+        }
+      ]
+    },
+    {
+      "id": "MS-DOC-001",
+      "title": "Operator documentation states the boundaries",
+      "status": "complete",
+      "criticality": "P0",
+      "prd_ref": "OT-P0-005",
+      "description": "README and PRD explain read versus control, owner-only actions, environment, and security.",
+      "validation": [
+        {
+          "type": "manual",
+          "ref": "README.md",
+          "status": "implemented",
+          "phase": "docs",
+          "notes": "README documents commands, environment, actions, boundaries, and loopback security."
+        }
+      ]
+    },
+    {
+      "id": "MS-CLI-001",
+      "title": "CLI mirrors report and action surfaces",
+      "status": "complete",
+      "criticality": "P1",
+      "prd_ref": "OT-P1-001",
+      "description": "model-studio supports report, health, actions, and action with a configurable API base.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "cli/app_test.go",
+          "status": "implemented",
+          "phase": "unit",
+          "notes": "[REQ:MS-CLI-001] TestRunCommandsAgainstAPI covers report, health, actions, and one delegated action."
+        }
+      ]
+    },
+    {
+      "id": "MS-ADAPTER-001",
+      "title": "Dashboard materializes adapter recipes",
+      "status": "complete",
+      "criticality": "P1",
+      "prd_ref": "OT-P1-002",
+      "description": "An adapter row can prompt for the base model and write an Ollama or llama.cpp materialization recipe through the forge CLI.",
+      "validation": [
+        {
+          "type": "manual",
+          "ref": "api/static/index.html",
+          "status": "implemented",
+          "phase": "experience",
+          "notes": "The adapter table exposes Check Ollama and Materialize actions; the manual run wrote an Ollama Modelfile."
+        }
+      ]
+    },
+    {
+      "id": "MS-LINEAGE-001",
+      "title": "Interactive lineage graph is projected and rendered",
+      "status": "complete",
+      "criticality": "P2",
+      "prd_ref": "OT-P2-001",
+      "description": "The report carries nodes and edges from base through dataset, recipe, job, evaluation, adapter, and variant to serving; the dashboard renders them as an interactive SVG.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/server_test.go",
+          "status": "implemented",
+          "phase": "unit",
+          "notes": "[REQ:MS-LINEAGE-001] Report passthrough plus packages/modelvariant/studio/lineage_test.go graph construction."
+        }
+      ]
+    },
+    {
+      "id": "MS-DRILLDOWN-001",
+      "title": "Experiment drill-down aligns per-case evidence",
+      "status": "complete",
+      "criticality": "P2",
+      "prd_ref": "OT-P2-002",
+      "description": "The drilldown endpoint proxies a per-case comparison that aligns base and candidate outputs across arms without loading the full report.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/server_test.go",
+          "status": "implemented",
+          "phase": "unit",
+          "notes": "[REQ:MS-DRILLDOWN-001] Proxy behavior plus packages/modelvariant/studio/drilldown_test.go alignment."
+        }
+      ]
+    },
+    {
+      "id": "MS-WATCH-001",
+      "title": "Job progress streams to the operator surface",
+      "status": "complete",
+      "criticality": "P1",
+      "prd_ref": "OT-P1-003",
+      "description": "The API streams durable job events and progress notes as server-sent events, and the CLI can follow the same stream.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/server_test.go",
+          "status": "implemented",
+          "phase": "unit",
+          "notes": "[REQ:MS-WATCH-001] SSE proxy plus cli/main_test.go watchTo tests."
+        }
+      ]
+    },
+    {
+      "id": "MS-RESUME-001",
+      "title": "Interrupted jobs resume from a checkpoint",
+      "status": "complete",
+      "criticality": "P1",
+      "prd_ref": "OT-P1-004",
+      "description": "The ledger increments the attempt, the runner discovers the newest checkpoint, and the trainer receives an explicit resume path.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "../../packages/modelvariant/resume_test.go",
+          "status": "implemented",
+          "phase": "unit",
+          "notes": "[REQ:MS-RESUME-001] Checkpoint discovery, attempt increment, and engine argv."
+        }
+      ]
+    },
+    {
+      "id": "MS-TOOLCHAIN-001",
+      "title": "Tool executables are pinned and verified",
+      "status": "complete",
+      "criticality": "P1",
+      "prd_ref": "OT-P1-005",
+      "description": "A plan can pin exact executable paths, sizes, and digests; a host receipt records the probe evidence; a changed executable is refused.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "../../packages/modelvariant/toolchain_test.go",
+          "status": "implemented",
+          "phase": "unit",
+          "notes": "[REQ:MS-TOOLCHAIN-001] Receipt, pin, and drift verification."
+        }
+      ]
+    },
+    {
+      "id": "MS-STATS-001",
+      "title": "Experiment evidence includes paired per-case statistics",
+      "status": "complete",
+      "criticality": "P1",
+      "prd_ref": "OT-P1-006",
+      "description": "Comparisons report wins, losses, ties, and a deterministic bootstrap confidence interval over per-case pass deltas.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "../../packages/modelvariant/experiment/statistics_test.go",
+          "status": "implemented",
+          "phase": "unit",
+          "notes": "[REQ:MS-STATS-001] Deterministic bootstrap and comparison attachment."
+        }
+      ]
+    },
+    {
+      "id": "MS-WORKER-001",
+      "title": "Shared-root workers and assignments are visible and controllable",
+      "status": "complete",
+      "criticality": "P2",
+      "prd_ref": "OT-P2-003",
+      "description": "Workers register with liveness, jobs can be dispatched and claimed by the assigned worker, and the studio shows workers, assignments, and release controls.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "../../packages/modelvariant/worker/worker_test.go",
+          "status": "implemented",
+          "phase": "unit",
+          "notes": "[REQ:MS-WORKER-001] Registration, expiry, dispatch, claim, release, and report projection."
+        }
+      ]
+    },
+    {
+      "id": "MS-IMAGE-001",
+      "title": "Image adapter handoffs and owner receipts are visible",
+      "status": "complete",
+      "criticality": "P1",
+      "prd_ref": "OT-P1-007",
+      "description": "The studio projects Model Forge image-adapter handoffs, their exact image-tools import-bundle command, and whether an owner import receipt exists; readiness remains owned by image-tools.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "../../packages/modelvariant/studio/studio_test.go",
+          "status": "implemented",
+          "phase": "unit",
+          "notes": "[REQ:MS-IMAGE-001] Handoff projection, missing-receipt attention, and receipt presence."
+        }
+      ]
+    },
+    {
+      "id": "MS-MEASURE-001",
+      "title": "Measured resource evidence is visible",
+      "status": "complete",
+      "criticality": "P1",
+      "prd_ref": "OT-P1-008",
+      "description": "The studio reads the durable training or abliteration receipt referenced by a job's run receipt and projects measured wall time, peak VRAM, throughput, rows/tokens, parameters, and abliteration strength.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "../../packages/modelvariant/studio/studio_test.go",
+          "status": "implemented",
+          "phase": "unit",
+          "notes": "[REQ:MS-MEASURE-001] Training and abliteration receipt projection, text rendering, and missing-receipt handling."
+        }
+      ]
+    }
+  ]
+}

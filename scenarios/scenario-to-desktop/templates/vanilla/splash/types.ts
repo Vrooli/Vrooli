@@ -7,6 +7,8 @@
  * These types establish clear boundaries for testing and implementation.
  */
 
+import type { BrowserWindow } from "electron";
+
 /**
  * Status phases during application startup.
  * Each phase represents a distinct step in the startup process.
@@ -94,6 +96,7 @@ export interface SplashWindowConfig {
      * @default true
      */
     allowEscapeClose: boolean;
+    onPhase?: (phase: "created" | "load_completed" | "ready_to_show" | "shown" | "first_paint", observedAt?: string) => void | Promise<void>;
 }
 
 /**
@@ -137,6 +140,14 @@ export interface ISplashWindowManager {
      * Check if the splash window exists and is visible.
      */
     isVisible(): boolean;
+
+    /**
+     * Atomically remove the splash from presentation before showing a native
+     * recovery dialog. Hides synchronously, suppresses always-on-top and focus,
+     * and ignores later show/ready events. Does not close or destroy the window;
+     * call close() only after the native dialog resolves.
+     */
+    releasePresentation(): void;
 
     /**
      * Register a callback for when escape key is pressed.
@@ -185,8 +196,8 @@ export const SPLASH_IPC_CHANNELS = {
     STATUS_UPDATE: "splash:status-update",
     /** Splash -> Main: Escape key pressed */
     ESCAPE_PRESSED: "splash:escape-pressed",
-    /** Splash -> Main: Splash ready (loaded) */
-    READY: "splash:ready",
+    /** Splash preload -> Main: Chromium first-paint timestamp */
+    FIRST_PAINT: "splash:first-paint",
     /** Main -> Splash: Append log entry */
     LOG_APPEND: "splash:log-append",
     /** Main -> Splash: Clear all logs */
@@ -204,13 +215,13 @@ export const SPLASH_IPC_CHANNELS = {
  * These defaults prioritize user experience over visual aesthetics.
  */
 export const DEFAULT_SPLASH_CONFIG: SplashWindowConfig = {
-    width: 400,
-    height: 300,
+    width: 520,
+    height: 320,
     frame: false,
     alwaysOnTop: false, // Changed from true to prevent focus trapping
     transparent: true,
     htmlPath: "src/splash.html",
-    preloadPath: "splash-preload.js",
+    preloadPath: "dist/splash-preload.js",
     allowEscapeClose: true,
 };
 
@@ -219,15 +230,15 @@ export const DEFAULT_SPLASH_CONFIG: SplashWindowConfig = {
  * These messages are shown to the user during startup.
  */
 export const PHASE_MESSAGES: Record<StartupPhase, string> = {
-    initializing: "Initializing...",
-    "validating-bundle": "Validating application bundle...",
-    "allocating-ports": "Allocating network ports...",
-    "starting-runtime": "Starting runtime services...",
-    "waiting-for-token": "Waiting for authentication...",
-    "checking-health": "Checking service health...",
-    "checking-ready": "Verifying services are ready...",
-    "discovering-ports": "Discovering service endpoints...",
-    "loading-ui": "Loading user interface...",
-    ready: "Ready!",
-    error: "An error occurred",
+    initializing: "Getting ready…",
+    "validating-bundle": "Checking app files…",
+    "allocating-ports": "Preparing local connections…",
+    "starting-runtime": "Starting services…",
+    "waiting-for-token": "Waiting for local access…",
+    "checking-health": "Checking services…",
+    "checking-ready": "Waiting for services to start…",
+    "discovering-ports": "Connecting to services…",
+    "loading-ui": "Opening the window…",
+    ready: "Ready",
+    error: "The app couldn’t start",
 };

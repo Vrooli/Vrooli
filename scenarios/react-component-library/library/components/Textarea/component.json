@@ -1,0 +1,30 @@
+{
+  "$schema": "../../../../../.vrooli/schemas/component-manifest.schema.json",
+  "assetKind": "component",
+  "catalogId": "forms.textarea",
+  "deprecatedVersions": [
+    "1.0.0",
+    "1.0.1",
+    "1.0.2",
+    "1.1.0"
+  ],
+  "description": "The multi-line field with automatic resizing, character counting, minimum and maximum rows, validation treatment, and scroll-aware growth that never traps the page scroll.",
+  "designStyles": [
+    {
+      "styleId": "vrooli-default",
+      "affinity": "native",
+      "reason": "token-native operational-console baseline"
+    }
+  ],
+  "displayName": "Textarea",
+  "draft": "1.1.2-draft.1",
+  "evictedVersions": [
+    "1.0.0",
+    "1.0.1",
+    "1.0.2",
+    "1.1.0"
+  ],
+  "latest": "1.1.1",
+  "libraryId": "react-component-library:Textarea",
+  "tags": []
+}

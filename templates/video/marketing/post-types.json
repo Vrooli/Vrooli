@@ -1,0 +1,205 @@
+{
+  "schema": "vrooli.video.post-types/v1",
+  "source": "docs/research/video/corpora/marketing-creative/ADOPTION.md#r7",
+  "note": "Video post-type activation seam for Content Desk. Each Content Desk post type names a Video Studio format record, ad-format candidates, hook archetypes, length band and required gates. Content Desk still owns draft lifecycle, claims, review and approval; this file does not activate any post type by itself.",
+  "post_types": [
+    {
+      "id": "narrative-talking-head",
+      "status": "incubating",
+      "format": "ugc-native-ad",
+      "ad_formats": [
+        "testimonial",
+        "founder",
+        "yapper",
+        "educational"
+      ],
+      "hook_archetypes": [
+        "experimenter",
+        "teacher",
+        "contrarian"
+      ],
+      "length_band_s": [
+        20,
+        90
+      ],
+      "required_gates": [
+        "style_key",
+        "script_lint",
+        "text_floor_report",
+        "exact_version_review",
+        "disclosure"
+      ],
+      "failure_modes": [
+        "undisclosed_persona",
+        "fabricated_testimonial",
+        "claim_without_evidence"
+      ],
+      "notes": "A real or clearly disclosed speaker carries the story; the product appears as proof, not a feature tour."
+    },
+    {
+      "id": "day-in-life-ugc",
+      "status": "incubating",
+      "format": "ugc-native-ad",
+      "ad_formats": [
+        "behind-the-scenes",
+        "storytime",
+        "trend",
+        "montage"
+      ],
+      "hook_archetypes": [
+        "experimenter",
+        "magician-stun-gun",
+        "investigator"
+      ],
+      "length_band_s": [
+        15,
+        60
+      ],
+      "required_gates": [
+        "style_key",
+        "script_lint",
+        "text_floor_report",
+        "exact_version_review",
+        "disclosure"
+      ],
+      "failure_modes": [
+        "undisclosed_persona",
+        "misleading_visual_claim",
+        "claim_without_evidence"
+      ],
+      "notes": "Phone-native day/story arc with an honest bridge to the product; no fake customer or invented routine."
+    },
+    {
+      "id": "problem-agitate-solve",
+      "status": "incubating",
+      "format": "ugc-native-ad",
+      "ad_formats": [
+        "problem-agitation",
+        "demo",
+        "before-and-after",
+        "testimonial"
+      ],
+      "hook_archetypes": [
+        "contrarian",
+        "investigator",
+        "experimenter"
+      ],
+      "length_band_s": [
+        15,
+        60
+      ],
+      "required_gates": [
+        "style_key",
+        "script_lint",
+        "text_floor_report",
+        "exact_version_review",
+        "disclosure"
+      ],
+      "failure_modes": [
+        "demo_theater",
+        "claim_without_evidence",
+        "misleading_visual_claim"
+      ],
+      "notes": "Agitate only the real problem; the solve must be shown on the real product."
+    },
+    {
+      "id": "demo-recording",
+      "status": "incubating",
+      "format": "screen-demo-voiceover",
+      "ad_formats": [
+        "demo",
+        "screen-recording",
+        "how-to",
+        "ui-mockup"
+      ],
+      "hook_archetypes": [
+        "experimenter",
+        "teacher",
+        "magician-stun-gun"
+      ],
+      "length_band_s": [
+        20,
+        180
+      ],
+      "required_gates": [
+        "style_key",
+        "script_lint",
+        "text_floor_report",
+        "exact_version_review",
+        "disclosure"
+      ],
+      "failure_modes": [
+        "demo_theater",
+        "capability_inflation",
+        "stale_ui_capture"
+      ],
+      "notes": "Real screen capture of one task, no placeholder/loading states; pair with UI launch film or screen demo format."
+    },
+    {
+      "id": "comparison-reel",
+      "status": "incubating",
+      "format": "ugc-native-ad",
+      "ad_formats": [
+        "us-vs-them",
+        "before-and-after",
+        "split-screen",
+        "grid-swap"
+      ],
+      "hook_archetypes": [
+        "contrarian",
+        "teacher",
+        "magician-stun-gun"
+      ],
+      "length_band_s": [
+        15,
+        60
+      ],
+      "required_gates": [
+        "style_key",
+        "script_lint",
+        "text_floor_report",
+        "exact_version_review",
+        "disclosure"
+      ],
+      "failure_modes": [
+        "unfair_comparison",
+        "claim_without_evidence",
+        "misleading_visual_claim"
+      ],
+      "notes": "Any comparison must be fair, current and evidence-backed; named-competitor use needs brand/legal approval."
+    },
+    {
+      "id": "slideshow-voiceover",
+      "status": "incubating",
+      "format": "motion-explainer",
+      "ad_formats": [
+        "listicle",
+        "infographic",
+        "educational",
+        "slideshow"
+      ],
+      "hook_archetypes": [
+        "teacher",
+        "fortune-teller",
+        "investigator"
+      ],
+      "length_band_s": [
+        20,
+        120
+      ],
+      "required_gates": [
+        "style_key",
+        "script_lint",
+        "text_floor_report",
+        "exact_version_review",
+        "disclosure"
+      ],
+      "failure_modes": [
+        "inherited_slideshow_failure_modes",
+        "padded_listicle",
+        "misleading_data_presentation"
+      ],
+      "notes": "A slideshow is only a format; every slide must change the visual argument, not read bullets."
+    }
+  ]
+}

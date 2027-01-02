@@ -1,0 +1,186 @@
+{
+  "reranked": true,
+  "ranked": [
+    {
+      "providerId": "catalog",
+      "id": "0",
+      "title": "Shared guide"
+    },
+    {
+      "providerId": "catalog",
+      "id": "1",
+      "title": "Extra guide"
+    },
+    {
+      "providerId": "catalog",
+      "id": "2",
+      "title": "Third guide"
+    },
+    {
+      "providerId": "catalog",
+      "id": "3",
+      "title": "Fourth guide"
+    },
+    {
+      "providerId": "catalog",
+      "id": "4",
+      "title": "Build command"
+    },
+    {
+      "providerId": "catalog",
+      "id": "5",
+      "title": "Check status"
+    },
+    {
+      "providerId": "catalog",
+      "id": "6",
+      "title": "Deploy workflow"
+    }
+  ],
+  "queryParts": [
+    {
+      "partId": "4",
+      "label": "Build the project",
+      "source": "SOURCE_DERIVED_SEGMENT",
+      "status": "STATUS_CANDIDATES_RETURNED",
+      "evidence": [
+        {
+          "providerId": "catalog",
+          "hitId": "0",
+          "rankedIndex": 0,
+          "retrievalSources": [
+            "RETRIEVAL_SOURCE_USER_QUERY"
+          ]
+        },
+        {
+          "providerId": "catalog",
+          "hitId": "1",
+          "rankedIndex": 1,
+          "retrievalSources": [
+            "RETRIEVAL_SOURCE_USER_QUERY"
+          ]
+        },
+        {
+          "providerId": "catalog",
+          "hitId": "2",
+          "rankedIndex": 2,
+          "retrievalSources": [
+            "RETRIEVAL_SOURCE_USER_QUERY"
+          ]
+        },
+        {
+          "providerId": "catalog",
+          "hitId": "3",
+          "rankedIndex": 3,
+          "retrievalSources": [
+            "RETRIEVAL_SOURCE_USER_QUERY"
+          ]
+        },
+        {
+          "providerId": "catalog",
+          "hitId": "4",
+          "rankedIndex": 4,
+          "retrievalSources": [
+            "RETRIEVAL_SOURCE_DERIVED_SEGMENT"
+          ]
+        }
+      ]
+    },
+    {
+      "partId": "5",
+      "label": "Check the result",
+      "source": "SOURCE_DERIVED_SEGMENT",
+      "status": "STATUS_CANDIDATES_RETURNED",
+      "evidence": [
+        {
+          "providerId": "catalog",
+          "hitId": "0",
+          "rankedIndex": 0,
+          "retrievalSources": [
+            "RETRIEVAL_SOURCE_USER_QUERY"
+          ]
+        },
+        {
+          "providerId": "catalog",
+          "hitId": "1",
+          "rankedIndex": 1,
+          "retrievalSources": [
+            "RETRIEVAL_SOURCE_USER_QUERY"
+          ]
+        },
+        {
+          "providerId": "catalog",
+          "hitId": "2",
+          "rankedIndex": 2,
+          "retrievalSources": [
+            "RETRIEVAL_SOURCE_USER_QUERY"
+          ]
+        },
+        {
+          "providerId": "catalog",
+          "hitId": "3",
+          "rankedIndex": 3,
+          "retrievalSources": [
+            "RETRIEVAL_SOURCE_USER_QUERY"
+          ]
+        },
+        {
+          "providerId": "catalog",
+          "hitId": "5",
+          "rankedIndex": 5,
+          "retrievalSources": [
+            "RETRIEVAL_SOURCE_DERIVED_SEGMENT"
+          ]
+        }
+      ]
+    },
+    {
+      "partId": "6",
+      "label": "Deploy the project",
+      "source": "SOURCE_DERIVED_SEGMENT",
+      "status": "STATUS_CANDIDATES_RETURNED",
+      "evidence": [
+        {
+          "providerId": "catalog",
+          "hitId": "0",
+          "rankedIndex": 0,
+          "retrievalSources": [
+            "RETRIEVAL_SOURCE_USER_QUERY"
+          ]
+        },
+        {
+          "providerId": "catalog",
+          "hitId": "1",
+          "rankedIndex": 1,
+          "retrievalSources": [
+            "RETRIEVAL_SOURCE_USER_QUERY"
+          ]
+        },
+        {
+          "providerId": "catalog",
+          "hitId": "2",
+          "rankedIndex": 2,
+          "retrievalSources": [
+            "RETRIEVAL_SOURCE_USER_QUERY"
+          ]
+        },
+        {
+          "providerId": "catalog",
+          "hitId": "3",
+          "rankedIndex": 3,
+          "retrievalSources": [
+            "RETRIEVAL_SOURCE_USER_QUERY"
+          ]
+        },
+        {
+          "providerId": "catalog",
+          "hitId": "6",
+          "rankedIndex": 6,
+          "retrievalSources": [
+            "RETRIEVAL_SOURCE_DERIVED_SEGMENT"
+          ]
+        }
+      ]
+    }
+  ]
+}

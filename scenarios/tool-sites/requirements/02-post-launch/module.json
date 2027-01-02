@@ -1,0 +1,31 @@
+{
+  "_metadata": {
+    "description": "P1 requirements from the Tool Sites PRD: recipient bundle replay, phone journey and release review UX.",
+    "module": "P1-targets",
+    "priority": "P1",
+    "prd_ref": "PRD.md",
+    "schema_version": "1.0.0"
+  },
+  "requirements": [
+    {
+      "id": "TS-P1-001",
+      "title": "Recipient-only bundle rebuild and recovery",
+      "status": "planned",
+      "prd_ref": "OT-P1-001",
+      "criticality": "P1",
+      "description": "A recipient receives only the client bundle and independently rebuilds, edits with the named tool, deploys, fails safely, restores and verifies the exact final release without rescue.",
+      "tags": ["recipient", "bundle", "recovery"],
+      "validation": [{"type": "manual", "status": "planned", "notes": "Add recipient-only replay evidence and tests tagged [REQ:TS-P1-001]."}]
+    },
+    {
+      "id": "TS-P1-002",
+      "title": "New-session phone journey and release review UX",
+      "status": "planned",
+      "prd_ref": "OT-P1-002",
+      "criticality": "P1",
+      "description": "A new-session phone journey verifies the private action/recovery and the release review UI exposes loading, empty, error, unavailable and rollback states for the exact release.",
+      "tags": ["phone", "ui", "states"],
+      "validation": [{"type": "manual", "status": "planned", "notes": "Add phone evidence and UI state tests tagged [REQ:TS-P1-002]."}]
+    }
+  ]
+}

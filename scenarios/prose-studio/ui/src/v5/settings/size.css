@@ -1,0 +1,14 @@
+:root {
+  --manuscript-size: 20px;
+}
+@media (max-width: 739px) {
+  :root {
+    --manuscript-size: 18px;
+  }
+}
+:root[data-manuscript-size="1"] {
+  --manuscript-size: 23px;
+}
+:root[data-manuscript-size="2"] {
+  --manuscript-size: 26px;
+}

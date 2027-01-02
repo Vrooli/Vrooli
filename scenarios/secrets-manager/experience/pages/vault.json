@@ -1,0 +1,114 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.1.0",
+  "page": {
+    "id": "vault",
+    "title": "Passwords",
+    "routes": [
+      "/vault"
+    ],
+    "purpose": "Find a saved login or start a new one without exposing its password.",
+    "prd_refs": [
+      "OT-P0-004"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "Find a saved login or start a new one without exposing its password."
+    },
+    {
+      "statement": "When locked, show the lock before any personal details."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "description": "Find a saved login or start a new one without exposing its password."
+    },
+    {
+      "id": "loading",
+      "description": "The app checks whether this vault is locked."
+    },
+    {
+      "id": "locked",
+      "description": "The lock replaces the workspace and its private content."
+    },
+    {
+      "id": "request-error",
+      "description": "A failed request offers a retry without revealing stored values."
+    }
+  ],
+  "elements": [
+    {
+      "id": "primary",
+      "role": "searchbox",
+      "name": "Search passwords"
+    },
+    {
+      "id": "lock",
+      "role": "heading",
+      "name": "Locked"
+    }
+  ],
+  "claims": [
+    {
+      "id": "task",
+      "type": "element-present",
+      "statement": "Find a saved login or start a new one without exposing its password.",
+      "tier": "manual",
+      "elements": [
+        "primary"
+      ],
+      "states": [
+        "default"
+      ]
+    },
+    {
+      "id": "privacy",
+      "type": "state-covered",
+      "statement": "The locked screen keeps names and private records out of view.",
+      "tier": "manual",
+      "elements": [
+        "lock"
+      ],
+      "states": [
+        "locked"
+      ]
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "primary": {
+        "selector": "[data-experience-surface=\"vault-collection\"] input[aria-label=\"Search passwords\"]"
+      },
+      "lock": {
+        "selector": "main .locked h1"
+      }
+    },
+    "regions": {
+      "routed-page": {
+        "selector": "main[data-experience-region=\"routed-page\"]"
+      }
+    }
+  },
+  "regions": [
+    {
+      "id": "routed-page",
+      "purpose": "Check the lock before rendering private details for this destination.",
+      "component": {
+        "local": "password-manager-page"
+      },
+      "lifecycle": {
+        "kind": "async",
+        "states": [
+          "loading",
+          "ready",
+          "empty",
+          "partial",
+          "error"
+        ]
+      }
+    }
+  ]
+}

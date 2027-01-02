@@ -1,0 +1,67 @@
+{
+  "metadata": {
+    "name": "experience-activity",
+    "description": "Open Timeline at /activity. Verify the requested route and its primary control or the locked screen.",
+    "requirement": "SEC-REPLAY-001",
+    "version": "1",
+    "execution_mode": "observer",
+    "labels": {
+      "reset": "none",
+      "spec_entry_id": "activity",
+      "surface": "experience-activity",
+      "requirements_json": "[\"SEC-REPLAY-001\"]"
+    }
+  },
+  "nodes": [
+    {
+      "id": "open-activity",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "@scenario/self",
+          "scenario_path": "/activity",
+          "wait_until": "NAVIGATE_WAIT_EVENT_DOMCONTENTLOADED",
+          "timeout_ms": 30000
+        },
+        "metadata": {
+          "label": "Open Timeline"
+        }
+      }
+    },
+    {
+      "id": "assert-route",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/route.activity",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 15000,
+          "failure_message": "Timeline did not show the requested destination."
+        },
+        "metadata": {
+          "label": "Verify the requested destination"
+        }
+      }
+    },
+    {
+      "id": "assert-ready",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/ready.activity",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 15000,
+          "failure_message": "Timeline did not show its main control or lock screen."
+        },
+        "metadata": {
+          "label": "Verify its main control or lock screen"
+        }
+      }
+    }
+  ],
+  "settings": {
+    "viewport_width": 1280,
+    "viewport_height": 844
+  }
+}

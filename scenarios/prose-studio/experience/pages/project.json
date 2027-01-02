@@ -1,0 +1,119 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "project",
+    "title": "Project",
+    "purpose": "Arrange related pieces, set the project identity and return to a specific chapter.",
+    "prd_refs": [
+      "OT-P0-040"
+    ],
+    "routes": [
+      "/projects/:id"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "Keep the project title beside its ordered pieces."
+    },
+    {
+      "statement": "Make destructive changes deliberate."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "description": "Retry a link whose project record is unavailable.",
+      "setup": {
+        "route": "/projects/unavailable"
+      }
+    },
+    {
+      "id": "open",
+      "description": "The selected project and its pieces are available."
+    },
+    {
+      "id": "cover",
+      "description": "The cover chooser previews artwork for this project."
+    },
+    {
+      "id": "stale",
+      "description": "A failed update leaves a refresh action available."
+    },
+    {
+      "id": "request-error",
+      "description": "An unavailable project offers recovery."
+    }
+  ],
+  "elements": [
+    {
+      "id": "title",
+      "role": "heading",
+      "description": "Identify the selected project by title."
+    },
+    {
+      "id": "refresh",
+      "role": "alert",
+      "description": "Explain when an update failed."
+    },
+    {
+      "id": "retry",
+      "role": "button",
+      "description": "Retry a link whose project record is unavailable."
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "title": {
+        "testid": "studio-project"
+      },
+      "retry": {
+        "testid": "project-retry"
+      },
+      "refresh": {
+        "selector": "p[role=\"alert\"] button"
+      }
+    }
+  },
+  "claims": [
+    {
+      "id": "show-title",
+      "type": "element-present",
+      "tier": "manual",
+      "statement": "Identify the selected project by title.",
+      "elements": [
+        "title"
+      ],
+      "states": [
+        "open"
+      ],
+      "rationale": "Requires a seeded project; exercised by scripts/check_experience.py::verify_project_states in a disposable browser."
+    },
+    {
+      "id": "show-refresh",
+      "type": "element-present",
+      "tier": "manual",
+      "statement": "Explain when an update failed.",
+      "elements": [
+        "refresh"
+      ],
+      "states": [
+        "stale"
+      ],
+      "rationale": "Requires a failed update; exercised by scripts/check_experience.py::verify_project_stale in a disposable browser."
+    },
+    {
+      "id": "retry-unavailable",
+      "type": "element-present",
+      "tier": "machine",
+      "statement": "Retry a link whose project record is unavailable.",
+      "elements": [
+        "retry"
+      ],
+      "states": [
+        "default"
+      ]
+    }
+  ]
+}

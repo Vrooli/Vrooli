@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+ <key>Label</key><string>com.vrooli.vault</string>
+ <key>UserName</key><string>_vrooli_vault</string>
+ <key>WorkingDirectory</key><string>/private/var/db/vrooli-vault</string>
+ <key>ProgramArguments</key><array>
+  <string>/Library/Application Support/VrooliVault/secrets-manager-api</string><string>vault-serve</string>
+ </array>
+ <key>EnvironmentVariables</key><dict>
+  <key>HOME</key><string>/private/var/db/vrooli-vault</string>
+  <key>APP_DATA_DIR</key><string>/private/var/db/vrooli-vault</string>
+  <key>SECRETS_MANAGER_VAULT_UI</key><string>/Library/Application Support/VrooliVault/ui</string>
+  <key>SECRETS_MANAGER_VAULT_ACCOUNT</key><string>@UID@</string>
+  <key>SECRETS_MANAGER_AGENT_ACCOUNT</key><string>@AGENT@</string>
+  <key>API_PORT</key><string>@PORT@</string>
+ </dict>
+ <key>Umask</key><integer>63</integer>
+ <key>RunAtLoad</key><true/>
+ <key>KeepAlive</key><true/>
+</dict></plist>

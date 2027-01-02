@@ -1,0 +1,34 @@
+syntax = "proto3";
+
+package vrooli.personal_planner.v1.shared;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/shared;shared_v1";
+
+// =============================================================================
+// PORTFOLIO SYNC — how current Planner's copy of Portfolio is
+// =============================================================================
+//
+// Portfolio belongs to this installation's owner. Planner keeps the owner's
+// copy fresh by itself (a background pass and a throttled refresh on read);
+// the Inbox and the calendar feed report how current the rows they show are,
+// so Inbox and Today can say so in one quiet line.
+
+enum PortfolioSyncState {
+  // This workspace has no Portfolio; show nothing.
+  PORTFOLIO_SYNC_STATE_UNSPECIFIED = 0;
+  // The rows come from a read inside Portfolio's freshness window.
+  PORTFOLIO_SYNC_STATE_CURRENT = 1;
+  // The rows are older than Portfolio promised, or the latest read failed
+  // and they are the last ones Planner saw.
+  PORTFOLIO_SYNC_STATE_STALE = 2;
+  // Portfolio could not be read and Planner has no rows from it.
+  PORTFOLIO_SYNC_STATE_UNAVAILABLE = 3;
+}
+
+message PortfolioSync {
+  PortfolioSyncState state = 1;
+  // When Portfolio produced the rows shown; unset when there are none.
+  google.protobuf.Timestamp observed_at = 2;
+}

@@ -1,0 +1,212 @@
+{
+  "agent-inbox": [
+    "data/agent-inbox.db"
+  ],
+  "agent-manager": [
+    "data/agent-manager.db"
+  ],
+  "ai-gateway": [
+    "data/ai-gateway.db"
+  ],
+  "api-health": [
+    "data/api-health.db"
+  ],
+  "asset-studio": [
+    "data/asset-studio.db"
+  ],
+  "audio-tools": [
+    "data/audio-tools.db"
+  ],
+  "graphics-studio": [
+    "data/graphics-studio.db"
+  ],
+  "brand-manager": [
+    "data/brand-manager.db"
+  ],
+  "business-health": [
+    "data/business-health.db"
+  ],
+  "chain-forensics": [
+    "data/chain-forensics.db"
+  ],
+  "channel-manager": [
+    "data/channel-manager.db"
+  ],
+  "cli-health": [
+    "data/cli-health.db"
+  ],
+  "client-rehearsal": [
+    "data/client-rehearsal.db"
+  ],
+  "command-center": [
+    "data/command-center.db"
+  ],
+  "compute-manager": [
+    "data/compute-manager.db"
+  ],
+  "content-desk": [
+    "data/content-desk.db"
+  ],
+  "deployment-manager": [
+    "data/deployment-manager.db"
+  ],
+  "development-toolchain-validator": [
+    "data/development-toolchain-validator.db"
+  ],
+  "device-control": [
+    "data/device-control.db"
+  ],
+  "device-sync-hub": [
+    "data/device-sync-hub.db"
+  ],
+  "document-manager": [
+    "data/document-manager.db"
+  ],
+  "experience-manager": [
+    "data/experience-manager.db"
+  ],
+  "extraction-range": [
+    "data/extraction-range.db"
+  ],
+  "flow-verifier": [
+    "data/flow-verifier.db"
+  ],
+  "git-control-tower": [
+    "data/git-control-tower.db"
+  ],
+  "go-code-graph": [
+    "data/go-code-graph.db"
+  ],
+  "hello-mobile": [
+    "data/hello-mobile.db"
+  ],
+  "infrastructure-manager": [
+    "data/infrastructure-manager.db"
+  ],
+  "lighting-control": [
+    "data/lighting-control.db"
+  ],
+  "measures-health": [
+    "data/measures-health.db"
+  ],
+  "meta-optimization-manager": [
+    "data/meta-optimization-manager.db"
+  ],
+  "money-ledger": [
+    "data/money-ledger.db"
+  ],
+  "music-library": [
+    "data/music-library.db"
+  ],
+  "network-manager": [
+    "data/network-manager.db"
+  ],
+  "offer-desk": [
+    "data/offer-desk.db"
+  ],
+  "performance-health": [
+    "data/performance-health.db"
+  ],
+  "persona": [
+    "data/persona.db"
+  ],
+  "personal-planner": [
+    "data/personal-planner.db"
+  ],
+  "plan-manager": [
+    "data/plan-manager.db"
+  ],
+  "portal": [
+    "data/portal.db"
+  ],
+  "program-runtime": [
+    "data/program-runtime.db"
+  ],
+  "prompt-manager": [
+    "data/prompt-manager.db"
+  ],
+  "prose-studio": [
+    "data/prose-studio.db"
+  ],
+  "proto-health": [
+    "data/proto-health.db"
+  ],
+  "quality-health": [
+    "data/quality-health.db"
+  ],
+  "scenario-authenticator": [
+    "data/scenario-authenticator.db"
+  ],
+  "scenario-completeness-scoring": [
+    "data/scenario-completeness-scoring.db"
+  ],
+  "scenario-dependency-analyzer": [
+    "data/scenario-dependency-analyzer.db"
+  ],
+  "scenario-to-android": [
+    "data/scenario-to-android.db"
+  ],
+  "scenario-to-ios": [
+    "data/scenario-to-ios.db"
+  ],
+  "scenario-to-plugin": [
+    "data/scenario-to-plugin.db"
+  ],
+  "scenario-to-repository": [
+    "data/scenario-to-repository.db"
+  ],
+  "search-hub": [
+    "data/search-hub.db"
+  ],
+  "security-health": [
+    "data/security-health.db"
+  ],
+  "signal-inbox": [
+    "data/signal-inbox.db"
+  ],
+  "structure-health": [
+    "data/structure-health.db"
+  ],
+  "switchboard": [
+    "data/switchboard.db"
+  ],
+  "tech-tree-designer": [
+    "data/tech-tree-designer.db"
+  ],
+  "template-manager": [
+    "data/template-manager.db"
+  ],
+  "token-economy": [
+    "data/token-economy.db"
+  ],
+  "treasury": [
+    "data/treasury.db"
+  ],
+  "tunnel-manager": [
+    "data/tunnel-manager.db"
+  ],
+  "typescript-code-graph": [
+    "data/typescript-code-graph.db"
+  ],
+  "ui-health": [
+    "data/ui-health.db"
+  ],
+  "unit-health": [
+    "data/unit-health.db"
+  ],
+  "vrooli-bridge": [
+    "data/vrooli-bridge.db"
+  ],
+  "vrooli-memory": [
+    "data/vrooli-memory.db"
+  ],
+  "web-search": [
+    "data/web-search.db"
+  ],
+  "workflow-health": [
+    "data/workflow-health.db"
+  ],
+  "workspace-sandbox": [
+    "data/workspace-sandbox.db"
+  ]
+}

@@ -1,0 +1,627 @@
+{
+  "schema_version": 1,
+  "template_id": "illustrated-nonfiction",
+  "title": "The Small Weather Book",
+  "subtitle": "Reading clouds, rain, and the sky above us",
+  "reader_promise": "A clear, illustrated introduction to how air, water, and light make the weather we see.",
+  "language": "en",
+  "front_matter": [
+    {
+      "title": "How to read this book",
+      "text": "Each spread takes one idea about the air around us, then gives you something to look for or try. The plates are observational illustrations; the diagrams are separate data figures with live labels and their sources printed beside them. This is an introduction, not a forecasting manual."
+    },
+    {
+      "title": "A note on scale and evidence",
+      "text": "Weather is complex and local. Values such as cloud heights, cooling rates and pressure changes are approximate and vary with place, season and humidity. Use these pages to build a clear mental model, then compare them with current forecasts and observations from a trusted weather service such as your national meteorological agency."
+    }
+  ],
+  "back_matter": [
+    {
+      "title": "A one-week weather log",
+      "text": "Choose a time you can keep for seven days. Note the time, place, cloud shape and height, wind direction, temperature and any precipitation. At the end of the week, compare your notes with a local forecast archive. What changed first: the wind, the clouds, or the temperature?"
+    },
+    {
+      "title": "Further reading and sources",
+      "text": "General background consulted for this introduction:\nNOAA Education, Water Cycle resource (noaa.gov/education/resource-collections/freshwater/water-cycle)\nNOAA SciJinks, Clouds guide (scijinks.gov/clouds/)\nWMO International Cloud Atlas (cloudatlas.wmo.int)\nUK Met Office, Learn about weather: clouds (metoffice.gov.uk/weather/learn-about/weather/types-of-weather/clouds)\nNASA Climate Kids, Water Cycle pages (climatekids.nasa.gov/water-cycle/)\nAccessed 2026-12-15. No text or images from these sources are reproduced; the wording, diagrams and plates are original to this edition."
+    },
+    {
+      "title": "About this edition, text and illustrations",
+      "text": "This illustrated introduction was written and designed for this edition. The plates were generated locally with image-tools (flux-2-klein-4b) from a natural-history atlas plate brief and print-prepped to 300 dpi. The data diagrams are original programmatic SVG with live text and printed sources; no model-generated lettering appears in any plate. Scientific claims were checked against the general references listed above. © 2026 Matt Halloran."
+    }
+  ],
+  "provenance": {
+    "content_origin": "Generated natural-history-atlas illustrated nonfiction proof v0.3.0: original explanatory text and checked data diagrams with live labels, new local image-tools atlas plate illustrations on every spread, live type and page plans from packages/book-interiors with the natural-history-atlas theme; authored by Matt Halloran.",
+    "generated_with_ai": true,
+    "external_assets": [],
+    "diagram_policy": "Data diagrams are original programmatic SVG with live text, captions and printed sources; AI-generated plates never contain labels or lettering.",
+    "generation_runs": [
+      {
+        "date": "2026-12-15",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "natural-history-atlas-plate",
+        "seed": 202613001,
+        "prompt_sha256": "",
+        "output_asset": "assets/illustrations/weather-atlas/scene-1.jpg",
+        "output_sha256": "ac58637c6ca96d049266244c16f42bd44ce4e8815b9aca5bdd5c516cab417110",
+        "dimensions_px": [
+          5100,
+          3300
+        ],
+        "dpi": 300,
+        "note": "Natural-history atlas plate generated locally with image-tools for spread 1; upscaled with Real-ESRGAN, print-prepped to 300 dpi."
+      },
+      {
+        "date": "2026-12-15",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "natural-history-atlas-plate",
+        "seed": 202613002,
+        "prompt_sha256": "",
+        "output_asset": "assets/illustrations/weather-atlas/scene-2.jpg",
+        "output_sha256": "e809d1f6524d2f7ac019f079c3e824af8afbb99586cb674ca3f99933a6c734b2",
+        "dimensions_px": [
+          3072,
+          1536
+        ],
+        "dpi": 300,
+        "note": "Natural-history atlas plate generated locally with image-tools for spread 2; upscaled with Real-ESRGAN, print-prepped to 300 dpi."
+      },
+      {
+        "date": "2026-12-15",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "natural-history-atlas-plate",
+        "seed": 202613003,
+        "prompt_sha256": "",
+        "output_asset": "assets/illustrations/weather-atlas/scene-3.jpg",
+        "output_sha256": "6d2c22a9d3aadba4cad36aa42cff3e2b89f6c1bd6e4e0edae6523c37143a9838",
+        "dimensions_px": [
+          2550,
+          3300
+        ],
+        "dpi": 300,
+        "note": "Natural-history atlas plate generated locally with image-tools for spread 3; upscaled with Real-ESRGAN, print-prepped to 300 dpi."
+      },
+      {
+        "date": "2026-12-15",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "natural-history-atlas-plate",
+        "seed": 202613004,
+        "prompt_sha256": "",
+        "output_asset": "assets/illustrations/weather-atlas/scene-4.jpg",
+        "output_sha256": "26d52b55a94720bbb7f92ef01440c049c5d4f14f897b26409b60dace253a46ce",
+        "dimensions_px": [
+          3072,
+          1536
+        ],
+        "dpi": 300,
+        "note": "Natural-history atlas plate generated locally with image-tools for spread 4; upscaled with Real-ESRGAN, print-prepped to 300 dpi."
+      },
+      {
+        "date": "2026-12-15",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "natural-history-atlas-plate",
+        "seed": 202613005,
+        "prompt_sha256": "",
+        "output_asset": "assets/illustrations/weather-atlas/scene-5.jpg",
+        "output_sha256": "98c6760ea72e81f5987c39bcefb11a6529820c06ce2adfdf70c1376f076f56d9",
+        "dimensions_px": [
+          3072,
+          1536
+        ],
+        "dpi": 300,
+        "note": "Natural-history atlas plate generated locally with image-tools for spread 5; upscaled with Real-ESRGAN, print-prepped to 300 dpi."
+      },
+      {
+        "date": "2026-12-15",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "natural-history-atlas-plate",
+        "seed": 202613006,
+        "prompt_sha256": "",
+        "output_asset": "assets/illustrations/weather-atlas/scene-6.jpg",
+        "output_sha256": "12a9f621cd4a4e85b77ebb1e251f7b13062c63ce943d8722ed8e6a5e3317569d",
+        "dimensions_px": [
+          3072,
+          1536
+        ],
+        "dpi": 300,
+        "note": "Natural-history atlas plate generated locally with image-tools for spread 6; upscaled with Real-ESRGAN, print-prepped to 300 dpi."
+      },
+      {
+        "date": "2026-12-15",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "natural-history-atlas-plate",
+        "seed": 202613007,
+        "prompt_sha256": "",
+        "output_asset": "assets/illustrations/weather-atlas/scene-7.jpg",
+        "output_sha256": "20193fdcc687f02d2863033a74b81b41d62ed6eb44bac27cb32701a29350d5d3",
+        "dimensions_px": [
+          2550,
+          3300
+        ],
+        "dpi": 300,
+        "note": "Natural-history atlas plate generated locally with image-tools for spread 7; upscaled with Real-ESRGAN, print-prepped to 300 dpi."
+      },
+      {
+        "date": "2026-12-15",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "natural-history-atlas-plate",
+        "seed": 202613008,
+        "prompt_sha256": "",
+        "output_asset": "assets/illustrations/weather-atlas/scene-8.jpg",
+        "output_sha256": "f8d98e4f26457ccddb23843a3a77882e60126a2fbd4351d5a7888b841b4ec357",
+        "dimensions_px": [
+          3072,
+          1536
+        ],
+        "dpi": 300,
+        "note": "Natural-history atlas plate generated locally with image-tools for spread 8; upscaled with Real-ESRGAN, print-prepped to 300 dpi."
+      }
+    ]
+  },
+  "spreads": [
+    {
+      "id": "weather-01",
+      "page_type": "landmark",
+      "zone_choice": "bottom-left",
+      "art_reference": {
+        "asset_id": "weather-atlas-landmark",
+        "path": "assets/illustrations/weather-atlas/scene-1.jpg",
+        "sha256": "ac58637c6ca96d049266244c16f42bd44ce4e8815b9aca5bdd5c516cab417110",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) in a natural-history atlas plate style; upscaled with Real-ESRGAN and print-prepped to 300 dpi (generated at 1536x1024).",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "A wide natural-history atlas plate of ocean mist rising into towering layered clouds above a distant lighthouse and green headlands.",
+        "prompt": "A wide coastal landscape where ocean mist rises into towering layered clouds above a distant lighthouse and green headlands, sea in the foreground, luminous atmosphere. Modern natural-history atlas plate illustration: fine black ink contour linework with translucent watercolor washes on warm white paper, restrained scientific palette of deep teal, coral, mustard, sage green and pale blue, accurate observational detail, clean composition, generous negative space, no text, no letters, no numbers, no labels, no logos.",
+        "model": "flux-2-klein-4b",
+        "seed": 202613001,
+        "source_style_id": "natural-history-atlas-plate",
+        "source_style_name": "Natural-History Atlas Plate"
+      },
+      "copy": "Water is always moving between ocean, air and land."
+    },
+    {
+      "id": "weather-02",
+      "page_type": "modular",
+      "art_reference": {
+        "asset_id": "weather-atlas-water-cycle",
+        "path": "assets/illustrations/weather-atlas/scene-2.jpg",
+        "sha256": "e809d1f6524d2f7ac019f079c3e824af8afbb99586cb674ca3f99933a6c734b2",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) in a natural-history atlas plate style; upscaled with Real-ESRGAN and print-prepped to 300 dpi (generated at 1536x768).",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "A watercolor and ink atlas plate of the water cycle: sun over a deep teal ocean, vapour rising into a large cream cloud over green hills, rain falling into a river returning to the sea.",
+        "prompt": "A clear water-cycle landscape: sun over a deep teal ocean, pale vapour rising into a large cream cloud over green hills and coral roofs, rain falling into a river that returns to the sea. Modern natural-history atlas plate illustration: fine black ink contour linework with translucent watercolor washes on warm white paper, restrained scientific palette of deep teal, coral, mustard, sage green and pale blue, accurate observational detail, clean composition, generous negative space, no text, no letters, no numbers, no labels, no logos.",
+        "model": "flux-2-klein-4b",
+        "seed": 202613002,
+        "source_style_id": "natural-history-atlas-plate",
+        "source_style_name": "Natural-History Atlas Plate"
+      },
+      "pages": {
+        "left": {
+          "heading": "The ocean is the engine",
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "Almost all weather begins with uneven heating. Sunlight warms land faster than water, and warm air rises while cooler air sinks. The ocean stores heat and supplies most of the water vapour in the air."
+            },
+            {
+              "kind": "bullets",
+              "title": "Three ingredients",
+              "items": [
+                "Water vapour — invisible gas evaporated by the Sun",
+                "Cooling — rising air expands and cools",
+                "Particles — dust, salt and pollen give vapour something to condense on"
+              ]
+            },
+            {
+              "kind": "diagram",
+              "title": "The water cycle",
+              "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 720 350\" role=\"img\" aria-label=\"Water cycle diagram: evaporation from the ocean, condensation into cloud, precipitation over hills, and collection back to the sea\">\n<title>Water cycle</title><desc>Sunlight evaporates water from the ocean. Rising vapour cools and condenses into cloud. Droplets grow and fall as rain over hills, and water returns to the sea through rivers.</desc>\n<rect x=\"0\" y=\"0\" width=\"720\" height=\"350\" fill=\"#fcfbf6\"/>\n<circle cx=\"88\" cy=\"72\" r=\"34\" fill=\"#d2a13f\" opacity=\"0.9\"/>\n<g stroke=\"#d2a13f\" stroke-width=\"4\" stroke-linecap=\"round\" opacity=\"0.85\"><path d=\"M88 20V6\"/><path d=\"M88 138v-14\"/><path d=\"M36 72H22\"/><path d=\"M154 72h-14\"/><path d=\"M51 35l-10-10\"/><path d=\"M125 35l10-10\"/><path d=\"M51 109l-10 10\"/><path d=\"M125 109l10 10\"/></g>\n<path d=\"M0 248 Q120 226 250 242 T520 238 T720 250 V350 H0Z\" fill=\"#dcebe8\"/>\n<path d=\"M0 285 Q160 262 330 280 T720 276 V350 H0Z\" fill=\"#a9d0d1\"/>\n<path d=\"M0 318 Q180 300 380 314 T720 310 V350 H0Z\" fill=\"#6fa9b0\"/>\n<g fill=\"none\" stroke=\"#17212b\" stroke-width=\"2\" opacity=\"0.75\"><path d=\"M8 262 Q110 245 200 255\"/><path d=\"M60 296 Q220 276 360 290\"/><path d=\"M380 270 Q520 256 700 268\"/></g>\n<path d=\"M430 252 Q500 175 585 220 Q650 250 720 232 V300 H430Z\" fill=\"#7e9b78\" opacity=\"0.75\"/>\n<path d=\"M500 258 Q575 205 650 242 Q690 252 720 248 V300 H620 Q570 275 500 258Z\" fill=\"#5f7f61\" opacity=\"0.72\"/>\n<path d=\"M610 248 Q660 210 720 222 V300 H610Z\" fill=\"#49684f\" opacity=\"0.6\"/>\n<path d=\"M520 255 C590 265 590 282 660 288 C685 292 700 300 715 308\" fill=\"none\" stroke=\"#1e666f\" stroke-width=\"9\" stroke-linecap=\"round\" opacity=\"0.7\"/>\n<g fill=\"#f2ead8\" stroke=\"#17212b\" stroke-width=\"2.2\" opacity=\"0.98\">\n<ellipse cx=\"365\" cy=\"104\" rx=\"108\" ry=\"40\"/>\n<circle cx=\"305\" cy=\"106\" r=\"34\"/><circle cx=\"358\" cy=\"82\" r=\"44\"/><circle cx=\"414\" cy=\"100\" r=\"38\"/><circle cx=\"455\" cy=\"112\" r=\"28\"/>\n<path d=\"M260 116 Q360 150 482 118 Q430 142 360 142 Q304 142 260 116Z\" fill=\"#d7d6c6\" stroke=\"none\" opacity=\"0.8\"/>\n</g>\n<g stroke=\"#1e666f\" stroke-width=\"5\" stroke-linecap=\"round\" opacity=\"0.9\">\n<path d=\"M320 152l-12 46\"/><path d=\"M356 158l-12 52\"/><path d=\"M394 154l-12 50\"/><path d=\"M432 160l-12 44\"/><path d=\"M466 152l-12 54\"/>\n</g>\n<g fill=\"none\" stroke=\"#1e666f\" stroke-width=\"4\" stroke-linecap=\"round\" marker-end=\"url(#arrow)\">\n<defs><marker id=\"arrow\" markerWidth=\"10\" markerHeight=\"10\" refX=\"7\" refY=\"4\" orient=\"auto\"><path d=\"M0 0 L8 4 L0 8Z\" fill=\"#1e666f\"/></marker></defs>\n<path d=\"M205 238 C190 185 222 150 278 132\"/>\n<path d=\"M258 190 C270 170 292 152 322 138\"/>\n<path d=\"M580 315 C500 320 340 322 210 300\"/>\n</g>\n<g font-size=\"16\" font-weight=\"700\" fill=\"#17212b\">\n<text x=\"128\" y=\"162\">Evaporation</text>\n<text x=\"340\" y=\"42\">Condensation</text>\n<text x=\"500\" y=\"158\">Precipitation</text>\n<text x=\"286\" y=\"340\">Collection</text>\n</g>\n<g font-size=\"12.5\" fill=\"#17212b\" opacity=\"0.85\">\n<text x=\"112\" y=\"180\">vapour rises</text>\n<text x=\"316\" y=\"58\">droplets form in cooling air</text>\n<text x=\"492\" y=\"176\">droplets grow and fall</text>\n<text x=\"300\" y=\"338\" dx=\"86\">rivers return water to the sea</text>\n</g>\n</svg>",
+              "caption": "A simplified water cycle. Water vapour is invisible; cloud droplets and rain are visible. Heights and distances are not to scale.",
+              "source": "Adapted from NOAA Education, Water Cycle."
+            }
+          ]
+        },
+        "right": {
+          "blocks": [
+            {
+              "kind": "heading",
+              "level": 2,
+              "text": "A cycle, not a straight line"
+            },
+            {
+              "kind": "paragraph",
+              "text": "A drop may spend days in the air, fall as rain, soak into the ground, travel downhill and return to the sea. Weather happens where that cycle meets moving air, pressure differences and the spin of the Earth."
+            },
+            {
+              "kind": "box",
+              "tone": "note",
+              "title": "Look for it",
+              "text": "After rain, look for water on leaves and roofs. Where will it go next? Trace one drop back to the sky in your mind."
+            }
+          ]
+        }
+      },
+      "zone_choice": null
+    },
+    {
+      "id": "weather-03",
+      "page_type": "hero",
+      "zone_choice": "right",
+      "art_reference": {
+        "asset_id": "weather-atlas-hero-cloud",
+        "path": "assets/illustrations/weather-atlas/scene-3.jpg",
+        "sha256": "6d2c22a9d3aadba4cad36aa42cff3e2b89f6c1bd6e4e0edae6523c37143a9838",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) in a natural-history atlas plate style; upscaled with Real-ESRGAN and print-prepped to 300 dpi (generated at 1024x1328).",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "A towering cumulus cloud rising over a coastline, with soft condensation inside and deep teal sea and green headland below.",
+        "prompt": "A towering cumulus cloud rising over a warm coastline, with wisps of rising vapour and soft condensation inside, deep teal sea and green headland below, coral and cream cloud forms, portrait composition. Modern natural-history atlas plate illustration: fine black ink contour linework with translucent watercolor washes on warm white paper, restrained scientific palette of deep teal, coral, mustard, sage green and pale blue, accurate observational detail, clean composition, generous negative space, no text, no letters, no numbers, no labels, no logos.",
+        "model": "flux-2-klein-4b",
+        "seed": 202613003,
+        "source_style_id": "natural-history-atlas-plate",
+        "source_style_name": "Natural-History Atlas Plate"
+      },
+      "copy": "A cloud is not a bag of water. It is a crowd of billions of tiny droplets or ice crystals, each too small to see alone. Most cloud droplets are only about 0.01 mm across. Warm moist air rises, expands and cools; its vapour condenses onto specks of dust, salt or pollen. When those droplets grow heavy enough, they fall. The shape of a cloud records the air that made it: stacked towers speak of rising warmth, flat layers of steady cooling, and wispy strands of high, fast wind."
+    },
+    {
+      "id": "weather-04",
+      "page_type": "timeline",
+      "pages": {
+        "left": {
+          "heading": "How a drop climbs and falls",
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "A drop of water follows a path shaped by temperature and height. Warm air near the surface rises, expands and cools. Dry air cools by about 9.8 °C per kilometre (roughly 5.5 °F per 1,000 ft) until cloud begins to form."
+            },
+            {
+              "kind": "table",
+              "title": "From vapour to weather",
+              "headers": [
+                "Stage",
+                "What happens"
+              ],
+              "rows": [
+                [
+                  "Evaporation",
+                  "Liquid water becomes invisible vapour."
+                ],
+                [
+                  "Rising and cooling",
+                  "Air expands as it rises and cools."
+                ],
+                [
+                  "Condensation",
+                  "Vapour condenses on tiny particles to form droplets or ice crystals."
+                ],
+                [
+                  "Growth and fall",
+                  "Droplets merge and grow heavy enough to fall."
+                ]
+              ]
+            },
+            {
+              "kind": "diagram",
+              "title": "Rising air cools",
+              "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 720 285\" role=\"img\" aria-label=\"Rising air cools with height. A parcel of air at 20 degrees Celsius at sea level cools about 9.8 degrees Celsius per kilometre until condensation begins and cloud forms.\">\n<title>Rising air cools</title><desc>A simplified diagram: air at 20 degrees Celsius near the sea cools to about 10 degrees Celsius at one kilometre and 0 degrees Celsius at two kilometres, reaching minus 10 degrees Celsius at three kilometres. Condensation begins where the cooling parcel reaches its dew point, forming cloud.</desc>\n<rect width=\"720\" height=\"285\" fill=\"#fcfbf6\"/>\n<line x1=\"112\" y1=\"26\" x2=\"112\" y2=\"246\" stroke=\"#17212b\" stroke-width=\"1.8\"/>\n<line x1=\"112\" y1=\"246\" x2=\"558\" y2=\"246\" stroke=\"#17212b\" stroke-width=\"1.8\"/>\n<g stroke=\"#17212b\" stroke-width=\"1\" opacity=\"0.28\"><line x1=\"112\" y1=\"180\" x2=\"558\" y2=\"180\"/><line x1=\"112\" y1=\"114\" x2=\"558\" y2=\"114\"/><line x1=\"112\" y1=\"48\" x2=\"558\" y2=\"48\"/></g>\n<g font-size=\"12.5\" fill=\"#17212b\" opacity=\"0.85\" text-anchor=\"end\"><text x=\"102\" y=\"250\">0 km</text><text x=\"102\" y=\"184\">1 km</text><text x=\"102\" y=\"118\">2 km</text><text x=\"102\" y=\"52\">3 km</text></g>\n<path d=\"M318 246 L438 48\" stroke=\"#1e666f\" stroke-width=\"6\" stroke-linecap=\"round\"/>\n<g fill=\"#1e666f\"><circle cx=\"318\" cy=\"246\" r=\"7\"/><circle cx=\"358\" cy=\"180\" r=\"7\"/><circle cx=\"398\" cy=\"114\" r=\"7\"/><circle cx=\"438\" cy=\"48\" r=\"7\"/></g>\n<g font-size=\"14\" font-weight=\"700\" fill=\"#17212b\"><text x=\"334\" y=\"264\">20 °C</text><text x=\"372\" y=\"200\">10 °C</text><text x=\"412\" y=\"134\">0 °C</text><text x=\"452\" y=\"68\">−10 °C</text></g>\n<path d=\"M380 96 C360 74 384 52 412 58 C428 34 466 40 472 64 C494 62 504 86 490 98Z\" fill=\"#f3eee0\" stroke=\"#17212b\" stroke-width=\"1.8\"/>\n<text x=\"456\" y=\"122\" font-size=\"13.5\" font-weight=\"700\" fill=\"#b65a3c\">Condensation begins</text>\n<text x=\"456\" y=\"140\" font-size=\"12.5\" fill=\"#17212b\">where rising air reaches its dew point</text>\n<text x=\"136\" y=\"42\" font-size=\"13.5\" font-weight=\"700\" fill=\"#17212b\">Dry air cools about 9.8 °C per km as it rises</text>\n<text x=\"136\" y=\"60\" font-size=\"12.5\" fill=\"#17212b\" opacity=\"0.85\">(roughly 5.5 °F per 1,000 ft). The exact rate varies with moisture.</text>\n</svg>",
+              "caption": "A simplified parcel of dry air cooling as it rises. Moist air cools at a lower rate once condensation begins. The diagram is schematic; local rates vary.",
+              "source": "Idealised dry adiabatic rate, about 9.8 °C per km; see NOAA Education and UK Met Office background."
+            }
+          ]
+        },
+        "right": {
+          "blocks": [
+            {
+              "kind": "heading",
+              "level": 2,
+              "text": "From cloud to ground"
+            },
+            {
+              "kind": "paragraph",
+              "text": "Precipitation begins when droplets or ice crystals grow too large for the rising air to hold. In warm clouds, droplets collide and merge. In colder clouds, ice crystals grow and may melt as they fall."
+            },
+            {
+              "kind": "bullets",
+              "title": "Three ways down",
+              "items": [
+                "Rain — liquid drops, usually falling from warmer cloud layers",
+                "Snow — ice crystals that stay frozen all the way down",
+                "Hail — ice pellets that grow in strong thunderstorm updraughts"
+              ]
+            },
+            {
+              "kind": "box",
+              "tone": "note",
+              "title": "A useful habit",
+              "text": "When you see a dark cloud base, ask what is falling from it and how far the air below will carry it. A forecast can tell you what is likely; the sky can tell you what is happening now."
+            }
+          ]
+        }
+      },
+      "art_reference": {
+        "asset_id": "weather-atlas-cycle-cross-section",
+        "path": "assets/illustrations/weather-atlas/scene-4.jpg",
+        "sha256": "26d52b55a94720bbb7f92ef01440c049c5d4f14f897b26409b60dace253a46ce",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) in a natural-history atlas plate style; upscaled with Real-ESRGAN and print-prepped to 300 dpi (generated at 1536x768).",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "A wide atlas plate showing sun warming a teal sea, vapour rising, cloud droplets and ice crystals growing, and rain and snow falling over hills into a winding river.",
+        "prompt": "A vertical cross-section of the water cycle: sun warming a teal sea, invisible vapour rising, cloud droplets and ice crystals growing, rain and snow falling over hills into a winding river, wide panoramic composition. Modern natural-history atlas plate illustration: fine black ink contour linework with translucent watercolor washes on warm white paper, restrained scientific palette of deep teal, coral, mustard, sage green and pale blue, accurate observational detail, clean composition, generous negative space, no text, no letters, no numbers, no labels, no logos.",
+        "model": "flux-2-klein-4b",
+        "seed": 202613004,
+        "source_style_id": "natural-history-atlas-plate",
+        "source_style_name": "Natural-History Atlas Plate"
+      }
+    },
+    {
+      "id": "weather-05",
+      "page_type": "modular",
+      "pages": {
+        "left": {
+          "heading": "Reading the sky",
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "Meteorologists group clouds by height and shape because both reveal the movement of air. Cloud names combine Latin roots: cirrus means a lock of hair, cumulus a heap, stratus a layer, and nimbus rain."
+            },
+            {
+              "kind": "diagram",
+              "title": "Cloud families by height",
+              "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 720 410\" role=\"img\" aria-label=\"Cloud families by height: high, middle and low clouds, plus vertically developing cumulus and cumulonimbus\"><title>Cloud families by typical height</title><desc>High clouds above seven kilometres include cirrus, cirrostratus and cirrocumulus. Middle clouds between two and seven kilometres include altocumulus and altostratus. Low clouds below two kilometres include stratus, stratocumulus and nimbostratus. Cumulus and cumulonimbus have low bases and can grow vertically.</desc><rect width=\"720\" height=\"410\" fill=\"#fcfbf6\"/><path d=\"M0 360 Q180 342 360 356 T720 350 V410 H0Z\" fill=\"#7e9b78\" opacity=\"0.35\"/><line x1=\"238\" y1=\"34\" x2=\"238\" y2=\"362\" stroke=\"#17212b\" stroke-width=\"1.5\" opacity=\"0.45\"/><rect x=\"20\" y=\"44\" width=\"680\" height=\"108\" fill=\"#eef4f1\" opacity=\"0.72\"/><text x=\"34\" y=\"72\" font-size=\"16\" font-weight=\"700\" fill=\"#17212b\">High clouds · above about 7 km</text><text x=\"34\" y=\"94\" font-size=\"13.5\" fill=\"#17212b\" opacity=\"0.88\">cirrus · cirrostratus · cirrocumulus</text><line x1=\"20\" y1=\"156\" x2=\"700\" y2=\"156\" stroke=\"#17212b\" stroke-width=\"1\" opacity=\"0.28\"/><rect x=\"20\" y=\"136\" width=\"680\" height=\"112\" fill=\"#e8f0ef\" opacity=\"0.72\"/><text x=\"34\" y=\"164\" font-size=\"16\" font-weight=\"700\" fill=\"#17212b\">Middle clouds · about 2–7 km</text><text x=\"34\" y=\"186\" font-size=\"13.5\" fill=\"#17212b\" opacity=\"0.88\">altocumulus · altostratus</text><line x1=\"20\" y1=\"252\" x2=\"700\" y2=\"252\" stroke=\"#17212b\" stroke-width=\"1\" opacity=\"0.28\"/><rect x=\"20\" y=\"274\" width=\"680\" height=\"114\" fill=\"#e2eceb\" opacity=\"0.72\"/><text x=\"34\" y=\"302\" font-size=\"16\" font-weight=\"700\" fill=\"#17212b\">Low clouds · below about 2 km</text><text x=\"34\" y=\"324\" font-size=\"13.5\" fill=\"#17212b\" opacity=\"0.88\">stratus · stratocumulus · nimbostratus</text><line x1=\"20\" y1=\"392\" x2=\"700\" y2=\"392\" stroke=\"#17212b\" stroke-width=\"1\" opacity=\"0.28\"/><g fill=\"none\" stroke=\"#1e666f\" stroke-width=\"3.5\" stroke-linecap=\"round\" opacity=\"0.9\"><path d=\"M330 76 C385 60 430 88 486 70\"/><path d=\"M380 98 C438 82 500 108 552 88\"/><path d=\"M326 112 C380 100 422 124 470 110\"/><path d=\"M548 62 C590 52 628 70 672 60\"/><path d=\"M566 88 C604 78 642 96 684 86\"/></g><g fill=\"#f6f2e6\" stroke=\"#17212b\" stroke-width=\"1.6\" opacity=\"0.95\"><ellipse cx=\"360\" cy=\"188\" rx=\"38\" ry=\"16\"/><ellipse cx=\"404\" cy=\"184\" rx=\"34\" ry=\"15\"/><ellipse cx=\"446\" cy=\"190\" rx=\"32\" ry=\"14\"/><ellipse cx=\"512\" cy=\"208\" rx=\"42\" ry=\"16\"/><ellipse cx=\"558\" cy=\"204\" rx=\"36\" ry=\"15\"/><ellipse cx=\"600\" cy=\"212\" rx=\"32\" ry=\"13\"/></g><path d=\"M302 214 Q440 236 636 226 Q560 248 430 242 Q354 238 302 214Z\" fill=\"#cfd9d6\" opacity=\"0.65\"/><g fill=\"#dfe8e5\" stroke=\"#17212b\" stroke-width=\"1.5\" opacity=\"0.9\"><rect x=\"336\" y=\"302\" width=\"310\" height=\"24\" rx=\"12\"/><rect x=\"384\" y=\"330\" width=\"260\" height=\"20\" rx=\"10\"/></g><g stroke=\"#1e666f\" stroke-width=\"3.5\" stroke-linecap=\"round\" opacity=\"0.85\"><path d=\"M380 366l-8 22\"/><path d=\"M430 370l-8 22\"/><path d=\"M480 366l-8 22\"/><path d=\"M530 370l-8 22\"/></g><g fill=\"#f7f3e8\" stroke=\"#17212b\" stroke-width=\"2\" opacity=\"0.98\"><path d=\"M604 340 C584 326 578 304 596 290 C578 270 596 244 622 240 C614 210 640 186 666 196 C674 164 710 158 716 190 C736 192 742 220 724 236 C744 252 734 284 710 288 C718 314 696 338 668 338Z\"/></g><text x=\"560\" y=\"252\" font-size=\"12.5\" font-weight=\"700\" fill=\"#b65a3c\" text-anchor=\"end\">Cumulonimbus</text><text x=\"560\" y=\"270\" font-size=\"12\" fill=\"#17212b\" text-anchor=\"end\">low base, high top</text><path d=\"M566 258 L594 258\" stroke=\"#b65a3c\" stroke-width=\"1.5\"/><g font-size=\"12\" fill=\"#17212b\" opacity=\"0.78\" text-anchor=\"end\"><text x=\"228\" y=\"44\">12 km</text><text x=\"228\" y=\"150\">7 km</text><text x=\"228\" y=\"286\">2 km</text><text x=\"228\" y=\"362\">0 km</text><text x=\"228\" y=\"342\" font-style=\"italic\">ground</text></g></svg>",
+              "caption": "Typical cloud families by height. Bases and tops vary with temperature, humidity and location; heights are approximate and the bands are not to scale.",
+              "source": "Cloud classification after WMO International Cloud Atlas and UK Met Office weather guides."
+            },
+            {
+              "kind": "box",
+              "tone": "note",
+              "title": "Sketch the sky",
+              "text": "Pick one cloud and sketch its outline. Is it flat, heaped or wispy? Is its base above the hills or below the rooftops? Sketching slows your eye down and makes shape memory easier."
+            }
+          ]
+        },
+        "right": {
+          "blocks": [
+            {
+              "kind": "heading",
+              "level": 2,
+              "text": "When air masses meet"
+            },
+            {
+              "kind": "paragraph",
+              "text": "Air masses form over large regions and carry the temperature and moisture of those regions. When two air masses meet, warmer, lighter air rises over cooler, denser air along a sloping boundary called a front."
+            },
+            {
+              "kind": "box",
+              "tone": "definition",
+              "title": "Front",
+              "text": "A front is the transition zone between two air masses, often hundreds of kilometres long. Rain and cloud are common along it because rising air cools."
+            },
+            {
+              "kind": "paragraph",
+              "text": "A front is not a wall. It is a sloping transition zone that can stretch for hundreds of kilometres. Where it rises gently, cloud and steady rain may spread widely; where it rises steeply, showers and storms are more likely."
+            },
+            {
+              "kind": "box",
+              "tone": "note",
+              "title": "Watch the wind",
+              "text": "Wind direction often shifts as a front passes. Note the wind before and after; a change in direction is a clue that a different air mass has arrived."
+            }
+          ]
+        }
+      },
+      "art_reference": {
+        "asset_id": "weather-atlas-cloud-families",
+        "path": "assets/illustrations/weather-atlas/scene-5.jpg",
+        "sha256": "98c6760ea72e81f5987c39bcefb11a6529820c06ce2adfdf70c1376f076f56d9",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) in a natural-history atlas plate style; upscaled with Real-ESRGAN and print-prepped to 300 dpi (generated at 1536x768).",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "A wide sky over coastal hills showing cloud families at different heights: high wisps, rounded middle clouds, low flat layers and a dark rain cloud.",
+        "prompt": "A wide sky over coastal hills showing cloud families at different heights: wispy high cirrus, rounded middle cumulus clouds, low flat stratus bands and a dark rain cloud on the right, layered atmosphere with sun. Modern natural-history atlas plate illustration: fine black ink contour linework with translucent watercolor washes on warm white paper, restrained scientific palette of deep teal, coral, mustard, sage green and pale blue, accurate observational detail, clean composition, generous negative space, no text, no letters, no numbers, no labels, no logos.",
+        "model": "flux-2-klein-4b",
+        "seed": 202613005,
+        "source_style_id": "natural-history-atlas-plate",
+        "source_style_name": "Natural-History Atlas Plate"
+      }
+    },
+    {
+      "id": "weather-06",
+      "page_type": "activity",
+      "art_reference": {
+        "asset_id": "weather-atlas-cloud-jar",
+        "path": "assets/illustrations/weather-atlas/scene-6.jpg",
+        "sha256": "12a9f621cd4a4e85b77ebb1e251f7b13062c63ce943d8722ed8e6a5e3317569d",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) in a natural-history atlas plate style; upscaled with Real-ESRGAN and print-prepped to 300 dpi (generated at 1536x768).",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "A tabletop experiment plate: a clear jar of warm water with a plate of ice on top, a small cloud forming inside, beside a field notebook and window.",
+        "prompt": "A simple tabletop science experiment: clear glass jar with warm water, a plate of ice resting on top, a small white cloud forming inside the jar, beside a field notebook and a window, clean observational plate. Modern natural-history atlas plate illustration: fine black ink contour linework with translucent watercolor washes on warm white paper, restrained scientific palette of deep teal, coral, mustard, sage green and pale blue, accurate observational detail, clean composition, generous negative space, no text, no letters, no numbers, no labels, no logos.",
+        "model": "flux-2-klein-4b",
+        "seed": 202613006,
+        "source_style_id": "natural-history-atlas-plate",
+        "source_style_name": "Natural-History Atlas Plate"
+      },
+      "pages": {
+        "left": {
+          "heading": "Make a small cloud",
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "You can make a small cloud at a table. The experiment shows condensation, not a real cloud with droplets that fall as rain."
+            },
+            {
+              "kind": "numbers",
+              "title": "In a jar",
+              "items": [
+                "Pour warm water into a clear jar and swirl it gently.",
+                "Place a metal tray of ice over the top of the jar.",
+                "Watch the air just below the tray: a small white mist may form.",
+                "Lift the tray slightly and watch the mist move."
+              ]
+            },
+            {
+              "kind": "box",
+              "tone": "warning",
+              "title": "Adult help",
+              "text": "Use warm, not boiling, water. Metal trays and glass may become slippery; ask an adult to help."
+            }
+          ]
+        },
+        "right": {
+          "blocks": [
+            {
+              "kind": "heading",
+              "level": 2,
+              "text": "What you are seeing"
+            },
+            {
+              "kind": "paragraph",
+              "text": "Warm water evaporates into invisible vapour. The cold tray cools the air just below it, and some vapour condenses into tiny visible droplets — the mist you see. The jar does not contain a full cloud because the droplets are small and do not grow into rain."
+            },
+            {
+              "kind": "box",
+              "tone": "note",
+              "title": "Field observation",
+              "text": "Look for the same thing on a cold window or a glass of iced water. Where is the warm moist air, and where is the cold surface?"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "weather-07",
+      "page_type": "map",
+      "zone_choice": "left",
+      "art_reference": {
+        "asset_id": "weather-atlas-atmosphere-map",
+        "path": "assets/illustrations/weather-atlas/scene-7.jpg",
+        "sha256": "20193fdcc687f02d2863033a74b81b41d62ed6eb44bac27cb32701a29350d5d3",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) in a natural-history atlas plate style; upscaled with Real-ESRGAN and print-prepped to 300 dpi (generated at 1024x1328).",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "A stylized scientific atmospheric circulation plate over ocean and continents with curved wind arrows around pressure centres and thin contour lines.",
+        "prompt": "A stylized scientific atmospheric circulation plate over ocean and continents: curving wind arrows bending around high and low pressure centres, thin isobar contour lines, warm and cool air currents, no text or numerals, portrait composition. Modern natural-history atlas plate illustration: fine black ink contour linework with translucent watercolor washes on warm white paper, restrained scientific palette of deep teal, coral, mustard, sage green and pale blue, accurate observational detail, clean composition, generous negative space, no text, no letters, no numbers, no labels, no logos.",
+        "model": "flux-2-klein-4b",
+        "seed": 202613007,
+        "source_style_id": "natural-history-atlas-plate",
+        "source_style_name": "Natural-History Atlas Plate"
+      },
+      "copy": "Weather does not stay still. Winds carry warm air away from the tropics and cool air toward them, bending around high and low pressure systems. Because Earth spins, these paths curve rather than running straight north or south — to the right in the Northern Hemisphere and to the left in the Southern Hemisphere. A weather map is a snapshot of that moving air: lines join places with equal pressure, and arrows show the wind crossing them. By comparing maps on two days, you can trace how a system moved and what changed at your own location."
+    },
+    {
+      "id": "weather-08",
+      "page_type": "reference-entry",
+      "pages": {
+        "left": {
+          "heading": "Field glossary",
+          "blocks": [
+            {
+              "kind": "paragraph",
+              "text": "Weather words become easier when they describe something you can picture. Keep these terms nearby as you read or watch a forecast."
+            },
+            {
+              "kind": "table",
+              "title": "Field glossary",
+              "headers": [
+                "Term",
+                "Meaning"
+              ],
+              "rows": [
+                [
+                  "Air pressure",
+                  "The weight of air above a place, usually reported at sea level in hectopascals (hPa). Standard sea-level pressure is about 1013 hPa."
+                ],
+                [
+                  "Dew point",
+                  "The temperature to which air must cool for water vapour to condense."
+                ],
+                [
+                  "Humidity",
+                  "The amount of water vapour in the air; relative humidity compares it with the maximum possible at that temperature."
+                ],
+                [
+                  "Precipitation",
+                  "Liquid or frozen water that falls from clouds to the ground."
+                ],
+                [
+                  "Front",
+                  "The sloping boundary between two air masses."
+                ],
+                [
+                  "Wind",
+                  "Air moving from higher to lower pressure, deflected by Earth’s rotation."
+                ]
+              ]
+            }
+          ]
+        },
+        "right": {
+          "blocks": [
+            {
+              "kind": "heading",
+              "level": 2,
+              "text": "Keep a weather log"
+            },
+            {
+              "kind": "paragraph",
+              "text": "A short daily note teaches you more than a week of guessing. Record what you actually see at the same time each day, then compare it with a local forecast archive."
+            },
+            {
+              "kind": "checklist",
+              "title": "Each day, note",
+              "items": [
+                "Time and place",
+                "Cloud shape and height",
+                "Wind direction and strength",
+                "Temperature and how it feels",
+                "Any rain, snow, fog or dew"
+              ]
+            },
+            {
+              "kind": "box",
+              "tone": "example",
+              "title": "A good entry",
+              "text": "“07:30, Wednesday, 12 °C. High wispy cloud in the west; light wind from the south-west. No rain overnight.”"
+            }
+          ]
+        }
+      },
+      "art_reference": {
+        "asset_id": "weather-atlas-field-notebook",
+        "path": "assets/illustrations/weather-atlas/scene-8.jpg",
+        "sha256": "f8d98e4f26457ccddb23843a3a77882e60126a2fbd4351d5a7888b841b4ec357",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) in a natural-history atlas plate style; upscaled with Real-ESRGAN and print-prepped to 300 dpi (generated at 1536x768).",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "A naturalist field notebook on a wooden desk beside a rain-streaked window, with pencil, rain gauge and simple cloud sketches.",
+        "prompt": "A naturalist field notebook open on a wooden desk beside a rain-streaked window, with a pencil, a small glass rain gauge and simple cloud sketches, warm lamp light, clean observational plate, wide composition. Modern natural-history atlas plate illustration: fine black ink contour linework with translucent watercolor washes on warm white paper, restrained scientific palette of deep teal, coral, mustard, sage green and pale blue, accurate observational detail, clean composition, generous negative space, no text, no letters, no numbers, no labels, no logos.",
+        "model": "flux-2-klein-4b",
+        "seed": 202613008,
+        "source_style_id": "natural-history-atlas-plate",
+        "source_style_name": "Natural-History Atlas Plate"
+      }
+    }
+  ],
+  "design": {
+    "theme": "natural-history-atlas",
+    "paper": "#fcfbf6",
+    "accent": "#1e666f"
+  },
+  "copyright": "A field guide to the air around us. First edition, 2026. Published by Matt Halloran."
+}

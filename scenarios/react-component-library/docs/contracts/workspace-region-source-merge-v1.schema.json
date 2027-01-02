@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vrooli.local/schemas/rcl/workspace-region-source-merge-v1.schema.json",
+  "title": "RCL region source merge preview",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "status",
+    "workspaceId",
+    "pageId",
+    "displayId",
+    "stateId",
+    "regionId",
+    "regionVersion",
+    "baseRevision",
+    "proposedRevision",
+    "baseSha256",
+    "receiverSha256",
+    "proposedSha256",
+    "conflicts"
+  ],
+  "properties": {
+    "schema": { "const": "rcl.region-source-merge/v1" },
+    "status": { "enum": ["clean", "conflict"] },
+    "workspaceId": { "type": "string", "minLength": 1 },
+    "pageId": { "type": "string", "minLength": 1 },
+    "displayId": { "type": "string", "minLength": 1 },
+    "stateId": { "type": "string", "minLength": 1 },
+    "regionId": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$" },
+    "regionVersion": { "type": "integer", "minimum": 1 },
+    "baseRevision": { "type": "integer", "minimum": 1 },
+    "proposedRevision": { "type": "integer", "minimum": 1 },
+    "baseSha256": { "$ref": "#/$defs/sha256" },
+    "receiverSha256": { "$ref": "#/$defs/sha256" },
+    "proposedSha256": { "$ref": "#/$defs/sha256" },
+    "mergedSha256": { "$ref": "#/$defs/sha256" },
+    "mergedSource": { "type": "string", "minLength": 1 },
+    "applied": { "type": "boolean" },
+    "lineagePath": { "type": "string", "minLength": 1 },
+    "targetPath": { "type": "string", "minLength": 1 },
+    "conflicts": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/conflict" }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "status": { "const": "clean" } } },
+      "then": {
+        "required": ["mergedSha256", "mergedSource"],
+        "properties": { "conflicts": { "maxItems": 0 } }
+      }
+    },
+    {
+      "if": { "properties": { "status": { "const": "conflict" } } },
+      "then": {
+        "properties": { "conflicts": { "minItems": 1 } },
+        "not": { "anyOf": [{ "required": ["mergedSha256"] }, { "required": ["mergedSource"] }] }
+      }
+    }
+  ],
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "conflict": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["baseStartLine", "baseEndLine", "receiver", "proposed"],
+      "properties": {
+        "baseStartLine": { "type": "integer", "minimum": 1 },
+        "baseEndLine": { "type": "integer", "minimum": 1 },
+        "receiver": { "type": "array", "items": { "type": "string" } },
+        "proposed": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  }
+}

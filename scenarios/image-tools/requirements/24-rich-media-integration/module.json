@@ -1,0 +1,27 @@
+{
+  "_metadata": {
+    "schema_version": "1.0.0",
+    "module": "rich-media-integration"
+  },
+  "requirements": [
+    {
+      "category": "integration",
+      "dependencies": [],
+      "description": "Verify each new consuming application through its own client and the isolated service before claiming integration.",
+      "id": "IMG-P2-001",
+      "prd_ref": "OT-P2-001",
+      "status": "planned",
+      "title": "Additional consumers",
+      "validation": [
+        {
+          "type": "manual",
+          "ref": "docs/internal/PROGRESS.md",
+          "phase": "business",
+          "status": "planned",
+          "notes": "Verify each new consuming application through its own client and the isolated service before claiming integration."
+        }
+      ],
+      "criticality": "P2"
+    }
+  ]
+}

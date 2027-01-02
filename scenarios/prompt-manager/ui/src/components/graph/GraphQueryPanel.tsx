@@ -191,7 +191,7 @@ export function GraphQueryPanel({ className }: GraphQueryPanelProps) {
               className={cn(
                 'px-2 py-1 text-[10px] font-medium rounded border transition-colors',
                 queryDisplayMode === mode.id
-                  ? 'bg-indigo-500/30 border-indigo-400/60 text-indigo-200'
+                  ? 'bg-app-primary/30 border-app-primary/60 text-app-primary'
                   : 'bg-card border-border text-muted-foreground hover:bg-muted hover:text-foreground',
               )}
             >

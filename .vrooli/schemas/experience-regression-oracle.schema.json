@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Experience regression oracle",
+  "type": "object",
+  "required": ["schema_version", "scenario", "fixture_id", "status", "profile", "required_artifacts", "cases"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "schema_version": { "type": "string" },
+    "scenario": { "type": "string" },
+    "fixture_id": { "type": "string" },
+    "status": { "type": "string" },
+    "profile": { "type": "object" },
+    "required_artifacts": { "type": "array", "items": { "type": "string" } },
+    "cases": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "owner", "claim", "evidence"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "owner": { "type": "string" },
+          "claim": { "type": "string" },
+          "evidence": { "type": "array", "items": { "type": "string" } },
+          "expected_before_repair": { "type": "string" },
+          "remediation": { "type": "string" }
+        },
+        "additionalProperties": true
+      }
+    }
+  },
+  "additionalProperties": true
+}

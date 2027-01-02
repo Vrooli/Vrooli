@@ -1,0 +1,36 @@
+{
+  "schema_version": "1",
+  "kind": "profile",
+  "key": "prose-studio/blog-publish",
+  "created_by": "prose-studio",
+  "record": {
+    "style_refs": ["prose-studio/blog"],
+    "sampler": {"kind": "direct", "k": 1, "temperature_stance": "ignored", "max_output_tokens": 1024},
+    "selection_policy": "take_first",
+    "gateway_role": "write.default",
+    "locality": "quality_first",
+    "privacy_class": "INTERNAL",
+    "budget": {"max_output_tokens": 1024, "max_session_cost_micros": 1000000},
+    "context_policy": {"full_text_token_budget": 4096, "summarize_beyond": 4096, "always_full_previous": true},
+    "constraints": {
+      "required_format": "essay",
+      "max_demonstrative_opener_rate": 0.3,
+      "banned_lexicon": ["cornerstone", "game-changer", "blueprint", "synergy", "delve", "tapestry"]
+    },
+    "coherence_thresholds": {
+      "max_cross_section_repetition": 0.55,
+      "max_style_drift": 0.35,
+      "max_semantic_section_repetition": 0.86
+    },
+    "composition": {
+      "target_section_words": 260,
+      "min_sections": 3,
+      "max_sections": 6,
+      "section_word_tolerance": 0.3,
+      "section_format": "rich_prose",
+      "max_repair_rounds": 2,
+      "min_section_novelty": 0.45
+    },
+    "_locality_basis": "quality_first lets AI Gateway rank a credentialed hosted writer ahead of the local fallback, which is the lane publishable long-form needs; local_first (prose-studio/blog-default) keeps the BYOK, no-credential path. Both name INTERNAL so a reader-facing channel whose content is safe to send to an approved provider is not silently downgraded by the scenario-wide CONFIDENTIAL default."
+  }
+}

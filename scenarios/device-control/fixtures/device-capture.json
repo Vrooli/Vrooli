@@ -1,0 +1,19 @@
+{
+  "id": "device-capture-moto",
+  "name": "Open device capture page on phone via localhost tunnel",
+  "require_unlocked": true,
+  "max_duration_ms": 290000,
+  "steps": [
+    {"id": "wake", "kind": "screen", "target": "wake", "required_capabilities": ["screen-control"], "timeout_ms": 10000},
+    {"id": "grant-mic", "kind": "grant-permission", "target": "com.android.chrome", "arguments": {"permission": "android.permission.RECORD_AUDIO"}, "required_capabilities": ["app-lifecycle"], "timeout_ms": 15000},
+    {"id": "tunnel", "kind": "reverse-tcp", "target": "23345", "arguments": {"host_port": 23345}, "required_capabilities": ["reverse-tcp"], "timeout_ms": 15000},
+    {"id": "open", "kind": "deep-link", "target": "http://localhost:23345/device-capture?build=track0", "arguments": {"package": "com.android.chrome"}, "required_capabilities": ["input"], "timeout_ms": 15000},
+    {"id": "settle", "kind": "wait", "arguments": {"settle_ms": 6000}, "timeout_ms": 9000},
+    {"id": "tap-mic", "kind": "tap", "arguments": {"x": 150, "y": 790, "coordinate_space": "pixel"}, "required_capabilities": ["input"], "timeout_ms": 10000},
+    {"id": "settle2", "kind": "wait", "arguments": {"settle_ms": 4000}, "timeout_ms": 7000},
+    {"id": "hold1", "kind": "wait", "arguments": {"settle_ms": 80000}, "timeout_ms": 85000},
+    {"id": "hold2", "kind": "wait", "arguments": {"settle_ms": 80000}, "timeout_ms": 85000},
+    {"id": "hold3", "kind": "wait", "arguments": {"settle_ms": 80000}, "timeout_ms": 85000},
+    {"id": "hold4", "kind": "wait", "arguments": {"settle_ms": 30000}, "timeout_ms": 35000}
+  ]
+}

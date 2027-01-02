@@ -1,0 +1,16 @@
+{
+  "id": "poster-one-peak",
+  "title": "One text element dominates the poster",
+  "domain": "poster",
+  "detector": "posterOnePeakCheck",
+  "severity": "error",
+  "threshold": {
+    "minPeakToSecondRatio": 2.5,
+    "maxSecondAreaShare": 0.6
+  },
+  "description": "The largest text element must be at least 2.5x the next largest and the runner-up must occupy at most 60% of the peak's area.",
+  "fix": "Reduce secondary type or increase the headline scale; do not let two elements compete for the peak.",
+  "evidenceGrade": "ship",
+  "source": "design-intelligence/lists/13-posters-graphics-and-art-direction.md#14",
+  "calibration": "poster-one-peak.json"
+}

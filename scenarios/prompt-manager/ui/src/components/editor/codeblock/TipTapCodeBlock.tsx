@@ -220,8 +220,8 @@ export const TipTapCodeBlockView = memo(function TipTapCodeBlockView({
         >
           {copied ? (
             <>
-              <Check className="h-3.5 w-3.5 text-green-400" />
-              <span className="text-green-400">Copied</span>
+              <Check className="h-3.5 w-3.5 text-app-success" />
+              <span className="text-app-success">Copied</span>
             </>
           ) : (
             <>

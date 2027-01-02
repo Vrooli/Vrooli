@@ -1,0 +1,68 @@
+syntax = "proto3";
+
+package common.v1;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1;commonv1";
+
+// AI Gateway Capability Catalog — a read-only discovery contract.
+//
+// @stability experimental
+//
+// This is an inventory projection of the AI Gateway's native profiles,
+// request-kind vocabulary, role catalog, and provider registry. It is not an
+// authorization contract, a promise of route availability, or a dispatch
+// source. Consumers must make their own policy and availability decisions;
+// requests still go through the owning AI Gateway APIs.
+//
+// Bump contract_version when a field changes meaning. Additive fields are
+// compatible and consumers must ignore fields they do not know.
+message AIGatewayCapabilityCatalog {
+  string contract_version = 1;
+  string scenario = 2;
+  repeated AIGatewayProfile profiles = 3;
+  repeated AIGatewayRequestKind request_kinds = 4;
+  repeated AIGatewayRole roles = 5;
+  repeated AIGatewayProvider providers = 6;
+}
+
+message AIGatewayProfile {
+  string proto_name = 1;
+  string key = 2;
+  string label_key = 3;
+  string description_key = 4;
+}
+
+message AIGatewayRequestKind {
+  string proto_name = 1;
+  repeated string required_input_modalities = 2;
+  string output_kind = 3;
+  repeated string required_provider_capabilities = 4;
+  // Output modality where applicable (text | vector | image | video | audio).
+  // Structured JSON output uses output_kind="json" and leaves this empty.
+  string output_modality = 5;
+}
+
+message AIGatewayRole {
+  string id = 1;
+  string description = 2;
+  string kind = 3;
+  // Candidate inventory only. It does not express availability, policy
+  // eligibility, authorization, or a consumer-side dispatch sequence.
+  repeated AIGatewayRoleCandidate candidates = 4;
+  // Set only for bounded in-process code roles from the native code_roles map.
+  string handler_id = 5;
+}
+
+message AIGatewayRoleCandidate {
+  string provider = 1;
+  string resource_role = 2;
+  string reason = 3;
+}
+
+message AIGatewayProvider {
+  string id = 1;
+  repeated string supported_families = 2;
+  string locality = 3;
+  bool supports_text = 4;
+  bool spend_capable = 5;
+}

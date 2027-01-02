@@ -1,0 +1,478 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "notApplicable": {
+    "empty": "MotionPrimitive only styles the transition of whatever children it wraps; with no children it is an empty element that paints nothing and exposes nothing to assert on."
+  },
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "active": true,
+        "children": "Motion that knows when to be quiet",
+        "duration": "moderate",
+        "reducedMotion": "respect",
+        "variant": "fade"
+      },
+      "description": "The default variant at rest: active, with the shared duration and easing.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Motion that knows when to be quiet"
+        },
+        {
+          "attribute": "data-motion-variant",
+          "kind": "attribute",
+          "selector": "[data-testid='motion.motion-primitive']",
+          "value": "fade"
+        },
+        {
+          "attribute": "data-motion-active",
+          "kind": "attribute",
+          "selector": "[data-testid='motion.motion-primitive']",
+          "value": "true"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Fade, settled",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "active": true,
+        "children": "Motion that knows when to be quiet",
+        "duration": "moderate",
+        "reducedMotion": "respect",
+        "variant": "scale"
+      },
+      "axis": "variant",
+      "covers": {
+        "variant": [
+          "scale"
+        ]
+      },
+      "description": "The scale variant at rest.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Motion that knows when to be quiet"
+        },
+        {
+          "attribute": "data-motion-variant",
+          "kind": "attribute",
+          "selector": "[data-testid='motion.motion-primitive']",
+          "value": "scale"
+        }
+      ],
+      "id": "variant-scale",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "scale variant",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "active": true,
+        "children": "Motion that knows when to be quiet",
+        "duration": "moderate",
+        "reducedMotion": "respect",
+        "variant": "slide-up"
+      },
+      "axis": "variant",
+      "covers": {
+        "variant": [
+          "slide-up"
+        ]
+      },
+      "description": "The slide-up variant at rest.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Motion that knows when to be quiet"
+        },
+        {
+          "attribute": "data-motion-variant",
+          "kind": "attribute",
+          "selector": "[data-testid='motion.motion-primitive']",
+          "value": "slide-up"
+        }
+      ],
+      "id": "variant-slide-up",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "slide-up variant",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "active": true,
+        "children": "Motion that knows when to be quiet",
+        "duration": "moderate",
+        "reducedMotion": "respect",
+        "variant": "slide-down"
+      },
+      "axis": "variant",
+      "covers": {
+        "variant": [
+          "slide-down"
+        ]
+      },
+      "description": "The slide-down variant at rest.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Motion that knows when to be quiet"
+        },
+        {
+          "attribute": "data-motion-variant",
+          "kind": "attribute",
+          "selector": "[data-testid='motion.motion-primitive']",
+          "value": "slide-down"
+        }
+      ],
+      "id": "variant-slide-down",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "slide-down variant",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "active": true,
+        "children": "Motion that knows when to be quiet",
+        "duration": "moderate",
+        "reducedMotion": "respect",
+        "variant": "slide-inline"
+      },
+      "axis": "variant",
+      "covers": {
+        "variant": [
+          "slide-inline"
+        ]
+      },
+      "description": "The slide-inline variant at rest.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Motion that knows when to be quiet"
+        },
+        {
+          "attribute": "data-motion-variant",
+          "kind": "attribute",
+          "selector": "[data-testid='motion.motion-primitive']",
+          "value": "slide-inline"
+        }
+      ],
+      "id": "variant-slide-inline",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "slide-inline variant",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "active": true,
+        "children": "Motion that knows when to be quiet",
+        "duration": "moderate",
+        "reducedMotion": "respect",
+        "variant": "blur"
+      },
+      "axis": "variant",
+      "covers": {
+        "variant": [
+          "blur"
+        ]
+      },
+      "description": "The blur variant at rest.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Motion that knows when to be quiet"
+        },
+        {
+          "attribute": "data-motion-variant",
+          "kind": "attribute",
+          "selector": "[data-testid='motion.motion-primitive']",
+          "value": "blur"
+        }
+      ],
+      "id": "variant-blur",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "blur variant",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "active": true,
+        "children": "Motion that knows when to be quiet",
+        "duration": "moderate",
+        "reducedMotion": "respect",
+        "variant": "fade-through-black"
+      },
+      "axis": "variant",
+      "covers": {
+        "variant": [
+          "fade-through-black"
+        ]
+      },
+      "description": "The fade-through-black variant at rest.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Motion that knows when to be quiet"
+        },
+        {
+          "attribute": "data-motion-variant",
+          "kind": "attribute",
+          "selector": "[data-testid='motion.motion-primitive']",
+          "value": "fade-through-black"
+        }
+      ],
+      "id": "variant-fade-through-black",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "fade-through-black variant",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "active": true,
+        "children": "Motion that knows when to be quiet",
+        "duration": "moderate",
+        "reducedMotion": "respect",
+        "variant": "none"
+      },
+      "axis": "variant",
+      "covers": {
+        "variant": [
+          "none"
+        ]
+      },
+      "description": "The none variant at rest.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Motion that knows when to be quiet"
+        },
+        {
+          "attribute": "data-motion-variant",
+          "kind": "attribute",
+          "selector": "[data-testid='motion.motion-primitive']",
+          "value": "none"
+        }
+      ],
+      "id": "variant-none",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "none variant",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "active": true,
+        "children": "Motion that knows when to be quiet",
+        "duration": "moderate",
+        "reducedMotion": "always",
+        "variant": "fade"
+      },
+      "axis": "reducedMotion",
+      "covers": {
+        "reducedMotion": [
+          "always"
+        ]
+      },
+      "description": "With reduced motion forced on the element never animates, whatever the system preference.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Motion that knows when to be quiet"
+        },
+        {
+          "attribute": "data-motion-reduced",
+          "kind": "attribute",
+          "selector": "[data-testid='motion.motion-primitive']",
+          "value": "true"
+        }
+      ],
+      "id": "reduced-always",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Reduced motion always",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "active": true,
+        "children": "Motion that knows when to be quiet",
+        "duration": "moderate",
+        "reducedMotion": "never",
+        "variant": "fade"
+      },
+      "axis": "reducedMotion",
+      "covers": {
+        "reducedMotion": [
+          "never"
+        ]
+      },
+      "description": "With reduced motion forced off the element keeps its transition even when the system asks for less.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Motion that knows when to be quiet"
+        },
+        {
+          "attribute": "data-motion-reduced",
+          "kind": "attribute",
+          "selector": "[data-testid='motion.motion-primitive']",
+          "value": "false"
+        }
+      ],
+      "id": "reduced-never",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Reduced motion never",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "active": true,
+        "children": "Motion that knows when to be quiet",
+        "duration": "moderate",
+        "reducedMotion": "respect",
+        "staggerIndex": 2,
+        "staggerMs": 80,
+        "variant": "fade"
+      },
+      "description": "A staggered element carries its position and delay.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Motion that knows when to be quiet"
+        },
+        {
+          "attribute": "data-motion-stagger-index",
+          "kind": "attribute",
+          "selector": "[data-testid='motion.motion-primitive']",
+          "value": "2"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='motion.motion-primitive'][style*='animation-delay: 160ms']",
+          "value": "1"
+        }
+      ],
+      "id": "stagger",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Staggered entry",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "active": true,
+        "children": "Motion that knows when to be quiet",
+        "duration": "moderate",
+        "reducedMotion": "respect",
+        "variant": "fade"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Driven",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A motion value writes a custom property to the element without React updates.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Motion that knows when to be quiet"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='motion.motion-primitive'][style*='--rcl-motion-demo-offset: var(--space-xl)']",
+          "value": "1"
+        }
+      ],
+      "id": "motion-value",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Direct motion value",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "active": true,
+        "children": "A deliberately long motion description that must wrap cleanly across several lines inside the animated element without widening it",
+        "duration": "moderate",
+        "reducedMotion": "respect",
+        "variant": "fade"
+      },
+      "description": "Long content wraps inside the element instead of widening it.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "must wrap cleanly"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='motion.motion-primitive']"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long content",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "MotionPrimitive"
+}

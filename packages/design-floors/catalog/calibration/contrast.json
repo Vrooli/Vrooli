@@ -1,0 +1,19 @@
+{
+  "rule": "contrast",
+  "broken": {
+    "input": {
+      "measurement": {
+        "ratio": 2.99
+      }
+    },
+    "expected": "fail"
+  },
+  "clean": {
+    "input": {
+      "measurement": {
+        "ratio": 4.5
+      }
+    },
+    "expected": "pass"
+  }
+}

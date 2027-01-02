@@ -1,0 +1,202 @@
+{
+  "schema_version": 1,
+  "source_root": "runs/niche-book-production-20261123/NB7/configurations",
+  "canonicalization": "UTF-8 JSON, sorted keys, compact separators; SHA-256",
+  "base_metadata": {
+    "bk1-editorial-itinerary-v1": {
+      "source_family": "families/BK1/editorial-itinerary/family.json",
+      "art_sha256": "0219d1bad379d97c66ec44635c4ab9e4129dfef6f80d12ed5e5fc392289f0123",
+      "style": {
+        "font_family": "Arial",
+        "accent": "#B84B31",
+        "paper": "#F2EBDD",
+        "design_id": "BK1-season-coordination",
+        "ornament": "decorated",
+        "ink_mode": "standard"
+      }
+    },
+    "bk1-margin-ledger-v1": {
+      "source_family": "families/BK1/margin-ledger/family.json",
+      "art_sha256": "9a489814de16cea7cdc0c89bec1f31f6cb52b0d099fb46aa726f3e6cad860a2c",
+      "style": {
+        "font_family": "Arial",
+        "accent": "#B84B31",
+        "paper": "#E9EEE8",
+        "design_id": "BK1-season-coordination",
+        "ornament": "decorated",
+        "ink_mode": "standard"
+      }
+    },
+    "bk1-table-atlas-v1": {
+      "source_family": "families/BK1/table-atlas/family.json",
+      "art_sha256": "5618ba6266a305d028dfe2cce3778161bbc2110353ba4c5173af58fae0eb193f",
+      "style": {
+        "font_family": "Arial",
+        "accent": "#D27B52",
+        "paper": "#1D3936",
+        "design_id": "BK1-season-coordination",
+        "ornament": "decorated",
+        "ink_mode": "standard"
+      }
+    },
+    "bk2-field-ledger-v1": {
+      "source_family": "families/BK2/field-ledger/family.json",
+      "art_sha256": "90828fa97c3b662a01dce2a3d216244c29f87434c71c99c65c98319268e0b68d",
+      "style": {
+        "font_family": "Arial",
+        "accent": "#536451",
+        "paper": "#F4F0E4",
+        "design_id": "BK2-field-observation",
+        "ornament": "decorated",
+        "ink_mode": "standard"
+      }
+    },
+    "bk2-soundings-v1": {
+      "source_family": "families/BK2/soundings/family.json",
+      "art_sha256": "deb9bc8c1824348f3aa388deff11c2fcd653c456cfe4730d01e2f1efb39ff076",
+      "style": {
+        "font_family": "Arial",
+        "accent": "#A85E46",
+        "paper": "#F3EEE2",
+        "design_id": "BK2-field-observation",
+        "ornament": "decorated",
+        "ink_mode": "standard"
+      }
+    },
+    "bk2-weather-window-v1": {
+      "source_family": "families/BK2/weather-window/family.json",
+      "art_sha256": "f32e9bcdbc2b8a5c0cb18898e1bff4971c602c17462d84ed2eeabaf2c16b6ce0",
+      "style": {
+        "font_family": "Arial",
+        "accent": "#B88748",
+        "paper": "#F1F1E8",
+        "design_id": "BK2-field-observation",
+        "ornament": "decorated",
+        "ink_mode": "standard"
+      }
+    },
+    "bk3-dialogue-orbit-v1": {
+      "source_family": "families/BK3/dialogue-orbit/family.json",
+      "art_sha256": "fe8285dce69c8e828f533d8a645747c199031442e57d71d5a816dded665835f6",
+      "style": {
+        "font_family": "Arial",
+        "accent": "#167C80",
+        "paper": "#FFFFFF",
+        "design_id": "BK3-workplace-dialogue",
+        "ornament": "decorated",
+        "ink_mode": "standard"
+      }
+    },
+    "bk3-handoff-cards-v1": {
+      "source_family": "families/BK3/handoff-cards/family.json",
+      "art_sha256": "5e1769b45e2a73062effb0ee9d0e0d5a107c36a9768930028c02bdfc1f3efc7f",
+      "style": {
+        "font_family": "Arial",
+        "accent": "#3B8581",
+        "paper": "#F9F8F2",
+        "design_id": "BK3-workplace-dialogue",
+        "ornament": "decorated",
+        "ink_mode": "standard"
+      }
+    },
+    "bk3-shared-floor-v1": {
+      "source_family": "families/BK3/shared-floor/family.json",
+      "art_sha256": "03c461934e939da61966e39842ffeadb8097250d1ca5c3c140e7f01e2586e583",
+      "style": {
+        "font_family": "Arial",
+        "accent": "#B65B3D",
+        "paper": "#F3EEE4",
+        "design_id": "BK3-workplace-dialogue",
+        "ornament": "decorated",
+        "ink_mode": "standard"
+      }
+    },
+    "bk4-garden-of-small-things-v1": {
+      "source_family": "families/BK4/garden-of-small-things/family.json",
+      "art_sha256": "ca673f10bc18a5542a26f4a5056ff48debb8793ff1a9b311753b5f7366395fff",
+      "style": {
+        "font_family": "Georgia",
+        "accent": "#72875E",
+        "paper": "#F1F3E9",
+        "design_id": "BK4-reflection",
+        "ornament": "decorated",
+        "ink_mode": "standard"
+      }
+    },
+    "bk4-open-page-v1": {
+      "source_family": "families/BK4/open-page/family.json",
+      "art_sha256": "041794a898ab030bace2aabbbb396417b12e505876064316e76e8837d15e457e",
+      "style": {
+        "font_family": "Georgia",
+        "accent": "#596B9C",
+        "paper": "#FBF8F2",
+        "design_id": "BK4-reflection",
+        "ornament": "decorated",
+        "ink_mode": "standard"
+      }
+    },
+    "bk4-quiet-orbit-v1": {
+      "source_family": "families/BK4/quiet-orbit/family.json",
+      "art_sha256": "e62b39ded9c266c4eb94d26bbc86ef1eaa19bf1e4fd2bc0f4e5a27989b92f4df",
+      "style": {
+        "font_family": "Georgia",
+        "accent": "#C66A45",
+        "paper": "#F7F0E4",
+        "design_id": "BK4-reflection",
+        "ornament": "decorated",
+        "ink_mode": "standard"
+      }
+    }
+  },
+  "files": {
+    "bk1-editorial-itinerary-v1.json": "f45c51e1eeaad1ee63cfdd7d27b04fdfdde7169052bbe993aa672685a75a4cde:eab7d376db516e773280defbe4c3880f8775bf3598e439d3ea68d1fad722f676",
+    "bk1-editorial-itinerary-v1-low-ink.json": "8221b5e4b96573a03f588e8a427837e5d25f93e356a8c1a1b011fcaf1cc09d97:10d269e0f33a6230983611d0a63e72a25338730b600b406a29e5cbafbaf64ccd",
+    "bk1-editorial-itinerary-v1-monochrome.json": "47295fabf1d805fdd22fb29d1a80b52fd4d4dc8afac12f9d93cfe040b6e5a25e:06614710a71c1b5ade1c6505411dbd1a042fde2987e827f4e35f9b722e562936",
+    "bk1-editorial-itinerary-v1-plain.json": "68c20475bdbc502a78b63f6eb118528f430e70dbd2787ee6ef31f0cafcf818d7:d943297ba88cbb5c80170092f811107da69a65a972b8163c12bd7010eecc26bb",
+    "bk1-margin-ledger-v1.json": "193b4d604ad7736125c1a84240762334548f5748278650d54755ef82c6f10841:a4e999997661a16db8d87c2ca6b6c85d8cb4342061f64e4ffbbd581eab557513",
+    "bk1-margin-ledger-v1-low-ink.json": "45727c7d14bc8e2acf7aa65bd3f2b42d226ffaff60e320bed42df0cc679a0037:b1a7e9a47c0b26b36e3d67bdf945411c5c2ebab9675ca51ccebc4bbf5a755cb2",
+    "bk1-margin-ledger-v1-monochrome.json": "9f5d1296b228ea4d4f5d1a0520087dd43f932f43ef73bea0bcbb594509971b8b:d30e5d240999a9e8756f8aacb54e91cf97427899b6a16b58b95bc7262afe6320",
+    "bk1-margin-ledger-v1-plain.json": "4aa5bd082e68e47105299d274f581175796a564dc091f07eafeceb7f34e89259:2ea8e16ac67d2b9fc5f025697e31de7ca93bf88ac5999ff24d39ec49763a9e5c",
+    "bk1-table-atlas-v1.json": "9d268a5790a7b555b52f517786b689637356392c1ae52a7d90592a926ed746f9:877cae1c4f2bbc5f8ccdc57fce01f63025c9e899261ad0fa23fe759120f05c86",
+    "bk1-table-atlas-v1-low-ink.json": "87514afed7c8f94b94c9e721a098e3730f983cb9b609ab0c4ea15cba4ca211fe:e9f070db8693bead0b143ae6cdbf3d1f9530b4b22dc2fcd2521cb3ffb70f14fd",
+    "bk1-table-atlas-v1-monochrome.json": "b39804b0b3c451de3336ccb9b28ca44858968a7ad9260f59407a65868bdb9c35:e1d96cf25a26dc8acc15b5177713e7348f7876b14379721fc9304a6a5828d9eb",
+    "bk1-table-atlas-v1-plain.json": "a51b9b8174fc11ecc0482d55acb846f9878654466831eecbff8f59cb5d3e471c:d7b7a4ae8b0ef58d68a842d122ae44ecb018fbd32979de10295583001c451b25",
+    "bk2-field-ledger-v1.json": "e4b4373670edd97540a5d2d23b7e985491da0356399e7a9613ff8fd79aa63bef:6db4f6f2dbed8cb7ba674bc2c74ad3a7163853d6760c9e90c068e4e031f74e2a",
+    "bk2-field-ledger-v1-low-ink.json": "76bc76fc9c099476ea8d9a8ca8461a23c9103f96f0d88249385019b8c5aac4b0:22babea2217e1b0fab07c007770a8760a3ff88940c5de3f42f7e90cb91f18eb0",
+    "bk2-field-ledger-v1-monochrome.json": "559f76d5800bec63643f43e79d6ad8238289056a26e100318679c837f01e40e8:0a0776f69b80b1fe569751d921bd4c9abe5d20179aa09ee6e9a81c661df669a6",
+    "bk2-field-ledger-v1-plain.json": "c19393acbe40e708a231bfb4f74f85dddcf3def6ba289cc0c5e521ce162b9893:ede39fc14ea2c8f916235394c684b826b9643bea47768cd62c338e7cb531fab5",
+    "bk2-soundings-v1.json": "0079a60cc46c9d283da74e5c5588f5aa8c5b351fc642ea191a233b2625f7e00b:09c7bf1851b9fe80196f314cc596e36b0a80804a145dec12095ea559f5aa738b",
+    "bk2-soundings-v1-low-ink.json": "2f2d57825f38081cdb8af86c47c83645dd3b92593eef953ac2d67a11860a5543:0a2bd4eca63e09e54ab74a83d93370d79ffcf20541e9b901051065b6320eb280",
+    "bk2-soundings-v1-monochrome.json": "364b372c325c5159fbf37e1e3332f2025724166be7c9c977827a238d27d4b76d:121be7b6f798e1fae5be013ffa0c99c710ab19c639392c84e136c450c9644d07",
+    "bk2-soundings-v1-plain.json": "c167eb120644b36bbfaf62bebb4d6c5d64770fc9f7582991a764e59e6ec8f185:3d9ee163cdb46808c69860cb0179b8b2f7b65e34a68341dcdebc7636026a69af",
+    "bk2-weather-window-v1.json": "384f6d04ae5411fc12193ab103842dece07ea3dd0a512e1e4f718f641f668ddd:2261884626a0c11b72bbf5cb4ecb9022a5f2b4c65b20e05b978c7ba01d276a18",
+    "bk2-weather-window-v1-low-ink.json": "ab8d7b551c32380e38d292826613d46c1901f7ebb15226c2d913856957404001:9fd330b6ede81421255ff2530b5dc02da2d458332a0b5c0655020c5c8e2ebc18",
+    "bk2-weather-window-v1-monochrome.json": "98660daf815a948e8f018365fcaa2d1acb835f96ce0f073d2ab509eeeba8b3e0:d4e557d9d9a109baf1df7f177a8ef918349c5e705afb447cdbb4fdf66d92ed59",
+    "bk2-weather-window-v1-plain.json": "8d688ee093eb902f2b785d206a787303b56e5edcb94b16d831bad5d5ac708452:78f68abd3bad330f75280a994dc791c86ac3615e1b9666103da6de5b7504b211",
+    "bk3-dialogue-orbit-v1.json": "b115c98267614200fd8296d8a0a96d9092d98576783ee626a68a1e36d0f73131:7a402d7ddcbdecba854594b7527f48811c2cf5e3238707cc28d9e00721bd3152",
+    "bk3-dialogue-orbit-v1-low-ink.json": "e0d2838cf45fbe994271e31893c68237dfb4fbd9cd153433b279a48ff718b62d:15a00c119931e57327749d8f5df307467ce7009ca3a9aac045762592a77ee5cf",
+    "bk3-dialogue-orbit-v1-monochrome.json": "f5857fae1808d97a4b5d3a1147d05d02771ec4bb19a0070cdad995d6776aab06:80c44a634f377aa45ce15d70c5f71f5e8210d3b8023c3866c768bcc183057563",
+    "bk3-dialogue-orbit-v1-plain.json": "7011ec890a882dd8cb3ebc73c46c119916a547dd6da32844d3c45826e1e69f61:0500660ab47a06298b6b67d7bcf318a9b22b17c5fad64f1c25b2560e29e0177b",
+    "bk3-handoff-cards-v1.json": "18b17b97ef748c2f921365c635adaa75eada6ef9c2fffaae9b5788b86d1e9a54:7ccc192564b6d8dfe3e258df3fa8742a4446783ef2c256667f7f878c8560d34b",
+    "bk3-handoff-cards-v1-low-ink.json": "957fa4d7d402fb6d3b7e9c128cfdcd48bb662a9361fe21067db3e9c88b337145:ac72b03f5e2b13dfbd32d188af2f89b50afc5764411287b02e4092d84bdc8eb4",
+    "bk3-handoff-cards-v1-monochrome.json": "a7ff0253dc6df1e0231565bc5b15d858e78927c06fbbb4bba8371395b8f86a7a:e5de89e04c22bf977196d1f820702d4878ffd5c182bdef710cb4ceed25bd9f12",
+    "bk3-handoff-cards-v1-plain.json": "1c43f919b2aee7861a1653646d7083e9157a4714099760ac375ef5ffa59a701e:5946e0579e1977ed4313441248abeb79ae971332b2d545e32f395d2b463540cb",
+    "bk3-shared-floor-v1.json": "1b09258e9f57d46f04bbf05393c46559d0fc4369de6796582211a57af4d75481:493bb66bd0a026d61552e456d5b71ad2240ede0eb9998e1df0e0dca416d24922",
+    "bk3-shared-floor-v1-low-ink.json": "ba2b30fb4dccf798bf4121d0e6d77a3e7250950e4dcdb846965ed7b72135419a:958bbd6c96e03620be2b75791406a422f07baad9552a2aaf0b310da8a6d56951",
+    "bk3-shared-floor-v1-monochrome.json": "02e651d2e1d6d2ebe48c08e6e5b5e9da0f30f830c56b4b5daedeeaac55830978:d98585c075b0cec27755c0f500d685220618c37d8e9ff86ee18068678fead5c2",
+    "bk3-shared-floor-v1-plain.json": "1830eefd17641366b3ae3743fe810523fbe3118fbbf247807bf48ea6c525d7d4:de90759086e9e87befede3fbab241f2c9ab7458f7e95a9c2eee493119ab7a2a3",
+    "bk4-garden-of-small-things-v1.json": "bafc5f24f15058b00e978c651fbe57888fbbb16d5b92f1088c4912b3b1f33ad8:93e76466b824aacc9982479773ed1e7ca7749feead241ed52cc0f73d53a37696",
+    "bk4-garden-of-small-things-v1-low-ink.json": "6373d5a47553a6c96de9ce0b250d40a7ade33dbe01ee89b38fa9ae467972cd4c:55b28b59847257f2cf7d4c622f1811998651d571175f471b4afd1475a723d39a",
+    "bk4-garden-of-small-things-v1-monochrome.json": "b00e58d8fdc7b62263e7b8adc13e333fd6f06097417ebf84bea979ff359c917a:e29b7e715e07eb8fbd02d5e843a82894c0019b65d2fc5a084716f63da30bc688",
+    "bk4-garden-of-small-things-v1-plain.json": "12018eae6b2f5a8f96b75e08f357d45fe8eb3c7d5aeebe5be502b561ed26f5db:a0195d9839aec33d652218d2e5bce002b69ae2e0aab11947012bada92789b934",
+    "bk4-open-page-v1.json": "1c10954939134a762521e2ff881fc7ffea6939ad7025f34f033fc0040b9a1285:7336450ac5a8eb63c93576938bf0bda1fb505a09f37cff67e5dd394e56bc086f",
+    "bk4-open-page-v1-low-ink.json": "404d9af1e893d4097796630f3c175aac3110e6806d36d1941edcb6c869c0d61b:dd1f2fb17ccd0ade73ec369336c1c1644118456ba6fed0193577e615b9457291",
+    "bk4-open-page-v1-monochrome.json": "d4afb6e0f68449bd95a9067b90cd89cbda53f8bc7fe4b55c8721d0946333a77b:e209eb252a47409173982dbd5e7489ac1897c48718884a959518452dc5bac320",
+    "bk4-open-page-v1-plain.json": "8c8cbd157f05fc2fac97198d06f00855613c81318a5693a8f4d7b5ded7bf7cdc:b573a13f59a622cb8908034f0bdda5098f9d50d588deee0e0101f51affa31197",
+    "bk4-quiet-orbit-v1.json": "3f23bfb7979d0d2ce21676ca1499e02b8d48318329d3814235739b8b103db63e:9becd0561b21743e0076f4d560ebb51b27678319538e1107769e0f80d5df8adb",
+    "bk4-quiet-orbit-v1-low-ink.json": "957e4a8e8a4152f5a76e2a2b4098006da644501f4b3e3d89ac638e23a457f568:3ea2183d746b771d6b54ff04788b66d8d7da3aec5beb91dfdec7a4146b1ff5f7",
+    "bk4-quiet-orbit-v1-monochrome.json": "c89028e85e2132e88dd0ede12fc934370f1efc67c4a027ef1517061c9e5e8bbb:ef32e680773eb4dbbfffafbf2ce886f95b9965cc2dcd7ace359cec2606b0abdc",
+    "bk4-quiet-orbit-v1-plain.json": "ceec6c4534b25714276d593a77f746e2acb79512f7f8801bb7688b3a58331264:20a6e9c61a76e0f5e550c2e6b780a4b7da78c89006684cca26499239ac3bd57c"
+  },
+  "file_hash_order": "raw_sha256:canonical_json_sha256"
+}

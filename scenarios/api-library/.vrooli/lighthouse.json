@@ -1,0 +1,23 @@
+{
+  "_metadata": {
+    "description": "API Library browser performance checks for the catalog and integration directory. Thresholds begin advisory while runtime baselines are established."
+  },
+  "version": "1.0.0",
+  "enabled": true,
+  "pages": [
+    {
+      "id": "catalog-home",
+      "path": "/",
+      "viewport": "desktop",
+      "thresholds": {
+        "performance": { "warn": 0.65 },
+        "best-practices": { "warn": 0.8 },
+        "seo": { "warn": 0.7 }
+      }
+    }
+  ],
+  "global_options": {
+    "timeout_ms": 60000,
+    "chrome_flags": ["--headless", "--no-sandbox", "--disable-gpu"]
+  }
+}

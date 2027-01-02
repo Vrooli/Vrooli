@@ -1,10 +1,24 @@
-
 package main
 
 import (
+	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"testing"
+
+	"github.com/google/uuid"
+	"github.com/vrooli/scenarios/api-library/api/internal/testutil"
 )
+
+func callHandler(t *testing.T, handler http.HandlerFunc, request testutil.Request) *httptest.ResponseRecorder {
+	t.Helper()
+	w, req, err := testutil.NewRequest(request)
+	if err != nil {
+		t.Fatalf("Failed to create request: %v", err)
+	}
+	handler(w, req)
+	return w
+}
 
 // TestHealthHandler tests the health endpoint
 func TestHealthHandlerComprehensive(t *testing.T) {
@@ -12,15 +26,10 @@ func TestHealthHandlerComprehensive(t *testing.T) {
 	defer cleanup()
 
 	t.Run("Success", func(t *testing.T) {
-		w, httpReq, err := makeHTTPRequest(HTTPTestRequest{
+		w := callHandler(t, healthHandler, testutil.Request{
 			Method: "GET",
 			Path:   "/health",
 		})
-		if err != nil {
-			t.Fatalf("Failed to create request: %v", err)
-		}
-
-		healthHandler(w, httpReq)
 
 		response := assertJSONResponse(t, w, http.StatusOK, map[string]interface{}{
 			"status":  "healthy",
@@ -41,11 +50,6 @@ func TestSearchAPIsHandlerComprehensive(t *testing.T) {
 	defer cleanup()
 
 	env := setupTestEnvironment(t)
-	if env == nil {
-		t.Skip("Test environment not available")
-		return
-	}
-	defer env.Cleanup()
 
 	// Create test APIs
 	testAPI1 := setupTestAPI(t, env.DB, "Payment Gateway")
@@ -60,16 +64,11 @@ func TestSearchAPIsHandlerComprehensive(t *testing.T) {
 			Limit: 10,
 		}
 
-		w, httpReq, err := makeHTTPRequest(HTTPTestRequest{
+		w := callHandler(t, searchAPIsHandler, testutil.Request{
 			Method: "POST",
 			Path:   "/api/v1/search",
 			Body:   searchReq,
 		})
-		if err != nil {
-			t.Fatalf("Failed to create request: %v", err)
-		}
-
-		searchAPIsHandler(w, httpReq)
 
 		response := assertJSONResponse(t, w, http.StatusOK, nil)
 		if response != nil {
@@ -84,33 +83,23 @@ func TestSearchAPIsHandlerComprehensive(t *testing.T) {
 			Limit: 10,
 		}
 
-		w, httpReq, err := makeHTTPRequest(HTTPTestRequest{
+		w := callHandler(t, searchAPIsHandler, testutil.Request{
 			Method: "POST",
 			Path:   "/api/v1/search",
 			Body:   searchReq,
 		})
-		if err != nil {
-			t.Fatalf("Failed to create request: %v", err)
-		}
-
-		searchAPIsHandler(w, httpReq)
 
 		assertErrorResponse(t, w, http.StatusBadRequest, "query")
 	})
 
 	t.Run("Error_invalid_JSON", func(t *testing.T) {
-		w, httpReq, err := makeHTTPRequest(HTTPTestRequest{
+		w := callHandler(t, searchAPIsHandler, testutil.Request{
 			Method: "POST",
 			Path:   "/api/v1/search",
 			Body:   `{"invalid": json}`,
 		})
-		if err != nil {
-			t.Fatalf("Failed to create request: %v", err)
-		}
 
-		searchAPIsHandler(w, httpReq)
-
-		if w.Code != http.StatusBadRequest && w.Code != http.StatusInternalServerError {
+		if w.Code != http.StatusBadRequest {
 			t.Errorf("Expected error status for invalid JSON, got %d", w.Code)
 		}
 	})
@@ -121,16 +110,11 @@ func TestSearchAPIsHandlerComprehensive(t *testing.T) {
 			Limit: -1,
 		}
 
-		w, httpReq, err := makeHTTPRequest(HTTPTestRequest{
+		w := callHandler(t, searchAPIsHandler, testutil.Request{
 			Method: "POST",
 			Path:   "/api/v1/search",
 			Body:   searchReq,
 		})
-		if err != nil {
-			t.Fatalf("Failed to create request: %v", err)
-		}
-
-		searchAPIsHandler(w, httpReq)
 
 		// Should either reject or normalize to valid limit
 		if w.Code != http.StatusOK && w.Code != http.StatusBadRequest {
@@ -145,50 +129,34 @@ func TestListAPIsHandlerComprehensive(t *testing.T) {
 	defer cleanup()
 
 	env := setupTestEnvironment(t)
-	if env == nil {
-		t.Skip("Test environment not available")
-		return
-	}
-	defer env.Cleanup()
 
 	// Create test APIs
 	testAPI := setupTestAPI(t, env.DB, "Test API")
 	defer testAPI.Cleanup()
 
 	t.Run("Success_list_all", func(t *testing.T) {
-		w, httpReq, err := makeHTTPRequest(HTTPTestRequest{
+		w := callHandler(t, listAPIsHandler, testutil.Request{
 			Method: "GET",
 			Path:   "/api/v1/apis",
 		})
-		if err != nil {
-			t.Fatalf("Failed to create request: %v", err)
-		}
 
-		listAPIsHandler(w, httpReq)
-
-		response := assertJSONResponse(t, w, http.StatusOK, nil)
-		if response != nil {
-			if apis, ok := response["apis"].([]interface{}); ok {
-				if len(apis) == 0 {
-					t.Log("Warning: No APIs returned (may be expected if test DB is empty)")
-				}
-			}
+		var list []API
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &list) != nil || len(list) != 1 || list[0].ID != testAPI.API.ID {
+			t.Fatal("missing API in list", w.Code)
 		}
 	})
 
 	t.Run("Success_with_category_filter", func(t *testing.T) {
-		w, httpReq, err := makeHTTPRequest(HTTPTestRequest{
+		w := callHandler(t, listAPIsHandler, testutil.Request{
 			Method:      "GET",
 			Path:        "/api/v1/apis",
 			QueryParams: map[string]string{"category": "testing"},
 		})
-		if err != nil {
-			t.Fatalf("Failed to create request: %v", err)
+
+		var list []API
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &list) != nil || len(list) != 1 || list[0].ID != testAPI.API.ID {
+			t.Fatal("missing API in list", w.Code)
 		}
-
-		listAPIsHandler(w, httpReq)
-
-		assertJSONResponse(t, w, http.StatusOK, nil)
 	})
 }
 
@@ -197,35 +165,21 @@ func TestCreateAPIHandlerComprehensive(t *testing.T) {
 	cleanup := setupTestLogger()
 	defer cleanup()
 
-	env := setupTestEnvironment(t)
-	if env == nil {
-		t.Skip("Test environment not available")
-		return
-	}
-	defer env.Cleanup()
+	setupTestEnvironment(t)
 
 	t.Run("Success_create_API", func(t *testing.T) {
 		apiData := TestData.CreateAPIRequest("New Test API")
 
-		w, httpReq, err := makeHTTPRequest(HTTPTestRequest{
+		w := callHandler(t, createAPIHandler, testutil.Request{
 			Method: "POST",
 			Path:   "/api/v1/apis",
 			Body:   apiData,
 		})
-		if err != nil {
-			t.Fatalf("Failed to create request: %v", err)
-		}
 
-		createAPIHandler(w, httpReq)
-
-		if w.Code == http.StatusCreated || w.Code == http.StatusOK {
-			response := assertJSONResponse(t, w, w.Code, nil)
-			if response != nil {
-				if id, ok := response["id"].(string); ok {
-					// Cleanup
-					defer env.DB.Exec("DELETE FROM apis WHERE id = $1", id)
-				}
-			}
+		response := assertJSONResponse(t, w, 201, nil)
+		id, _ := response["id"].(string)
+		if uuid.Validate(id) != nil {
+			t.Fatal("invalid created id")
 		}
 	})
 
@@ -235,36 +189,23 @@ func TestCreateAPIHandlerComprehensive(t *testing.T) {
 			// Missing required fields like provider, base_url, etc.
 		}
 
-		w, httpReq, err := makeHTTPRequest(HTTPTestRequest{
+		w := callHandler(t, createAPIHandler, testutil.Request{
 			Method: "POST",
 			Path:   "/api/v1/apis",
 			Body:   apiData,
 		})
-		if err != nil {
-			t.Fatalf("Failed to create request: %v", err)
-		}
 
-		createAPIHandler(w, httpReq)
-
-		if w.Code == http.StatusOK || w.Code == http.StatusCreated {
-			// Some implementations may have defaults, so we accept success
-			t.Log("Handler accepted incomplete data (may have defaults)")
-		}
+		assertErrorResponse(t, w, 400, "required")
 	})
 
 	t.Run("Error_invalid_JSON", func(t *testing.T) {
-		w, httpReq, err := makeHTTPRequest(HTTPTestRequest{
+		w := callHandler(t, createAPIHandler, testutil.Request{
 			Method: "POST",
 			Path:   "/api/v1/apis",
 			Body:   `{"invalid": json}`,
 		})
-		if err != nil {
-			t.Fatalf("Failed to create request: %v", err)
-		}
 
-		createAPIHandler(w, httpReq)
-
-		if w.Code != http.StatusBadRequest && w.Code != http.StatusInternalServerError {
+		if w.Code != http.StatusBadRequest {
 			t.Errorf("Expected error status for invalid JSON, got %d", w.Code)
 		}
 	})
@@ -276,36 +217,20 @@ func TestGetAPIHandlerComprehensive(t *testing.T) {
 	defer cleanup()
 
 	env := setupTestEnvironment(t)
-	if env == nil {
-		t.Skip("Test environment not available")
-		return
-	}
-	defer env.Cleanup()
 
 	testAPI := setupTestAPI(t, env.DB, "Get Test API")
 	defer testAPI.Cleanup()
 
 	t.Run("Success_get_existing_API", func(t *testing.T) {
-		w, httpReq, err := makeHTTPRequest(HTTPTestRequest{
+		w := callHandler(t, getAPIHandler, testutil.Request{
 			Method:  "GET",
 			Path:    "/api/v1/apis/" + testAPI.API.ID,
 			URLVars: map[string]string{"id": testAPI.API.ID},
 		})
-		if err != nil {
-			t.Fatalf("Failed to create request: %v", err)
-		}
 
-		getAPIHandler(w, httpReq)
-
-		response := assertJSONResponse(t, w, http.StatusOK, map[string]interface{}{
-			"id":   testAPI.API.ID,
-			"name": testAPI.API.Name,
-		})
-
-		if response != nil {
-			if _, ok := response["provider"]; !ok {
-				t.Error("Expected provider field in API response")
-			}
+		var result struct{ API API }
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &result) != nil || result.API.ID != testAPI.API.ID || result.API.Provider != testAPI.API.Provider || result.API.Name != testAPI.API.Name {
+			t.Fatal("incorrect API detail", w.Code)
 		}
 	})
 
@@ -330,11 +255,6 @@ func TestUpdateAPIHandlerComprehensive(t *testing.T) {
 	defer cleanup()
 
 	env := setupTestEnvironment(t)
-	if env == nil {
-		t.Skip("Test environment not available")
-		return
-	}
-	defer env.Cleanup()
 
 	testAPI := setupTestAPI(t, env.DB, "Update Test API")
 	defer testAPI.Cleanup()
@@ -345,25 +265,19 @@ func TestUpdateAPIHandlerComprehensive(t *testing.T) {
 			"description": "Updated description",
 		}
 
-		w, httpReq, err := makeHTTPRequest(HTTPTestRequest{
+		w := callHandler(t, updateAPIHandler, testutil.Request{
 			Method:  "PUT",
 			Path:    "/api/v1/apis/" + testAPI.API.ID,
 			URLVars: map[string]string{"id": testAPI.API.ID},
 			Body:    updateData,
 		})
-		if err != nil {
-			t.Fatalf("Failed to create request: %v", err)
+
+		if w.Code != 204 {
+			t.Fatalf("update returned %d: %s", w.Code, w.Body.String())
 		}
-
-		updateAPIHandler(w, httpReq)
-
-		if w.Code == http.StatusOK {
-			response := assertJSONResponse(t, w, http.StatusOK, nil)
-			if response != nil {
-				if name, ok := response["name"].(string); ok && name != "Updated API Name" {
-					t.Errorf("Expected name to be updated to 'Updated API Name', got '%s'", name)
-				}
-			}
+		var name, provider string
+		if err := env.DB.QueryRow("SELECT name,provider FROM apis WHERE id=$1", testAPI.API.ID).Scan(&name, &provider); err != nil || name != "Updated API Name" || provider != testAPI.API.Provider {
+			t.Fatal("partial update lost data", err, name, provider)
 		}
 	})
 
@@ -389,26 +303,16 @@ func TestDeleteAPIHandlerComprehensive(t *testing.T) {
 	defer cleanup()
 
 	env := setupTestEnvironment(t)
-	if env == nil {
-		t.Skip("Test environment not available")
-		return
-	}
-	defer env.Cleanup()
 
 	t.Run("Success_delete_API", func(t *testing.T) {
 		// Create API specifically for deletion
 		testAPI := setupTestAPI(t, env.DB, "Delete Test API")
 
-		w, httpReq, err := makeHTTPRequest(HTTPTestRequest{
+		w := callHandler(t, deleteAPIHandler, testutil.Request{
 			Method:  "DELETE",
 			Path:    "/api/v1/apis/" + testAPI.API.ID,
 			URLVars: map[string]string{"id": testAPI.API.ID},
 		})
-		if err != nil {
-			t.Fatalf("Failed to create request: %v", err)
-		}
-
-		deleteAPIHandler(w, httpReq)
 
 		if w.Code != http.StatusOK && w.Code != http.StatusNoContent {
 			t.Errorf("Expected 200 or 204 for successful deletion, got %d", w.Code)
@@ -416,8 +320,7 @@ func TestDeleteAPIHandlerComprehensive(t *testing.T) {
 
 		// Verify deletion
 		var count int
-		err = env.DB.QueryRow("SELECT COUNT(*) FROM apis WHERE id = $1", testAPI.API.ID).Scan(&count)
-		if err == nil && count > 0 {
+		if err := env.DB.QueryRow("SELECT COUNT(*) FROM apis WHERE id = $1", testAPI.API.ID).Scan(&count); err == nil && count > 0 {
 			t.Error("API was not deleted from database")
 		}
 	})
@@ -443,11 +346,6 @@ func TestNotesHandlersComprehensive(t *testing.T) {
 	defer cleanup()
 
 	env := setupTestEnvironment(t)
-	if env == nil {
-		t.Skip("Test environment not available")
-		return
-	}
-	defer env.Cleanup()
 
 	testAPI := setupTestAPI(t, env.DB, "Notes Test API")
 	defer testAPI.Cleanup()
@@ -459,42 +357,31 @@ func TestNotesHandlersComprehensive(t *testing.T) {
 			"created_by": "test_user",
 		}
 
-		w, httpReq, err := makeHTTPRequest(HTTPTestRequest{
+		w := callHandler(t, addNoteHandler, testutil.Request{
 			Method:  "POST",
 			Path:    "/api/v1/apis/" + testAPI.API.ID + "/notes",
 			URLVars: map[string]string{"id": testAPI.API.ID},
 			Body:    noteData,
 		})
-		if err != nil {
-			t.Fatalf("Failed to create request: %v", err)
-		}
 
-		addNoteHandler(w, httpReq)
-
-		if w.Code == http.StatusCreated || w.Code == http.StatusOK {
-			response := assertJSONResponse(t, w, w.Code, nil)
-			if response != nil {
-				if noteID, ok := response["id"].(string); ok {
-					// Cleanup
-					defer env.DB.Exec("DELETE FROM notes WHERE id = $1", noteID)
-				}
-			}
+		response := assertJSONResponse(t, w, 201, nil)
+		id, _ := response["id"].(string)
+		if uuid.Validate(id) != nil {
+			t.Fatal("invalid created id")
 		}
 	})
 
 	t.Run("Success_get_notes", func(t *testing.T) {
-		w, httpReq, err := makeHTTPRequest(HTTPTestRequest{
+		w := callHandler(t, getNotesHandler, testutil.Request{
 			Method:  "GET",
 			Path:    "/api/v1/apis/" + testAPI.API.ID + "/notes",
 			URLVars: map[string]string{"id": testAPI.API.ID},
 		})
-		if err != nil {
-			t.Fatalf("Failed to create request: %v", err)
+
+		var notes []Note
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &notes) != nil || len(notes) != 1 || notes[0].Content != "This is a test note" {
+			t.Fatalf("notes: %d %s", w.Code, w.Body.String())
 		}
-
-		getNotesHandler(w, httpReq)
-
-		assertJSONResponse(t, w, http.StatusOK, nil)
 	})
 
 	t.Run("Error_invalid_note_type", func(t *testing.T) {
@@ -504,22 +391,14 @@ func TestNotesHandlersComprehensive(t *testing.T) {
 			"created_by": "test_user",
 		}
 
-		w, httpReq, err := makeHTTPRequest(HTTPTestRequest{
+		w := callHandler(t, addNoteHandler, testutil.Request{
 			Method:  "POST",
 			Path:    "/api/v1/apis/" + testAPI.API.ID + "/notes",
 			URLVars: map[string]string{"id": testAPI.API.ID},
 			Body:    noteData,
 		})
-		if err != nil {
-			t.Fatalf("Failed to create request: %v", err)
-		}
 
-		addNoteHandler(w, httpReq)
-
-		// May accept or reject - implementation dependent
-		if w.Code == http.StatusBadRequest {
-			assertErrorResponse(t, w, http.StatusBadRequest, "")
-		}
+		assertErrorResponse(t, w, 400, "")
 	})
 }
 
@@ -529,11 +408,6 @@ func TestMarkConfiguredHandlerComprehensive(t *testing.T) {
 	defer cleanup()
 
 	env := setupTestEnvironment(t)
-	if env == nil {
-		t.Skip("Test environment not available")
-		return
-	}
-	defer env.Cleanup()
 
 	testAPI := setupTestAPI(t, env.DB, "Configure Test API")
 	defer testAPI.Cleanup()
@@ -543,20 +417,20 @@ func TestMarkConfiguredHandlerComprehensive(t *testing.T) {
 			"configured": true,
 		}
 
-		w, httpReq, err := makeHTTPRequest(HTTPTestRequest{
+		w := callHandler(t, markConfiguredHandler, testutil.Request{
 			Method:  "POST",
 			Path:    "/api/v1/apis/" + testAPI.API.ID + "/configure",
 			URLVars: map[string]string{"id": testAPI.API.ID},
 			Body:    configData,
 		})
-		if err != nil {
-			t.Fatalf("Failed to create request: %v", err)
+
+		if w.Code != 204 {
+			t.Fatalf("configuration returned %d", w.Code)
 		}
-
-		markConfiguredHandler(w, httpReq)
-
-		if w.Code == http.StatusOK {
-			assertJSONResponse(t, w, http.StatusOK, nil)
+		w = callHandler(t, getConfiguredAPIsHandler, testutil.Request{Method: "GET", Path: "/api/v1/configured"})
+		var configured []API
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &configured) != nil || len(configured) != 1 || configured[0].ID != testAPI.API.ID {
+			t.Fatalf("configured: %d %s", w.Code, w.Body.String())
 		}
 	})
 }
@@ -567,37 +441,43 @@ func TestCategoriesAndTagsHandlersComprehensive(t *testing.T) {
 	defer cleanup()
 
 	env := setupTestEnvironment(t)
-	if env == nil {
-		t.Skip("Test environment not available")
-		return
-	}
-	defer env.Cleanup()
+	testAPI := setupTestAPI(t, env.DB, "Categories and tags fixture")
+	defer testAPI.Cleanup()
 
 	t.Run("Success_get_categories", func(t *testing.T) {
-		w, httpReq, err := makeHTTPRequest(HTTPTestRequest{
+		w := callHandler(t, getCategoriesHandler, testutil.Request{
 			Method: "GET",
 			Path:   "/api/v1/categories",
 		})
-		if err != nil {
-			t.Fatalf("Failed to create request: %v", err)
+
+		var categories []struct {
+			Name  string `json:"name"`
+			Count int    `json:"count"`
 		}
-
-		getCategoriesHandler(w, httpReq)
-
-		assertJSONResponse(t, w, http.StatusOK, nil)
+		if w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &categories) != nil || len(categories) != 1 || categories[0].Name != "testing" || categories[0].Count != 1 {
+			t.Fatalf("categories response = %d %s", w.Code, w.Body.String())
+		}
 	})
 
 	t.Run("Success_get_tags", func(t *testing.T) {
-		w, httpReq, err := makeHTTPRequest(HTTPTestRequest{
+		w := callHandler(t, getTagsHandler, testutil.Request{
 			Method: "GET",
 			Path:   "/api/v1/tags",
 		})
-		if err != nil {
-			t.Fatalf("Failed to create request: %v", err)
+
+		var tags []struct {
+			Name  string `json:"name"`
+			Count int    `json:"count"`
 		}
-
-		getTagsHandler(w, httpReq)
-
-		assertJSONResponse(t, w, http.StatusOK, nil)
+		if w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &tags) != nil {
+			t.Fatalf("tags response = %d %s", w.Code, w.Body.String())
+		}
+		seen := map[string]int{}
+		for _, tag := range tags {
+			seen[tag.Name] = tag.Count
+		}
+		if seen["test"] != 1 || seen["example"] != 1 {
+			t.Fatalf("tag counts = %#v", seen)
+		}
 	})
 }

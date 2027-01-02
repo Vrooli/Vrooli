@@ -16,10 +16,12 @@ import {
   Loader2,
 } from "lucide-react";
 import { Button, ModalContent, ModalOverlay } from "../ui/primitives";
+import { AlertDialog } from "@vrooli/react-component-library/AlertDialog/2";
 import { TabTrigger } from "../ui/composites";
 import { useEscapeKey } from "../../hooks/useEscapeKey";
 import {
   fetchConfig,
+  fetchProtectedChecks,
   updateConfig,
   fetchDefaults,
   exportConfig,
@@ -47,6 +49,7 @@ import {
   type SettingsTab,
 } from "./settings";
 
+import { Input } from "@vrooli/react-component-library/Input/1";
 interface SettingsDialogProps {
   isOpen: boolean;
   onClose: () => void;
@@ -71,6 +74,8 @@ export function SettingsDialog({
     scenario: true,
   });
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [feedback, setFeedback] = useState<{ message: string; error?: boolean } | null>(null);
+  const [resetConfirmationOpen, setResetConfirmationOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const { data: config, isLoading: configLoading } = useQuery({
@@ -91,6 +96,13 @@ export function SettingsDialog({
     queryFn: fetchChecks,
     enabled: isOpen,
     staleTime: 60000,
+  });
+
+  const { data: protectedChecks } = useQuery({
+    queryKey: ["protected-checks"],
+    queryFn: fetchProtectedChecks,
+    enabled: isOpen,
+    staleTime: 30000,
   });
 
   const { data: monitoring, isLoading: monitoringLoading } = useQuery({
@@ -216,7 +228,7 @@ export function SettingsDialog({
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
     } catch {
-      alert("Failed to export configuration");
+      setFeedback({ message: "Failed to export configuration.", error: true });
     }
   }, []);
 
@@ -231,10 +243,10 @@ export function SettingsDialog({
         if (result.success) {
           setLocalConfig(result.config);
           queryClient.invalidateQueries({ queryKey: ["config"] });
-          alert("Configuration imported successfully");
+          setFeedback({ message: "Configuration imported successfully." });
         }
       } catch {
-        alert("Failed to import configuration. Please check the file format.");
+        setFeedback({ message: "Failed to import configuration. Check the file format.", error: true });
       }
 
       if (fileInputRef.current) {
@@ -246,7 +258,11 @@ export function SettingsDialog({
 
   const handleReset = useCallback(() => {
     if (!defaults) return;
-    if (!confirm("Reset all settings to defaults? This cannot be undone.")) return;
+    setResetConfirmationOpen(true);
+  }, [defaults]);
+
+  const applyReset = useCallback(() => {
+    if (!defaults) return;
 
     const resetConfig: Config = {
       version: "1.0",
@@ -270,17 +286,20 @@ export function SettingsDialog({
 
     const configChecks = config.checks || {};
     const defaultChecks = defaults?.checks || {};
+    const protectedCheckReasons = protectedChecks?.checks || {};
 
     for (const check of checksMetadata) {
       const category = check.category || "system";
       const checkConfig = configChecks[check.id] || {};
       const defaultConfig = defaultChecks[check.id];
+      const protectionReason = protectedCheckReasons[check.id];
 
       const enriched: CheckWithConfig = {
         ...check,
+        protectionReason,
         config: {
-          enabled: checkConfig.enabled ?? defaultConfig?.enabled ?? true,
-          autoHeal: checkConfig.autoHeal ?? defaultConfig?.autoHeal ?? false,
+          enabled: protectionReason ? true : checkConfig.enabled ?? defaultConfig?.enabled ?? true,
+          autoHeal: protectionReason ? true : checkConfig.autoHeal ?? defaultConfig?.autoHeal ?? false,
         },
       };
 
@@ -295,7 +314,7 @@ export function SettingsDialog({
     }
 
     return groups;
-  }, [checksMetadata, config, defaults]);
+  }, [checksMetadata, config, defaults, protectedChecks]);
 
   const toggleCategory = useCallback((category: string) => {
     setExpandedCategories((prev) => ({
@@ -360,7 +379,8 @@ export function SettingsDialog({
           ))}
         </div>
 
-        <div className="min-w-0 overflow-x-hidden overflow-y-auto p-4 sm:p-6" style={{ maxHeight: "calc(90vh - 180px)" }}>
+        <div className="min-w-0 overflow-x-hidden overflow-y-auto p-4 sm:p-6 max-h-[calc(90vh_-_180px)]">
+          {feedback && <p role={feedback.error ? "alert" : "status"} className={feedback.error ? "mb-3 text-sm text-accent-danger" : "mb-3 text-sm text-accent-success"}>{feedback.message}</p>}
           {configLoading ? (
             <div className="flex items-center justify-center py-12">
               <Loader2 className="animate-spin text-accent-primary" size={32} />
@@ -458,8 +478,17 @@ export function SettingsDialog({
           </div>
         </div>
 
-        <input ref={fileInputRef} type="file" accept=".json" onChange={handleImport} className="hidden" />
+        <Input ref={fileInputRef} type="file" accept=".json" onChange={handleImport} className="hidden" />
       </ModalContent>
+      <AlertDialog
+        open={resetConfirmationOpen}
+        title="Reset all settings?"
+        description="All settings will return to their defaults. This cannot be undone."
+        destructive
+        confirmLabel="Reset settings"
+        onConfirm={() => { applyReset(); setResetConfirmationOpen(false); }}
+        onCancel={() => setResetConfirmationOpen(false)}
+      />
     </ModalOverlay>
   );
 }

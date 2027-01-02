@@ -1,0 +1,102 @@
+.walkthrough .welcome {
+  align-self: center;
+  text-align: left;
+  padding: 16px;
+}
+.practice-sky {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  width: 100%;
+  height: 100%;
+}
+.guide-top,
+.guide-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+}
+.guide-top {
+  justify-content: space-between;
+  color: #b8efe9;
+}
+.walkthrough progress {
+  width: 100%;
+  height: 6px;
+  accent-color: #83e6d9;
+  margin: 10px 0 20px;
+}
+.pm-app .walkthrough h1:focus {
+  outline: none;
+}
+.pm-app .walkthrough p {
+  color: white;
+  margin: 0 0 14px;
+  line-height: 1.45;
+}
+.pm-app .walkthrough .practice-note {
+  font-size: 14px;
+  color: #d1f9f2;
+}
+.walkthrough button {
+  min-height: 44px;
+  color: inherit;
+  font-weight: 700;
+}
+.walkthrough .guide-actions .main-action {
+  background: white;
+  color: #124a57;
+  padding: 0 18px;
+  border-radius: 30px;
+}
+.practice-scope {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  background: #103844;
+  border-radius: 18px;
+  padding: 14px 18px 4px;
+  margin-bottom: 14px;
+}
+.practice-scope button {
+  text-decoration: underline;
+}
+@media (max-width: 760px) {
+  .walkthrough .welcome {
+    padding: 8px 18px;
+    max-height: 64%;
+    align-self: stretch;
+  }
+  .walkthrough progress {
+    margin: 5px 0 8px;
+  }
+  .pm-app .walkthrough p {
+    margin-bottom: 8px;
+  }
+  .guide-actions {
+    gap: 4px 6px;
+  }
+  .pm-app .guide-actions button {
+    padding-inline: 10px;
+    font-size: 16px;
+  }
+}
+.pm-app .walkthrough .guide-actions button:not(.main-action) {
+  background: transparent;
+  color: white;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.walkthrough progress::-webkit-progress-bar {
+  background: #43707c;
+  border-radius: 3px;
+}
+.walkthrough progress::-webkit-progress-value {
+  background: #8de6d9;
+  border-radius: 3px;
+}
+.walkthrough progress {
+  appearance: none;
+  border: none;
+}

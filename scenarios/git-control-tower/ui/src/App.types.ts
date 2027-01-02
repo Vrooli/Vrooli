@@ -1,13 +1,11 @@
 export type SelectionEntry = { path: string; staged: boolean };
 
-export interface PushNotice {
-  tone: "success" | "info" | "warning";
-  message: string;
-}
-
-export interface WarningNotice {
-  message: string;
-  details?: string;
+/** Which remote operation is running, and how far it has got. */
+export interface SyncActivity {
+  kind: "push" | "pull";
+  /** "preflight" refreshes remote state; "transfer" is the git process itself. */
+  phase: "preflight" | "transfer";
+  startedAt: number;
 }
 
 export interface PendingDeletePath {

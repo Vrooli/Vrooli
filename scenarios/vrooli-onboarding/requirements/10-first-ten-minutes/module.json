@@ -1,0 +1,299 @@
+{
+  "_metadata": {
+    "description": "The first ten minutes: one paragraph that describes a computer, and one job that shows what Vrooli is for.",
+    "module": "onboarding.first-ten-minutes",
+    "schema_version": "1.0.0"
+  },
+  "requirements": [
+    {
+      "id": "ONB-SETUP-ONLY-REAL-RULES",
+      "title": "If nothing on this computer follows a rule, then the setup shall leave the rule and its sentence out.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-011",
+      "category": "first-ten-minutes",
+      "description": "The paragraph reads as whole sentences with any rules missing. An owner that hangs or breaks costs its own rule.",
+      "depends_on": [],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/setup/setup_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Every provider with its owner absent, all 64 subsets of the paragraph, and an owner that hangs."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/server/setup_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "The running API without its neighbours."
+        }
+      ]
+    },
+    {
+      "id": "ONB-SETUP-ONE-PLAN",
+      "title": "A setup shall become one plan of the library, and the same setup shall give the same digest whoever sends it.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-011",
+      "category": "first-ten-minutes",
+      "description": "A screen, a file in the terminal and an agent write the same shape.",
+      "depends_on": [],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/server/setup_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Three spellings of one setup, one digest."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/setup/setup_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "One order of wishes."
+        }
+      ]
+    },
+    {
+      "id": "ONB-SETUP-EXPORT",
+      "title": "When an exported setup is planned on the same computer, the plan shall be empty, and an export shall hold no key and no answer about a person.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-011",
+      "category": "first-ten-minutes",
+      "description": "Export and plan speak one language.",
+      "depends_on": [],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/server/setup_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Made, exported, planned again."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/setup/setup_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "What an export leaves out."
+        },
+        {
+          "type": "test",
+          "ref": "cli/domains/setup/register_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "The file an export wrote is read back, and a half understood one is refused."
+        }
+      ]
+    },
+    {
+      "id": "ONB-SETUP-RECOVERY",
+      "title": "The setup shall say that this computer can be put back only after a practice that worked.",
+      "status": "in_progress",
+      "prd_ref": "OT-P1-002",
+      "category": "first-ten-minutes",
+      "description": "Without the app that makes copies it says that nobody can tell.",
+      "depends_on": [],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/setup/setup_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "No app, no copy, late, failed and practised."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/neighbours/neighbours_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "The backup app's own plans and practices."
+        }
+      ]
+    },
+    {
+      "id": "ONB-SETUP-LEAVING",
+      "title": "The setup shall list what leaving removes, what stays and what cannot be undone, require separate explicit approval before managed removal (including a packaged desktop's verified managed runtime), observe what remains, and keep terminal lines as fallback only.",
+      "status": "in_progress",
+      "prd_ref": "OT-P1-003",
+      "category": "first-ten-minutes",
+      "description": "Read from the install record or the verified separately owned managed runtime receipt. Confirmation is read-only; separate explicit irreversible approval executes through the cliinstall owner or releaseinstall managed-runtime owner, keeps app data/running/foreign resources protected, and independently verifies effects and retries partial plans. Terminal lines are fallback when unsupported.",
+      "depends_on": [],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/server/setup_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "An install record with a package that was here before."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/setup/setup_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Counts, names and what could not be checked."
+        }
+      ]
+    },
+    {
+      "id": "ONB-JOB-ON-A-COPY",
+      "title": "While a first job works, the person's project shall not change, and the job shall be saved only by a yes, or by itself when that was asked and every test passes.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-012",
+      "category": "first-ten-minutes",
+      "description": "The tests are run by us before and after. The agent's word is not evidence.",
+      "depends_on": [],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/firstjob/firstjob_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "The whole job, saving by itself, a failed agent, stopping and a restart in the middle."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/neighbours/neighbours_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "The agent runs in a sandbox, what tests leave behind is not its work, and a yes that must be given in the other app is told apart."
+        }
+      ]
+    },
+    {
+      "id": "ONB-JOB-UNDO",
+      "title": "When a person undoes a kept job, the project shall be as before, and if a file changed since, then the undo shall be refused and name that file.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-012",
+      "category": "first-ten-minutes",
+      "description": "Workspace Sandbox does the undo.",
+      "depends_on": [],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/firstjob/firstjob_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Undo, a second undo, and a refused one."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/neighbours/neighbours_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "The names of the changed files."
+        }
+      ]
+    },
+    {
+      "id": "ONB-JOB-PROJECTS",
+      "title": "The first job shall look for projects only inside the home folder, without following links, and shall stop looking after 1.5 seconds.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-012",
+      "category": "first-ten-minutes",
+      "description": "A project has a repository and a test command we know.",
+      "depends_on": [],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/firstjob/firstjob_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Links, folders outside, hidden folders, and an end to the search."
+        }
+      ]
+    },
+    {
+      "id": "ONB-JOB-MISSING",
+      "title": "If something is missing for a first job, then the form and the start shall say what, with a free way first.",
+      "status": "in_progress",
+      "prd_ref": "OT-P1-005",
+      "category": "first-ten-minutes",
+      "description": "Every agent that can do the job is offered. One that is signed out, not here or without its key says so, and where to mend it. It is not started.",
+      "depends_on": [],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/firstjob/firstjob_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "No agent, a signed-out agent, and silent apps."
+        }
+      ]
+    },
+    {
+      "id": "ONB-JOB-REPEAT",
+      "title": "A first job shall repeat on the shared clock with a command that the terminal really has.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-012",
+      "category": "first-ten-minutes",
+      "description": "The clock sees how the job ended by its exit.",
+      "depends_on": [],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/firstjob/firstjob_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "The line on the clock, and other jobs left alone."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/server/setup_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "The clock's commands are in the terminal's manifest."
+        },
+        {
+          "type": "test",
+          "ref": "cli/domains/job/register_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "The command waits, and its exit says how it went."
+        }
+      ]
+    },
+    {
+      "id": "ONB-SETUP-TERMINAL",
+      "title": "The first day shall also work in a terminal: what is here, what is wanted, one plan, one yes, and the address of the first app.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-011",
+      "description": "Without a person at the keyboard it changes nothing.",
+      "depends_on": [
+        "ONB-SETUP-ONE-PLAN"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "cli/domains/setup/start_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Each branch with a person who types."
+        }
+      ],
+      "category": "setup"
+    },
+    {
+      "id": "ONB-SETUP-HAND-OVER",
+      "title": "A setup that a person hands to somebody else shall hold apps and rules, and no key.",
+      "status": "in_progress",
+      "prd_ref": "OT-P2-001",
+      "description": "The same export and plan as for a second computer of your own.",
+      "depends_on": [
+        "ONB-SETUP-EXPORT"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/setup/setup_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "What is in an export, and what planning it does."
+        }
+      ],
+      "category": "setup"
+    }
+  ]
+}

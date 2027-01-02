@@ -1,19 +1,16 @@
 /**
- * FocusEmptyState - Shown when the Focus lens has no nodes needing attention.
+ * FocusEmptyState - Shown when graph focus mode has no nodes needing attention.
  */
 
-import { useSearchParams } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { CheckCircle } from "lucide-react";
+import { graphPath, type AppGraphLens } from "../../../app/routes/route-paths";
 
 export function FocusEmptyState() {
-  const [, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
 
-  const goToLens = (lens: string) => {
-    setSearchParams((prev) => {
-      const next = new URLSearchParams(prev);
-      next.set("lens", lens);
-      return next;
-    });
+  const goToLens = (lens: AppGraphLens) => {
+    navigate(graphPath({ lens }));
   };
 
   return (
@@ -26,25 +23,25 @@ export function FocusEmptyState() {
         <p className="text-sm font-medium text-slate-100">
           Nothing needs your attention!
         </p>
-        <p className="mt-1 text-xs text-slate-400">
+        <p className="mt-1 text-xs text-app-muted-foreground">
           You're all caught up.
         </p>
         <div className="mt-4 flex items-center justify-center gap-2">
           <button
             type="button"
-            onClick={() => goToLens("topology")}
+            onClick={() => goToLens("graph")}
             className="rounded-lg bg-cyan-600/20 px-4 py-2 text-sm font-medium text-cyan-300 transition-colors hover:bg-cyan-600/30"
-            data-testid="focus-empty-go-topology"
+            data-testid="focus-empty-go-graph"
           >
-            Go to Topology
+            Go to Graph
           </button>
           <button
             type="button"
-            onClick={() => goToLens("operations")}
+            onClick={() => goToLens("plan")}
             className="rounded-lg bg-cyan-600/20 px-4 py-2 text-sm font-medium text-cyan-300 transition-colors hover:bg-cyan-600/30"
-            data-testid="focus-empty-go-operations"
+            data-testid="focus-empty-go-plan"
           >
-            Go to Operations
+            Go to Plan
           </button>
         </div>
       </div>

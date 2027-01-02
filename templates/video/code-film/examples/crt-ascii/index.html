@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Boot Log: Every Frame Is a Decision</title>
+<style>
+  @font-face { font-family: "Mono"; src: url("../../../../../packages/design-fonts/fonts/Archivo-variable.ttf") format("truetype"); font-weight: 100 900; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #020805; }
+  #stage { position: fixed; inset: 0; overflow: hidden; background: radial-gradient(115% 115% at 50% 50%, #0a1b12 0%, #040d08 58%, #010403 100%); }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #log { position: absolute; left: 86px; top: 170px; width: 1120px; margin: 0; color: #87ffa2; font-family: "DejaVu Sans Mono", "Liberation Mono", monospace; font-weight: 500; font-size: 32px; line-height: 1.44; letter-spacing: 0; white-space: pre; text-shadow: 0 0 7px rgba(125, 255, 156, .78), 0 0 22px rgba(79, 255, 134, .38); opacity: 0; }
+  #ending { position: absolute; left: 100px; top: 352px; width: 1120px; margin: 0; color: #9dffb4; font-family: "DejaVu Sans Mono", "Liberation Mono", monospace; font-weight: 620; font-size: 98px; line-height: 1.1; letter-spacing: -0.035em; white-space: pre-line; text-shadow: 0 0 14px rgba(125, 255, 156, .85), 0 0 42px rgba(79, 255, 134, .48); opacity: 0; will-change: opacity, transform; }
+  #scan { position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .28) 0px, rgba(0, 0, 0, .28) 2px, transparent 2px, transparent 5px); mix-blend-mode: multiply; }
+  #glass { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(120% 110% at 50% 48%, transparent 50%, rgba(0, 0, 0, .62) 100%); box-shadow: inset 0 0 140px rgba(0, 0, 0, .68); }
+  #flicker { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(170, 255, 190, .035), transparent 22%, transparent 78%, rgba(170, 255, 190, .03)); }
+  #bezel { position: absolute; inset: 0; pointer-events: none; border: 26px solid rgba(2, 7, 4, .9); box-shadow: inset 0 0 0 2px rgba(125, 255, 156, .2), inset 0 0 70px rgba(0, 0, 0, .8); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="art" width="1920" height="1080"></canvas>
+  <p id="log"></p>
+  <p id="ending">EVERY FRAME
+IS A DECISION_</p>
+  <div id="flicker"></div>
+  <div id="scan"></div>
+  <div id="glass"></div>
+  <div id="bezel"></div>
+</div>
+<script>
+(() => {
+  const params = new URLSearchParams(location.search);
+  const DURATION = Number(params.get("duration") || 12);
+  const W = window.innerWidth || 1920;
+  const H = window.innerHeight || 1080;
+  const stage = document.getElementById("stage");
+  stage.style.width = W + "px";
+  stage.style.height = H + "px";
+  const canvas = document.getElementById("art");
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext("2d");
+  const logEl = document.getElementById("log");
+  const endEl = document.getElementById("ending");
+  const flicker = document.getElementById("flicker");
+
+  const BASE_W = 1920, BASE_H = 1080;
+  const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+  const span = (t, a, b) => clamp((t - a) / (b - a));
+  const easeOut = (x) => 1 - Math.pow(1 - clamp(x), 3);
+  const easeInOut = (x) => { x = clamp(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+  const eased = (t, a, b) => easeOut(span(t, a, b));
+
+  const LINES = [
+    '> render --style crt-ascii --prompt "small studio"',
+    '',
+    '[00.0] allocating frames .......... 300',
+    '[01.0] drawing ground ............. ok',
+    '[02.4] placing subject ............ ok',
+    '[04.0] timing motion .............. ok',
+    '[05.5] setting type ............... ok',
+    '[07.0] scoring sound .............. ok',
+    '[08.5] layout audit ............... pass',
+    '[09.5] film assembled ............. 12.0s',
+    '[10.5] waiting for your review .... _'
+  ];
+  const lineStarts = [0.25, 0.9, 1.35, 2.05, 2.75, 3.45, 4.15, 4.85, 5.55, 6.25, 6.95];
+  const typeDuration = 0.34;
+  const fullLog = LINES.join("\n");
+
+  function visibleLog(t) {
+    let out = "";
+    for (let i = 0; i < LINES.length; i++) {
+      const line = LINES[i];
+      if (!line) { out += "\n"; continue; }
+      const start = lineStarts[i] || 0;
+      const k = clamp((t - start) / typeDuration);
+      const chars = Math.floor(line.length * k);
+      let shown = line.slice(0, chars);
+      if (i === LINES.length - 1 && t > start + typeDuration + 0.4 && Math.floor(t * 2) % 2 === 0) {
+        shown = line.slice(0, -1) + " ";
+      }
+      out += shown;
+      if (i < LINES.length - 1) out += "\n";
+      if (k < 1) break;
+    }
+    return out;
+  }
+
+  // deterministic star field in the ASCII frame
+  const isStar = (r, c) => ((r * 41 + c * 17 + (r * c) % 7) % 59) === 0;
+
+  function drawAsciiArt(t) {
+    const startT = 1.0;
+    const reveal = span(t, startT, startT + 2.2);
+    const cols = 38, rows = 22;
+    const cellW = 15.7, cellH = 30;
+    const ox = 1244, oy = 148;
+    ctx.save();
+    ctx.setTransform(W / BASE_W, 0, 0, H / BASE_H, 0, 0);
+    ctx.font = '500 25px "DejaVu Sans Mono", monospace';
+    ctx.textBaseline = "top";
+    const progress = clamp((t - 1.2) / 8.4);
+    const frameRowStart = 1;
+    const frameRowEnd = rows - 1;
+    for (let r = 0; r < rows; r++) {
+      let row = "";
+      for (let c = 0; c < cols; c++) {
+        let ch = " ";
+        // frame border
+        if (r === 0 || r === rows - 1) ch = (c === 0 || c === cols - 1) ? "+" : "-";
+        else if (c === 0 || c === cols - 1) ch = "|";
+        else {
+          // star field
+          if (r < 8 && c > 1 && c < cols - 2 && isStar(r, c)) ch = (c + r) % 5 === 0 ? "*" : ".";
+          // two/three mountain triangles
+          const cx = cols / 2;
+          const mountain1 = r >= 3 && r <= 10 && Math.abs(c - 17) <= (r - 2) * 1.12 && Math.abs(c - 17) >= (r - 3) * 0.95;
+          const mountain2 = r >= 5 && r <= 11 && Math.abs(c - 8) <= (r - 4) * 0.95 && Math.abs(c - 8) >= (r - 5) * 0.82;
+          const mountain3 = r >= 5 && r <= 11 && Math.abs(c - 27) <= (r - 4) * 0.9 && Math.abs(c - 27) >= (r - 5) * 0.78;
+          if (mountain1) ch = (r === 4 && c === 17) ? "^" : (Math.abs(c - 17) % 3 === 0 ? "/" : "\\");
+          if (mountain2) ch = (Math.abs(c - 8) % 2 === 0) ? "/" : "\\";
+          if (mountain3) ch = (Math.abs(c - 27) % 2 === 0) ? "\\" : "/";
+          // horizon waves
+          if (r === 12) ch = "-";
+          if (r === 13) ch = (c % 4 === 0) ? "~" : "-";
+          if (r === 14 && c > 3 && c < cols - 4) ch = (c % 5 === 1) ? "~" : "_";
+          // progress bar
+          if (r === 17) {
+            const barStart = 4, barEnd = cols - 6;
+            if (c >= barStart && c <= barEnd) {
+              const frac = (c - barStart) / (barEnd - barStart);
+              ch = frac <= progress ? "#" : ".";
+              if (c === barStart) ch = "[";
+              if (c === barEnd) ch = "]";
+            }
+          }
+          if (r === 17 && c >= cols - 5 && c <= cols - 2) {
+            const pct = String(Math.round(progress * 100)).padStart(2, " ");
+            ch = pct[c - (cols - 5)] || "%";
+          }
+          if (r === 19) {
+            const cap = " 300 FRAMES // 12.0 s // 48k ";
+            const start = Math.floor((cols - cap.length) / 2);
+            if (c >= start && c < start + cap.length) ch = cap[c - start];
+          }
+        }
+        row += ch;
+      }
+      // draw only revealed rows in a gentle scan sweep
+      const rowReveal = clamp(reveal * rows * 1.15 - r);
+      if (rowReveal > 0.05) {
+        ctx.globalAlpha = rowReveal * (0.78 + 0.12 * Math.sin(t * 2.1 + r * 0.5));
+        ctx.fillStyle = (r === 17 && progress > 0.55) ? "#ffe09a" : "#7dff9c";
+        ctx.shadowColor = "rgba(125,255,156,.75)";
+        ctx.shadowBlur = 12;
+        ctx.fillText(row, ox, oy + r * cellH);
+      }
+    }
+    ctx.restore();
+  }
+
+  window.__renderAt = (t) => {
+    t = Math.max(0, Math.min(DURATION, Number(t) || 0));
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    // subtle phosphor background texture
+    const g = ctx.createRadialGradient(W * 0.5, H * 0.5, 40, W * 0.5, H * 0.5, W * 0.72);
+    g.addColorStop(0, "rgba(10,30,18,.55)");
+    g.addColorStop(1, "rgba(1,5,3,.1)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+    drawAsciiArt(t);
+
+    const logIn = eased(t, 0.15, 0.65);
+    const logOut = 1 - eased(t, 9.35, 9.85);
+    logEl.style.opacity = (logIn * logOut).toFixed(3);
+    if (logOut > 0.02) logEl.textContent = visibleLog(t);
+
+    const endIn = eased(t, 9.85, 10.5);
+    endEl.style.opacity = endIn.toFixed(3);
+    endEl.style.transform = `translateY(${((1 - endIn) * 26).toFixed(2)}px)`;
+    endEl.style.filter = endIn < 0.999 ? `blur(${((1 - endIn) * 7).toFixed(2)}px)` : "none";
+
+    // CRT flicker and one-frame glitch at the beat transition
+    const glitch = (t > 9.72 && t < 9.82) ? 1 : 0;
+    const ox = glitch ? (Math.sin(t * 910) * 7) : 0;
+    const skew = glitch ? "skewX(-1.6deg)" : "none";
+    stage.style.transform = `translateX(${ox.toFixed(2)}px) ${skew}`;
+    flicker.style.opacity = (0.72 + 0.14 * Math.sin(t * 47.0) + 0.06 * Math.sin(t * 13.0)).toFixed(3);
+  };
+
+  window.__renderAt(0);
+})();
+</script>
+</body>
+</html>

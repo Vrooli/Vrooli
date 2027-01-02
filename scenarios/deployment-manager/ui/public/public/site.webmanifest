@@ -1,0 +1,18 @@
+{
+  "background_color": "#0B0F33",
+  "description": "Manage where your apps are sold and check what customers experience before opening each shop.",
+  "display": "standalone",
+  "icons": [
+    {
+      "purpose": "any maskable",
+      "sizes": "any",
+      "src": "logo.svg",
+      "type": "image/svg+xml"
+    }
+  ],
+  "name": "Nashira · Deployment Manager",
+  "scope": "../",
+  "short_name": "Nashira",
+  "start_url": "../",
+  "theme_color": "#131A54"
+}

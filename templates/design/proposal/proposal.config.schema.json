@@ -1,0 +1,130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vrooli/design/proposal.config.schema.json",
+  "title": "Design proposal config",
+  "description": "The framework-agnostic, configurable contract for proposing or redesigning a web/app experience. See README.md. Capture-first; style from the target; RCL and device-control are knobs, not gates.",
+  "type": "object",
+  "required": ["work", "kind", "target", "grounding", "style", "compose", "validators"],
+  "additionalProperties": false,
+  "properties": {
+    "work": {"type": "string", "description": "Work id, unique within the owner."},
+    "kind": {
+      "type": "string",
+      "description": "A tools/deliverable-records kind. Add the kind there first if missing.",
+      "enum": ["ux-preview", "landing-page", "prototype", "walkthrough", "component", "demo"]
+    },
+    "posture": {
+      "type": "string",
+      "enum": ["strict", "adaptive", "open"],
+      "default": "adaptive",
+      "description": "How binding the skills/style are. Guidance is a launchpad, never a ceiling; a stronger alternative is recorded as a departure."
+    },
+    "target": {
+      "type": "object",
+      "required": ["type"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {"type": "string", "enum": ["scenario", "url", "file"]},
+        "name": {"type": "string"},
+        "route": {"type": "string"},
+        "url": {"type": "string"},
+        "framework": {"type": "string", "description": "Free text: react-vite, svelte, static, clojure-shadow, ... Nothing depends on a specific one."},
+        "stack": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "grounding": {
+      "type": "object",
+      "required": ["required"],
+      "additionalProperties": false,
+      "properties": {
+        "required": {"type": "boolean", "description": "When true, a version without grounding.artifacts is incomplete, not just low-scored."},
+        "capture": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "owner": {"type": "string", "default": "browser-automation-studio"},
+            "bundle": {"type": "string", "default": "ux-capture.v1"},
+            "lenses": {
+              "type": "array",
+              "items": {"type": "string", "enum": ["L0-pixels", "L1-frozen", "L2-outline", "L3-style-census", "L4-component-identity", "L5-data", "L6-states"]}
+            },
+            "routes": {"type": "array", "items": {"type": "string"}},
+            "steps": {"type": "array", "items": {"type": "string"}},
+            "viewports": {"type": "array", "items": {"type": "array", "items": {"type": "integer"}, "minItems": 2, "maxItems": 2}},
+            "themes": {"type": "array", "items": {"type": "string", "enum": ["dark", "light"]}}
+          }
+        },
+        "artifacts": {"type": "array", "items": {"type": "string"}, "description": "Repo- or work-relative paths to the capture bundle pieces, hashed into the version record."},
+        "fidelity": {"type": "array", "items": {"type": "string", "enum": ["captured", "composited", "rendered", "sketch"]}}
+      }
+    },
+    "style": {
+      "type": "object",
+      "required": ["source"],
+      "additionalProperties": false,
+      "properties": {
+        "source": {"type": "string", "enum": ["captured", "kit", "both"]},
+        "kit": {"type": "string", "description": "A templates/design/<kit> id, or 'auto' to resolve the target's DESIGN.md id."},
+        "tokens": {"type": "string", "description": "Path to the target's real token file, when it has one."},
+        "constraints": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "reservedAccent": {"type": "string"},
+            "typeFamily": {"type": "string"},
+            "radius": {"type": "string"},
+            "notes": {"type": "string"}
+          }
+        }
+      }
+    },
+    "compose": {
+      "type": "object",
+      "required": ["rcl"],
+      "additionalProperties": false,
+      "properties": {
+        "rcl": {"type": "string", "enum": ["off", "on", "adopt-only"], "default": "off", "description": "The RCL knob. Off builds scenario-native against style.constraints."},
+        "treatments": {"type": "array", "items": {"type": "string", "enum": ["full-page", "section", "component", "state"]}},
+        "fidelity": {"type": "string", "enum": ["rendered", "composited", "sketch"]}
+      }
+    },
+    "validators": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mechanical": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {"type": "boolean", "default": true},
+            "checks": {"type": "array", "items": {"type": "string", "enum": ["bytes", "tokens", "slop", "contrast", "breakpoints", "budgets", "style-fidelity"]}}
+          }
+        },
+        "rcl": {"type": "object", "additionalProperties": false, "properties": {"enabled": {"type": "boolean", "default": false}}},
+        "deviceControl": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {"type": "boolean", "default": false},
+            "lenses": {"type": "array", "items": {"type": "string", "enum": ["native-render", "status-bar", "touch", "device-frame"]}}
+          }
+        },
+        "lighthouse": {"type": "object", "additionalProperties": false, "properties": {"enabled": {"type": "boolean", "default": true}}},
+        "critic": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {"enabled": {"type": "boolean", "default": true}, "id": {"type": "string", "default": "critic:web-reviewer-v1"}}
+        }
+      }
+    },
+    "selfAssess": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sensorsReserve": {"type": "integer", "minimum": 0, "maximum": 100, "default": 25, "description": "Share of climb work reserved for building sensors while trust is low. Mirrors tools/assessment/sensors.json reserve.share."},
+        "ratingsOptional": {"type": "boolean", "default": true, "description": "Operator ratings calibrate but are never required to produce a number."},
+        "aiMarked": {"type": "boolean", "default": true}
+      }
+    }
+  }
+}

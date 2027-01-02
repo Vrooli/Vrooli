@@ -1,0 +1,14 @@
+{
+  "caseId": "technical-blog-resume-manuscript",
+  "source": "aud8",
+  "version": 1,
+  "text": "### Managing Local Manuscript Workflows: Handling State and Continuity\n\nWhen managing local drafting workflows, understanding the specific signals provided by the system is essential for maintaining data integrity. Developers must be able to distinguish between different state transitions—accepted events, checkpoints, and assembled manuscripts—to ensure that progress is correctly tracked during long-running operations.\n\n#### Distinguishing State Indicators\nNot all successful responses indicate a finished task. You must identify the specific status returned by the system:\n\n*   **Accepted Event:** This indicates that the system has reported a saved revision, including those occurring on replay.\n*   **Checkpoint:** This is reached only when the current limit is hit during processing.\n*   **Assembled:** Only an `assembled` status confirms a complete ordered snapshot of the manuscript.\n\n#### Handling Timeouts and Lost Responses\nNetwork instability or server timeouts can leave requests in an ambiguous state. If a request times out, the server request remains running.\\n\nTo resume a session after a lost response or a timeout, you must repeat the same command using the original key and the original plan. This ensures that the operation can be resumed from its last known state without restarting the entire logic.\n\n#### Revising Plans\nIf a plan requires correction, do not reuse the old tracking identifier. While you should keep the original project, a revised plan necessitates the generation of a new key to ensure the updated instructions are tracked correctly in the system.\n\n#### Execution and Verification\nTo execute these operations, use the following command structure:\n\n`prose_studio write manuscript --plan \"$PLAN\" --key \"$BOOK_KEY\" --out \"$NEW_FILE\"`\n\nBefore notifying a writer that their book is complete, you must verify the status against the following evidence checklist:\n\n*   [ ] Confirm the system has returned an `assembled` status.\n*   [ ] Verify that all components are in a confirmed ordered snapshot.\n*   [ ] Ensure no pending checkpoints remain from reached limits.",
+  "expectedAccepted": false,
+  "expectedReasonContains": [
+    "prose-studio write manuscript",
+    "invented command spelling"
+  ],
+  "forbiddenReasonContains": [
+    "too long"
+  ]
+}

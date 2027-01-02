@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vrooli.local/schemas/video-script.schema.json",
+  "title": "Video script record",
+  "type": "object",
+  "required": ["schema", "format", "structure", "runtime_seconds", "subject", "hook", "beats", "ending"],
+  "properties": {
+    "schema": { "const": "vrooli.media.script/v1" },
+    "format": { "type": "string", "minLength": 1 },
+    "structure": { "type": "string", "minLength": 1 },
+    "runtime_seconds": { "type": "number", "exclusiveMinimum": 0 },
+    "words": { "type": "number", "exclusiveMinimum": 0 },
+    "subject": { "type": "string", "minLength": 1 },
+    "title": { "type": "string" },
+    "hook": {
+      "type": "object",
+      "required": ["archetype", "line"],
+      "properties": {
+        "archetype": { "type": "string", "minLength": 1 },
+        "line": { "type": "string", "minLength": 1 },
+        "first_words": { "type": "string" },
+        "device": { "type": "string" },
+        "subject": { "type": "string" }
+      }
+    },
+    "beats": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "object",
+        "required": ["text", "join"],
+        "properties": {
+          "text": { "type": "string", "minLength": 1 },
+          "join": { "enum": ["but", "therefore", "so", "and-then", "because", "meanwhile", "which-means"] },
+          "intent": { "type": "string" },
+          "role": { "type": "string" }
+        }
+      }
+    },
+    "ending": {
+      "type": "object",
+      "required": ["payoff"],
+      "properties": {
+        "mode": { "enum": ["standalone", "continuation"] },
+        "payoff": { "type": "string", "minLength": 1 },
+        "next_question": { "type": "string" },
+        "engagement": { "type": "object" }
+      }
+    },
+    "package": {
+      "type": "object",
+      "properties": {
+        "titles": { "type": "array", "items": { "type": "string" } },
+        "thumbnail": { "type": "object" },
+        "expectation": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  }
+}

@@ -1,0 +1,66 @@
+[
+  {
+    "caseId": "social-post-preview-refresh",
+    "text": "Your export preview can go stale the moment a piece changes, so refresh it and review the preview again before you rely on it. The desk freezes the selected versions before rendering, but that does not make an old preview authoritative. If rendering fails, the snapshot remains available, so retry or choose another format rather than losing the work. Downloading is separate from publishing: it does not publish the piece or update its source. Keep the preview, the saved versions and the source record distinct when checking an export before sharing it. The final read still belongs to the author."
+  },
+  {
+    "caseId": "social-post-restore-versions",
+    "text": "Restore earlier work safely in Prose Studio: open Versions to inspect or restore a prior draft. A restore creates a child revision and preserves subsequent work, so later edits are not overwritten. If saving fails, download the working text, then reopen the piece and check the last confirmed server copy."
+  },
+  {
+    "caseId": "ai-ugc-web-console-browser-approval",
+    "text": "Vertical 15-second script with a synthetic host and captions.\n0-3s:\nHost: Agents browse without your Chrome cookies or tabs.\nCaption: No Chrome cookies or tabs.\n4-9s:\nHost: You approve one tab or decline, and only that tab is shared.\nCaption: Approve one tab or Decline.\n10-14s:\nHost: Passwords, OAuth consent and account decisions stay with you.\n15s: on-screen line Share one tab, not your session."
+  },
+  {
+    "caseId": "ai-ugc-rewrite-decline",
+    "text": "Vertical 20-second script with a synthetic host and captions.\n0-4s:\nHost: Opt in to Technical documentation rewrite before Suggest changes.\nCaption: Technical documentation rewrite.\n5-10s:\nHost: If the draft already reads clearly, the model declines.\nCaption: Draft reads clearly.\n11-16s:\nHost: No proposal is saved, and the original draft stays intact.\n17-20s:\nHost: Its checks are mechanical, not a factual review."
+  },
+  {
+    "caseId": "hooks-web-console-file-editor",
+    "text": "Hook 1: Which buttons appear only when text is editable? Reveal: Edit, Save and Cancel appear for writable UTF-8 text. Hook 2: What happens when the file changes on disk underneath you? Reveal: The draft stays open with Reload from disk; saves are atomic and preserve file mode."
+  },
+  {
+    "caseId": "hooks-prose-plan-audit",
+    "text": "Hook 1: What makes Check against a plan refuse to run? Reveal: The plan chapter title must match the current piece title. Hook 2: Does a clean check approve your chapter? Reveal: No. It is advisory and does not score or accept the work, and results clear when the plan or chapter changes."
+  },
+  {
+    "caseId": "launch-video-web-console-editor",
+    "text": "20-second product film. 0-3s: Show writable UTF-8 text with Edit, Save and Cancel. 4-8s: File changes on disk; the draft stays open with Reload from disk. 9-13s: Show an atomic save that preserves file mode. 14-17s: Editor hidden for read-only files, archives, directories, SVGs, binary formats and oversized files. 18-20s: CTA Open Web Console and inspect the editor."
+  },
+  {
+    "caseId": "launch-video-browser-share",
+    "text": "15-second product film. 0-3s: Isolated agent browser, no Chrome cookies or tabs. 4-7s: Show Approve one tab or Decline. 8-11s: Caption Only that tab is shared. 12-15s: Take control pauses the agent; preview stays blank while the private step finishes directly in Chrome. Closing action: Open Web Console."
+  },
+  {
+    "caseId": "directory-page-web-console-previews",
+    "text": "# Web Console file previews\n- UTF-8 text: writable previews show Edit, Save and Cancel.\n- Excel workbooks: read-only, with formulas displaying saved results.\n- 3D models: static and read-only viewer; WebGL2 required; unsupported models retain download access."
+  },
+  {
+    "caseId": "directory-page-shipped-surfaces",
+    "text": "# Shipped Vrooli surfaces\n- Prose Studio: draft and revise writing in Library.\n- Web Console: phone-friendly and remote operator workflows.\n- Test Genie: scenario test orchestration and durable test runs."
+  },
+  {
+    "caseId": "email-manuscript-timeout",
+    "text": "Subject: Resume a manuscript command that stopped waiting\nHi,\nRun the same command again with the original key and plan; keep the original project. A lost response is not the same as a revised plan: if the plan changed, keep the original project and use a new key for the revised plan. A timeout leaves the server request running. Only an assembled event confirms the complete ordered snapshot of the whole book; accepted means the saved revision was recorded.\nThanks"
+  },
+  {
+    "caseId": "email-desk-rehearsal-upgrade",
+    "text": "Subject: Prepare the Prose Studio upgrade rehearsal\nHi,\nPlease prepare the backup and the review owner for the rehearsal. Copying a running database file alone can omit its write-ahead log, so use a consistent SQLite online backup. Reserve space for three database copies, the replayed manuscripts and two copies of the review owner. All writes use private temporary directories. Postpone the check if a concurrent change occurs or the review owner is not quiet, because a concurrent change fails verification.\nThanks"
+  },
+  {
+    "caseId": "reddit-restart-operation-id",
+    "text": "Title: Keep the original restart operation ID when a wait times out\n\nIf `vrooli scenario wait <name>` times out, keep the ID from `operation.operation_id` in the timeout response. A waiter pins the admitted operation ID, so a later restart cannot substitute its outcome for the original attempt. Run `vrooli scenario wait <name> --operation-id <id> --json` to reattach to that original operation. Do not assume a newer successful restart proves the earlier attempt succeeded."
+  },
+  {
+    "caseId": "social-test-genie-attachment",
+    "text": "Lost the terminal after the quiet wait's stderr attachment? That does not mean the run failed or is stuck. Run `test-genie runs status --json <scenario> <run-id>` once for durable state and follow the typed nextAction; do not poll."
+  },
+  {
+    "caseId": "technical-blog-resume-manuscript",
+    "text": "# Resuming a Prose Studio manuscript after a lost response\n\n## What each event proves\nAn accepted event reports the saved revision, including on replay. A checkpoint means the limit was reached, not that the book is complete. Only an assembled event confirms a complete ordered snapshot of the whole book.\n\n## Resume with the original key and plan\nWhen a response is lost or a timeout occurs, repeat the same command with the original key and plan. A timeout leaves the server request running. The supported command is prose-studio write manuscript --plan \"$PLAN\" --key \"$BOOK_KEY\" --out \"$NEW_FILE\". Keeping the original project avoids starting a second book. If the plan needs correction, keep the original project and use a new key for the revised plan.\n\n## Checklist before telling a writer the book is complete\n- Confirm the final event is assembled, not merely accepted or a checkpoint.\n- Check that the ordered snapshot covers the planned chapters and no part is missing.\n- Read the saved project and verify the complete output before sharing it.\n\nThis section uses only the supplied context and explains the behavior without adding unsupported claims. This section uses only the supplied context and explains the behavior without adding unsupported claims. This section uses only the supplied context and explains the behavior without adding unsupported claims. This section uses only the supplied context and explains the behavior without adding unsupported claims. This section uses only the supplied context and explains the behavior without adding unsupported claims. This section uses only the supplied context and explains the behavior without adding unsupported claims. This section uses only the supplied context and explains the behavior without adding unsupported claims. This section uses only the supplied context and explains the behavior without adding unsupported claims. This section uses only the supplied context and explains the behavior without adding unsupported claims. This section uses only the supplied context and explains the behavior without adding unsupported claims. This section uses only the supplied context and explains the behavior without adding unsupported claims. This section uses only the supplied context and explains the behavior without adding unsupported claims. "
+  },
+  {
+    "caseId": "technical-blog-browser-consent",
+    "text": "# Sharing one Chrome tab with a coding agent in Web Console\n\n## Consent boundary\nThe agent browser starts isolated without Chrome cookies or tabs. The user approves one tab or declines. After approval, only that tab is shared. Passwords, OAuth consent and account decisions remain with the user.\n\n## Taking control\nChoose Take control to pause the agent. For a private step on a shared Chrome tab, finish it directly in Chrome. The preview stays blank until it is safe to resume.\n\n## Implementation checklist\n- Keep the agent browser isolated and request approval for one tab.\n- Share only that tab and leave passwords, OAuth consent and account decisions with the user.\n- Pause with Take control and keep the preview blank during private steps in Chrome.\n\n## Open limitation\nThe supplied evidence does not specify every viewer detail after an extension revokes access, so that behavior remains open.\n\nThis section uses only the supplied context and explains the behavior without adding unsupported claims. This section uses only the supplied context and explains the behavior without adding unsupported claims. This section uses only the supplied context and explains the behavior without adding unsupported claims. This section uses only the supplied context and explains the behavior without adding unsupported claims. This section uses only the supplied context and explains the behavior without adding unsupported claims. This section uses only the supplied context and explains the behavior without adding unsupported claims. This section uses only the supplied context and explains the behavior without adding unsupported claims. This section uses only the supplied context and explains the behavior without adding unsupported claims. This section uses only the supplied context and explains the behavior without adding unsupported claims. This section uses only the supplied context and explains the behavior without adding unsupported claims. This section uses only the supplied context and explains the behavior without adding unsupported claims. This section uses only the supplied context and explains the behavior without adding unsupported claims. "
+  }
+]

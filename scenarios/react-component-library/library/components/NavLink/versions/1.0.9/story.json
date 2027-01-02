@@ -1,0 +1,156 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "args": {
+    "fields": []
+  },
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "current": false,
+        "href": "#overview",
+        "label": "Overview"
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Overview",
+          "role": "link"
+        },
+        {
+          "attribute": "href",
+          "kind": "attribute",
+          "selector": "[data-testid='navigation.nav-link']",
+          "value": "#overview"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='navigation.nav-link'][aria-current]",
+          "value": "0"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Link to a destination",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "current": true,
+        "href": "#overview",
+        "label": "Overview"
+      },
+      "expect": [
+        {
+          "attribute": "aria-current",
+          "kind": "attribute",
+          "selector": "[data-testid='navigation.nav-link']",
+          "value": "page"
+        }
+      ],
+      "id": "current",
+      "name": "Marks the current page",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "current": false,
+        "description": "Workspace summary and recent activity",
+        "href": "#overview",
+        "label": "Overview"
+      },
+      "expect": [
+        {
+          "attribute": "title",
+          "kind": "attribute",
+          "selector": "[data-testid='navigation.nav-link']",
+          "value": "Workspace summary and recent activity"
+        }
+      ],
+      "id": "with-description",
+      "name": "Description is the link title",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "current": false,
+        "href": "#overview",
+        "label": "Overview"
+      },
+      "composition": {
+        "specimen": {
+          "export": "WithIcon",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-nav-link-icon]",
+          "value": "1"
+        },
+        {
+          "kind": "role",
+          "name": "Overview",
+          "role": "link"
+        }
+      ],
+      "id": "with-icon",
+      "name": "Leading icon beside the label",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "current": false,
+        "href": "#overview",
+        "label": ""
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Home",
+          "role": "link"
+        }
+      ],
+      "id": "empty",
+      "name": "Empty label falls back to the default name",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "current": false,
+        "href": "#overview",
+        "label": "Open the component catalog and inspect every available release detail, including superseded versions"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Open the component catalog and inspect every available release detail, including superseded versions"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='navigation.nav-link']"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long label stays inside the link",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "NavLink"
+}

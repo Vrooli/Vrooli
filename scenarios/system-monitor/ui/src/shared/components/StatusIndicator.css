@@ -1,0 +1,142 @@
+/* The status dot and monitoring toggle are a single grouped control. */
+.status-control-group {
+  display: inline-flex;
+  align-items: stretch;
+  position: relative;
+  height: var(--hdr-h);
+  /* An inset ring rather than a border: a real border eats 2px from the */
+  box-shadow: inset 0 0 0 1px var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+}
+
+.status-control-group > [data-rcl-popover] {
+  display: flex;
+  height: 100%;
+}
+
+.status-control-group > [data-rcl-button],
+.status-control-group > [data-rcl-icon-button],
+.status-control-group > [data-rcl-popover] > [data-rcl-icon-button] {
+  height: 100%;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.status-control-group > [data-rcl-button]:focus-visible,
+.status-control-group > [data-rcl-icon-button]:focus-visible,
+.status-control-group > [data-rcl-popover] > [data-rcl-icon-button]:focus-visible {
+  border-radius: var(--radius-control);
+}
+
+.status-control-group > [data-rcl-popover] > [data-rcl-icon-button].status-dot-button {
+  width: var(--hdr-h);
+  min-width: var(--hdr-h);
+  padding: 0;
+  border-radius: var(--radius-control) 0 0 var(--radius-control);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color var(--transition-fast), color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.status-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--color-text-muted);
+}
+
+.status-dot--healthy {
+  background: var(--color-success);
+}
+
+.status-dot--degraded {
+  background: var(--color-warning);
+}
+
+.status-dot--unhealthy,
+.status-dot--error {
+  background: var(--color-danger);
+}
+
+/* ── Status popover ── */
+.status-popover {
+  min-width: 220px;
+  padding: var(--space-sm);
+}
+
+.status-popover-section {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  font-size: var(--text-xs);
+  margin-bottom: var(--space-3xs);
+  color: var(--color-text-secondary);
+}
+
+.status-popover-label {
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-weight: 500;
+}
+
+.status-popover-value {
+  color: var(--color-text-heading);
+  font-weight: 600;
+}
+
+.status-popover-error {
+  margin-top: var(--space-3xs);
+  padding: var(--space-3xs) var(--space-2xs);
+  border-radius: var(--radius-sm);
+  border: var(--border-hairline) solid var(--color-danger);
+  background: var(--color-danger-subtle);
+  color: var(--color-danger-foreground);
+  font-size: var(--text-xs);
+}
+
+.status-popover-warning {
+  margin-top: var(--space-3xs);
+  padding: var(--space-3xs) var(--space-2xs);
+  border: var(--border-hairline) solid var(--color-warning);
+  border-radius: var(--radius-sm);
+  background: var(--color-warning-subtle);
+  color: var(--color-warning-foreground);
+  font-size: var(--text-xs);
+}
+
+.status-popover-refresh {
+  margin-top: var(--space-2xs);
+  width: 100%;
+}
+
+.status-control-group > [data-rcl-button].status-toggle {
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+  border-left: var(--border-hairline) solid var(--color-border);
+}
+
+.status-toggle:hover:not(:disabled) {
+  background: var(--color-surface-hover);
+}
+
+/* Inside a shared frame the state can no longer be carried by the control's
+   own border, so it moves to the text and the icon. */
+.status-toggle.active {
+  color: var(--color-success-foreground);
+}
+
+.status-toggle.inactive {
+  color: var(--color-warning-foreground);
+}
+
+
+/* The visible state label keeps its accessible name when compact chrome hides it. */
+.hdr-label { white-space: nowrap; }
+@media (max-width: 1079px) {
+  .hdr-label { display: none; }
+  .status-control-group > [data-rcl-button].status-toggle { padding: 0 0.5rem; }
+}

@@ -28,6 +28,12 @@ function parsePort(value, label) {
 
 const PORT = parsePort(requireEnv('UI_PORT'), 'UI_PORT');
 const API_PORT = parsePort(requireEnv('API_PORT'), 'API_PORT');
+const lifecycleIdentity = {
+  build_identity: process.env.VROOLI_BUILD_IDENTITY,
+  runtime_release_id: process.env.VROOLI_RUNTIME_RELEASE_ID,
+  runtime_release_operation_id: process.env.VROOLI_RUNTIME_RELEASE_OPERATION_ID,
+  start_operation_id: process.env.VROOLI_START_OPERATION_ID,
+};
 
 function proxyToApi(req, res, upstreamPath) {
   const options = {
@@ -81,6 +87,7 @@ app.get('/health', (req, res) => {
       const latency = Date.now() - start;
       const healthy = proxyRes.statusCode === 200;
       res.status(200).json({
+        ...lifecycleIdentity,
         status: healthy ? 'healthy' : 'degraded',
         service: 'chart-generator-ui',
         readiness: true,
@@ -98,6 +105,7 @@ app.get('/health', (req, res) => {
 
   upstream.on('error', (err) => {
     res.status(200).json({
+      ...lifecycleIdentity,
       status: 'degraded',
       service: 'chart-generator-ui',
       readiness: true,

@@ -1,0 +1,31 @@
+{
+  "_metadata": {
+    "schema_version": "1.0.0",
+    "module": "model-registry"
+  },
+  "requirements": [
+    {
+      "id": "IMG-P0-006",
+      "title": "Model catalog",
+      "status": "complete",
+      "prd_ref": "OT-P0-006",
+      "category": "core",
+      "description": "Check declarations and reject invalid capabilities or incompatible overrides. Keep user imports separate from seed defaults.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/models/registry_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/models/selector_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ],
+      "criticality": "P0"
+    }
+  ]
+}

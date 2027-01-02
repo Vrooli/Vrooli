@@ -1,0 +1,146 @@
+{
+  "_metadata": {
+    "description": "Trace P0 requirements",
+    "last_validated_at": "2026-12-31T18:34:29-05:00",
+    "module": "p0",
+    "prd_ref": "PRD.md",
+    "priority": "P0",
+    "schema_version": "1.0.0"
+  },
+  "requirements": [
+    {
+      "id": "SEO-AUDIT-CORE",
+      "title": "Visitor evidence",
+      "status": "complete",
+      "prd_ref": "OT-P0-001",
+      "category": "seo.audit-core",
+      "criticality": "P0",
+      "description": "Capture source and rendered desktop and phone views. Identify broken journeys even when metadata is complete. Distinguish unavailable, imported, failed and verified checks.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/capture_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/capture/public_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/capture/sharing_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/release/release_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SEO-EXECUTION",
+      "title": "Private execution",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-002",
+      "category": "seo.execution",
+      "criticality": "P0",
+      "description": "Review exact tasks and grants. Preserve idempotent starts, stop, retry and independent verification. Keep publication, messaging and spend outside the run.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/execution_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/execution/candidate_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/execution/owner_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "manual",
+          "ref": "requirements/README.md",
+          "phase": "business",
+          "status": "planned",
+          "notes": "Confirm live owner authorization and resulting evidence."
+        }
+      ]
+    },
+    {
+      "id": "SEO-STORAGE",
+      "title": "Project isolation",
+      "status": "complete",
+      "prd_ref": "OT-P0-003",
+      "category": "seo.storage",
+      "criticality": "P0",
+      "description": "Bind owners, projects, properties and revisions. Preserve prior receipts, support export and recovery, and deny stale or cross-project access.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/workspace/workspace_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/workspace_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SEO-GUIDED",
+      "title": "Guided workflow",
+      "status": "complete",
+      "prd_ref": "OT-P0-004",
+      "category": "seo.guided",
+      "criticality": "P0",
+      "description": "Support first visits, returning users, clear empty states, evidence inspection, error recovery and mobile navigation.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "ui/src/audit.test.js",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SEO-STRATEGY",
+      "title": "Decisions",
+      "status": "complete",
+      "prd_ref": "OT-P0-005",
+      "category": "seo.strategy",
+      "criticality": "P0",
+      "description": "Prioritize from goals and current observations. Preserve uncertainty, manual corrections, expiry, counterexamples and reversible method trials.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/strategy/model_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/strategy.test.js",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    }
+  ]
+}

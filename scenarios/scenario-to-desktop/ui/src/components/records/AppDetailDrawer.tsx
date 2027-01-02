@@ -13,26 +13,31 @@ import {
   ScreenShare,
   AlertTriangle,
 } from "lucide-react";
-import type { DesktopRecordResponse } from "../../lib/api";
 import { buildUrl } from "../../lib/api";
 import { formatBytes } from "../../domain/download";
-import { Drawer, DrawerBody } from "../ui/drawer";
-import { Badge } from "../ui/badge";
-import { Button } from "../ui/button";
-import { Input } from "../ui/input";
+import { FullPageDrawer } from "@vrooli/react-component-library/FullPageDrawer/1";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { AlertDialog } from "@vrooli/react-component-library/AlertDialog/2";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { SectionTitle, ActionRow, InfoItem } from "../ui/section-helpers";
 import { SigningBadge } from "./SigningBadge";
 import { pathLabel } from "./utils";
 import { useLiveDesktopStore } from "../../store/liveDesktopStore";
 import { CapturesSection } from "../captures/CapturesSection";
+import type { DesktopRecordItemView } from "./recordPresentation";
 
-type RecordItem = DesktopRecordResponse["records"][number];
+type RecordItem = DesktopRecordItemView;
 
 interface AppDetailDrawerProps {
   item: RecordItem | null;
   open: boolean;
   onClose: () => void;
-  onMove: (recordId: string, target: "destination" | "custom", customPath?: string) => void;
+  onMove: (
+    recordId: string,
+    target: "destination" | "custom",
+    customPath?: string,
+  ) => void;
   onDelete: (scenarioName: string) => void;
   movePending: boolean;
   onSwitchTemplate?: (scenarioName: string, templateType?: string) => void;
@@ -53,41 +58,53 @@ export function AppDetailDrawer({
 }: AppDetailDrawerProps) {
   const [showCustomMove, setShowCustomMove] = useState(false);
   const [customPath, setCustomPath] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
-  if (!item) return <Drawer open={open} onClose={onClose} title="App Details"><DrawerBody /></Drawer>;
+  if (!item)
+    return (
+      <FullPageDrawer open={open} onClose={onClose} title="App Details" closeLabel="Close app details">{null}</FullPageDrawer>
+    );
 
   const rec = item.record;
   const locationPath = pathLabel(item);
   const destinationPath = rec.destination_path;
   const showDestination = destinationPath && destinationPath !== locationPath;
-  const hasSmokeVideo = item.smoke_test_id && item.screen_recording?.recorded;
+  const hasSmokeVideo = item.screen_recording?.recorded && item.screen_recording.capture_id;
   const metadata = item.build_status?.metadata;
 
   return (
-    <Drawer
+    <FullPageDrawer
       open={open}
       onClose={onClose}
       title={rec.app_display_name || rec.scenario_name}
-      description={rec.scenario_name}
+      headerExtra={<p className="text-xs text-[color:var(--color-neutral-slate-500)]">{rec.scenario_name}</p>}
+      closeLabel="Close app details"
+      contentClassName="space-y-6"
     >
-      <DrawerBody className="space-y-6">
         {/* Smoke Test Video */}
-        {hasSmokeVideo && item.smoke_test_id && (
+        {hasSmokeVideo && item.screen_recording?.capture_id && (
           <section className="space-y-2">
             <SectionTitle icon={Video}>Smoke Test Video</SectionTitle>
             <video
               controls
-              className="w-full rounded-lg border border-slate-700"
-              src={buildUrl(`/smoketest/${encodeURIComponent(item.smoke_test_id)}/video`)}
+              className="w-full rounded-lg border border-app-border"
+              src={buildUrl(
+                `/captures/${encodeURIComponent(rec.scenario_name)}/${encodeURIComponent(item.screen_recording.capture_id)}/file`,
+              )}
             >
               Your browser does not support the video tag.
             </video>
-            <div className="flex gap-4 text-xs text-slate-500">
-              {item.screen_recording?.duration_ms != null && (
-                <span>Duration: {(item.screen_recording.duration_ms / 1000).toFixed(1)}s</span>
+            <div className="flex gap-4 text-xs text-[color:var(--color-neutral-slate-500)]">
+              {item.screen_recording.duration_ms != null && (
+                <span>
+                  Duration:{" "}
+                  {(item.screen_recording.duration_ms / 1000).toFixed(1)}s
+                </span>
               )}
-              {item.screen_recording?.file_size_bytes != null && (
-                <span>Size: {formatBytes(item.screen_recording.file_size_bytes)}</span>
+              {item.screen_recording.file_size_bytes != null && (
+                <span>
+                  Size: {formatBytes(item.screen_recording.file_size_bytes)}
+                </span>
               )}
             </div>
           </section>
@@ -96,7 +113,9 @@ export function AppDetailDrawer({
         {item.screen_recording?.error && (
           <section className="space-y-2">
             <SectionTitle icon={Video}>Smoke Test Video</SectionTitle>
-            <p className="text-xs text-red-300">Recording error: {item.screen_recording.error}</p>
+            <p className="text-xs text-[color:var(--color-danger-red-300)]">
+              Recording error: {item.screen_recording.error}
+            </p>
           </section>
         )}
 
@@ -115,8 +134,10 @@ export function AppDetailDrawer({
               type="button"
               size="sm"
               variant="outline"
-              onClick={() => useLiveDesktopStore.getState().open(rec.scenario_name)}
-            >
+              onClick={() => {
+                useLiveDesktopStore.getState().open(rec.scenario_name);
+              }}
+             shape="square">
               Open
             </Button>
           </ActionRow>
@@ -125,22 +146,35 @@ export function AppDetailDrawer({
         {/* Status Overview */}
         <section className="space-y-2">
           <SectionTitle icon={Info}>Status</SectionTitle>
-          <div className="grid grid-cols-2 gap-3 rounded-lg border border-slate-800 bg-slate-900/50 p-3">
+          <div className="grid grid-cols-2 gap-3 rounded-lg border border-[color:var(--color-neutral-slate-800)] bg-app-surface/50 p-3">
             <InfoItem
               label="Build Status"
               value={item.build_state || item.build_status?.status || "unknown"}
             />
             <div className="space-y-0.5">
-              <p className="text-xs text-slate-500">Signing</p>
+              <p className="text-xs text-[color:var(--color-neutral-slate-500)]">Signing</p>
               <SigningBadge scenarioName={rec.scenario_name} />
             </div>
-            <InfoItem label="Deployment" value={rec.deployment_mode || "local"} />
+            <InfoItem
+              label="Deployment"
+              value={rec.deployment_mode || "local"}
+            />
             <InfoItem
               label="Template"
-              value={rec.template_type || item.build_status?.template_type || "Unknown"}
+              value={
+                rec.template_type ||
+                item.build_status?.template_type ||
+                "Unknown"
+              }
             />
-            <InfoItem label="Framework" value={rec.framework || item.build_status?.framework} />
-            <InfoItem label="Location Mode" value={rec.location_mode || "proper"} />
+            <InfoItem
+              label="Framework"
+              value={rec.framework || item.build_status?.framework}
+            />
+            <InfoItem
+              label="Location Mode"
+              value={rec.location_mode || "proper"}
+            />
             {typeof metadata?.version === "string" && (
               <InfoItem label="Version" value={metadata.version} />
             )}
@@ -155,13 +189,13 @@ export function AppDetailDrawer({
             )}
           </div>
           {metadata?.git_dirty === true && (
-            <div className="flex items-center gap-1.5 text-xs text-yellow-400 mt-1">
+            <div className="flex items-center gap-1.5 text-xs text-[color:var(--color-warning-yellow-400)] mt-1">
               <AlertTriangle className="h-3 w-3" />
               <span>Built with uncommitted changes</span>
             </div>
           )}
           {!metadata?.git_commit_hash && (
-            <p className="text-xs text-slate-500 mt-1">
+            <p className="text-xs text-[color:var(--color-neutral-slate-500)] mt-1">
               No provenance data — rebuild to capture git info.
             </p>
           )}
@@ -171,15 +205,15 @@ export function AppDetailDrawer({
         <section className="space-y-2">
           <SectionTitle icon={FolderOutput}>File Location</SectionTitle>
           <div className="space-y-1.5">
-            <p className="text-xs text-slate-500">Current path</p>
-            <code className="block rounded-md border border-slate-800 bg-slate-950/70 px-3 py-2 text-xs text-slate-100 break-all">
+            <p className="text-xs text-[color:var(--color-neutral-slate-500)]">Current path</p>
+            <code className="block rounded-md border border-[color:var(--color-neutral-slate-800)] bg-[color:var(--color-neutral-slate-950)]/70 px-3 py-2 text-xs text-[color:var(--color-neutral-slate-100)] break-all">
               {locationPath}
             </code>
           </div>
           {showDestination && (
             <div className="space-y-1.5">
-              <p className="text-xs text-slate-500">Destination path</p>
-              <code className="block rounded-md border border-slate-800 bg-slate-950/70 px-3 py-2 text-xs text-slate-100 break-all">
+              <p className="text-xs text-[color:var(--color-neutral-slate-500)]">Destination path</p>
+              <code className="block rounded-md border border-[color:var(--color-neutral-slate-800)] bg-[color:var(--color-neutral-slate-950)]/70 px-3 py-2 text-xs text-[color:var(--color-neutral-slate-100)] break-all">
                 {destinationPath}
               </code>
             </div>
@@ -194,9 +228,15 @@ export function AppDetailDrawer({
                 type="button"
                 size="sm"
                 variant="outline"
-                disabled={movePending || (!rec.destination_path) || locationPath === rec.destination_path}
-                onClick={() => onMove(rec.id, "destination")}
-              >
+                disabled={
+                  movePending ||
+                  !rec.destination_path ||
+                  locationPath === rec.destination_path
+                }
+                onClick={() => {
+                  onMove(rec.id, "destination");
+                }}
+               shape="square">
                 Move
               </Button>
             </ActionRow>
@@ -209,8 +249,10 @@ export function AppDetailDrawer({
                 type="button"
                 size="sm"
                 variant="outline"
-                onClick={() => setShowCustomMove(!showCustomMove)}
-              >
+                onClick={() => {
+                  setShowCustomMove(!showCustomMove);
+                }}
+               shape="square">
                 {showCustomMove ? "Cancel" : "Choose"}
               </Button>
             </ActionRow>
@@ -218,7 +260,9 @@ export function AppDetailDrawer({
               <div className="flex gap-2 pl-6">
                 <Input
                   value={customPath}
-                  onChange={(e) => setCustomPath(e.target.value)}
+                  onChange={(e) => {
+                    setCustomPath(e.target.value);
+                  }}
                   placeholder="/path/to/destination"
                   className="text-xs flex-1"
                 />
@@ -231,7 +275,7 @@ export function AppDetailDrawer({
                     setShowCustomMove(false);
                     setCustomPath("");
                   }}
-                >
+                 shape="square">
                   Move
                 </Button>
               </div>
@@ -254,8 +298,10 @@ export function AppDetailDrawer({
                     type="button"
                     size="sm"
                     variant="outline"
-                    onClick={() => onEditSigning(rec.scenario_name)}
-                  >
+                    onClick={() => {
+                      onEditSigning(rec.scenario_name);
+                    }}
+                   shape="square">
                     Configure
                   </Button>
                 </ActionRow>
@@ -270,8 +316,10 @@ export function AppDetailDrawer({
                     type="button"
                     size="sm"
                     variant="outline"
-                    onClick={() => onRebuildWithSigning(rec.scenario_name)}
-                  >
+                    onClick={() => {
+                      onRebuildWithSigning(rec.scenario_name);
+                    }}
+                   shape="square">
                     Rebuild
                   </Button>
                 </ActionRow>
@@ -285,8 +333,10 @@ export function AppDetailDrawer({
           <section className="space-y-2">
             <SectionTitle icon={LayoutTemplate}>Template</SectionTitle>
             <div className="flex items-center gap-2 mb-2">
-              <Badge variant="secondary" className="capitalize">
-                {rec.template_type || item.build_status?.template_type || "Unknown"}
+              <Badge tone="neutral" className="capitalize">
+                {rec.template_type ||
+                  item.build_status?.template_type ||
+                  "Unknown"}
               </Badge>
             </div>
             <ActionRow
@@ -298,13 +348,13 @@ export function AppDetailDrawer({
                 type="button"
                 size="sm"
                 variant="outline"
-                onClick={() =>
+                onClick={() => {
                   onSwitchTemplate(
                     rec.scenario_name,
                     rec.template_type || item.build_status?.template_type,
-                  )
-                }
-              >
+                  );
+                }}
+               shape="square">
                 Change
               </Button>
             </ActionRow>
@@ -313,8 +363,8 @@ export function AppDetailDrawer({
 
         {/* Danger Zone */}
         <section className="space-y-2">
-          <div className="rounded-lg border border-red-900/50 bg-red-950/10 p-3 space-y-2">
-            <h3 className="text-sm font-semibold text-red-200">Danger Zone</h3>
+          <div className="rounded-lg border border-[color:var(--color-danger-red-900)]/50 bg-[color:var(--color-danger-red-950)]/10 p-3 space-y-2">
+            <h3 className="text-sm font-semibold text-[color:var(--color-danger-red-200)]">Danger Zone</h3>
             <ActionRow
               icon={Trash2}
               title="Delete Wrapper"
@@ -324,22 +374,14 @@ export function AppDetailDrawer({
                 type="button"
                 size="sm"
                 variant="destructive"
-                onClick={() => {
-                  if (
-                    window.confirm(
-                      `Delete desktop build for "${rec.scenario_name}"? This removes platforms/electron for that scenario.`,
-                    )
-                  ) {
-                    onDelete(rec.scenario_name);
-                  }
-                }}
-              >
+                onClick={() => setConfirmDelete(true)}
+               shape="square">
                 Delete
               </Button>
             </ActionRow>
           </div>
         </section>
-      </DrawerBody>
-    </Drawer>
+        <AlertDialog open={confirmDelete} title="Delete desktop build?" description={`Delete desktop build for "${rec.scenario_name}"? This removes platforms/electron for that scenario.`} destructive onCancel={() => setConfirmDelete(false)} onConfirm={() => { onDelete(rec.scenario_name); setConfirmDelete(false); }} confirmLabel="Delete" />
+    </FullPageDrawer>
   );
 }

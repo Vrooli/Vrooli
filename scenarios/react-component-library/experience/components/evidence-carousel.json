@@ -1,0 +1,87 @@
+{
+  "$schema": "../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-component",
+  "schemaVersion": "1.1.0",
+  "component": {
+    "id": "evidence-carousel",
+    "title": "EvidenceCarousel",
+    "purpose": "Keep machine evidence references visible and selectable in the testing surface.",
+    "storyRef": "../../library/components/EvidenceCarousel/versions/1.0.17/story.json"
+  },
+  "states": [
+    {
+      "id": "default",
+      "example": "default",
+      "description": "Available, stale and missing captures differ by text."
+    },
+    {
+      "id": "selected-missing",
+      "example": "selected-missing",
+      "description": "A missing capture can be selected and says so."
+    },
+    {
+      "id": "with-content",
+      "example": "with-content",
+      "description": "The panel shows caller-supplied content and controls for the selected capture."
+    },
+    {
+      "id": "empty",
+      "example": "empty",
+      "description": "No capture is explicit."
+    },
+    {
+      "id": "one",
+      "example": "one",
+      "description": "A single capture still reads as a tab strip."
+    },
+    {
+      "id": "many",
+      "example": "many",
+      "description": "Many captures stay reachable in the scrolling strip."
+    },
+    {
+      "id": "overflow",
+      "example": "overflow",
+      "description": "A long tab label does not break the strip."
+    }
+  ],
+  "elements": [
+    {
+      "id": "surface",
+      "role": "region",
+      "description": "The evidence reference surface."
+    }
+  ],
+  "claims": [
+    {
+      "id": "review-evidence-order",
+      "type": "manual-review",
+      "statement": "A reviewer confirms the evidence sequence communicates its intended narrative.",
+      "tier": "manual",
+      "states": [
+        "default",
+        "empty"
+      ]
+    },
+    {
+      "id": "surface-present",
+      "type": "element-present",
+      "statement": "The evidence surface is present in every state.",
+      "tier": "machine",
+      "elements": [
+        "surface"
+      ],
+      "states": [
+        "default",
+        "empty"
+      ]
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "surface": {
+        "selector": "[data-rcl-asset]"
+      }
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "$schema": "../../.vrooli/schemas/design-vocabulary-ids.schema.json",
+  "ids": [
+    "dark-terminal",
+    "editorial-serif",
+    "card-in-card",
+    "pill-per-status"
+  ]
+}

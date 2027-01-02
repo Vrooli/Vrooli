@@ -1,0 +1,52 @@
+{
+  "id": "red-budget",
+  "order": 18,
+  "detector": "pageRuleCheck",
+  "severity": "info",
+  "threshold": {
+    "maxViolations": 0,
+    "redHueDegrees": 12,
+    "minimumSaturation": 0.4
+  },
+  "fixTemplate": "Reserve red for destructive actions and error states.",
+  "pastFailure": "Red was used as a general accent, weakening its signal for destructive actions and errors.",
+  "source": "L05.61",
+  "calibration": "red-budget.json",
+  "reportProfiles": [
+    "page-detector/v1"
+  ],
+  "copy": {
+    "labelKey": "workbench.component.fitLabelRedBudget",
+    "label": "Red is reserved for danger",
+    "detailKey": "workbench.component.fitDetailRedBudgetFail",
+    "detail": "Red should signal destructive actions or errors, not general emphasis.",
+    "report": {
+      "probes": [
+        "{\"violations\":1,\"sample\":\"Bad\"}"
+      ]
+    },
+    "details": [
+      {
+        "verdict": "fail",
+        "key": "workbench.component.fitDetailRedBudgetFail",
+        "fallback": "Red is used outside a destructive action or error state."
+      },
+      {
+        "verdict": "pass",
+        "key": "workbench.component.fitDetailRedBudgetPass",
+        "fallback": "Red is reserved for destructive actions and error states."
+      },
+      {
+        "verdict": "unmeasured",
+        "key": "workbench.component.fitDetailNoStage",
+        "fallback": "Nothing was rendered to measure.",
+        "reason": "no-stage"
+      },
+      {
+        "verdict": "unmeasured",
+        "key": "workbench.component.fitDetailUnreported",
+        "fallback": "The preview harness did not report this check."
+      }
+    ]
+  }
+}

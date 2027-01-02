@@ -1,0 +1,149 @@
+{
+  "variant": 1,
+  "role": "illustration",
+  "title": "The Keeper of Small Rooms",
+  "subject": "a narrow old repair shop at dusk seen through rain-beaded glass, warm lamplight inside, one quiet figure working at a bench, dark umbrellas passing on the wet street outside",
+  "style_id": "ink-wash-narrative-illustration",
+  "style_name": "Ink Wash Narrative Illustration",
+  "summary": "Atmospheric ink and wash narrative scene with expressive brushwork, quiet negative space and literary restraint.",
+  "medium": "raster",
+  "aesthetic_refs": [
+    "mood-print-looks#mood-print-looks-ukiyo-e",
+    "surfaces-materials-finishes#surfaces-materials-finishes-paper",
+    "style-fusions#style-fusions-japanese-ink-reeded-glass"
+  ],
+  "form": {
+    "palette": {
+      "option": "indigo-wash-paper",
+      "prompt": "indigo ink wash, warm grey and cream paper",
+      "source": "set"
+    },
+    "mood": {
+      "option": "quiet-encounter",
+      "prompt": "quiet charged encounter with soft falling light",
+      "source": "set"
+    },
+    "surface": {
+      "option": "rice-paper",
+      "prompt": "absorbent rice paper with bleeding ink edges",
+      "source": "set"
+    }
+  },
+  "form_axis_sources": {
+    "palette": "set",
+    "mood": "set",
+    "surface": "set"
+  },
+  "prompt": "Ink wash narrative illustration for a book scene about a narrow old repair shop at dusk seen through rain-beaded glass, warm lamplight inside, one quiet figure working at a bench, dark umbrellas passing on the wet street outside. Expressive sumi-like ink contours and layered transparent washes, soft negative space, restrained limited palette, strong focal figure or object with atmospheric depth and generous quiet area. indigo ink wash, warm grey and cream paper quiet charged encounter with soft falling light absorbent rice paper with bleeding ink edges No lettering, text, borders, frames or symbols resembling letters. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge illustration; do not draw a book mockup, page border, or extra panels.",
+  "negative": "flat clipart, busy comic panel, oversaturated neon, photorealistic stock, typography, letters, numbers, watermark, signature, border, frame, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame",
+  "route": {
+    "id": "image-tools-ai",
+    "name": "Image Tools (local AI image generation)",
+    "why": "One command; hardware-aware selection picks the best installed fitting model; durable recipe generates, upscales and print_preps in one route; provenance and prompt/seed are retained.",
+    "owner": "scenarios/image-tools",
+    "model_policy": {
+      "operation": "text_to_image",
+      "selection": "installed_best_fit",
+      "rationale": "image-tools selector ranks GPU-fit quality-tier models above CPU fallbacks; query the live selector rather than hardcoding a checkpoint. Presets use model:auto so they inherit this choice.",
+      "reference_defaults": [
+        {
+          "when": "16GB NVIDIA GPU + installed quality tier",
+          "expected": "flux-2-klein-4b",
+          "why": "Apache-2.0, installed, recommended verdict, 4-step generation"
+        },
+        {
+          "when": "no GPU / CPU fallback",
+          "expected": "sd-1.5",
+          "why": "CPU-capable seeded default"
+        }
+      ],
+      "verify_command": "image-tools models select text_to_image --json"
+    },
+    "fallback_route": "programmatic-vector"
+  },
+  "post_routes": [
+    "deterministic-ops"
+  ],
+  "image_tools": {
+    "preset_id": "book_art_illustration",
+    "command": [
+      "image-tools",
+      "ai",
+      "book-art-illustration",
+      "--prompt",
+      "Ink wash narrative illustration for a book scene about a narrow old repair shop at dusk seen through rain-beaded glass, warm lamplight inside, one quiet figure working at a bench, dark umbrellas passing on the wet street outside. Expressive sumi-like ink contours and layered transparent washes, soft negative space, restrained limited palette, strong focal figure or object with atmospheric depth and generous quiet area. indigo ink wash, warm grey and cream paper quiet charged encounter with soft falling light absorbent rice paper with bleeding ink edges No lettering, text, borders, frames or symbols resembling letters. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge illustration; do not draw a book mockup, page border, or extra panels.",
+      "--negative",
+      "flat clipart, busy comic panel, oversaturated neon, photorealistic stock, typography, letters, numbers, watermark, signature, border, frame, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame",
+      "--width",
+      "992",
+      "--height",
+      "1536",
+      "--seed",
+      "1839881278",
+      "--width-in",
+      "5.5",
+      "--height-in",
+      "8.5",
+      "--wait",
+      "--out",
+      "out/ink-wash-narrative-illustration-v1.png"
+    ],
+    "shell_preview": "image-tools ai book-art-illustration --prompt \"Ink wash narrative illustration for a book scene about a narrow old repair shop at dusk seen through rain-beaded glass, warm lamplight inside, one quiet figure working at a bench, dark umbrellas passing on the wet street outside. Expressive sumi-like ink contours and layered transparent washes, soft negative space, restrained limited palette, strong focal figure or object with atmospheric depth and generous quiet area. indigo ink wash, warm grey and cream paper quiet charged encounter with soft falling light absorbent rice paper with bleeding ink edges No lettering, text, borders, frames or symbols resembling letters. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge illustration; do not draw a book mockup, page border, or extra panels.\" --negative \"flat clipart, busy comic panel, oversaturated neon, photorealistic stock, typography, letters, numbers, watermark, signature, border, frame, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame\" --width 992 --height 1536 --seed 1839881278 --width-in 5.5 --height-in 8.5 --wait --out out/ink-wash-narrative-illustration-v1.png",
+    "model_selection": "auto (resolved by image-tools models select text_to_image)"
+  },
+  "output": {
+    "width_px": 992,
+    "height_px": 1536,
+    "dpi": 300,
+    "print_box_in": {
+      "width": 5.5,
+      "height": 8.5
+    },
+    "placement": "page",
+    "live_type": "typeset text in the book layout, never inside the illustration"
+  },
+  "provenance": {
+    "style_source": "packages/asset-generation/styles",
+    "prompt_sha256": "ec3c0dae99f96804cdff23a9277f246e9cb9c81b4c4046b8d3ce5f6c9c120ab0",
+    "negative_sha256": "178770f700c7212b9b23490bd62aac6682caa1cf6e1ea19ed87f90d39d810fef",
+    "seed": 1839881278,
+    "aesthetic_refs": [
+      "mood-print-looks#mood-print-looks-ukiyo-e",
+      "surfaces-materials-finishes#surfaces-materials-finishes-paper",
+      "style-fusions#style-fusions-japanese-ink-reeded-glass"
+    ],
+    "retain": [
+      "prompt",
+      "negative",
+      "model",
+      "seed",
+      "width_px",
+      "height_px",
+      "output_sha256",
+      "rights"
+    ]
+  },
+  "checks": [
+    "quiet-zone-clear",
+    "no-lettering-in-art",
+    "character-consistency"
+  ],
+  "evidence": [
+    "book-interiors 08/three-weights-of-illustration",
+    "design-intelligence L12 mood-print-looks#ukiyo-e"
+  ],
+  "defaults_why": "",
+  "kind": "illustration",
+  "group": "small-rooms",
+  "job_name": "small-rooms-plate-shop",
+  "dest": "assets/illustrations/small-rooms/plate-shop.jpg",
+  "print_box_in": {
+    "width": 5.5,
+    "height": 8.5
+  },
+  "upscale_scale": 4,
+  "book_type": "novel",
+  "placement": "page",
+  "width_px": null,
+  "height_px": null
+}

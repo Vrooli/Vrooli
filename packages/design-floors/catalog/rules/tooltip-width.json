@@ -1,0 +1,52 @@
+{
+  "id": "tooltip-width",
+  "order": 19,
+  "detector": "pageRuleCheck",
+  "severity": "info",
+  "threshold": {
+    "maxViolations": 0,
+    "maximumWidthPx": 300,
+    "selector": "[data-rcl-tooltip-content], [role='tooltip']"
+  },
+  "fixTemplate": "Keep tooltip panels at or below 300 px wide.",
+  "pastFailure": "A tooltip was too wide to stay close to its trigger.",
+  "source": "L02.97",
+  "calibration": "tooltip-width.json",
+  "reportProfiles": [
+    "page-detector/v1"
+  ],
+  "copy": {
+    "labelKey": "workbench.component.fitLabelTooltipWidth",
+    "label": "Tooltips stay within 300 px",
+    "detailKey": "workbench.component.fitDetailTooltipWidthFail",
+    "detail": "Tooltip width must not exceed 300 px.",
+    "report": {
+      "probes": [
+        "{\"violations\":1,\"sample\":\"320px tooltip\"}"
+      ]
+    },
+    "details": [
+      {
+        "verdict": "fail",
+        "key": "workbench.component.fitDetailTooltipWidthFail",
+        "fallback": "A tooltip is wider than 300 px."
+      },
+      {
+        "verdict": "pass",
+        "key": "workbench.component.fitDetailTooltipWidthPass",
+        "fallback": "Every measured tooltip is at most 300 px wide."
+      },
+      {
+        "verdict": "unmeasured",
+        "key": "workbench.component.fitDetailNoStage",
+        "fallback": "Nothing was rendered to measure.",
+        "reason": "no-stage"
+      },
+      {
+        "verdict": "unmeasured",
+        "key": "workbench.component.fitDetailUnreported",
+        "fallback": "The preview harness did not report this check."
+      }
+    ]
+  }
+}

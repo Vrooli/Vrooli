@@ -1,0 +1,86 @@
+syntax = "proto3";
+
+package vrooli.image_tools.v1.ai;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/ai;ai_v1";
+
+import "image-tools/v1/models/models.proto";
+import "image-tools/v1/shared/generation.proto";
+
+// @stability alpha
+//
+// AIService discovers model operations and accepts owned references. Multipart
+// uploads and ToolService share the same AIParams and submission receipt.
+// JobsService.WaitJob follows the accepted job until it reaches a final state.
+
+service AIService {
+  // ListAIOperations returns the model-backed operation catalog (stable order)
+  // with the input/parameter shape each op expects.
+  rpc ListAIOperations(ListAIOperationsRequest) returns (ListAIOperationsResponse);
+  // Admit one durable operation using already-owned blob references. Uses the
+  // same validation, deployment gate, model selection and queue as multipart.
+  // The stable caller UUID is required for retry-safe governed compositions.
+  rpc SubmitStoredAI(SubmitStoredAIRequest) returns (shared.SubmitAIResponse);
+}
+
+// AIOperationInfo describes one model-backed operation for discovery.
+message AIOperationInfo {
+  // Canonical operation name (e.g. "text_to_image"); the {operation} segment.
+  string name = 1;
+  // Application family: generate | edit | enhance | restore | extract |
+  // compose. This is what the operation *does*. Where a UI groups it is a
+  // separate, presentation-only decision (`panel` in the capability manifest),
+  // because the two genuinely differ — removing a background is an extraction
+  // that a person finds under enhancement.
+  //
+  // The field keeps its original name for wire compatibility.
+  string category = 2;
+  // One-line human summary.
+  string summary = 3;
+  // RequiresImage is true when the op edits an input image (false for pure
+  // text-to-image generation).
+  bool requires_image = 4;
+  // RequiresMask is true when the op needs a mask image (inpaint/object_removal).
+  bool requires_mask = 5;
+  // PromptDriven is true when a text prompt is a primary input (generation/edit).
+  bool prompt_driven = 6;
+  // DefaultModelId is the model a submit with no override would run on this
+  // host right now: the same selection `ModelsService.SelectModel` returns
+  // (operator pins, enabled overrides, rights and hardware fit included), never
+  // the seed's static default. Empty when nothing can run; see
+  // default_unavailable.
+  string default_model_id = 7;
+  // DefaultVerdict is the evidence-derived verdict of default_model_id for this
+  // operation. Unset when there is no default.
+  vrooli.image_tools.v1.models.Verdict default_verdict = 8;
+  // DefaultUnavailable says why no model can run this operation here (for
+  // example "no enabled model for operation"). Empty when a default exists.
+  string default_unavailable = 9;
+  // RequiresReference is true when the op takes a second image that supplies
+  // what to transfer rather than what to edit: the face for face_swap. It rides
+  // the `reference` multipart part.
+  bool requires_reference = 10;
+}
+
+message ListAIOperationsRequest {}
+
+message ListAIOperationsResponse {
+  repeated AIOperationInfo operations = 1;
+}
+
+// =============================================================================
+// Execution payloads (REST multipart edge)
+// =============================================================================
+
+// References are opaque Image Tools blob identities, never paths or URLs.
+// Uploading new image bytes remains the multipart owner's responsibility.
+message SubmitStoredAIRequest {
+  string operation = 1;
+  shared.AIParams params = 2;
+  string input_ref = 3;
+  string mask_ref = 4;
+  string operation_id = 5;
+  // reference_ref names the owned blob that supplies the reference image of an
+  // op that requires one (the face for face_swap).
+  string reference_ref = 6;
+}

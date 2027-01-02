@@ -118,12 +118,13 @@ If your app expects to connect to external servers (like the scenario's UI/API s
 #### Option A: Run as Portable App (Not Standalone)
 
 1. Start the scenario servers on Linux: `vrooli scenario start <scenario-name>`
-2. Find the ports: `vrooli scenario status <scenario-name>`
-3. Set up an SSH tunnel from Windows to Linux:
+2. Wait once for startup: `vrooli scenario wait <scenario-name>`
+3. Find the ports: `vrooli scenario status <scenario-name>`
+4. Set up an SSH tunnel from Windows to Linux:
    ```powershell
    ssh -L 35000:localhost:35000 -L 15000:localhost:15000 user@linux-server
    ```
-4. Run the desktop app on Windows - it will connect through the tunnel
+5. Run the desktop app on Windows - it will connect through the tunnel
 
 #### Option B: Bundle Servers in Desktop App
 

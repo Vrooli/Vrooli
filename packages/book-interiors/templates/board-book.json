@@ -1,0 +1,222 @@
+{
+ "schema": "book-interiors/template/v1",
+ "type": "board-book",
+ "title": "Board book (ages 0 to 3)",
+ "audience": "ages 0 to 3, 0 to 5",
+ "built": "2026-12-11",
+ "list": "11-book-type-templates",
+ "book_studio_reading_level": "picture-book",
+ "source_key": "NN/slug = list NN in lists/, item slug (or table slug) inside it",
+ "params": {
+  "pagination and words": {
+   "spreads": {
+    "value": [
+     8,
+     12
+    ],
+    "source": [
+     "01/board-book-footprint"
+    ],
+    "note": "16-24 pages, sometimes 32"
+   },
+   "total_words": {
+    "value": 300,
+    "source": [
+     "01/board-book-footprint",
+     "01/picture-book-total-word-counts"
+    ],
+    "note": "under 300, sometimes wordless"
+   },
+   "words_per_spread": {
+    "value": [
+     3,
+     5
+    ],
+    "source": [
+     "02/board-book-word-budget"
+    ],
+    "note": "about 60 over about 16 spreads"
+   },
+   "words_per_line": {
+    "value": [
+     1,
+     7
+    ],
+    "source": [
+     "02/board-book-word-budget"
+    ]
+   },
+   "structure": {
+    "value": "question on one page, answer on the turn",
+    "source": [
+     "02/board-book-word-budget",
+     "02/question-ends-the-page-the-turn-answers"
+    ]
+   },
+   "focal_object_per_spread": {
+    "value": 1,
+    "source": [
+     "02/one-beat-per-spread"
+    ]
+   },
+   "text_size_grows_with_picture": {
+    "value": true,
+    "source": [
+     "01/words-per-spread-calibration"
+    ],
+    "note": "Little Penguins"
+   },
+   "oversized_initial_once": {
+    "value": true,
+    "source": [
+     "02/lead-word-scale-up"
+    ]
+   }
+  },
+  "devices": {
+   "flaps": {
+    "value": {
+     "per_spread_young_nonfiction": 12,
+     "per_page": 6
+    },
+    "source": [
+     "08/flap-budget-and-die-cut"
+    ],
+    "estimate": true,
+    "note": "Look Inside Space (nonfiction); optional"
+   },
+   "novelty_devices": {
+    "value": [
+     "lift-the-flap",
+     "sound buttons",
+     "die cuts",
+     "textures"
+    ],
+    "source": [
+     "01/board-book-footprint"
+    ]
+   },
+   "flap_paper": {
+    "value": "board stock; flaps do not survive on paper",
+    "source": [
+     "07/paper-for-the-device"
+    ]
+   },
+   "print_route": {
+    "value": "not producible on KDP or IS paperback; design printed cues instead",
+    "source": [
+     "07/where-sources-disagree",
+     "10/page-count-min-and-even"
+    ],
+    "note": "07 open question: die-cut and perforation print routes untested"
+   }
+  },
+  "type and ground": {
+   "type_face": {
+    "value": "one light geometric or rounded sans",
+    "source": [
+     "02/geometric-sans-dominates-book-dash"
+    ]
+   },
+   "type_size": {
+    "value": "large; grows with the picture",
+    "source": [
+     "01/words-per-spread-calibration"
+    ],
+    "estimate": true
+   },
+   "ground": {
+    "value": "one flat ground per spread; one object",
+    "source": [
+     "02/one-beat-per-spread",
+     "01/ground-colour-per-beat"
+    ]
+   }
+  }
+ },
+ "page_types": [
+  {
+   "id": "one-object",
+   "role": "one focal object, 3-5 words",
+   "share": "most spreads",
+   "text": "A single object and a short question or answer.",
+   "source": [
+    "02/board-book-word-budget",
+    "02/one-beat-per-spread"
+   ]
+  },
+  {
+   "id": "flap",
+   "role": "hard fact under a flap",
+   "share": "optional",
+   "text": "A quiet picture, the answer under the flap.",
+   "source": [
+    "08/page-turn-is-the-reveal",
+    "08/flap-budget-and-die-cut"
+   ]
+  }
+ ],
+ "sequence_rules": [
+  {
+   "id": "qa",
+   "rule": "Alternate question spreads and answer spreads; the turn is the answer.",
+   "source": [
+    "02/board-book-word-budget"
+   ]
+  }
+ ],
+ "weak_form_replaced": [
+  {
+   "weak": "A picture box with a paragraph below",
+   "instead": "one object, 3-5 words, the turn as the answer",
+   "source": [
+    "02/board-book-word-budget"
+   ]
+  }
+ ],
+ "randomise": {
+  "note": "A generator may vary only the parameters below, within the stated range or choices, and must keep every invariant. Same seed, same book.",
+  "parameters": [
+   {
+    "name": "words per spread",
+    "path": "pagination and words.words_per_spread",
+    "kind": "int",
+    "range": [
+     3,
+     5
+    ],
+    "source": [
+     "02/board-book-word-budget"
+    ]
+   },
+   {
+    "name": "spreads",
+    "path": "pagination and words.spreads",
+    "kind": "int",
+    "range": [
+     8,
+     12
+    ],
+    "source": [
+     "01/board-book-footprint"
+    ]
+   }
+  ],
+  "invariants": [
+   {
+    "id": "under-300",
+    "rule": "total words under 300",
+    "source": [
+     "01/board-book-footprint"
+    ]
+   }
+  ]
+ },
+ "counts": {
+  "params": 15,
+  "page_types": 2,
+  "sequence_rules": 1,
+  "randomised": 2,
+  "invariants": 1
+ }
+}

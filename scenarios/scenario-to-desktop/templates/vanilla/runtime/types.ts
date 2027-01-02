@@ -59,6 +59,7 @@ export interface RuntimeGPUInfo {
 
 export interface RuntimeReadyResponse {
     ready: boolean;
+    startup_failure?: number;
     details?: Record<string, { ready: boolean; message?: string; reason?: string }>;
     gpu?: RuntimeGPUInfo;
 }
@@ -103,6 +104,7 @@ export interface RuntimeRequestOptions {
     expectText?: boolean;
     method?: string;
     body?: unknown;
+    signal?: AbortSignal;
 }
 
 // ===== Seam Interfaces =====
@@ -117,6 +119,7 @@ export interface IRuntimeHttpClient {
             method?: string;
             headers?: Record<string, string>;
             body?: string;
+            signal?: AbortSignal;
         }
     ): Promise<{ ok: boolean; status: number; text(): Promise<string>; json(): Promise<T> }>;
 }
@@ -207,7 +210,10 @@ export interface IRuntimeControlClient {
     /**
      * Wait for the runtime health endpoint to respond.
      */
-    waitForHealth(timeoutMs: number): Promise<void>;
+    waitForHealth(timeoutMs: number, ensureRunning?: () => void): Promise<void>;
+
+    /** Wait once for service status change notifications instead of polling /readyz. */
+    waitForReady(timeoutMs: number, criticalOnly?: boolean): Promise<RuntimeReadyResponse>;
 
     /**
      * Get runtime diagnostics.

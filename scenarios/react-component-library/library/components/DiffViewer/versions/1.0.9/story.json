@@ -1,0 +1,135 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "after": "Retention: 30 days",
+        "before": "Retention: 7 days"
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Diff",
+          "role": "figure"
+        },
+        {
+          "kind": "text",
+          "value": "Retention: 7 days"
+        },
+        {
+          "kind": "text",
+          "value": "Retention: 30 days"
+        },
+        {
+          "kind": "attribute",
+          "name": "data-mode",
+          "selector": "[data-testid='data-display.diff-viewer']",
+          "value": "split"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='data-display.diff-viewer'] [data-rcl-diff-row='removed']",
+          "value": "1"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='data-display.diff-viewer'] [data-rcl-diff-row='added']",
+          "value": "1"
+        }
+      ],
+      "id": "default",
+      "name": "Default",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "after": "Retention: 30 days",
+        "before": ""
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Retention: 30 days"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='data-display.diff-viewer'] [data-rcl-diff-row='added']",
+          "value": "1"
+        }
+      ],
+      "id": "added",
+      "name": "Added value",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "after": "",
+        "before": ""
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "No changes"
+        }
+      ],
+      "id": "empty",
+      "name": "Nothing on either side",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "after": "Retention window for archived workspace records, including the escalation channel, the review cadence and every connected deployment target and the long-term archive",
+        "before": "Retention window for archived workspace records, including the escalation channel, the review cadence and every connected deployment target"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "long-term archive"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='data-display.diff-viewer']"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long lines stay available in the scroll area",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    },
+    {
+      "args": {
+        "after": "old\nnew\ntail",
+        "before": "old\nprevious\ntail",
+        "mode": "unified"
+      },
+      "expect": [
+        {
+          "kind": "attribute",
+          "name": "data-mode",
+          "selector": "[data-testid='data-display.diff-viewer']",
+          "value": "unified"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='data-display.diff-viewer'] [data-rcl-diff-unified]",
+          "value": "4"
+        }
+      ],
+      "id": "unified",
+      "name": "Unified change rows",
+      "role": "boundary"
+    }
+  ],
+  "title": "DiffViewer"
+}

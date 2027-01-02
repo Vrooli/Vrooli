@@ -19,8 +19,8 @@ import {
   Construction,
 } from "lucide-react";
 import type { ModeHistoryEntry, TemplateWithSource } from "@/lib/types/templates";
-import { Button } from "../ui/button";
-import { Input } from "../ui/input";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Input } from "@vrooli/react-component-library/Input/1";
 
 interface TemplatesSettingsTabProps {
   templates: TemplateWithSource[];
@@ -157,7 +157,7 @@ export function TemplatesSettingsTab({
           {/* Reset button - only for modified templates */}
           {template.source === "modified" && (
             <button
-              onClick={() => handleReset(template.id)}
+              onClick={() => { void handleReset(template.id); }}
               disabled={isOperating}
               className="p-1.5 rounded hover:bg-white/10 text-amber-400 hover:text-amber-300 transition-colors disabled:opacity-50"
               title="Reset to default"
@@ -169,7 +169,7 @@ export function TemplatesSettingsTab({
           {/* Delete button - only for user and modified templates */}
           {(template.source === "user" || template.source === "modified") && (
             <button
-              onClick={() => handleDelete(template.id)}
+              onClick={() => { void handleDelete(template.id); }}
               disabled={isOperating}
               className="p-1.5 rounded hover:bg-white/10 text-slate-400 hover:text-red-400 transition-colors disabled:opacity-50"
               title={template.source === "modified" ? "Remove customization" : "Delete template"}
@@ -194,7 +194,7 @@ export function TemplatesSettingsTab({
             )}
           </h3>
           {modeHistory.length > 0 && (
-            <Button variant="ghost" size="sm" onClick={onClearHistory} className="gap-1 text-xs">
+            <Button variant="ghost" size="xs" onClick={onClearHistory} className="gap-1 text-xs" shape="square">
               <RotateCcw className="h-3 w-3" />
               Clear history
             </Button>

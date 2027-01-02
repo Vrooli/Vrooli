@@ -1,0 +1,226 @@
+syntax = "proto3";
+
+package vrooli.personal_planner.v1.goals;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/goals;goals_v1";
+
+message GoalMeasure {
+  string unit = 1;
+  int64 target_amount_minor = 2;
+  string currency_code = 3;
+  string basis = 4;
+  string recurrence = 5;
+  string period = 6;
+}
+
+message Goal {
+  string id = 1;
+  string title = 2;
+  string purpose = 3;
+  string status = 4;
+  string progress_method = 5;
+  optional int64 progress_basis_points = 6;
+  int64 target_basis_points = 7;
+  int64 created_at_unix_seconds = 8;
+  int64 updated_at_unix_seconds = 9;
+  int64 revision = 10;
+  GoalMeasure measure = 11;
+  string target_date = 12;
+  string progress_state = 13;
+  // Planned pace for goal-linked work, in minutes a week; 0 when unset.
+  int64 pace_minutes_per_week = 14;
+  // Theme colour token for the goal (for example "src-tasks"); '' uses the default.
+  string color_token = 15;
+  // progress_method "hours": effective actual minutes recorded on goal-linked
+  // work, and the sum of that work's original estimates.
+  int64 done_minutes = 16;
+  int64 total_minutes = 17;
+  string completed_date = 18;
+  // Finished goals with a target: completed_date minus target_date in days
+  // (negative = early, positive = late).
+  optional int64 finish_variance_days = 19;
+  // What the owner learned, recorded when the goal was finished.
+  string lesson = 20;
+}
+
+// GoalOutlook is the server's landing forecast for one goal. Clients render
+// these figures and never recompute them.
+message GoalOutlook {
+  string goal_id = 1;
+  // hours (remaining linked work at a weekly pace), milestones (milestone
+  // completion rate), or none (no basis for a date).
+  string basis = 2;
+  // on_track, at_risk, no_target, unknown, or finished.
+  string state = 3;
+  // The pace this outlook assumes (the stored pace unless previewing).
+  int64 pace_minutes_per_week = 4;
+  int64 remaining_minutes = 5;
+  // Open linked work with no estimate; its effort is outside the dates.
+  int64 unestimated_work_count = 6;
+  // Weeks of work left at the pace, to one decimal place.
+  double weeks_remaining = 7;
+  string likely_finish = 8;
+  // The finish if weeks deliver only cautious_pace_basis_points of the pace.
+  string cautious_finish = 9;
+  string target_date = 10;
+  // target_date minus likely_finish in days (positive = early, negative = late).
+  int64 days_early = 11;
+  bool cautious_after_target = 12;
+  int64 cautious_pace_basis_points = 13;
+  // Effective actual minutes on linked work this workspace week.
+  int64 week_minutes = 14;
+  int64 week_finished_count = 15;
+  string week_start_local_date = 16;
+  int64 remaining_milestones = 17;
+  // Why the likely finish moved, newest first (GetGoalOutlook only).
+  repeated GoalOutlookMove moves = 18;
+  // The local date the outlook was computed for.
+  string as_of_local_date = 19;
+}
+
+// GoalOutlookMove explains one change to a goal's landing.
+message GoalOutlookMove {
+  string local_date = 1;
+  // started, pace_changed, target_moved, scope_added, estimate_changed,
+  // finished_over, finished_under, slow_week, fast_week, milestone_late,
+  // or milestone_early.
+  string reason = 2;
+  // The work item or milestone title the move is about, when any.
+  string subject = 3;
+  // Signed shift of the likely finish in days (positive = later).
+  double shift_days = 4;
+  string previous_finish = 5;
+  string finish = 6;
+  // Minutes before and after, for pace, estimate, scope and week moves.
+  int64 previous_minutes = 7;
+  int64 minutes = 8;
+  // Dates before and after, for target_moved.
+  string previous_target_date = 9;
+  string target_date = 10;
+}
+
+message GoalTargetDateChange {
+  string goal_id = 1;
+  string previous_target_date = 2;
+  string target_date = 3;
+  string reason = 4;
+  string changed_at = 5;
+  int64 revision = 6;
+}
+
+message Milestone {
+  string id = 1;
+  string goal_id = 2;
+  string title = 3;
+  string criteria = 4;
+  string due_date = 5;
+  string status = 6;
+  int64 created_at_unix_seconds = 7;
+  int64 updated_at_unix_seconds = 8;
+  int64 revision = 9;
+  string linked_work_item_id = 10;
+  repeated string prerequisite_milestone_ids = 11;
+}
+
+message ListGoalsRequest {}
+message ListGoalsResponse { repeated Goal goals = 1; }
+
+message CreateGoalRequest {
+  string title = 1;
+  string purpose = 2;
+  string progress_method = 3;
+  int64 target_basis_points = 4;
+  GoalMeasure measure = 5;
+  string target_date = 6;
+  int64 pace_minutes_per_week = 7;
+  string color_token = 8;
+}
+message CreateGoalResponse { Goal goal = 1; }
+
+// UpdateGoal changes only the fields that are set.
+message UpdateGoalRequest {
+  string id = 1;
+  int64 expected_revision = 2;
+  optional string title = 3;
+  optional string purpose = 4;
+  optional int64 pace_minutes_per_week = 5;
+  optional string color_token = 6;
+}
+message UpdateGoalResponse { Goal goal = 1; }
+
+message CompleteGoalRequest {
+  string id = 1;
+  int64 expected_revision = 2;
+  string lesson = 3;
+}
+message CompleteGoalResponse { Goal goal = 1; }
+
+message SetGoalTargetDateRequest {
+  string id = 1;
+  // YYYY-MM-DD, or empty to clear the target.
+  string target_date = 2;
+  string reason = 3;
+  int64 expected_revision = 4;
+}
+message SetGoalTargetDateResponse { Goal goal = 1; }
+
+message ListGoalTargetDateHistoryRequest { string goal_id = 1; }
+message ListGoalTargetDateHistoryResponse { repeated GoalTargetDateChange changes = 1; }
+
+message ListGoalOutlooksRequest {}
+message ListGoalOutlooksResponse { repeated GoalOutlook outlooks = 1; }
+
+message GetGoalOutlookRequest {
+  string goal_id = 1;
+  // Preview a different pace without saving it ("Try a different pace").
+  optional int64 pace_minutes_per_week = 2;
+}
+message GetGoalOutlookResponse { GoalOutlook outlook = 1; }
+
+message UpdateGoalProgressRequest {
+  string id = 1;
+  int64 progress_basis_points = 2;
+  int64 expected_revision = 3;
+}
+message UpdateGoalProgressResponse { Goal goal = 1; }
+
+message ListMilestonesRequest { string goal_id = 1; }
+message ListMilestonesResponse { repeated Milestone milestones = 1; }
+
+message CreateMilestoneRequest {
+  string goal_id = 1;
+  string title = 2;
+  string criteria = 3;
+  string due_date = 4;
+  string linked_work_item_id = 5;
+  repeated string prerequisite_milestone_ids = 6;
+}
+message CreateMilestoneResponse { Milestone milestone = 1; }
+
+message UpdateMilestoneStatusRequest {
+  string id = 1;
+  string status = 2;
+  int64 expected_revision = 3;
+}
+message UpdateMilestoneStatusResponse { Milestone milestone = 1; }
+
+service GoalsService {
+  rpc ListGoals(ListGoalsRequest) returns (ListGoalsResponse);
+  rpc CreateGoal(CreateGoalRequest) returns (CreateGoalResponse);
+  rpc UpdateGoalProgress(UpdateGoalProgressRequest) returns (UpdateGoalProgressResponse);
+  rpc ListMilestones(ListMilestonesRequest) returns (ListMilestonesResponse);
+  rpc CreateMilestone(CreateMilestoneRequest) returns (CreateMilestoneResponse);
+  rpc UpdateMilestoneStatus(UpdateMilestoneStatusRequest) returns (UpdateMilestoneStatusResponse);
+  rpc UpdateGoal(UpdateGoalRequest) returns (UpdateGoalResponse);
+  rpc CompleteGoal(CompleteGoalRequest) returns (CompleteGoalResponse);
+  rpc SetGoalTargetDate(SetGoalTargetDateRequest) returns (SetGoalTargetDateResponse);
+  rpc ListGoalTargetDateHistory(ListGoalTargetDateHistoryRequest) returns (ListGoalTargetDateHistoryResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc ListGoalOutlooks(ListGoalOutlooksRequest) returns (ListGoalOutlooksResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc GetGoalOutlook(GetGoalOutlookRequest) returns (GetGoalOutlookResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}

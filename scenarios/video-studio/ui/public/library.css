@@ -1,0 +1,278 @@
+.vl {
+  max-width: 1240px;
+  margin: auto;
+  padding: 26px clamp(12px, 3vw, 48px) 80px;
+  line-height: 1.55;
+}
+.vl h1 {
+  margin: 0 0 24px;
+  font-size: 32px;
+  letter-spacing: -1px;
+}
+.vl h2 {
+  font-size: 21px;
+  line-height: 1.2;
+  letter-spacing: -0.55px;
+  margin: 12px 0 0;
+}
+.vl p {
+  color: var(--muted);
+  margin: 10px 0 20px;
+}
+.vlbar {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 15px;
+  margin-bottom: 22px;
+}
+#vlgrid,
+.vlstats,
+.vlfields,
+.vlsplit {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+}
+.vlbox {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  min-width: 0;
+}
+#vlgrid .vlbox {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.vlbody {
+  padding: clamp(16px, 2vw, 25px);
+  overflow-wrap: anywhere;
+}
+#vlgrid .vlbody {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+#vlgrid .vlbody > .row:last-child {
+  margin-top: auto;
+}
+.vl .vlphoto {
+  display: block;
+  position: relative;
+  padding: 0;
+  width: 100%;
+  height: auto;
+  border: none;
+  border-radius: 0;
+  overflow: hidden;
+}
+.vlphoto img,
+.vlhero {
+  width: 100%;
+  display: block;
+  aspect-ratio: 2.15;
+  object-fit: cover;
+  transition: transform 0.35s;
+}
+.vlphoto:hover img {
+  transform: scale(1.04);
+}
+.vlphoto span {
+  position: absolute;
+  bottom: 12px;
+  left: 14px;
+  background: #090912cf;
+  color: white;
+  border-radius: 24px;
+  padding: 6px 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.vlwide h2 {
+  font-size: 28px;
+}
+.vl details {
+  margin-bottom: 20px;
+  white-space: pre-line;
+  font-size: 13px;
+}
+.vl summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+.vlpalette {
+  display: flex;
+  height: 86px;
+}
+.vlpalette i {
+  flex: 1;
+  transition: flex 0.2s;
+}
+.vlpalette i:hover {
+  flex: 2;
+}
+.vlsplit {
+  grid-template-columns: 1.2fr 1fr;
+  align-items: start;
+  gap: 26px;
+}
+.vlfields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.vlfields > div:last-child {
+  grid-column: 1/-1;
+}
+.vlfields button {
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+  height: auto;
+}
+.vlfields .muted {
+  margin-bottom: 6px;
+  font-size: 12px;
+}
+.vl textarea {
+  width: 100%;
+  resize: vertical;
+  line-height: 1.6;
+  padding: 13px;
+}
+.vlsticky {
+  position: sticky;
+  top: 84px;
+}
+.vlmini img {
+  width: 70px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: 8px;
+}
+#vlprompt {
+  white-space: pre-wrap;
+  font-size: 14px;
+  line-height: 1.65;
+  font-family: inherit;
+  margin: 0;
+  max-height: 50vh;
+  overflow: auto;
+  padding-right: 10px;
+}
+.vlstats {
+  margin-bottom: 30px;
+}
+.vlstats strong {
+  display: block;
+  font-size: 34px;
+}
+.vlmeter {
+  margin-top: 15px;
+  height: 4px;
+  background: var(--line);
+}
+.vlmeter i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.vl .vlrecord {
+  display: flex;
+  width: 100%;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 18px;
+  height: auto;
+  border: 0;
+  border-radius: 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  white-space: normal;
+  background: transparent;
+}
+.vl .vlrecord:hover {
+  background: #ffffff09;
+}
+.vlrecord small {
+  display: block;
+  margin-top: 4px;
+}
+.vlrecord img {
+  width: 85px;
+  height: 50px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+.vl code {
+  color: var(--accent);
+  font-size: 12px;
+}
+.vlsplit:has(.vltour) {
+  grid-template-columns: 1fr 2fr;
+}
+.vltour {
+  padding: 10px;
+}
+.vl .vltour button {
+  display: flex;
+  width: 100%;
+  justify-content: flex-start;
+  gap: 16px;
+  padding: 16px;
+  height: auto;
+}
+.vlhero {
+  border-radius: 16px 16px 0 0;
+  aspect-ratio: 16/9;
+}
+.vlsearch {
+  width: min(320px, 100%);
+}
+@media (max-width: 760px) {
+  .vlsplit,
+  .vlsplit:has(.vltour),
+  .vlfields {
+    grid-template-columns: 1fr;
+  }
+  .vl .vlrecord {
+    flex-wrap: wrap;
+  }
+  .vlsearch {
+    margin: 0;
+  }
+  .vlstats {
+    gap: 6px;
+  }
+  .vlstats strong {
+    display: inline;
+    margin-right: 12px;
+  }
+}
+.captionSample {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 2;
+  background-size: cover;
+  background-position: center;
+  font: 900 25px Inter;
+  text-shadow: 0 3px 3px #111;
+  -webkit-text-stroke: 3px #131313;
+  paint-order: stroke fill;
+}
+.captionSample.Story {
+  color: #ffea98;
+}
+.captionSample.Punch b {
+  color: var(--accent);
+}
+.captionSample.Cinema {
+  font: italic 24px Georgia;
+  -webkit-text-stroke: 0;
+}
+.captionSample.Signal span {
+  font: 15px Jet;
+  background: #101115dd;
+  padding: 8px 16px;
+  border-left: 3px solid #88dfff;
+  -webkit-text-stroke: 0;
+}

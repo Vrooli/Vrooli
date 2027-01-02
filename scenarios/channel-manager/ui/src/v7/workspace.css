@@ -1,0 +1,107 @@
+@font-face {
+  font-family: Archivo;
+  src: url("./font.ttf") format("truetype");
+  font-weight: 100 900;
+  font-display: swap;
+}
+:root {
+  --review: 0px;
+}
+.sync {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  padding: 0.65rem;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  z-index: 120;
+}
+.sync.issue {
+  bottom: 5rem;
+  max-width: min(420px, 92vw);
+  padding: 1.25rem;
+  box-shadow: 0 14px 52px #0f172a28;
+}
+.sync.issue p {
+  margin: 1rem 0;
+  overflow-wrap: anywhere;
+}
+.skeleton {
+  max-width: 780px;
+}
+.skHead,
+.skFinish,
+.failure {
+  display: flex;
+  align-items: center;
+  gap: 30px;
+}
+.skHead {
+  padding: 20px;
+}
+.skeleton i {
+  display: block;
+  border-radius: 10px;
+  background: linear-gradient(105deg, #ebeff6 24%, #f7f9fd 42%, #ebeff6 62%);
+  background-size: 220% 100%;
+  animation: loading 1.45s linear infinite;
+}
+.skHead > i {
+  width: 22%;
+  border-radius: 50%;
+  aspect-ratio: 1;
+}
+.skHead > div {
+  flex: 1;
+  display: grid;
+  gap: 16px;
+}
+.skHead div i {
+  height: 22px;
+}
+.skHead div i:first-child {
+  width: 45%;
+}
+.skHead div i:last-child {
+  width: 72%;
+}
+.skFinish {
+  justify-content: space-between;
+  margin: 14px 0;
+  color: var(--sub);
+  gap: 5px;
+  font-size: 14px;
+}
+.skGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.skGrid i {
+  aspect-ratio: 0.8;
+}
+.failure {
+  flex-direction: column;
+  justify-content: center;
+  max-width: 540px;
+  margin: 6vh auto;
+  text-align: center;
+  gap: 12px;
+}
+.failArt {
+  height: 192px;
+  width: 100%;
+  background-size: cover;
+  background-position: right;
+  border-radius: 18px;
+  margin-bottom: 17px;
+}
+.failure .actions {
+  justify-content: center;
+}
+@keyframes loading {
+  to {
+    background-position: -220% 0;
+  }
+}

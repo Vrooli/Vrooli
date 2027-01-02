@@ -10,7 +10,7 @@ export interface FormSectionProps {
   description?: string;
   /** Lucide icon component for the section */
   icon: LucideIcon;
-  /** Tailwind text color class for the icon (e.g., 'text-blue-300') */
+  /** Tailwind text color class for the icon (e.g., 'text-app-primary') */
   iconColorClass: string;
   /** Content to render inside the card */
   children: ReactNode;
@@ -33,7 +33,7 @@ export interface FormSectionProps {
  *   title="Site Identity"
  *   description="Your site name, tagline, and brand imagery"
  *   icon={Type}
- *   iconColorClass="text-blue-300"
+ *   iconColorClass="text-app-primary"
  * >
  *   <div className="grid gap-6 md:grid-cols-2">
  *     <FormField label="Site Name">

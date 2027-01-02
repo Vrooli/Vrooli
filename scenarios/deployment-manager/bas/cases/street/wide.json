@@ -1,0 +1,134 @@
+{
+  "metadata": {
+    "name": "street-wide",
+    "description": "Inspect the street and catalog routes or their workspace access screen on wide screens.",
+    "requirement": "DM-P0-046",
+    "version": "2",
+    "labels": {
+      "reset": "none",
+      "purpose": "street",
+      "safety": "read-only"
+    },
+    "execution_mode": "observer"
+  },
+  "settings": {
+    "viewport_width": 1440,
+    "viewport_height": 900
+  },
+  "nodes": [
+    {
+      "id": "visit-street",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "metadata": {
+          "label": "Visit street"
+        },
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "deployment-manager",
+          "scenario_path": "/",
+          "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE",
+          "timeout_ms": 30000
+        }
+      }
+    },
+    {
+      "id": "street-title",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "metadata": {
+          "label": "Street title or workspace access prompt"
+        },
+        "assert": {
+          "selector": "@selector/entry.heading",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 15000,
+          "failure_message": "Missing heading and no workspace access prompt was visible"
+        }
+      }
+    },
+    {
+      "id": "app-switcher",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "metadata": {
+          "label": "App switcher or workspace access prompt"
+        },
+        "assert": {
+          "selector": "@selector/entry.apps",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 15000,
+          "failure_message": "Missing apps and no workspace access prompt was visible"
+        }
+      }
+    },
+    {
+      "id": "attention-list",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "metadata": {
+          "label": "Attention list or workspace access prompt"
+        },
+        "assert": {
+          "selector": "@selector/entry.needs",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 15000,
+          "failure_message": "Missing needs and no workspace access prompt was visible"
+        }
+      }
+    },
+    {
+      "id": "open-picker",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "metadata": {
+          "label": "Visit the app catalog directly"
+        },
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "deployment-manager",
+          "scenario_path": "/?page=add",
+          "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE",
+          "timeout_ms": 30000
+        }
+      }
+    },
+    {
+      "id": "search-apps",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "metadata": {
+          "label": "Search apps or workspace access prompt"
+        },
+        "assert": {
+          "selector": "@selector/entry.search",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 15000,
+          "failure_message": "Missing search and no workspace access prompt was visible"
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source": "visit-street",
+      "target": "street-title"
+    },
+    {
+      "source": "street-title",
+      "target": "app-switcher"
+    },
+    {
+      "source": "app-switcher",
+      "target": "attention-list"
+    },
+    {
+      "source": "attention-list",
+      "target": "open-picker"
+    },
+    {
+      "source": "open-picker",
+      "target": "search-apps"
+    }
+  ]
+}

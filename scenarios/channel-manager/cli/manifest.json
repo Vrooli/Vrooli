@@ -1,0 +1,717 @@
+{
+  "$schema": "../../../../.vrooli/schemas/cli-manifest.schema.json",
+  "name": "channel-manager",
+  "description": "Manual platform-identity operations. The runtime `channel` group uses the scenario API and accepts credential-authority references only, never credential values.",
+  "groups": [
+    {
+      "name": "channel",
+      "description": "Manage platform identities and manual warming actions",
+      "commands": [
+        {
+          "name": "overview",
+          "description": "Show identities, due actions, and flags",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ChannelManagerService",
+            "method": "GetOverview"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "create",
+          "description": "Create an identity with non-secret metadata and an optional credential-authority reference",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "start",
+          "description": "Start a warming program",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "edit",
+          "description": "Update non-secret identity metadata and operator policy",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "retire",
+          "description": "Retire an identity while preserving its audit history",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "timeline",
+          "description": "Show an identity's immutable redacted activity timeline",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "queue",
+          "description": "Queue a manual platform action",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "complete",
+          "description": "Record manual action completion",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "observe",
+          "description": "Record a manual observation",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "metric",
+          "description": "Record a post-performance metric sample for a completed release",
+          "positionals": [
+            {
+              "name": "release",
+              "required": true,
+              "description": "Completed release id"
+            }
+          ],
+          "flags": [
+            {
+              "name": "sample-id",
+              "required": true,
+              "description": "Stable sample id for idempotent replay"
+            },
+            {
+              "name": "metric",
+              "required": true,
+              "description": "Metric name such as impressions or likes"
+            },
+            {
+              "name": "value",
+              "required": true,
+              "description": "Observed value; zero is a measured zero"
+            },
+            {
+              "name": "observed-at",
+              "description": "Optional RFC3339 observation time"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "assign-automation",
+          "description": "Record operator-approved browser session-profile and workflow references for one identity",
+          "flags": [
+            {
+              "name": "identity-id",
+              "required": true,
+              "description": "Channel Manager identity id"
+            },
+            {
+              "name": "consumer-profile-key",
+              "required": true,
+              "description": "Scenario-declared non-secret browser profile key"
+            },
+            {
+              "name": "session-profile-ref",
+              "required": true,
+              "description": "Opaque browser session profile reference"
+            },
+            {
+              "name": "workflow-ref",
+              "required": true,
+              "description": "Operator-approved browser workflow UUID"
+            },
+            {
+              "name": "enabled-action-kind",
+              "required": true,
+              "description": "One or more permitted queued action kinds",
+              "bind": {
+                "field": "enabled_action_kinds"
+              }
+            },
+            {
+              "name": "operator-note",
+              "required": true,
+              "description": "Operator acceptance decision reference"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ChannelManagerService",
+            "method": "AssignAutomation"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "dispatch-browser",
+          "description": "Dispatch an already due, operator-approved action to Device Control",
+          "positionals": [
+            {
+              "name": "action-id",
+              "required": true,
+              "description": "Durable scheduled action id"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ChannelManagerService",
+            "method": "DispatchBrowserAction"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "release",
+      "description": "Review and recover exact owner-approved releases",
+      "commands": [
+        {
+          "name": "eligibility",
+          "description": "Check one account, destination, action and format",
+          "flags": [
+            {
+              "name": "identity-id",
+              "required": true,
+              "description": "Identity id"
+            },
+            {
+              "name": "lane",
+              "required": true,
+              "description": "Lane"
+            },
+            {
+              "name": "destination",
+              "required": false,
+              "description": "Destination"
+            },
+            {
+              "name": "action",
+              "required": false,
+              "description": "Action"
+            },
+            {
+              "name": "format-kind",
+              "required": false,
+              "description": "Format kind"
+            },
+            {
+              "name": "route",
+              "required": false,
+              "description": "Route"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ChannelManagerService",
+            "method": "GetEligibility"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "get",
+          "description": "Inspect an original release by ID or scoped key",
+          "flags": [
+            {
+              "name": "release-id",
+              "required": false,
+              "description": "Release id"
+            },
+            {
+              "name": "idempotency-key",
+              "required": false,
+              "description": "Idempotency key"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ChannelManagerService",
+            "method": "GetRelease"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "activate",
+          "description": "Attest or disconnect an owned manual account",
+          "flags": [
+            {
+              "name": "identity-id",
+              "required": true,
+              "description": "Identity id"
+            },
+            {
+              "name": "destination",
+              "required": false,
+              "description": "Destination"
+            },
+            {
+              "name": "lanes",
+              "required": false,
+              "description": "Lanes"
+            },
+            {
+              "name": "proof-ref",
+              "required": false,
+              "description": "Proof ref"
+            },
+            {
+              "name": "expires-at",
+              "required": false,
+              "description": "End of the approved window in RFC3339"
+            },
+            {
+              "name": "expected-revision",
+              "required": false,
+              "description": "Current identity revision for renewals and disconnects"
+            },
+            {
+              "name": "disconnect",
+              "required": false,
+              "description": "Disconnect"
+            },
+            {
+              "name": "workspace-profile-id",
+              "required": false,
+              "description": "Bound profile ID or new:INDEX for initial binding"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ChannelManagerService",
+            "method": "ActivateIdentity"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "preview",
+          "description": "Review the exact saved package without reserving a slot",
+          "flags": [
+            {
+              "name": "post-id",
+              "required": true,
+              "description": "Post id"
+            },
+            {
+              "name": "workspace-revision",
+              "required": true,
+              "description": "Workspace revision"
+            },
+            {
+              "name": "identity-id",
+              "required": true,
+              "description": "Identity id"
+            },
+            {
+              "name": "lane",
+              "required": true,
+              "description": "Lane"
+            },
+            {
+              "name": "scheduled-at",
+              "required": true,
+              "description": "Reviewed local time with explicit RFC3339 UTC offset"
+            },
+            {
+              "name": "expires-at",
+              "required": true,
+              "description": "End of the approved window in RFC3339"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ChannelManagerService",
+            "method": "PrepareWorkspaceRelease"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "admit",
+          "description": "Approve and reserve that exact package as the owner",
+          "flags": [
+            {
+              "name": "post-id",
+              "required": true,
+              "description": "Post id"
+            },
+            {
+              "name": "workspace-revision",
+              "required": true,
+              "description": "Workspace revision"
+            },
+            {
+              "name": "identity-id",
+              "required": true,
+              "description": "Identity id"
+            },
+            {
+              "name": "lane",
+              "required": true,
+              "description": "Lane"
+            },
+            {
+              "name": "scheduled-at",
+              "required": true,
+              "description": "Reviewed local time with explicit RFC3339 UTC offset"
+            },
+            {
+              "name": "expires-at",
+              "required": true,
+              "description": "End of the approved window in RFC3339"
+            },
+            {
+              "name": "package-digest",
+              "required": true,
+              "description": "Exact digest returned at review"
+            },
+            {
+              "name": "idempotency-key",
+              "required": true,
+              "description": "Idempotency key"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ChannelManagerService",
+            "method": "AdmitWorkspaceRelease"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "begin",
+          "description": "Start the one approved handoff",
+          "flags": [
+            {
+              "name": "release-id",
+              "required": true,
+              "description": "Release id"
+            },
+            {
+              "name": "package-digest",
+              "required": true,
+              "description": "Exact digest returned at review"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ChannelManagerService",
+            "method": "BeginRelease"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "cancel",
+          "description": "Cancel before starting a handoff",
+          "flags": [
+            {
+              "name": "release-id",
+              "required": true,
+              "description": "Release id"
+            },
+            {
+              "name": "package-digest",
+              "required": true,
+              "description": "Exact digest returned at review"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ChannelManagerService",
+            "method": "CancelRelease"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "reconcile",
+          "description": "Look up the original attempt without a second send",
+          "flags": [
+            {
+              "name": "release-id",
+              "required": true,
+              "description": "Release id"
+            },
+            {
+              "name": "package-digest",
+              "required": true,
+              "description": "Exact digest returned at review"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ChannelManagerService",
+            "method": "ReconcileRelease"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "report",
+          "description": "Record the actual manual post and receipt",
+          "flags": [
+            {
+              "name": "release-id",
+              "required": true,
+              "description": "Release id"
+            },
+            {
+              "name": "attempt-id",
+              "required": true,
+              "description": "Attempt id"
+            },
+            {
+              "name": "platform-post-id",
+              "required": true,
+              "description": "Platform post id"
+            },
+            {
+              "name": "published-url",
+              "required": true,
+              "description": "Published url"
+            },
+            {
+              "name": "published-at",
+              "required": true,
+              "description": "Actual publication instant with UTC offset"
+            },
+            {
+              "name": "first-comment-status",
+              "required": true,
+              "description": "not_requested, succeeded or failed"
+            },
+            {
+              "name": "first-comment-evidence",
+              "required": false,
+              "description": "First comment evidence"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ChannelManagerService",
+            "method": "ReportPublication"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "deliver",
+          "description": "Explicitly deliver the next pending observation to Content Desk",
+          "flags": [
+            {
+              "name": "release-id",
+              "required": true,
+              "description": "Release id"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ChannelManagerService",
+            "method": "DeliverReleaseOutcome"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "recover-browser",
+          "description": "Recover an interrupted browser attempt by its original key without resubmitting",
+          "flags": [
+            {
+              "name": "action-id",
+              "required": true,
+              "description": "Original action id"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ChannelManagerService",
+            "method": "RecoverBrowserAction"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "measures": {
+    "domains": []
+  },
+  "exceptions": [],
+  "omitted": [
+    {
+      "service": "ChannelManagerService",
+      "method": "DeliverMetricSample",
+      "reason": "Outbound Content Desk metric delivery is a durable integration operation, not an operator CLI action."
+    },
+    {
+      "service": "ChannelManagerService",
+      "method": "SubmitRelease",
+      "reason": "Machine-to-machine Content Desk release handoff; manual operators use the durable action workflow."
+    },
+    {
+      "service": "ChannelManagerService",
+      "method": "GetManualHandoffRecords",
+      "reason": "Release reporting integrations request receipts and samples for an explicit draft scope. Operator actions use the durable action workflow."
+    },
+    {
+      "service": "ChannelManagerService",
+      "method": "GetBrowserExecutionReview",
+      "reason": "The UI exposes this bounded browser review projection next to the durable action; it is not a separate execution command."
+    },
+    {
+      "service": "ChannelManagerService",
+      "method": "SubmitReleaseV2",
+      "reason": "Only the originating Content Desk submits its verified source decision."
+    }
+  ]
+}

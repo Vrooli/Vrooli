@@ -1,0 +1,40 @@
+{
+  "schema": "vrooli.video.adapter/v1",
+  "id": "video-studio",
+  "name": "Video Studio",
+  "kind": "library",
+  "owner_type": "scenario",
+  "owner": "vrooli",
+  "description": "Canonical video library, multi-location registry, reviews, formats, production stage gates, variants and kit pages.",
+  "capabilities": [
+    "library",
+    "locations",
+    "reviews",
+    "formats",
+    "pipeline",
+    "variants",
+    "kits"
+  ],
+  "inputs": [
+    "works",
+    "versions",
+    "locations",
+    "productions",
+    "reviews"
+  ],
+  "outputs": [
+    "catalog-query",
+    "stream-url",
+    "kit-page",
+    "receipt"
+  ],
+  "aspect_ratios": [
+    "any"
+  ],
+  "deterministic_seed": true,
+  "source_project_export": false,
+  "render_receipts": false,
+  "cost": "local",
+  "status": "available",
+  "notes": "scenarios/video-studio is the domain workbench and library of record."
+}

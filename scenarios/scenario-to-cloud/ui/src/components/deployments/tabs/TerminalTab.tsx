@@ -1,3 +1,5 @@
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Textarea as RclTextarea } from "@vrooli/react-component-library/Textarea/1";
 import { useEffect, useRef, useState, useCallback } from "react";
 import {
   Terminal,
@@ -192,35 +194,35 @@ export function TerminalTab({ deploymentId }: TerminalTabProps) {
     <div
       className={cn(
         "space-y-4",
-        isFullscreen && "fixed inset-0 z-50 bg-slate-950 p-4"
+        isFullscreen && "fixed inset-0 z-50 bg-[color:var(--color-neutral-slate-950)] p-4"
       )}
     >
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <Terminal className="h-5 w-5 text-slate-400" />
-          <span className="text-sm font-medium text-white">VPS Terminal</span>
+          <Terminal className="h-5 w-5 text-[color:var(--color-neutral-slate-400)]" />
+          <span className="text-sm font-medium text-[color:var(--color-contrast-light)]">VPS Terminal</span>
           <div className="flex items-center gap-2">
             {connectionState === "connected" && (
-              <span className="flex items-center gap-1 text-xs text-emerald-400">
+              <span className="flex items-center gap-1 text-xs text-[color:var(--color-success-emerald-400)]">
                 <PlugZap className="h-3 w-3" />
                 Connected
               </span>
             )}
             {connectionState === "connecting" && (
-              <span className="flex items-center gap-1 text-xs text-blue-400">
+              <span className="flex items-center gap-1 text-xs text-[color:var(--color-primary-blue-400)]">
                 <Loader2 className="h-3 w-3 animate-spin" />
                 Connecting...
               </span>
             )}
             {connectionState === "disconnected" && (
-              <span className="flex items-center gap-1 text-xs text-slate-400">
+              <span className="flex items-center gap-1 text-xs text-[color:var(--color-neutral-slate-400)]">
                 <Plug className="h-3 w-3" />
                 Disconnected
               </span>
             )}
             {connectionState === "error" && (
-              <span className="flex items-center gap-1 text-xs text-red-400">
+              <span className="flex items-center gap-1 text-xs text-[color:var(--color-danger-red-400)]">
                 <AlertCircle className="h-3 w-3" />
                 Error
               </span>
@@ -229,32 +231,32 @@ export function TerminalTab({ deploymentId }: TerminalTabProps) {
         </div>
 
         <div className="flex items-center gap-2">
-          <button
+          <RclButton
             onClick={() => setIsFullscreen(!isFullscreen)}
-            className="p-1.5 rounded border border-white/10 hover:bg-white/5 transition-colors"
+            className="p-1.5 rounded border border-[color:var(--color-contrast-light)]/10 hover:bg-[color:var(--color-contrast-light)]/5 transition-colors"
           >
             {isFullscreen ? (
-              <Minimize2 className="h-4 w-4 text-slate-400" />
+              <Minimize2 className="h-4 w-4 text-[color:var(--color-neutral-slate-400)]" />
             ) : (
-              <Maximize2 className="h-4 w-4 text-slate-400" />
+              <Maximize2 className="h-4 w-4 text-[color:var(--color-neutral-slate-400)]" />
             )}
-          </button>
+          </RclButton>
 
           {connectionState === "connected" ? (
-            <button
+            <RclButton
               onClick={disconnect}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs transition-colors border border-red-500/30 bg-red-500/10 text-red-400 hover:bg-red-500/20"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs transition-colors border border-[color:var(--color-danger-red-500)]/30 bg-[color:var(--color-danger-red-500)]/10 text-[color:var(--color-danger-red-400)] hover:bg-[color:var(--color-danger-red-500)]/20"
             >
               <Plug className="h-3 w-3" />
               Disconnect
-            </button>
+            </RclButton>
           ) : (
-            <button
+            <RclButton
               onClick={connect}
               disabled={connectionState === "connecting"}
               className={cn(
                 "flex items-center gap-1.5 px-3 py-1.5 rounded text-xs transition-colors",
-                "border border-emerald-500/30 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20",
+                "border border-[color:var(--color-success-emerald-500)]/30 bg-[color:var(--color-success-emerald-500)]/10 text-[color:var(--color-success-emerald-400)] hover:bg-[color:var(--color-success-emerald-500)]/20",
                 connectionState === "connecting" && "opacity-50 cursor-not-allowed"
               )}
             >
@@ -264,14 +266,14 @@ export function TerminalTab({ deploymentId }: TerminalTabProps) {
                 <PlugZap className="h-3 w-3" />
               )}
               Connect
-            </button>
+            </RclButton>
           )}
         </div>
       </div>
 
       {/* Error message */}
       {errorMessage && (
-        <div className="p-3 rounded-lg border border-red-500/30 bg-red-500/10 text-red-400 text-sm">
+        <div className="p-3 rounded-lg border border-[color:var(--color-danger-red-500)]/30 bg-[color:var(--color-danger-red-500)]/10 text-[color:var(--color-danger-red-400)] text-sm">
           <div className="flex items-center gap-2">
             <AlertCircle className="h-4 w-4" />
             {errorMessage}
@@ -282,15 +284,15 @@ export function TerminalTab({ deploymentId }: TerminalTabProps) {
       {/* Terminal */}
       <div
         className={cn(
-          "relative rounded-lg border border-white/10 bg-slate-950",
+          "relative rounded-lg border border-[color:var(--color-contrast-light)]/10 bg-[color:var(--color-neutral-slate-950)]",
           isFullscreen ? "flex-1 h-full" : "h-[500px]"
         )}
       >
         {connectionState === "disconnected" && output.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-full text-slate-400">
+          <div className="flex flex-col items-center justify-center h-full text-[color:var(--color-neutral-slate-400)]">
             <Terminal className="h-16 w-16 mb-4 opacity-30" />
             <p className="text-sm">Click "Connect" to open a terminal session</p>
-            <p className="text-xs text-slate-500 mt-1">
+            <p className="text-xs text-[color:var(--color-neutral-slate-500)] mt-1">
               This will open an SSH connection to the VPS
             </p>
           </div>
@@ -299,7 +301,7 @@ export function TerminalTab({ deploymentId }: TerminalTabProps) {
             {/* Output area */}
             <div
               ref={terminalRef}
-              className="h-full overflow-y-auto pt-1 px-4 pb-4 font-mono text-sm text-slate-200"
+              className="h-full overflow-y-auto pt-1 px-4 pb-4 font-mono text-sm text-[color:var(--color-neutral-slate-200)]"
               onClick={() => inputRef.current?.focus()}
             >
               <pre className="whitespace-pre-wrap break-all m-0">{output.map((line, i) => (
@@ -310,7 +312,7 @@ export function TerminalTab({ deploymentId }: TerminalTabProps) {
             </div>
 
             {/* Hidden input for keyboard capture */}
-            <textarea
+            <RclTextarea
               ref={inputRef}
               value={inputBuffer}
               onChange={handleInputChange}
@@ -324,15 +326,15 @@ export function TerminalTab({ deploymentId }: TerminalTabProps) {
 
       {/* Keyboard shortcuts hint */}
       {connectionState === "connected" && (
-        <div className="flex items-center gap-4 text-xs text-slate-500">
+        <div className="flex items-center gap-4 text-xs text-[color:var(--color-neutral-slate-500)]">
           <span>
-            <kbd className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">Ctrl+C</kbd> Interrupt
+            <kbd className="px-1.5 py-0.5 rounded bg-[color:var(--color-neutral-slate-800)] text-[color:var(--color-neutral-slate-400)]">Ctrl+C</kbd> Interrupt
           </span>
           <span>
-            <kbd className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">Ctrl+D</kbd> EOF
+            <kbd className="px-1.5 py-0.5 rounded bg-[color:var(--color-neutral-slate-800)] text-[color:var(--color-neutral-slate-400)]">Ctrl+D</kbd> EOF
           </span>
           <span>
-            <kbd className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">Ctrl+L</kbd> Clear
+            <kbd className="px-1.5 py-0.5 rounded bg-[color:var(--color-neutral-slate-800)] text-[color:var(--color-neutral-slate-400)]">Ctrl+L</kbd> Clear
           </span>
         </div>
       )}

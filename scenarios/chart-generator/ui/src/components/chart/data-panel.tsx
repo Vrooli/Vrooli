@@ -3,9 +3,10 @@ import * as React from 'react';
 
 import type { SampleDataKey } from '../../lib/sample-data';
 import { cn } from '../../lib/utils';
-import { Button } from '../ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/card';
-import { Textarea } from '../ui/textarea';
+import { Button } from '@vrooli/react-component-library/Button/2';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@vrooli/react-component-library/Card/1';
+import { FileUpload } from '@vrooli/react-component-library/FileUpload/0';
+import { Textarea } from '@vrooli/react-component-library/Textarea/1';
 
 const sampleLabels: Record<SampleDataKey, string> = {
   sales: 'Quarterly sales',
@@ -42,24 +43,10 @@ export const DataPanel: React.FC<DataPanelProps> = ({
   isValid,
   errors,
 }) => {
-  const inputRef = React.useRef<HTMLInputElement | null>(null);
-
-  const handleUploadClick = () => {
-    inputRef.current?.click();
-  };
-
-  const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (file) {
-      await onImport(file);
-      event.target.value = '';
-    }
-  };
-
   return (
     <Card className="h-full bg-white/90">
       <CardHeader className="pb-2">
-        <CardTitle className="text-base">Data</CardTitle>
+        <CardTitle as="h2" className="text-base">Data</CardTitle>
         <CardDescription>Paste JSON data, import a file, or start from a curated sample set.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -67,7 +54,7 @@ export const DataPanel: React.FC<DataPanelProps> = ({
           {samples.map((sample) => (
             <Button
               key={sample}
-              variant="outline"
+              variant="secondary"
               size="sm"
               onClick={() => onSampleSelect(sample)}
               data-testid="sample-data"
@@ -97,16 +84,9 @@ export const DataPanel: React.FC<DataPanelProps> = ({
           <Button variant="ghost" size="sm" onClick={onClear}>
             <Eraser className="mr-1.5 h-4 w-4" /> Clear
           </Button>
-          <Button variant="outline" size="sm" onClick={handleUploadClick}>
+          <FileUpload onFiles={(files) => files[0] ? onImport(files[0]) : undefined}>
             <UploadCloud className="mr-1.5 h-4 w-4" /> Import JSON
-          </Button>
-          <input
-            ref={inputRef}
-            type="file"
-            accept="application/json,.json"
-            className="hidden"
-            onChange={handleFileChange}
-          />
+          </FileUpload>
         </div>
 
         <div className="flex flex-wrap items-center gap-6 rounded-lg border border-dashed border-border/80 bg-muted/40 px-4 py-3 text-sm">

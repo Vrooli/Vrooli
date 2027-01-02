@@ -1,0 +1,324 @@
+/* The install sheet keeps the amount and the commitment visible together. */
+.ht-preparation {
+  display: grid;
+  gap: 12px;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+.ht-preparation > *,
+.ht-preparation details > * {
+  min-width: 0;
+}
+.ht-preparation :is(.line, .plain, .solid),
+.ht-setup :is(.line, .plain, .solid) {
+  max-width: 100%;
+  white-space: normal;
+}
+.ht-preparation .ht-row {
+  padding-block: 0;
+  min-height: 44px;
+}
+.ht-preparation details {
+  border-block-start: 1px solid var(--line);
+}
+.ht-preparation details p {
+  margin-block: 0 8px;
+}
+.ht-preparation .ht-actions {
+  gap: 4px 8px;
+}
+.ht-preparation summary {
+  color: var(--soft);
+}
+.ht-preparation > p,
+.ht-preparation small {
+  font-size: 0.9rem;
+}
+.ht-preparation .ht-choice {
+  padding-block: 2px;
+}
+.tz-sheet:has(.ht-preparation) {
+  width: min(510px, 96%);
+  overflow-wrap: anywhere;
+}
+.ht-commit {
+  display: grid;
+  gap: 6px;
+  position: sticky;
+  bottom: -1px;
+  padding-block: 8px;
+  background: var(--card);
+  z-index: 1;
+}
+.ht-commit .solid {
+  width: 100%;
+}
+.ht-stat {
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-block: 4px;
+}
+.ht-stat > b {
+  font-variant-numeric: tabular-nums;
+  flex: none;
+  text-align: end;
+  font-weight: 600;
+}
+.ht-receipt {
+  padding-block: 10px;
+  border-block: 1px solid var(--line);
+  font-size: 0.905rem;
+}
+.ht-receipt small {
+  color: var(--soft);
+  font-size: 0.82rem;
+}
+.ht-receipt > .ht-stat:last-of-type {
+  margin-bottom: 0;
+}
+.ht-receipt .ht-total {
+  padding-block-start: 5px;
+  font-weight: 600;
+}
+.ht-setup {
+  display: grid;
+  gap: 8px;
+  padding-block: 6px;
+  min-width: 0;
+}
+.ht-setup progress {
+  width: 100%;
+  height: 6px;
+  border: 0;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.ht-setup progress::-webkit-progress-bar {
+  background: var(--field);
+}
+.ht-setup progress::-webkit-progress-value {
+  background: var(--ruby);
+  transition: width 0.28s ease-out;
+}
+.ht-setup progress::-moz-progress-bar {
+  background: var(--ruby);
+}
+.ht-setup .ht-actions {
+  justify-content: space-between;
+}
+.ht-setup small {
+  color: var(--soft);
+  overflow-wrap: anywhere;
+}
+.ht-setup a.line {
+  padding-inline: 0;
+}
+.ht-readiness {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-weight: 600;
+  min-height: 26px;
+}
+.ht-readiness svg {
+  color: var(--soft);
+}
+.ht-matching {
+  display: flex;
+  gap: 10px 16px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-block: 4px 6px;
+}
+.ht-catalog .ht-filter {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  max-width: 940px;
+  padding-block: 10px;
+}
+.ht-filter a {
+  white-space: normal;
+}
+.ht-filter .ht-actions {
+  justify-content: flex-end;
+}
+.ht-catalog .ht-model progress {
+  width: 100%;
+  height: 6px;
+}
+.ht-catalog .ht-model .line {
+  justify-content: flex-end;
+  text-align: end;
+  padding-inline: 6px;
+}
+.ht-catalog .ht-model b {
+  text-wrap: pretty;
+}
+.ht-catalog .ht-model .ht-mini {
+  display: block;
+  max-width: 100%;
+  text-align: end;
+  overflow-wrap: anywhere;
+  padding: 3px;
+}
+.ht-catalog .ht-mini small {
+  color: var(--ink);
+  font-size: 0.84rem;
+}
+.ht-models {
+  max-width: 940px;
+}
+.ht-models > .ht-row {
+  max-width: 880px;
+}
+.ht-suggestions {
+  max-height: min(42dvh, 24rem);
+  overflow-y: auto;
+}
+.ht-suggestions label {
+  cursor: pointer;
+}
+.ht-suggestions small {
+  color: var(--soft);
+  display: block;
+  font-weight: 450;
+}
+.ht-state {
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: var(--soft);
+}
+.ht-illustration {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding-block: 8px;
+  background: var(--field);
+  border-radius: 12px;
+}
+.ht-track {
+  stroke-dasharray: 4 6;
+  stroke: var(--soft);
+}
+.ht-illustration[data-moving="true"] .ht-track {
+  animation: ht-route 1.6s linear infinite;
+}
+.ht-illustration .ht-marker {
+  fill: var(--ruby);
+}
+.ht-illustration[data-moving="true"] .ht-marker {
+  animation: ht-arrive 0.9s ease-out both;
+}
+@keyframes ht-route {
+  to {
+    stroke-dashoffset: -20;
+  }
+}
+@keyframes ht-arrive {
+  0% {
+    transform: translate(-44px, -2px);
+    opacity: 0.15;
+  }
+  100% {
+    transform: translate(0);
+    opacity: 1;
+  }
+}
+@media (max-width: 920px) {
+  .ht-catalog .ht-filter {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    padding-block: 6px;
+  }
+  .ht-filter .ht-actions {
+    justify-content: flex-start;
+  }
+  .ht-filter label {
+    width: 100%;
+  }
+  .ht-filter label select {
+    flex: 1 1 8rem;
+    max-width: 100%;
+    width: 100%;
+    min-width: 0;
+  }
+}
+@media (max-width: 759px) {
+  .ht-preparation {
+    gap: 9px;
+  }
+  .ht-preparation .tz-form {
+    gap: 5px;
+  }
+  .ht-illustration {
+    padding-block: 5px;
+  }
+  .ht-illustration svg {
+    height: 58px;
+  }
+  .tz-sheet:has(.ht-preparation) {
+    width: 100%;
+  }
+  .ht-catalog .ht-filter > .ht-actions {
+    grid-row: 1;
+  }
+  .ht-preparation .ht-stat {
+    gap: 8px;
+  }
+  .ht-preparation .ht-commit {
+    margin-inline: -2px;
+    padding: 8px 2px;
+  }
+}
+@media (max-width: 370px) {
+  .ht-models .ht-row {
+    flex-wrap: wrap;
+  }
+  .ht-preparation .ht-stat {
+    flex-wrap: wrap;
+    gap: 0 8px;
+  }
+  .ht-catalog .ht-model {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 8px;
+  }
+  .ht-catalog .ht-model .ht-open {
+    grid-column: 1/2;
+  }
+  .ht-catalog .ht-model .ht-actions {
+    grid-column: 2;
+    grid-row: 1/4;
+    max-width: 90px;
+  }
+  .ht-catalog .ht-model > :nth-child(3) {
+    text-align: start;
+  }
+}
+.tz-sheet:has(.ht-preparation) h2 {
+  unicode-bidi: plaintext;
+}
+.ht-preparation bdi[dir="ltr"],
+.ht-model bdi[dir="ltr"] {
+  font-variant-numeric: tabular-nums;
+}
+.ht-commit .ht-error {
+  margin-block: 0 2px;
+  max-height: 24dvh;
+  overflow-y: auto;
+}
+@media (max-width: 370px), (max-height: 640px) {
+  .ht-preparation {
+    gap: 8px;
+  }
+  .ht-illustration svg {
+    height: 48px;
+  }
+  .ht-illustration {
+    padding-block: 4px;
+  }
+  .ht-receipt {
+    padding-block: 6px;
+  }
+}

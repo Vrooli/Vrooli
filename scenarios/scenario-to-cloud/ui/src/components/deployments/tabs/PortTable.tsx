@@ -1,4 +1,5 @@
-import { CheckCircle2, AlertTriangle, Network } from "lucide-react";
+import { CheckCircle2, AlertTriangle } from "lucide-react";
+import { DataTable, type DataTableColumn } from "@vrooli/react-component-library/DataTable/1";
 import type { PortBinding } from "../../../lib/api";
 import { cn } from "../../../lib/utils";
 
@@ -6,11 +7,41 @@ interface PortTableProps {
   ports: PortBinding[];
 }
 
-export function PortTable({ ports }: PortTableProps) {
-  // Sort ports by number
-  const sortedPorts = [...ports].sort((a, b) => a.port - b.port);
+const columns: DataTableColumn<PortBinding>[] = [
+  {
+    id: "port",
+    header: "Port",
+    accessor: (port) => <span className="font-mono text-[color:var(--color-contrast-light)]">{port.port}</span>,
+    sortValue: (port) => port.port,
+  },
+  {
+    id: "type",
+    header: "Type",
+    accessor: (port) => {
+      const config = getTypeConfig(port.type);
+      return <span className={cn("inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium", config.bgClass, config.textClass)}>{config.label}</span>;
+    },
+    sortValue: (port) => getTypeConfig(port.type).label,
+  },
+  {
+    id: "process",
+    header: "Process",
+    accessor: (port) => <><span className="text-[color:var(--color-neutral-slate-300)]">{port.process || "-"}</span>{port.pid && <span className="text-[color:var(--color-neutral-slate-500)] ml-2 text-xs">(PID: {port.pid})</span>}</>,
+    sortValue: (port) => port.process || "",
+  },
+  {
+    id: "status",
+    header: "Status",
+    accessor: (port) => port.matches_manifest === true ? (
+      <span className="inline-flex items-center gap-1 text-[color:var(--color-success-emerald-400)] text-xs"><CheckCircle2 className="h-3 w-3" />Expected</span>
+    ) : port.matches_manifest === false ? (
+      <span className="inline-flex items-center gap-1 text-[color:var(--color-warning-amber-400)] text-xs"><AlertTriangle className="h-3 w-3" />Unexpected</span>
+    ) : <span className="text-[color:var(--color-neutral-slate-500)] text-xs">-</span>,
+    sortValue: (port) => port.matches_manifest === true ? "Expected" : port.matches_manifest === false ? "Unexpected" : "-",
+  },
+];
 
-  // Group by type for summary
+export function PortTable({ ports }: PortTableProps) {
   const typeCounts = ports.reduce(
     (acc, port) => {
       acc[port.type] = (acc[port.type] || 0) + 1;
@@ -28,43 +59,15 @@ export function PortTable({ ports }: PortTableProps) {
         ))}
       </div>
 
-      {/* Ports table */}
-      <div className="border border-white/10 rounded-lg overflow-hidden">
-        <table className="w-full text-sm">
-          <thead className="bg-slate-800/50">
-            <tr>
-              <th className="px-4 py-3 text-left text-xs font-medium text-slate-400 uppercase tracking-wider">
-                Port
-              </th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-slate-400 uppercase tracking-wider">
-                Type
-              </th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-slate-400 uppercase tracking-wider">
-                Process
-              </th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-slate-400 uppercase tracking-wider">
-                Status
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-white/5">
-            {sortedPorts.length === 0 ? (
-              <tr>
-                <td colSpan={4} className="px-4 py-8 text-center text-slate-500">
-                  <div className="flex flex-col items-center gap-2">
-                    <Network className="h-8 w-8 text-slate-600" />
-                    <span>No listening ports detected</span>
-                  </div>
-                </td>
-              </tr>
-            ) : (
-              sortedPorts.map((port) => (
-                <PortRow key={port.port} port={port} />
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+      <DataTable
+        rows={ports}
+        columns={columns}
+        getRowKey={(port) => String(port.port)}
+        caption="Listening ports"
+        emptyMessage="No listening ports detected"
+        hideQueryControls
+        hideDensityControl
+      />
     </div>
   );
 }
@@ -89,91 +92,43 @@ function TypeBadge({ type, count }: TypeBadgeProps) {
   );
 }
 
-interface PortRowProps {
-  port: PortBinding;
-}
-
-function PortRow({ port }: PortRowProps) {
-  const config = getTypeConfig(port.type);
-
-  return (
-    <tr className="hover:bg-white/5 transition-colors">
-      <td className="px-4 py-3">
-        <span className="font-mono text-white">{port.port}</span>
-      </td>
-      <td className="px-4 py-3">
-        <span
-          className={cn(
-            "inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium",
-            config.bgClass,
-            config.textClass
-          )}
-        >
-          {config.label}
-        </span>
-      </td>
-      <td className="px-4 py-3">
-        <span className="text-slate-300">{port.process || "-"}</span>
-        {port.pid && (
-          <span className="text-slate-500 ml-2 text-xs">(PID: {port.pid})</span>
-        )}
-      </td>
-      <td className="px-4 py-3">
-        {port.matches_manifest === true ? (
-          <span className="inline-flex items-center gap-1 text-emerald-400 text-xs">
-            <CheckCircle2 className="h-3 w-3" />
-            Expected
-          </span>
-        ) : port.matches_manifest === false ? (
-          <span className="inline-flex items-center gap-1 text-amber-400 text-xs">
-            <AlertTriangle className="h-3 w-3" />
-            Unexpected
-          </span>
-        ) : (
-          <span className="text-slate-500 text-xs">-</span>
-        )}
-      </td>
-    </tr>
-  );
-}
-
 function getTypeConfig(type: PortBinding["type"]) {
   switch (type) {
     case "system":
       return {
         label: "System",
-        bgClass: "bg-slate-500/20",
-        textClass: "text-slate-400",
+        bgClass: "bg-[color:var(--color-neutral-slate-500)]/20",
+        textClass: "text-[color:var(--color-neutral-slate-400)]",
       };
     case "edge":
       return {
         label: "Edge",
-        bgClass: "bg-blue-500/20",
-        textClass: "text-blue-400",
+        bgClass: "bg-[color:var(--color-primary-blue-500)]/20",
+        textClass: "text-[color:var(--color-primary-blue-400)]",
       };
     case "scenario":
       return {
         label: "Scenario",
-        bgClass: "bg-emerald-500/20",
-        textClass: "text-emerald-400",
+        bgClass: "bg-[color:var(--color-success-emerald-500)]/20",
+        textClass: "text-[color:var(--color-success-emerald-400)]",
       };
     case "resource":
       return {
         label: "Resource",
-        bgClass: "bg-purple-500/20",
-        textClass: "text-purple-400",
+        bgClass: "bg-[color:var(--color-accent-purple-500)]/20",
+        textClass: "text-[color:var(--color-accent-purple-400)]",
       };
     case "unexpected":
       return {
         label: "Unexpected",
-        bgClass: "bg-amber-500/20",
-        textClass: "text-amber-400",
+        bgClass: "bg-[color:var(--color-warning-amber-500)]/20",
+        textClass: "text-[color:var(--color-warning-amber-400)]",
       };
     default:
       return {
         label: type,
-        bgClass: "bg-slate-500/20",
-        textClass: "text-slate-400",
+        bgClass: "bg-[color:var(--color-neutral-slate-500)]/20",
+        textClass: "text-[color:var(--color-neutral-slate-400)]",
       };
   }
 }

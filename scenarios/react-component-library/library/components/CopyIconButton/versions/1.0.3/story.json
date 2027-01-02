@@ -1,0 +1,241 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "notApplicable": {
+    "empty": "The control paints only a glyph; its accessible name is a required prop and the copied and failed labels go to the tooltip and a visually hidden live region, so an empty label cannot change what is shown.",
+    "overflow": "No text is ever painted: the labels and the copied value are exposed as accessible name, tooltip and live-region text, so a long one has no visible text to overflow the fixed square box."
+  },
+  "retired": [
+    {
+      "id": "empty",
+      "reason": "Rendered the default specimen unchanged; there is no empty visible state for an icon-only control, so it is waived instead.",
+      "replacedBy": "default"
+    },
+    {
+      "id": "error",
+      "reason": "Rendered the failing specimen again under a second name; the request-error story is the one failed-write fixture.",
+      "replacedBy": "request-error"
+    },
+    {
+      "id": "overflow",
+      "reason": "Rendered the default specimen unchanged; an icon-only control has no visible text to overflow, so it is waived instead.",
+      "replacedBy": "default"
+    },
+    {
+      "id": "controlled",
+      "reason": "Renamed copied-elsewhere and given a custom copied label so it renders something the success story does not.",
+      "replacedBy": "copied-elsewhere"
+    }
+  ],
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "aria-label": "Copy command",
+        "resetAfterMs": 600000,
+        "value": "pnpm install"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Copies",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A ghost icon button named for what it copies; nothing has been copied yet.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Copy command",
+          "role": "button"
+        },
+        {
+          "attribute": "data-rcl-copy-state",
+          "kind": "attribute",
+          "selector": "[data-rcl-copy-button]",
+          "value": "idle"
+        },
+        {
+          "attribute": "data-rcl-surface",
+          "kind": "attribute",
+          "selector": "[data-rcl-copy-button]",
+          "value": "ghost"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Copy, at rest",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "aria-label": "Copy command",
+        "resetAfterMs": 600000,
+        "value": "pnpm install"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Copies",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A successful write turns the glyph into a check in the success colour and announces it.",
+      "expect": [
+        {
+          "attribute": "data-rcl-copy-state",
+          "kind": "attribute",
+          "selector": "[data-rcl-copy-button]",
+          "value": "copied"
+        },
+        {
+          "kind": "role",
+          "name": "Copied",
+          "role": "status"
+        },
+        {
+          "attribute": "title",
+          "kind": "attribute",
+          "selector": "[data-rcl-copy-button]",
+          "value": "Copied"
+        }
+      ],
+      "id": "success",
+      "interactions": [
+        {
+          "kind": "click",
+          "target": {
+            "name": "Copy command",
+            "role": "button"
+          }
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Copied",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "aria-label": "Copy command",
+        "resetAfterMs": 600000,
+        "value": "pnpm install"
+      },
+      "composition": {
+        "specimen": {
+          "export": "CopyRefused",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A refused write turns the glyph into a cross in the danger colour and announces the failure.",
+      "expect": [
+        {
+          "attribute": "data-rcl-copy-state",
+          "kind": "attribute",
+          "selector": "[data-rcl-copy-button]",
+          "value": "failed"
+        },
+        {
+          "kind": "role",
+          "name": "Copy failed",
+          "role": "status"
+        },
+        {
+          "attribute": "title",
+          "kind": "attribute",
+          "selector": "[data-rcl-copy-button]",
+          "value": "Copy failed"
+        }
+      ],
+      "id": "request-error",
+      "interactions": [
+        {
+          "kind": "click",
+          "target": {
+            "name": "Copy command",
+            "role": "button"
+          }
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Copy failed",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "aria-label": "Copy command",
+        "copied": true,
+        "copiedLabel": "Command copied to clipboard",
+        "resetAfterMs": 600000,
+        "value": "pnpm install"
+      },
+      "description": "The copied state shown without a press here, as when a menu row copied the same text; the announcement uses the custom label.",
+      "expect": [
+        {
+          "attribute": "data-rcl-copy-state",
+          "kind": "attribute",
+          "selector": "[data-rcl-copy-button]",
+          "value": "copied"
+        },
+        {
+          "kind": "role",
+          "name": "Command copied to clipboard",
+          "role": "status"
+        },
+        {
+          "attribute": "title",
+          "kind": "attribute",
+          "selector": "[data-rcl-copy-button]",
+          "value": "Command copied to clipboard"
+        }
+      ],
+      "id": "copied-elsewhere",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Copied elsewhere",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "aria-label": "Copy command",
+        "resetAfterMs": 600000,
+        "size": "xs",
+        "value": "pnpm install"
+      },
+      "description": "The smallest icon button size.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Copy command",
+          "role": "button"
+        },
+        {
+          "attribute": "data-rcl-size",
+          "kind": "attribute",
+          "selector": "[data-rcl-copy-button]",
+          "value": "xs"
+        }
+      ],
+      "id": "size-xs",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Extra small",
+      "role": "boundary"
+    }
+  ],
+  "title": "CopyIconButton"
+}

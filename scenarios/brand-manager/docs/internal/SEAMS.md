@@ -1,238 +1,54 @@
-# Seams — Module Boundaries & Testability Zones
+# Boundaries for implementation and tests
 
-## Module Map
+## Wire contracts live in proto, not seams
 
-```
-┌──────────────┐    ┌─────────────────┐    ┌──────────────────┐
-│   main.go    │───▶│   handlers/     │───▶│   repository/    │
-│  (wiring)    │    │  brands.go      │    │  interfaces.go   │
-└──────────────┘    └─────────────────┘    └────────┬─────────┘
-                                                    │
-                           ┌────────────────────────┤
-                           │                        │
-                    ┌──────▼──────┐    ┌────────────▼───────────┐
-                    │  domain/    │    │  sqlite_brands.go      │
-                    │  types.go   │    │  sqlite_versions.go    │
-                    │  (entities) │    │  sqlite_assignments.go │
-                    └─────────────┘    └────────────┬───────────┘
-                                                    │
-                                       ┌────────────▼───────────┐
-                                       │  database/             │
-                                       │  connection.go         │
-                                       │  schema.sql            │
-                                       └────────────────────────┘
-```
+The Connect services use the protobuf contracts in `packages/proto`. Manual HTTP routes are described in the [API reference](../reference/api-endpoints.md). Test the request and response shape at the handler boundary.
 
-## Seam Definitions
+## Workflow transitions are not seams
 
-### 1. Handler ↔ Repository (Primary Seam)
+A draft, approval or installed identity is a state. Exercise the real transition against a controlled workspace or scenario fixture. See [Flows](../concepts/FLOWS.md).
 
-| Property | Value |
-|----------|-------|
-| **Location** | [CODE: api/repository/interfaces.go] |
-| **Responsibility boundary** | Handlers own HTTP concerns (validation, status codes, JSON encoding). Repositories own SQL and data marshalling. |
-| **Files on each side** | Handlers: `api/handlers/brands.go`. Repositories: `api/repository/sqlite_*.go` |
-| **Mock implementations** | `api/repository/mocks/` — in-memory mocks with error injection and `.Seed()` builder |
-| **Key pattern** | Interface injection — handlers accept `repository.BrandRepository` etc., never `*SQLiteBrandRepository` |
-| **Testing strategy** | Two layers: (1) integration tests with real SQLite via temp file, (2) unit tests with in-memory mocks for isolated handler logic. |
+## Current seams
 
-### 2. Repository ↔ Database (Storage Seam)
+| Boundary | Substitute in a test | Behavior to keep real |
+|---|---|---|
+| Workspace | Temporary root and SQLite index | File publication, version checks and restart recovery |
+| Catalog | Local scenario tree and release policy | Page parsing, icon classification and lock comparison |
+| Delivery | Disposable target and generated PNG | Preview, staged writes, receipt and hashes |
+| Website intake | Fixture HTML and bounded network test cases | Metadata extraction and public address restrictions |
+| Second review | Pass a text generator to `fixtureWithReviewer` | HTTP decoding, timeout handling, proposal fingerprint, snapshot access and approval gate |
+| Drawing | Inject the Image Tools URL resolver and HTTP client | Multipart submission, matching job identity, wait, decoding and partial results |
+| Candidate selection | Temporary SQLite database with a failing history insert | Candidate promotion, replacement of the prior selection, brand update, snapshot and rollback |
+| Alerts and voice | Pass a sender or writer into the handler | Opt-in, aggregate payloads, response shape and deadline classification |
+| Shared guides | Inject the storage root and clock | PNG validation, expiry and the read-only page |
+| Connect services | Repository, clock and provider interfaces | Validation, mapping and result semantics |
 
-| Property | Value |
-|----------|-------|
-| **Location** | [CODE: api/database/connection.go] |
-| **Responsibility boundary** | Repositories own query logic. Database package owns connection setup, schema initialization, and DSN resolution. |
-| **Files on each side** | Repositories: `api/repository/sqlite_*.go`. Database: `api/database/connection.go`, `api/database/schema.sql` |
-| **Key pattern** | Repositories receive `*sql.DB` — they don't create connections |
-| **Testing strategy** | Repository tests create isolated temp databases via `database.Connect` with custom path |
+## Candidate lifecycle
 
-### 3. Domain (Shared Types)
+`internal/candidates/explore.go` resolves the target before accepting generation work. Use a controlled backend and a virtual clock to separate cancellation before submission from a disconnect after acceptance. The latter must preserve completed images. `references.go` selects style inputs and builds the prompt. `refinement.go` derives children and selects the final vector.
 
-| Property | Value |
-|----------|-------|
-| **Location** | [CODE: api/domain/types.go] |
-| **Responsibility boundary** | Pure data types with no behavior or database dependencies |
-| **Rule** | Domain types are imported by handlers, repositories, and CLI — never the reverse |
-| **Testing strategy** | No tests needed (no behavior). Validated implicitly through handler and repository tests. |
+The candidate store owns the selection transaction. It passes that transaction to the brand writer in `internal/brands/picked_mark.go`. The writer stores the asset reference and corresponding history. The integration test in `api/picked_mark_test.go` forces the history write to fail, then retries the same selection twice. A derived image can remain available for another attempt if selection fails.
 
-### 4. CLI ↔ API (Network Seam)
+## Adding a new seam
 
-| Property | Value |
-|----------|-------|
-| **Location** | [CODE: cli/app.go] |
-| **Responsibility boundary** | CLI owns argument parsing, output formatting, and API base URL resolution. API owns business logic. |
-| **Key pattern** | CLI communicates exclusively via HTTP (no direct DB access). Uses `cli-core/cliapp` for standard patterns. |
-| **Testing strategy** | CLI integration tests require a running API server. |
+Introduce a boundary where independent inputs or side effects need control. Prefer an existing domain interface or a concrete temporary directory. Verify observable files, pixels or returned values after an operation.
 
-### 5. UI ↔ API (Network Seam)
+## Architecture Alignment Notes
 
-| Property | Value |
-|----------|-------|
-| **Location** | [CODE: ui/src/lib/api.ts] |
-| **Responsibility boundary** | UI owns rendering and user interaction. API owns data and business logic. |
-| **Key pattern** | React Query for server state. `@vrooli/api-base` for URL resolution. |
-| **Testing strategy** | Currently template — will need mock API or MSW when UI is built out. |
+The Go composition root owns server wiring. The catalog provides the same evidence to the UI and the Test Genie adapter. The workspace persists editor documents and keeps Connect lookups current.
 
-### 6. ID Generation (Handler Seam)
+## UI-side seams
 
-| Property | Value |
-|----------|-------|
-| **Location** | [CODE: api/handlers/brands.go] — `IDFunc` type and `WithIDFunc()` method |
-| **Responsibility boundary** | Handlers need unique IDs for new entities. The `IDFunc` seam decouples ID generation from `uuid.New()`. |
-| **Default** | `uuid.New().String()` (set in `handlers.New()`) |
-| **Testing strategy** | `WithIDFunc()` injects a deterministic counter (`id-1`, `id-2`, …) for reproducible mock tests. |
-| **Why it matters** | Without this seam, handler tests cannot assert on specific IDs, and tests become order-dependent. |
+The browser loads shared image code in `ui/src/main.ts`. The private editor instance receives its client, navigation and save queue at startup. The Node workflow tests load selected features through the production source reader. Defer a request or image load to exercise a specific ordering without sleeping. A real browser is needed for canvas rendering, mobile input, graphics fallback and proxy-mounted URLs.
 
-### 7. Contrast Validation (Pure Logic Seam)
+## What is NOT a seam
 
-| Property | Value |
-|----------|-------|
-| **Location** | [CODE: api/contrast/wcag.go] |
-| **Responsibility boundary** | Pure WCAG 2.1 AA contrast calculation — no HTTP, DB, or domain dependencies. Handlers call it as a stateless function. |
-| **Files** | `api/contrast/wcag.go` (ParseHex, RelativeLuminance, Ratio, CheckPair, CheckBrandColors) |
-| **Testing strategy** | Direct unit tests in `api/contrast/wcag_test.go` — no mocks needed (pure functions). |
-| **Why it matters** | Separating contrast logic from handlers keeps it reusable for CLI validation, AI generation rejection, and future scanner plugins. |
+Avoid replacing a classifier, image transform or delivery function with a mock in the test that is intended to verify its output. A successful response alone cannot establish that a mark is visible.
 
-### 8. Error Semantics (apierr Package)
+## API contract manifest
 
-| Property | Value |
-|----------|-------|
-| **Location** | [CODE: api/apierr/apierr.go] |
-| **Responsibility boundary** | apierr owns error categories, HTTP status mapping, recovery hints, and JSON serialization. Handlers construct errors via `apierr.Validation()`, `apierr.NotFound()`, `apierr.Internal()`, `apierr.Dependency()` — never raw strings. |
-| **Files on each side** | Producers: `api/handlers/brands.go`, `api/handlers/contrast.go`. Consumer: `ui/src/lib/api.ts` (parses `ApiError` JSON). |
-| **Key pattern** | Structured error response `{code, message, recovery}` enables UI to classify errors, show recovery hints, and decide whether retry is appropriate. |
-| **Testing strategy** | Unit tests in `api/apierr/apierr_test.go` (7 tests). Integration test `TestStructuredErrorResponse` in `api/handlers/brands_mock_test.go` validates the full HTTP→JSON→category flow. |
+`.vrooli/endpoints.json` describes registered endpoint metadata. Check `api/main.go` and the route owners for directly mounted workspace, catalog, delivery, intake and binary handlers. Keep endpoint definitions and generated artifacts aligned when changing registered contracts.
 
-### 9. Logging Middleware (Signal Capture)
+## Cross-references
 
-| Property | Value |
-|----------|-------|
-| **Location** | [CODE: api/main.go] — `statusWriter` + `loggingMiddleware` |
-| **Responsibility boundary** | Captures HTTP status codes via `statusWriter` wrapper. Classifies log severity: info (<400), warn (4xx), error (5xx). |
-| **Key pattern** | `statusWriter` wraps `http.ResponseWriter` to intercept `WriteHeader` calls, enabling post-request status logging without modifying handlers. |
-| **Testing strategy** | Implicitly tested by all handler integration tests (logs are observable in test output). |
-
-### 10. Dry-Run (Mutation Safety Seam)
-
-| Property | Value |
-|----------|-------|
-| **Location** | [CODE: api/handlers/brands.go] — `isDryRun(r)` helper, `dryRunResponse()` wrapper |
-| **Responsibility boundary** | All 5 mutating endpoints (CreateBrand, UpdateBrand, DeleteBrand, CreateAssignment, DeleteAssignment) check `X-Dry-Run: true` header. When set, full validation runs but no mutations are persisted. |
-| **Key pattern** | Validation → dry-run check → early return with `200 OK` + `"dry_run": true` marker. Compatible with cli-core's `--dry-run` global flag. |
-| **Testing strategy** | 5 dedicated mock tests (`TestDryRun*`) verify no persistence after dry-run for each mutating endpoint. |
-
-### 11. Request ID (Observability Seam)
-
-| Property | Value |
-|----------|-------|
-| **Location** | [CODE: api/main.go] — `requestIDMiddleware` |
-| **Responsibility boundary** | Assigns unique `X-Request-ID` to every request (reuses client-provided ID or generates UUID). Propagated to response headers and structured log output. |
-| **Key pattern** | Middleware runs before logging middleware, so all log lines include `req=<id>` for correlation. |
-| **Testing strategy** | Implicitly tested via all handler integration tests (response headers observable). |
-
-### 12. Time Generation (Weak Seam — Future Improvement)
-
-| Property | Value |
-|----------|-------|
-| **Location** | `time.Now()` calls scattered across `api/repository/sqlite_*.go` |
-| **Status** | ⚠️ Not yet injectable — repositories call `time.Now()` directly |
-| **Recommended fix** | Add `TimeFunc` field to repository structs (same pattern as `IDFunc` in handlers) |
-| **Impact** | Cannot test time-dependent behaviour (e.g. ordering by `updated_at`, timestamp assertions) |
-
-## Import Direction Rules
-
-```
-main.go → handlers → repository (interfaces only)
-                   → domain
-
-sqlite_*.go → repository (interfaces)
-            → domain
-            → database/sql (stdlib)
-
-database/connection.go → api-core/database
-                       → modernc.org/sqlite (driver)
-
-cli/app.go → cli-core/cliapp
-           → cli-core/cliutil
-```
-
-**Circular import prevention**: Domain types have zero imports from other internal packages. Repository interfaces import only domain. Implementations import interfaces + domain + stdlib.
-
-## Change Axes
-
-These are the primary ways brand-manager is likely to evolve and where changes land today.
-
-### Axis 1: Adding a Brand Facet (e.g. "Imagery", "Accessibility")
-
-| Step | File(s) | Localized? |
-|------|---------|-----------|
-| 1. Define struct | `domain/types.go` | Yes |
-| 2. Add DB column | `database/schema.sql` + migration | Yes |
-| 3. Marshal/unmarshal in repo | `repository/sqlite_brands.go` (Create, Update, scan, `hasContent`) | Moderate — 4 touch points in one file |
-| 4. Include in partial-update | `domain/types.go` `ApplyPartialUpdate()` | Yes — single method |
-| 5. Add to version snapshot | Automatic (brand is JSON-marshalled whole) | Free |
-| 6. UI form fields | `BrandFormPage.tsx` (form state + render) | Yes |
-| 7. UI detail display | `BrandDetailPage.tsx` (new section) | Yes |
-| 8. API types | `ui/src/lib/api.ts` (add interface) | Yes |
-
-**Cost**: ~8 edits across 5-6 files. Repository scan helpers are the densest area — consider a facet registry if >2 facets are added in one cycle.
-
-### Axis 2: WCAG Contrast Pairings
-
-**Before Phase 7**: Pairings were hard-coded inside `CheckBrandColors`. Adding one pairing meant editing a function body.
-
-**After Phase 7**: Pairings are defined in `contrast.StandardPairings` (a slice of `StandardPairing{Foreground, Background}`). Adding a new pairing is a single append — no logic changes needed.
-
-**Cost**: 1 line change.
-
-### Axis 3: API Error Categories
-
-Adding a new error category (e.g. `rate_limited`):
-1. Add `Code` constant in `apierr/apierr.go`
-2. Add constructor function
-3. Add case to `StatusCode()` switch
-4. UI `ApiError.code` union type in `api.ts`
-
-**Cost**: 4 edits in 2 files. Well-localized.
-
-### Axis 4: New API Endpoint
-
-1. Add handler method on `Handlers` struct
-2. Register route in `RegisterRoutes()`
-3. Add UI API function in `api.ts`
-4. Add tests (mock + integration)
-
-**Cost**: Straightforward and additive. No existing code needs to change.
-
-## Decision Points
-
-Key places where the system chooses between alternatives.
-
-| Decision | Location | What it decides | How to find it |
-|----------|----------|----------------|----------------|
-| Partial-update field merge | `domain.Brand.ApplyPartialUpdate()` | Which fields from the request overwrite the existing brand (non-zero → overwrite, zero → keep) |
-| Facet hydration | `repository.hasContent()` | Whether a JSON column from SQLite produces a non-nil pointer or nil (signals "not set" to API consumers) |
-| Error classification | `apierr.Validation/NotFound/Internal/Dependency` constructors in handlers | Which HTTP status and recovery hint the client receives |
-| Retry eligibility | `ui/src/lib/api.ts` `ApiRequestError.isRetryable` | Whether the UI shows a retry button (internal + dependency = retryable) |
-| Version snapshot degradation | `handlers.CreateBrand/UpdateBrand` | If version creation fails, log warning and continue (brand is usable without version history) |
-| Contrast pass/fail | `contrast.Checker.CheckPair()` | Whether a color pairing meets AA thresholds (configurable via `Config.ContrastAANormal/Large`) |
-| Pagination clamping | `config.Config.ClampLimit()` | Applies default and max limits to caller-provided limit values |
-| Scenario status shape | `domain.ScenarioStatusUnassigned/FromAssignment` | Whether to return "no brand" or "has brand" response for a scenario |
-| WCAG pairing selection | `contrast.StandardPairings` | Which foreground/background role combinations are checked for brand contrast |
-| Dry-run bypass | `handlers.isDryRun(r)` in each mutating handler | Whether to validate-only or validate-and-persist; returns 200+dry_run:true vs normal response |
-| Request ID propagation | `main.go` `requestIDMiddleware` | Whether to reuse client X-Request-ID or generate a new UUID for correlation |
-
-## Safe vs Dangerous Changes
-
-| Change | Safety | Notes |
-|--------|--------|-------|
-| Add field to domain type | Safe | JSON tags handle backwards compatibility |
-| Add repository method | Safe | Add to interface + implementation |
-| Change SQL schema | Dangerous | Requires migration logic or fresh DB |
-| Change handler response shape | Dangerous | CLI and UI depend on response format |
-| Change repository interface | Moderate | Must update all implementations and tests |
-| Add new handler | Safe | Register in `RegisterRoutes`, add tests |
-| Add WCAG pairing | Safe | Append to `contrast.StandardPairings` |
-| Add error category | Safe | Add to `apierr` package, update UI type |
-| Add CLI command | Safe | Add to `cli/app.go`, register in `registerCommands()` |
-| Add dry-run to new endpoint | Safe | Check `isDryRun(r)` after validation, return `dryRunResponse()` |
+[Domains](../concepts/DOMAINS.md) · [Testing](TESTING.md) · [Error handling](ERROR-HANDLING.md)

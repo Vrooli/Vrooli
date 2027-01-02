@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   getLiveState,
+  getHealthObservation,
   getFiles,
   getFileContent,
   getDrift,
@@ -306,13 +307,13 @@ export function getEventTypeInfo(type: string): { label: string; color: string; 
  */
 export function getLogLevelInfo(level: string): { color: string; bg: string } {
   const levelMap: Record<string, { color: string; bg: string }> = {
-    ERROR: { color: "text-red-400", bg: "bg-red-500/20" },
-    WARN: { color: "text-amber-400", bg: "bg-amber-500/20" },
-    INFO: { color: "text-blue-400", bg: "bg-blue-500/20" },
-    DEBUG: { color: "text-slate-400", bg: "bg-slate-500/20" },
+    ERROR: { color: "text-[color:var(--color-danger-red-400)]", bg: "bg-[color:var(--color-danger-red-500)]/20" },
+    WARN: { color: "text-[color:var(--color-warning-amber-400)]", bg: "bg-[color:var(--color-warning-amber-500)]/20" },
+    INFO: { color: "text-[color:var(--color-primary-blue-400)]", bg: "bg-[color:var(--color-primary-blue-500)]/20" },
+    DEBUG: { color: "text-[color:var(--color-neutral-slate-400)]", bg: "bg-[color:var(--color-neutral-slate-500)]/20" },
   };
 
-  return levelMap[level.toUpperCase()] || { color: "text-slate-400", bg: "bg-slate-500/20" };
+  return levelMap[level.toUpperCase()] || { color: "text-[color:var(--color-neutral-slate-400)]", bg: "bg-[color:var(--color-neutral-slate-500)]/20" };
 }
 
 // ============================================================================
@@ -380,5 +381,23 @@ export function useTLSRenew(deploymentId: string) {
       queryClient.invalidateQueries({ queryKey: ["tlsInfo", deploymentId] });
       queryClient.invalidateQueries({ queryKey: ["liveState", deploymentId] });
     },
+  });
+}
+
+/**
+ * Hook to fetch the typed health observation (status, freshness,
+ * observed_at, release) for the deployment header badge.
+ */
+export function useHealthObservation(deploymentId: string | null) {
+  return useQuery({
+    queryKey: ["healthObservation", deploymentId],
+    queryFn: async () => {
+      if (!deploymentId) return null;
+      const res = await getHealthObservation(deploymentId);
+      return res.observation ?? null;
+    },
+    enabled: !!deploymentId,
+    refetchInterval: 60_000,
+    staleTime: 30_000,
   });
 }

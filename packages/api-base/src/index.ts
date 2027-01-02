@@ -16,6 +16,7 @@ export {
   // Resolution
   resolveApiBase,
   resolveWsBase,
+  resolveRouterBasename,
   // URL building
   buildApiUrl,
   buildWsUrl,
@@ -26,8 +27,28 @@ export {
   // Runtime configuration
   fetchRuntimeConfig,
   getInjectedConfig,
+  getRuntimeConfigValue,
   resolveWithConfig,
   createConfigCache,
+  createScenarioConnectTransport,
+  // Stale-chunk recovery
+  installChunkReloadGuard,
+  isStaleChunkError,
+  reloadForStaleChunk,
+  // Live change watching
+  watchLiveChanges,
+  createLiveQueryWatch,
+  // Per-workspace localStorage outbox
+  createWorkspaceOutbox,
+} from './client/index.js'
+
+export type {
+  ScenarioConnectTransportOptions,
+  LiveChangesState,
+  WatchLiveChangesOptions,
+  LiveQueryWatchOptions,
+  WorkspaceOutbox,
+  WorkspaceOutboxOptions,
 } from './client/index.js'
 
 // ============================================================================

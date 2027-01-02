@@ -1,0 +1,105 @@
+syntax = "proto3";
+
+package vrooli.vrooli_onboarding.v1.support;
+
+import "google/protobuf/timestamp.proto";
+import "vrooli-onboarding/v1/library/library.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/support;supportv1";
+
+// SupportService says whether this person supports Vrooli. The website keeps
+// the one record and signs it, so the answer also holds without internet.
+service SupportService {
+  rpc GetSupport(GetSupportRequest) returns (GetSupportResponse);
+  // RefreshSupport asks the website again, for example after a payment.
+  rpc RefreshSupport(RefreshSupportRequest) returns (GetSupportResponse);
+  // SetInvitation keeps the answer to the balloon.
+  rpc SetInvitation(SetInvitationRequest) returns (GetSupportResponse);
+}
+
+// AccountService signs this computer in to vrooli.com, once for every app on
+// it. The person signs in on the website. No password and no token ever passes
+// through these messages. Vrooli works without it.
+service AccountService {
+  rpc GetAccount(GetAccountRequest) returns (GetAccountResponse);
+  rpc StartSignIn(StartSignInRequest) returns (StartSignInResponse);
+  rpc GetSignIn(GetSignInRequest) returns (GetSignInResponse);
+  rpc SignOut(SignOutRequest) returns (GetAccountResponse);
+}
+
+message GetAccountRequest { string target = 1; }
+message GetAccountResponse {
+  bool signed_in = 1;
+  // As the website gives it, for the person to recognise. Never logged.
+  string email = 2;
+  // Not empty: the website or the key store does not answer.
+  string trouble = 3;
+  // The computer this answer came from.
+  vrooli.vrooli_onboarding.v1.library.Computer computer = 4;
+}
+
+message StartSignInRequest {
+  string target = 1;
+  // The person's browser is on this computer: sign in there directly.
+  // Otherwise a code to approve on any device.
+  bool browser_here = 2;
+}
+message StartSignInResponse {
+  string attempt_id = 1;
+  // The website's page. It opens on whichever device the person holds.
+  string sign_in_url = 2;
+  // Shown on both sides, so a person can see that it is the same attempt.
+  string code = 3;
+  google.protobuf.Timestamp expires_at = 4;
+  // The computer this answer came from.
+  vrooli.vrooli_onboarding.v1.library.Computer computer = 5;
+}
+
+enum SignInState {
+  SIGN_IN_STATE_UNSPECIFIED = 0;
+  SIGN_IN_STATE_WAITING = 1;
+  SIGN_IN_STATE_DONE = 2;
+  SIGN_IN_STATE_REFUSED = 3;
+  SIGN_IN_STATE_EXPIRED = 4;
+}
+message GetSignInRequest {
+  string target = 1;
+  string attempt_id = 2;
+}
+message GetSignInResponse {
+  SignInState state = 1;
+  // The computer this answer came from.
+  vrooli.vrooli_onboarding.v1.library.Computer computer = 2;
+}
+
+message SignOutRequest { string target = 1; }
+
+message Amount {
+  string id = 1;
+  string label = 2;
+  string pay_url = 3;
+}
+
+message GetSupportRequest { string target = 1; }
+message RefreshSupportRequest { string target = 1; }
+
+message GetSupportResponse {
+  bool supporter = 1;
+  // "support" or "plan". Empty when neither.
+  string through = 2;
+  google.protobuf.Timestamp checked_at = 3;
+  // Empty until there is a real product to pay for. Then no page asks.
+  repeated Amount amounts = 4;
+  // True when the balloon may pass now: at most twice a year, never while
+  // something needs the person, never after "not again".
+  bool may_invite = 5;
+  bool signed_in = 6;
+  // The computer this answer came from.
+  vrooli.vrooli_onboarding.v1.library.Computer computer = 7;
+}
+
+message SetInvitationRequest {
+  string target = 1;
+  bool seen = 2;
+  bool never_again = 3;
+}

@@ -1,0 +1,16 @@
+{
+  "id": "caption-reading-speed",
+  "title": "Captions respect the reading-speed ceiling",
+  "domain": "text",
+  "detector": "captionReadingSpeedCheck",
+  "severity": "error",
+  "threshold": {
+    "sentenceCps": 17,
+    "chunkCps": 20
+  },
+  "description": "Sentence captions stay at or below 17 cps (adult) and chunk cards at or below 20 cps; word pops are exempt.",
+  "fix": "Lengthen the caption, merge with a neighbour or shorten the wording.",
+  "evidenceGrade": "spec",
+  "source": "video-production-craft/lists/03-safe-zones-and-legibility.md#reading-speed-ceiling-default",
+  "calibration": "caption-reading-speed.json"
+}

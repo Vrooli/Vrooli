@@ -1,0 +1,63 @@
+/*
+ * This app's look for the shared computer and task pieces, which draw
+ * themselves from the --vc-* values. Panels are drawn outside the page, so the
+ * values belong to the whole document.
+ */
+:root {
+  --vc-font: var(--font-sans);
+  --vc-head: -0.025em;
+  --vc-bg: var(--color-background);
+  --vc-card: var(--color-surface);
+  --vc-line: var(--color-border);
+  --vc-ink: var(--color-foreground);
+  --vc-soft: var(--color-text-secondary);
+  --vc-accent: var(--color-primary);
+  --vc-on: var(--color-primary-text);
+  --vc-tint: color-mix(in srgb, var(--color-primary) 11%, var(--color-surface));
+  --vc-tintink: var(--color-primary-hover);
+  --vc-track: color-mix(in srgb, var(--color-text-secondary) 16%, var(--color-surface));
+  --vc-hot: var(--color-warning);
+  --vc-hotbg: color-mix(in srgb, var(--color-warning) 14%, var(--color-background));
+  --vc-onhot: var(--color-surface);
+  --vc-used: var(--color-primary);
+  --vc-idle: var(--color-warning);
+  --vc-focus: var(--color-focus);
+  --vc-thumb: var(--color-foreground);
+  --vc-shade: 0 0 0 1px var(--color-border);
+  --vc-lift: 0 0 0 1px var(--color-border-strong), 0 14px 30px color-mix(in srgb, black 40%, transparent);
+  --vc-scene: radial-gradient(90% 120% at 74% 40%, color-mix(in srgb, var(--color-primary) 15%, var(--color-surface)), color-mix(in srgb, var(--color-primary) 3%, var(--color-surface)));
+  --vc-scene-until: radial-gradient(90% 120% at 74% 40%, color-mix(in srgb, var(--focus-blue) 16%, var(--color-surface)), color-mix(in srgb, var(--focus-blue) 3%, var(--color-surface)));
+  --vc-scene-kept: radial-gradient(90% 120% at 74% 40%, color-mix(in srgb, var(--color-gpu) 22%, var(--color-surface)), color-mix(in srgb, var(--color-gpu) 5%, var(--color-surface)));
+  --vc-picture: brightness(1.45) contrast(0.95);
+  --plan-chosen: color-mix(in srgb, var(--color-primary) 26%, var(--color-surface));
+}
+[data-theme="light"] {
+  --vc-ink: var(--color-text-heading);
+  --vc-hotbg: color-mix(in srgb, var(--color-warning) 8%, var(--color-surface));
+  --vc-thumb: var(--color-surface);
+  --vc-lift: 0 0 0 1px var(--color-border-strong), 0 14px 30px color-mix(in srgb, black 8%, transparent);
+  --vc-scene: radial-gradient(90% 120% at 74% 40%, color-mix(in srgb, var(--color-primary) 6%, var(--color-surface)), color-mix(in srgb, var(--color-primary) 17%, var(--color-surface)));
+  --vc-scene-until: radial-gradient(90% 120% at 74% 40%, color-mix(in srgb, var(--focus-blue) 7%, var(--color-surface)), color-mix(in srgb, var(--focus-blue) 19%, var(--color-surface)));
+  --vc-scene-kept: radial-gradient(90% 120% at 74% 40%, color-mix(in srgb, var(--color-gpu) 6%, var(--color-surface)), color-mix(in srgb, var(--color-gpu) 18%, var(--color-surface)));
+  --vc-picture: none;
+  --plan-chosen: var(--color-surface);
+}
+
+.plan-alert {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+  padding: 8px 10px 8px 18px;
+  border-radius: 14px;
+  background: var(--vc-hotbg);
+}
+.plan-alert .vc-note { flex: 1; margin: 0; }
+
+/* Panels cover this app's own bar and its phone menu, and a short message sits above both. */
+.vc-layer { z-index: var(--layer-modal); line-height: 1.45; }
+.vc-seg [aria-pressed='true'] { background: var(--plan-chosen); }
+.vc-toasts { z-index: var(--layer-toast); }

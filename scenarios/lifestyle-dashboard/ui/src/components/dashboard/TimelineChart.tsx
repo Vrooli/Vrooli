@@ -9,6 +9,7 @@
  */
 import type { TimelineEntry } from "../../lib/api";
 import { DATA_SELECTORS } from "../../consts/selectors";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 
 export type TrendPeriod = 7 | 30 | 90;
 
@@ -122,7 +123,7 @@ function PeriodSelector({
       data-testid={DATA_SELECTORS.TIMELINE_PERIOD_SELECTOR}
     >
       {PERIOD_OPTIONS.map((option) => (
-        <button
+        <RclButton type="submit"
           key={option.value}
           onClick={() => onPeriodChange(option.value)}
           className={`
@@ -136,7 +137,7 @@ function PeriodSelector({
           aria-pressed={period === option.value}
         >
           {option.label}
-        </button>
+        </RclButton>
       ))}
     </div>
   );

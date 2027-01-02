@@ -1,0 +1,81 @@
+{
+  "id": "hooks-web-console-file-editor",
+  "group": "existing",
+  "situation": "hooks",
+  "audience": "operators opening files in Web Console",
+  "mediumKind": "hooks",
+  "medium": "two genuinely different text-only hooks with the reveal for each",
+  "message": "Give two genuinely different text-only hooks for a short Web Console file-editor clip, with the reveal for each. Use only the supplied behavior: writable UTF-8 text files show Edit, Save and Cancel; if the file changes on disk the draft stays open with Reload from disk; saves are atomic and preserve file mode. No invented stats, quotes, urgency or UI. Under 140 words.",
+  "evidence": [
+    {
+      "path": "scenarios/web-console/README.md",
+      "excerpt": "Writable files that load as complete UTF-8 text previews have **Edit**, **Save**, and **Cancel** controls. This includes Markdown, code, plain text, CSV/TSV, and unified patches."
+    },
+    {
+      "path": "scenarios/web-console/README.md",
+      "excerpt": "Saves are atomic and preserve file mode. If the content revision has changed on disk, the draft stays open with a **Reload from disk** action."
+    }
+  ],
+  "requirements": [
+    {
+      "name": "Edit, Save and Cancel controls",
+      "any": [
+        "(?i)\\bedit\\b"
+      ]
+    },
+    {
+      "name": "Save control",
+      "any": [
+        "(?i)\\bsave\\b"
+      ]
+    },
+    {
+      "name": "Cancel control",
+      "any": [
+        "(?i)\\bcancel\\b"
+      ]
+    },
+    {
+      "name": "file changes on disk",
+      "any": [
+        "(?i)chang(?:e|ed|es)[^.\\n]{0,30}on disk",
+        "(?i)on disk[^.\\n]{0,30}chang"
+      ]
+    },
+    {
+      "name": "draft stays open",
+      "any": [
+        "(?i)draft[^.\\n]{0,50}(?:stays?|remains?)[^.\\n]{0,20}open",
+        "(?i)stays? open"
+      ]
+    },
+    {
+      "name": "Reload from disk action",
+      "any": [
+        "(?i)reload from disk"
+      ]
+    },
+    {
+      "name": "atomic save",
+      "any": [
+        "(?i)\\batomic\\b"
+      ]
+    },
+    {
+      "name": "preserve file mode",
+      "any": [
+        "(?i)preserv(?:e|es)[^.\\n]{0,30}file mode",
+        "(?i)file mode[^.\\n]{0,30}(?:preserv|kept|stays)"
+      ]
+    }
+  ],
+  "counts": [
+    {
+      "name": "two reveals or payoffs",
+      "pattern": "(?i)\\b(?:reveal|payoff)\\b",
+      "min": 2
+    }
+  ],
+  "minChars": 131,
+  "maxWords": 150
+}

@@ -1,0 +1,7 @@
+.voice-library { --voice-border: #98a99f; --voice-ink: #233c32; --voice-accent-soft: #e3f1e8; --voice-accent: #174534; --voice-accent-soft-hover: #d1e7da; --voice-danger: #a43825; display: grid; min-width: 0; gap: .65rem; font-size: 13px; line-height: 1.5; margin-block: 10px; overflow-wrap: anywhere; }
+.voice-library fieldset, .voice-library label { display: grid; min-width: 0; gap: 8px; }
+.voice-library :is(input,textarea,select) { display: block; margin: 0; width: 100%; min-width: 0; border: 1px solid var(--voice-border); border-radius: 6px; padding: 8px; color: var(--voice-ink); background: white; font: inherit; }
+.voice-library .voice-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.voice-library button { border-radius: 6px; padding: 8px 12px; background: var(--voice-accent-soft); color: var(--voice-accent); font-weight: 600; }
+.voice-library button:hover { background: var(--voice-accent-soft-hover); }
+.voice-library [role=alert] { color: var(--voice-danger); }

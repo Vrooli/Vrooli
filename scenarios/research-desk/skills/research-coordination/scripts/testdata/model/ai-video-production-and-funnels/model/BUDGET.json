@@ -1,0 +1,9 @@
+{
+  "schema": "research-desk.budget/v2",
+  "as_of": "2026-12-01",
+  "stale_after_days": 14,
+  "needed_by": [
+    {"ref": "step:O4:M3", "date": "2027-02-15", "from": "step wanted date"}
+  ],
+  "limits": []
+}

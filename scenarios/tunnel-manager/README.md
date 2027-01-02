@@ -1,124 +1,49 @@
 # Tunnel Manager
 
-Central management, monitoring, and self-healing for the Cloudflare secure tunnel that provides remote access to all Vrooli scenarios.
+Choose which apps you can open away from this computer and when that access ends. Start with **Add app** in Overview. Use **Your apps** to find an address again, change its duration or stop access.
 
-## Overview
+For agent-assisted sharing and withdrawal, see the [Tunnel Manager usage skill](skills/tunnel-manager/SKILL.md).
 
-Tunnel Manager is the authoritative owner of Vrooli's external access layer. It maintains a **route manifest** — the single source of truth mapping subdomains to scenarios and their required UI ports — and continuously enforces that:
+## What You Get
 
-1. Every published scenario has the correct fixed port in its `service.json`
-2. The cloudflared tunnel process is healthy with all HA connections established
-3. Every published route is actually reachable end-to-end (local → Cloudflare edge → public DNS)
-4. Failures are automatically recovered with exponential backoff and circuit-breaking
+- An inventory of saved addresses and active access. A saved address can be off. Running a scenario locally never publishes it.
+- A choice of duration, including a specific date or **Never ends**. The latter requires an explicit decision. Ending remote access leaves the address available for reuse.
+- Sign-in checks for Cloudflare addresses. Review any warning before sharing a link. A QR code carries the address alone. The person opening it still needs permission.
+- Local and external probes, fixed-port checks, ingress reconciliation and automatic tunnel recovery. [Diagnostics](docs/concepts/UX-DIRECTION.md) explains how to tell an app failure from a tunnel failure.
 
-Supports both **locally-managed** (config YAML) and **remotely-managed** (Cloudflare API) tunnel configurations, with remote as the default.
-
-## Quick Start
+## First run
 
 ```bash
-# Build and install
-cd scenarios/tunnel-manager && make setup
-
-# Start the scenario
-make start
-
-# Check tunnel health
-tunnel-manager status
-
-# View route manifest
-tunnel-manager routes
-
-# Verify all routes are reachable
-tunnel-manager probe
-
-# Audit scenario port compliance
-tunnel-manager audit
+vrooli scenario start tunnel-manager
+vrooli scenario wait tunnel-manager
+vrooli scenario status tunnel-manager
 ```
 
-## CLI Commands
+Open the reported UI port on localhost. Review **Connections** before enabling an address. For Web Console alone, start in that app’s **Settings → Remote access**. Both surfaces depend on Tunnel Manager for publication.
 
-| Command | Description |
-|---------|-------------|
-| `tunnel-manager status` | Overall tunnel health: systemd, HA connections, metrics, error rate |
-| `tunnel-manager routes` | Display the route manifest with live status per route |
-| `tunnel-manager probe` | Run internal + external liveness probes on all published routes |
-| `tunnel-manager audit` | Check all manifested scenarios for port compliance in `service.json` |
-| `tunnel-manager recover` | Manually trigger tunnel recovery (restart with verification) |
-| `tunnel-manager config sync` | Sync route manifest to cloudflared config (local) or Cloudflare API (remote) |
-| `tunnel-manager config mode` | Show or switch management mode (local/remote) |
+To inspect the same installation from a terminal, start with read-only operations.
 
-## Architecture
-
-```
-tunnel-manager/
-├── api/           # Go API server
-├── cli/           # CLI (tunnel-manager binary)
-├── ui/            # React dashboard (Vite + TypeScript)
-├── .vrooli/       # Lifecycle configuration
-├── requirements/  # Technical requirements
-└── docs/          # Internal documentation
+```bash
+tunnel-manager routes list
+tunnel-manager exposure leases
+tunnel-manager tunnel status
+tunnel-manager config credentials-status
+tunnel-manager access audit
 ```
 
-```
-┌──────────────────────────────────────────────────────────────────┐
-│  UI (React + Vite)             │  CLI (Go)                       │
-│  Port: TBD (lifecycle)         │  tunnel-manager                 │
-│  Real-time route status board  │  status / routes / probe / ...  │
-└──────────┬─────────────────────┴──────────┬──────────────────────┘
-           │                                │
-           ▼                                ▼
-┌──────────────────────────────────────────────────────────────────┐
-│  API (Go)   Port: TBD (lifecycle)                                │
-│  Route manifest ←→ service.json auditor ←→ Cloudflare API        │
-│  Prometheus scraper (cloudflared /metrics)                        │
-│  Liveness prober (internal + external)                            │
-│  Auto-recovery engine (backoff + circuit breaker)                 │
-└──────┬──────┬────────┬──────────────────────────────────────────┘
-       │      │        │
-       ▼      ▼        ▼
-  cloudflared  scenarios/*/service.json  Cloudflare API
-  /metrics     (port enforcement)        (remote config)
-```
+A route records the intended destination. A lease grants access for the selected duration. Neither establishes whether the app responds or whether strangers must sign in. Check those separately before handing out a link.
 
-## Dependencies
+## Documentation Map
 
-### Resources
-| Resource | Purpose | Required |
-|----------|---------|----------|
-| None | Self-contained — uses SQLite for state and cloudflared metrics endpoint | — |
+| To do this | Read |
+|---|---|
+| Start locally and check the API | [Quickstart](docs/QUICKSTART.md) |
+| Configure the provider and preview changes | [Configuration](docs/reference/configuration.md) |
+| Understand who can open an address | [Sign-in checks and repairs](docs/reference/gated-ui-authentication.md) |
+| Investigate a broken link | [Runbook](docs/operations/RUNBOOK.md) · [Troubleshooting](docs/guides/troubleshooting.md) |
+| Automate a supported operation | [CLI](docs/reference/cli-commands.md) · [API](docs/reference/api-endpoints.md) |
+| Change the product | [Start here](docs/START-HERE.md) · [Product requirements](PRD.md) · [Design](DESIGN.md) |
 
-### External Services
-| Service | Purpose | Required |
-|---------|---------|----------|
-| cloudflared | The tunnel daemon being managed | Yes |
-| Cloudflare API | Route management (remote mode only) | No (local mode fallback) |
+## Customize Safely
 
-### Scenario Dependencies
-| Scenario | Purpose |
-|----------|---------|
-| None | Tunnel Manager is foundational infrastructure |
-
-## Management Modes
-
-### Remote (Default)
-- Tunnel configuration stored on Cloudflare's edge
-- Ingress rules managed via `PUT /accounts/{id}/cfd_tunnel/{tunnel_id}/configurations`
-- Config changes apply via hot-reload — no cloudflared restart needed
-- Requires Cloudflare API token with tunnel configuration permissions
-
-### Local
-- Tunnel configuration in `~/.cloudflared/config.yml`
-- Config changes require cloudflared restart
-- No API token needed
-- Useful for air-gapped environments or when API access is unavailable
-
-## Relationship with vrooli-autoheal
-
-vrooli-autoheal has a basic `infra-cloudflared` health check that monitors binary installation, systemd status, and basic connectivity. That check remains for defense-in-depth. Tunnel Manager provides:
-
-- **Route-level granularity**: Probes each published route individually, not just one test port
-- **Port contract enforcement**: Ensures scenarios haven't changed their fixed ports
-- **Prometheus metrics**: Scrapes cloudflared's metrics endpoint for HA connection count, request errors, RTT
-- **Cloudflare API integration**: Can read and write tunnel configuration programmatically
-- **External probing**: Verifies routes through the full public DNS → Cloudflare edge → tunnel → local path
-- **Intelligent recovery**: Distinguishes "tunnel is down" from "scenario is down" from "Cloudflare outage"
+Use the credential authority for Cloudflare secrets. Keep anonymous access to [public assets](../../docs/concepts/PUBLIC_ASSETS.md) scoped to the asset path. Preview reconciliation with `tunnel-manager config sync --dry-run true` before applying changes. A live sync can change which addresses reach this computer.

@@ -10,8 +10,8 @@
  * - Delete triggers confirmation dialog
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { afterEach, describe, it, expect, vi, beforeEach, type MockInstance } from 'vitest'
+import { render, screen, fireEvent, waitFor } from '@/test-utils/renderWithProviders'
 import { TaskKanbanBoard } from './TaskKanbanBoard'
 import type { TeamTask, TaskBoardResponse } from '@/services/heartbeatService'
 import type { TeamMember } from '@/types/team'
@@ -40,7 +40,7 @@ vi.mock('@dnd-kit/sortable', () => ({
   SortableContext: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   verticalListSortingStrategy: {},
   useSortable: () => ({
-    attributes: {},
+    attributes: { tabIndex: 0 },
     listeners: {},
     setNodeRef: () => {},
     transform: null,
@@ -55,10 +55,10 @@ vi.mock('@dnd-kit/utilities', () => ({
   },
 }))
 
-// Mock ConfirmDialog to inspect its props
-vi.mock('@/components/shared/ConfirmDialog', () => ({
-  ConfirmDialog: ({ isOpen, title, onConfirm }: { isOpen: boolean; title: string; onConfirm: () => void }) =>
-    isOpen ? (
+// Mock the released confirmation owner to inspect the action contract.
+vi.mock('@vrooli/react-component-library/AlertDialog/2', () => ({
+  AlertDialog: ({ open, title, onConfirm }: { open: boolean; title: string; onConfirm: () => void }) =>
+    open ? (
       <div data-testid="confirm-dialog">
         <span>{title}</span>
         <button onClick={onConfirm}>Confirm</button>
@@ -112,12 +112,24 @@ const defaultProps = {
   allAgents: [],
 }
 
+let consoleErrorSpy: MockInstance
+
 describe('TaskKanbanBoard', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
     vi.mocked(heartbeatService.getTaskBoard).mockResolvedValue({ teamId: 'team-1', tasks: mockTasks } satisfies TaskBoardResponse)
     vi.mocked(heartbeatService.addTask).mockResolvedValue({} as TeamTask)
     vi.mocked(heartbeatService.deleteTask).mockResolvedValue()
+  })
+
+  afterEach(() => {
+    consoleErrorSpy.mockRestore()
+  })
+
+  it('focuses the linked task after the board loads', async () => {
+    render(<TaskKanbanBoard {...defaultProps} />, { route: '/teams/team-1?tab=activity&subTab=tasks&task=task-1' })
+    await waitFor(() => expect(document.activeElement).toHaveAttribute('data-task-id', 'task-1'))
   })
 
   it('renders 4 column headers', async () => {
@@ -157,6 +169,10 @@ describe('TaskKanbanBoard', () => {
       expect(screen.getByText(/Network error/)).toBeInTheDocument()
     })
     expect(screen.getByText('Retry')).toBeInTheDocument()
+    expect(consoleErrorSpy).toHaveBeenCalledWith(
+      '[TaskKanbanBoard] Failed to load tasks:',
+      expect.any(Error)
+    )
   })
 
   it('shows empty state when no tasks exist', async () => {

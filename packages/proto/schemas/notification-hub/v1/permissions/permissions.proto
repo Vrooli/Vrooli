@@ -1,0 +1,122 @@
+syntax = "proto3";
+
+package vrooli.notification_hub.v1.permissions;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/notification-hub/v1/permissions;permissionsv1";
+
+// PermissionPolicyService exposes the operator-owned Notification Hub access
+// catalog and the steward's approval-gated proposal path.
+service PermissionPolicyService {
+  // GetPolicy returns the owner-visible permission catalog and applied history.
+  rpc GetPolicy(GetPolicyRequest) returns (GetPolicyResponse);
+  // UpdatePolicy applies a direct owner change with optimistic revision checks.
+  rpc UpdatePolicy(UpdatePolicyRequest) returns (UpdatePolicyResponse);
+  // RequestChange lets the enabled portfolio steward create an owner approval ask.
+  rpc RequestChange(RequestPermissionChangeRequest) returns (RequestPermissionChangeResponse);
+  // ApplyApprovedChange applies only the exact policy proposal approved by the owner.
+  rpc ApplyApprovedChange(ApplyApprovedPermissionChangeRequest) returns (ApplyApprovedPermissionChangeResponse);
+  // SetProtectionSuspension opens or clears one bounded, audited window during
+  // which the catalog's actor checks are suspended (for testing). Authentication
+  // and capability are never suspended; the window always expires.
+  rpc SetProtectionSuspension(SetProtectionSuspensionRequest) returns (SetProtectionSuspensionResponse);
+}
+
+message GetPolicyRequest {}
+
+message Permission {
+  string id = 1;
+  string title = 2;
+  string description = 3;
+  string actor = 4;
+  string resource = 5;
+  string action = 6;
+  bool enabled = 7;
+  bool operator_approval_required = 8;
+  string disabled_until = 9;
+  string rationale = 10;
+  // Access level is read or write. A write grant also satisfies read checks
+  // for the same actor and resource.
+  string level = 11;
+  // Effective state includes active write grants inherited by read entries.
+  bool effective_enabled = 12;
+}
+
+message PermissionPolicy {
+  int64 revision = 1;
+  string updated_at = 2;
+  string updated_by = 3;
+  // Field 4 (steward_change_permission_disabled_until) was redundant with the
+  // portfolio-steward proposal permission's own disabled_until; removed so the
+  // catalog is the single source of truth.
+  reserved 4;
+  reserved "steward_change_permission_disabled_until";
+  repeated Permission permissions = 5;
+  string catalog_digest = 6;
+  string status = 7;
+  string diagnostic = 8;
+  repeated PermissionChange history = 9;
+  // Protection suspension: while this RFC3339 instant is in the future, the
+  // catalog's actor checks are suspended, so every catalogued action is allowed.
+  // Authentication and coarse capability are separate and are never suspended.
+  string protections_suspended_until = 10;
+  string protections_suspended_by = 11;
+  string protections_suspended_reason = 12;
+  // The effective ceiling for one suspension window, derived from the host's
+  // configuration (NOTIFICATION_HUB_MAX_PROTECTION_SUSPENSION, 30 days by
+  // default). Queryable so a caller can size a repair window.
+  int64 max_suspension_seconds = 13;
+}
+
+message PermissionChange {
+  int64 revision = 1;
+  string changed_at = 2;
+  string changed_by = 3;
+  string approval_ask_id = 4;
+  string summary = 5;
+}
+
+message GetPolicyResponse { PermissionPolicy policy = 1; }
+
+message PermissionGrant {
+  // Stable ID from the code-owned permission catalog.
+  string permission_id = 1;
+  bool enabled = 2;
+}
+
+message UpdatePolicyRequest {
+  int64 expected_revision = 1;
+  repeated PermissionGrant changes = 2;
+}
+
+message UpdatePolicyResponse { PermissionPolicy policy = 1; }
+
+message RequestPermissionChangeRequest {
+  int64 expected_revision = 1;
+  repeated PermissionGrant changes = 2;
+  string reason = 3;
+  // Required stable UUID used to make ask creation safe to retry.
+  string request_id = 4;
+  // When non-zero, the proposal suspends the catalog's actor checks for this
+  // many seconds; `changes` must then be empty. Applied only after approval.
+  uint32 suspended_for_seconds = 5;
+}
+
+message RequestPermissionChangeResponse {
+  string ask_id = 1;
+  int64 policy_revision = 2;
+}
+
+message ApplyApprovedPermissionChangeRequest { string ask_id = 1; }
+
+message ApplyApprovedPermissionChangeResponse { PermissionPolicy policy = 1; }
+
+message SetProtectionSuspensionRequest {
+  int64 expected_revision = 1;
+  // Seconds to suspend the catalog's actor checks; 0 clears any active window.
+  // The server caps this at its configured maximum.
+  uint32 suspended_for_seconds = 2;
+  // Required when suspending; recorded in the audit history.
+  string reason = 3;
+}
+
+message SetProtectionSuspensionResponse { PermissionPolicy policy = 1; }

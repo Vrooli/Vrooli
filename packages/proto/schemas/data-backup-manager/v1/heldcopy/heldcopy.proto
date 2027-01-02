@@ -1,0 +1,106 @@
+syntax = "proto3";
+
+package vrooli.data_backup_manager.v1.heldcopy;
+
+import "buf/validate/validate.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/data-backup-manager/v1/heldcopy;heldcopy_v1";
+
+// Personal recovery of app data from a mounted backup. Never restores over a
+// running application or accepts a caller-chosen output path. Each procedure
+// requires an independently verified owner, including when relayed by another app.
+service HeldCopyService {
+  rpc DescribeCopy(DescribeCopyRequest) returns (DescribeCopyResponse);
+  rpc ListCopy(ListCopyRequest) returns (ListCopyResponse);
+  rpc StartRecovery(StartRecoveryRequest) returns (StartRecoveryResponse);
+  rpc GetRecovery(GetRecoveryRequest) returns (GetRecoveryResponse);
+}
+
+message DescribeCopyRequest {
+  string folder = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+message Backup {
+  string name = 1;
+  string computer = 2;
+  string folder = 3;
+  google.protobuf.Timestamp created_at = 4;
+}
+
+message DescribeCopyResponse {
+  Backup backup = 1;
+}
+
+message ListCopyRequest {
+  string folder = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+message SavedItem {
+  string owner = 1;
+  string name = 2;
+  string kind = 3;
+  string snapshot_id = 4;
+  google.protobuf.Timestamp saved_at = 5;
+  int64 bytes = 6;
+}
+
+message ListCopyResponse {
+  Backup backup = 1;
+  // Only the newest snapshot of each named item appears.
+  repeated SavedItem items = 2;
+  int64 unread = 3;
+  // Binds the repository, its contents and the attachment decision.
+  string plan_digest = 4;
+  // If true, starting will also attach this backup to the local catalog.
+  bool needs_attachment = 5;
+  string output_root = 6;
+}
+
+message StartRecoveryRequest {
+  string folder = 1 [(buf.validate.field).string.min_len = 1];
+  string plan_digest = 2 [(buf.validate.field).string.min_len = 1];
+  repeated string snapshot_ids = 3 [(buf.validate.field).repeated.min_items = 1];
+  string idempotency_key = 4 [(buf.validate.field).string.min_len = 1];
+}
+
+message StartRecoveryResponse {
+  Recovery recovery = 1;
+}
+
+message GetRecoveryRequest {
+  // An empty id requests the latest recovery on this computer.
+  string id = 1;
+}
+
+message GetRecoveryResponse {
+  // Absent when no recovery has started here.
+  Recovery recovery = 1;
+}
+
+enum RecoveryState {
+  RECOVERY_STATE_UNSPECIFIED = 0;
+  RECOVERY_STATE_WAITING = 1;
+  RECOVERY_STATE_RESTORING = 2;
+  RECOVERY_STATE_CHECKING = 3;
+  RECOVERY_STATE_RECOVERED = 4;
+  RECOVERY_STATE_FAILED = 5;
+}
+
+message RecoveryItem {
+  SavedItem item = 1;
+  RecoveryState state = 2;
+  string reason = 3;
+  // Set only after the verified files were placed in a new directory.
+  string folder = 4;
+}
+
+message Recovery {
+  string id = 1;
+  Backup backup = 2;
+  repeated RecoveryItem items = 3;
+  // Completion includes partial or total failure. Inspect every item's state.
+  bool finished = 4;
+  string folder = 5;
+  bool attached = 6;
+}

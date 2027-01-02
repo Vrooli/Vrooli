@@ -1,0 +1,22 @@
+@import "./design-tokens.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * `design-tokens.css` is generated: the shared `_base` vocabulary plus the
+ * selected design kit's overlay, written by `template-manager lifecycle
+ * generate`. The library pieces draw from it. This app's own colours and type
+ * are in look.css, on the --vc-* values it shares with System Monitor.
+ */
+body {
+  margin: 0;
+}
+
+/* Keep native text-entry controls at the mobile browser's no-zoom minimum. */
+@media (max-width: 639px) {
+  :where(input, textarea, select) {
+    font-size: 16px;
+  }
+}

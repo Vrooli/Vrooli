@@ -1,0 +1,37 @@
+{
+  "_metadata": {
+    "schema_version": "1.0.0",
+    "module": "ai-generation-breadth"
+  },
+  "requirements": [
+    {
+      "id": "IMG-P1-001",
+      "title": "Conditioned generation",
+      "status": "complete",
+      "prd_ref": "OT-P1-001",
+      "category": "feature",
+      "description": "Check models, adapters and reference ports together before accepting a job. Support model import.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/adapters/conditioning_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/models/import_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "scripts/browser/studio_make.py",
+          "phase": "integration",
+          "status": "implemented"
+        }
+      ],
+      "criticality": "P1"
+    }
+  ]
+}

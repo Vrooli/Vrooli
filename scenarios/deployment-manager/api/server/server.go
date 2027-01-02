@@ -2,184 +2,126 @@ package server
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log"
 	"net/http"
-	"os"
-	"os/signal"
-	"syscall"
 	"time"
 
-	"deployment-manager/build"
+	"github.com/vrooli/api-core/discovery"
+
 	"deployment-manager/bundles"
 	"deployment-manager/codesigning"
-	"deployment-manager/codesigning/validation"
-	"deployment-manager/dependencies"
 	"deployment-manager/deployments"
-	"deployment-manager/fitness"
 	"deployment-manager/health"
+	"deployment-manager/internal/business"
+	internalReleaseDecision "deployment-manager/internal/releasedecision"
+	transport "deployment-manager/internal/transport"
+	"deployment-manager/migrationtasks"
 	"deployment-manager/profiles"
-	"deployment-manager/secrets"
-	"deployment-manager/swaps"
-	"deployment-manager/telemetry"
-	visualvalidation "deployment-manager/validation"
+	"deployment-manager/readiness"
+	"deployment-manager/releases"
+	"deployment-manager/sourcebuild"
 
-	"github.com/gorilla/handlers"
 	"github.com/gorilla/mux"
-	_ "github.com/lib/pq"
 	"github.com/vrooli/api-core/database"
+	"github.com/vrooli/api-core/eventbus"
+	"github.com/vrooli/api-core/filerouting"
+	apiserver "github.com/vrooli/api-core/server"
+	"github.com/vrooli/api-core/storage"
+	_ "modernc.org/sqlite"
 )
 
-// Server wires the HTTP router and database connection.
-type Server struct {
-	Config *Config
-	DB     *sql.DB
-	Router *mux.Router
-
-	// Domain handlers
-	HealthHandler            *health.Handler
-	FitnessHandler           *fitness.Handler
-	TelemetryHandler         *telemetry.Handler
-	SecretsHandler           *secrets.Handler
-	DependenciesHandler      *dependencies.Handler
-	SwapsHandler             *swaps.Handler
-	DeploymentsHandler       *deployments.Handler
-	BundlesHandler           *bundles.Handler
-	ProfilesHandler          *profiles.Handler
-	SigningHandler           *codesigning.Handler
-	BuildHandler             *build.Handler
-	ValidationHandler        *visualvalidation.Handler
-	ApprovalsHandler         *deployments.ApprovalsHandler
-	PublishedVersionsHandler *deployments.PublishedVersionsHandler
-	Orchestrator             *deployments.Orchestrator
-
-	// Repositories
-	ProfilesRepo profiles.Repository
-	SigningRepo  codesigning.Repository // Interface to allow SQL or Proxy implementation
-}
-
-// New initializes configuration, database, and routes.
-func New() (*Server, error) {
-	cfg := &Config{
-		Port: RequireEnv("API_PORT"),
-	}
-
-	// Connect to database with automatic retry and backoff.
-	// Reads POSTGRES_* environment variables set by the lifecycle system.
-	db, err := database.Connect(context.Background(), database.Config{
-		Driver: "postgres",
+// sourceBuildStateDir resolves the private state directory for pinned source
+// packages. An empty path keeps the handler available so callers receive an
+// explicit storage prerequisite instead of a 404.
+func sourceBuildStateDir() string {
+	resolver, err := storage.NewResolver(storage.ResolverConfig{
+		AppID:   "vrooli",
+		Profile: storage.ProfileAuto,
 	})
 	if err != nil {
-		return nil, fmt.Errorf("failed to connect to database: %w", err)
+		return ""
 	}
-
-	// Create repositories
-	profilesRepo := profiles.NewSQLRepository(db)
-
-	// Determine signing repository based on configuration
-	// SIGNING_PROXY_ENABLED=true routes signing to scenario-to-desktop service
-	var signingRepo codesigning.Repository
-	if os.Getenv("SIGNING_PROXY_ENABLED") == "true" {
-		LogStructured("using proxy signing repository", map[string]interface{}{
-			"target": os.Getenv("SCENARIO_TO_DESKTOP_URL"),
-		})
-		signingRepo = codesigning.NewProxyRepository(profilesRepo)
-	} else {
-		sqlSigningRepo := codesigning.NewSQLRepository(db)
-		// Ensure signing schema is up to date (SQL mode only)
-		if err := sqlSigningRepo.EnsureSchema(context.Background()); err != nil {
-			LogStructured("warning: failed to ensure signing schema", map[string]interface{}{"error": err.Error()})
-			// Non-fatal - signing endpoints will fail gracefully
-		}
-		signingRepo = sqlSigningRepo
+	namespace, err := storage.ScenarioNamespace("deployment-manager")
+	if err != nil {
+		return ""
 	}
-
-	// Create domain handlers
-	logFn := func(msg string, fields map[string]interface{}) {
-		LogStructured(msg, fields)
+	dir, err := resolver.Path(storage.Options{ScenarioID: namespace}, storage.ClassState, "source-builds")
+	if err != nil {
+		return ""
 	}
+	return dir
+}
 
-	// Create signing validators for pre-deployment checks
-	signingValidator := validation.NewValidator()
-	signingChecker := validation.NewPrerequisiteChecker()
-	signingValidatorAdapter := deployments.NewSigningValidatorAdapter(signingRepo, signingValidator, signingChecker)
-
-	// Create approvals repository and ensure schema
-	approvalsRepo := deployments.NewSQLApprovalsRepository(db)
-	if err := approvalsRepo.EnsureSchema(context.Background()); err != nil {
-		LogStructured("warning: failed to ensure approvals schema", map[string]interface{}{"error": err.Error()})
+func newFileRoots() (*filerouting.RoutedRoots, error) {
+	resolver, err := storage.NewResolver(storage.ResolverConfig{
+		AppID:   "vrooli",
+		Profile: storage.ProfileAuto,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("create storage resolver: %w", err)
 	}
-
-	// Create published versions repository and ensure schema
-	publishedVersionsRepo := deployments.NewSQLPublishedVersionsRepository(db)
-	if err := publishedVersionsRepo.EnsureSchema(context.Background()); err != nil {
-		LogStructured("warning: failed to ensure published versions schema", map[string]interface{}{"error": err.Error()})
+	scenarioID, err := storage.ScenarioNamespace("deployment-manager")
+	if err != nil {
+		return nil, fmt.Errorf("resolve storage namespace: %w", err)
 	}
-
-	srv := &Server{
-		Config:                   cfg,
-		DB:                       db,
-		Router:                   mux.NewRouter(),
-		ProfilesRepo:             profilesRepo,
-		SigningRepo:              signingRepo,
-		HealthHandler:            health.NewHandler(db),
-		FitnessHandler:           fitness.NewHandler(logFn),
-		TelemetryHandler:         telemetry.NewHandler(logFn),
-		SecretsHandler:           secrets.NewHandler(profilesRepo, logFn),
-		DependenciesHandler:      dependencies.NewHandler(logFn),
-		SwapsHandler:             swaps.NewHandler(profilesRepo, logFn),
-		DeploymentsHandler:       deployments.NewHandlerWithSigning(logFn, signingValidatorAdapter),
-		BundlesHandler:           bundles.NewHandlerWithSigning(secrets.NewClient(), profilesRepo, signingRepo, logFn),
-		ProfilesHandler:          profiles.NewHandler(profilesRepo, logFn),
-		SigningHandler:           codesigning.NewHandler(signingRepo, signingValidator, signingChecker, logFn),
-		BuildHandler:             build.NewHandler(profilesRepo, logFn),
-		ValidationHandler:        visualvalidation.NewHandler(visualvalidation.NewSQLRepository(db), approvalsRepo, db, validationVideoDir(), logFn),
-		ApprovalsHandler:         deployments.NewApprovalsHandler(approvalsRepo, logFn),
-		PublishedVersionsHandler: deployments.NewPublishedVersionsHandler(publishedVersionsRepo, logFn),
-		Orchestrator:             deployments.NewOrchestratorFull(profilesRepo, approvalsRepo, publishedVersionsRepo, logFn),
+	roots, err := storage.EnsureAllDirs(resolver, storage.Options{ScenarioID: scenarioID}, 0o755)
+	if err != nil {
+		return nil, fmt.Errorf("resolve storage roots: %w", err)
 	}
-
-	srv.setupRoutes()
-	return srv, nil
+	return filerouting.New(roots), nil
 }
 
 // Start launches the HTTP server with graceful shutdown.
 func (s *Server) Start() error {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	s.startReleaseFactPublisher(ctx)
+	if s.RoutedDB != nil {
+		go (business.Inbox{DB: s.RoutedDB}).RunRefundNotices(ctx, eventbus.NewDiscoveredClient(ctx), func(err error) {
+			LogStructured("refund notice handoff delayed", map[string]interface{}{"error": err.Error()})
+		})
+	}
+	if s.releaseDecisionReconciler != nil {
+		go s.releaseDecisionReconciler.Run(ctx, releaseDecisionReconcileInterval, func(res internalReleaseDecision.Result, err error) {
+			switch {
+			case err != nil:
+				LogStructured("release decision reconcile failed", map[string]interface{}{"error": err.Error()})
+			case res != (internalReleaseDecision.Result{}):
+				LogStructured("release decision reconcile", map[string]interface{}{"lapsed": res.Lapsed, "cleared": res.Cleared, "replaced": res.Replaced, "republished": res.Republished})
+			}
+		})
+	}
+	if s.decisionSubscriptionTarget != "" && s.DecisionWebhookHandler != nil {
+		go runDecisionEventSubscriptionReconciler(ctx, s.decisionSubscriptionTarget, func(ctx context.Context) (string, error) {
+			return discovery.ResolveScenarioURLDefault(ctx, "vrooli-events")
+		}, decisionSubscriptionCycle, decisionSubscriptionWindow, 500*time.Millisecond, nil, func(err error) {
+			LogStructured("release decision answer subscription reconciliation failed; retry scheduled", map[string]interface{}{
+				"error": err.Error(), "retry_after": decisionSubscriptionCycle.String(),
+			})
+		})
+	}
+
 	LogStructured("starting server", map[string]interface{}{
 		"service": "deployment-manager-api",
 		"port":    s.Config.Port,
 	})
 
-	httpServer := &http.Server{
-		Addr:         fmt.Sprintf(":%s", s.Config.Port),
-		Handler:      handlers.RecoveryHandler()(s.Router),
-		ReadTimeout:  30 * time.Second,
-		WriteTimeout: 30 * time.Second,
-		IdleTimeout:  120 * time.Second,
-	}
-
-	go func() {
-		if err := httpServer.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-			LogStructured("server startup failed", map[string]interface{}{"error": err.Error()})
-			log.Fatal(err)
-		}
-	}()
-
-	quit := make(chan os.Signal, 1)
-	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
-	<-quit
-
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-
-	if err := httpServer.Shutdown(ctx); err != nil {
-		return fmt.Errorf("server shutdown failed: %w", err)
-	}
-
-	LogStructured("server stopped", nil)
-	return nil
+	return apiserver.Run(apiserver.Config{
+		Port:            s.Config.Port,
+		Handler:         s.Handler,
+		ReadTimeout:     30 * time.Second,
+		WriteTimeout:    3 * time.Minute, // bundle export includes a bounded analyzer refresh and staging
+		IdleTimeout:     120 * time.Second,
+		ShutdownTimeout: 10 * time.Second,
+		Cleanup: func(context.Context) error {
+			cancel()
+			if s.DB != nil {
+				return s.DB.Close()
+			}
+			return nil
+		},
+	})
 }
 
 // WriteJSON sends a JSON response with the given status code.
@@ -187,4 +129,48 @@ func (s *Server) WriteJSON(w http.ResponseWriter, status int, payload interface{
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(payload)
+}
+
+// Server wires the HTTP router and database connection.
+type Server struct {
+	Config   *RuntimeConfig
+	DB       interface{ Close() error }
+	RoutedDB *database.RoutedDB
+	Router   *mux.Router
+	Logger   Logger
+
+	// releaseDecisionReconciler closes open release decisions that lapsed, were
+	// approved elsewhere, or were replaced by a newer release; Start runs it.
+	releaseDecisionReconciler *internalReleaseDecision.Reconciler
+
+	// Domain handlers
+	HealthHandler              *health.Handler
+	BundlesHandler             *bundles.Handler
+	ApprovalsHandler           *deployments.ApprovalsHandler
+	PublishedVersionsHandler   *deployments.PublishedVersionsHandler
+	CloudCandidatesHandler     *deployments.CloudCandidatesHandler
+	CloudDeploymentsHandler    *deployments.CloudDeploymentsHandler
+	CloudCandidateBuildHandler *deployments.CloudCandidateBuildHandler
+	SourceBuildHandler         *sourcebuild.Handler
+	LPBSConfigHandler          *profiles.LPBSConfigHandler
+	ReleasesHandler            *releases.Handler
+	MigrationTasksHandler      *migrationtasks.Handler
+	EvidencePath               string
+	EvidenceHandler            http.Handler
+	AndroidValidationHandler   *deployments.AndroidValidationHandler
+	ProfilesConnectPath        string
+	ProfilesConnectHandler     http.Handler
+	ConnectRoutes              []transport.Route
+	Orchestrator               *deployments.Orchestrator
+	Handler                    http.Handler
+	DecisionWebhookHandler     http.Handler
+	decisionSubscriptionTarget string
+
+	// Repositories
+	ProfilesRepo      profiles.Repository
+	SigningRepo       codesigning.Repository // Interface to allow SQL or Proxy implementation
+	LPBSConfigRepo    profiles.LPBSReleaseConfigRepository
+	ReleasesRepo      releases.Repository
+	ReadinessRepo     readiness.ReviewRepository
+	ReadinessPreparer *readiness.Preparer
 }

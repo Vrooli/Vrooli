@@ -2,6 +2,7 @@ package docsearch
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -62,6 +63,60 @@ func TestSearchTextScenario(t *testing.T) {
 	}
 }
 
+func TestSearchTextFailsClosedWhenMatchesExceedLimit(t *testing.T) {
+	_, service := setupDocSearch(t)
+	results, err := service.SearchText(context.Background(), TextSearchRequest{
+		Query: "e", Scope: ScopeScenario, Scenario: "alpha", Limit: 1, RequireComplete: true,
+	})
+	if !errors.Is(err, ErrSearchCoverageUnavailable) {
+		t.Fatalf("expected coverage error for capped results, got results=%v err=%v", results, err)
+	}
+}
+
+func TestSearchTextAllowsCompleteResultAtLimit(t *testing.T) {
+	_, service := setupDocSearch(t)
+	results, err := service.SearchText(context.Background(), TextSearchRequest{
+		Query: "hello world", Scope: ScopeScenario, Scenario: "alpha", Limit: 1,
+	})
+	if err != nil || len(results) != 1 {
+		t.Fatalf("expected complete one-result search at limit, got results=%v err=%v", results, err)
+	}
+}
+
+func TestSearchFilesFailsClosedWhenMatchesExceedLimit(t *testing.T) {
+	_, service := setupDocSearch(t)
+	results, err := service.SearchFiles(context.Background(), FileSearchRequest{
+		Pattern: "**/*.md", Scope: ScopeScenario, Scenario: "alpha", Limit: 1, RequireComplete: true,
+	})
+	if !errors.Is(err, ErrSearchCoverageUnavailable) {
+		t.Fatalf("expected coverage error for capped results, got results=%v err=%v", results, err)
+	}
+}
+
+func TestSearchFilesAllowsCompleteResultAtLimit(t *testing.T) {
+	_, service := setupDocSearch(t)
+	results, err := service.SearchFiles(context.Background(), FileSearchRequest{
+		Pattern: "README.md", Scope: ScopeScenario, Scenario: "alpha", Limit: 1,
+	})
+	if err != nil || len(results) != 1 {
+		t.Fatalf("expected complete one-result search at limit, got results=%v err=%v", results, err)
+	}
+}
+
+func TestSearchTextFailsClosedWhenACollectedFileCannotBeRead(t *testing.T) {
+	root, service := setupDocSearch(t)
+	missing := filepath.Join(root, "scenarios", "alpha", "docs", "blocked.md")
+	if err := os.Symlink(filepath.Join(root, "missing.md"), missing); err != nil {
+		t.Fatal(err)
+	}
+	results, err := service.SearchText(context.Background(), TextSearchRequest{
+		Query: "not present", Scope: ScopeScenario, Scenario: "alpha", Limit: 10,
+	})
+	if !errors.Is(err, ErrSearchCoverageUnavailable) {
+		t.Fatalf("expected explicit coverage error, got results=%v err=%v", results, err)
+	}
+}
+
 func TestSearchUnifiedDefaults(t *testing.T) {
 	_, service := setupDocSearch(t)
 	resp, err := service.SearchUnified(context.Background(), UnifiedSearchRequest{
@@ -75,6 +130,50 @@ func TestSearchUnifiedDefaults(t *testing.T) {
 	}
 	if resp == nil || len(resp.Results) == 0 {
 		t.Fatalf("expected unified results")
+	}
+}
+
+func TestSearchUnifiedFailsClosedWhenARequestedLegIsIncomplete(t *testing.T) {
+	root, service := setupDocSearch(t)
+	missing := filepath.Join(root, "scenarios", "alpha", "docs", "blocked.md")
+	if err := os.Symlink(filepath.Join(root, "missing.md"), missing); err != nil {
+		t.Fatal(err)
+	}
+	resp, err := service.SearchUnified(context.Background(), UnifiedSearchRequest{
+		Query: "rare query", Pattern: "blocked.md", Scope: ScopeScenario,
+		Scenario: "alpha", Limit: 10,
+	})
+	if !errors.Is(err, ErrSearchCoverageUnavailable) {
+		t.Fatalf("expected explicit coverage error, got response=%+v err=%v", resp, err)
+	}
+}
+
+func TestGlobalSearchFailsClosedWhenOneScenarioTreeCannotBeEnumerated(t *testing.T) {
+	root, service := setupDocSearch(t)
+	docs := filepath.Join(root, "scenarios", "beta", "docs")
+	if err := os.RemoveAll(docs); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(docs, []byte("not a directory"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	results, err := service.SearchText(context.Background(), TextSearchRequest{
+		Query: "architecture", Scope: ScopeGlobal, Limit: 10,
+	})
+	if !errors.Is(err, ErrSearchCoverageUnavailable) {
+		t.Fatalf("expected global coverage error, got results=%v err=%v", results, err)
+	}
+}
+
+func TestUnifiedSearchFailsClosedWhenRequestedSemanticLegIsUnavailable(t *testing.T) {
+	_, service := setupDocSearch(t)
+	useSemantic := true
+	resp, err := service.SearchUnified(context.Background(), UnifiedSearchRequest{
+		Query: "rare query", Scope: ScopeScenario, Scenario: "alpha", Limit: 10,
+		UseSemantic: &useSemantic,
+	})
+	if !errors.Is(err, ErrSearchCoverageUnavailable) {
+		t.Fatalf("expected semantic coverage error, got response=%+v err=%v", resp, err)
 	}
 }
 

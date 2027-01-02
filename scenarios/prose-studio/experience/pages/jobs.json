@@ -1,0 +1,82 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "jobs",
+    "title": "Job preparation",
+    "purpose": "Prepare an application using saved openings, evidence and drafts.",
+    "prd_refs": [
+      "OT-P0-040"
+    ],
+    "routes": [
+      "/jobs"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "Check openings, verified facts and existing drafts."
+    },
+    {
+      "statement": "Prepare the first role without submitting a job application."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "description": "Check openings, verified facts and existing drafts."
+    },
+    {
+      "id": "empty",
+      "description": "Prepare the first role without submitting a job application."
+    }
+  ],
+  "elements": [
+    {
+      "id": "surface",
+      "role": "main",
+      "description": "Open the Job preparation workspace."
+    },
+    {
+      "id": "heading",
+      "role": "heading",
+      "description": "Identify the private job preparation desk."
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "surface": {
+        "testid": "page-jobs"
+      },
+      "heading": {
+        "testid": "jobs-heading"
+      }
+    }
+  },
+  "claims": [
+    {
+      "id": "show-surface",
+      "type": "element-present",
+      "tier": "machine",
+      "statement": "Open the Job preparation workspace.",
+      "elements": [
+        "surface"
+      ],
+      "states": [
+        "default"
+      ]
+    },
+    {
+      "id": "show-heading",
+      "type": "element-present",
+      "tier": "machine",
+      "statement": "Identify the private job preparation desk.",
+      "elements": [
+        "heading"
+      ],
+      "states": [
+        "default"
+      ]
+    }
+  ]
+}

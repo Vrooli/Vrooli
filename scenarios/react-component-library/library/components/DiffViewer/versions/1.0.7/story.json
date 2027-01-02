@@ -1,0 +1,110 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "after": "Retention: 30 days",
+        "before": "Retention: 7 days"
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Diff",
+          "role": "figure"
+        },
+        {
+          "kind": "text",
+          "value": "Retention: 7 days"
+        },
+        {
+          "kind": "text",
+          "value": "Retention: 30 days"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='data-display.diff-viewer'] del",
+          "value": "1"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='data-display.diff-viewer'] ins",
+          "value": "1"
+        }
+      ],
+      "id": "default",
+      "name": "Default",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "after": "Retention: 30 days",
+        "before": ""
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "No value"
+        },
+        {
+          "kind": "text",
+          "value": "Retention: 30 days"
+        }
+      ],
+      "id": "added",
+      "name": "Added value",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "after": "",
+        "before": ""
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-testid='data-display.diff-viewer'] [data-rcl-diff-viewer-row]",
+          "value": "2"
+        },
+        {
+          "kind": "text",
+          "value": "No value"
+        }
+      ],
+      "id": "empty",
+      "name": "Nothing on either side",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "after": "Retention window for archived workspace records, including the escalation channel, the review cadence and every connected deployment target and the long-term archive",
+        "before": "Retention window for archived workspace records, including the escalation channel, the review cadence and every connected deployment target"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "long-term archive"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='data-display.diff-viewer']"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long values wrap",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "DiffViewer"
+}

@@ -23,7 +23,6 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"strconv"
 	"time"
 )
 
@@ -39,80 +38,82 @@ func main() {
 	uploadSuccess := flag.Bool("upload-success", false, "Simulate telemetry upload success")
 	uploadError := flag.Bool("upload-error", false, "Simulate telemetry upload error")
 	telemetryPath := flag.String("telemetry-path", "", "Output telemetry path")
+	userData := flag.String("user-data-dir", "", "Isolated desktop profile directory")
+	stderr := flag.Bool("stderr", false, "Write diagnostic output to stderr")
 	flag.Parse()
 
 	// Check for smoke test mode
 	if !*smokeTest {
-		fmt.Println("Test fixture - run with --smoke-test flag")
+		_, _ = fmt.Fprintln(os.Stdout, "Test fixture - run with --smoke-test flag")
 		os.Exit(0)
 	}
+	if *userData != "" {
+		if err := os.MkdirAll(*userData, 0o700); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		fmt.Fprintln(os.Stdout, "FIXTURE_PROFILE_CREATED=true")
+		fmt.Fprintln(os.Stdout, "FIXTURE_TEMP_ROOT="+os.TempDir())
+	}
 
+	if *stderr {
+		fmt.Fprintln(os.Stderr, "STDERR: Test fixture stderr output")
+		fmt.Fprintln(os.Stderr, "STDERR: This should appear in stderr logs")
+	}
 	runSmokeTestFixture(*delay, *failInit, *failReady, *failResult, *noExit, *crash, *uploadSuccess, *uploadError, *telemetryPath)
 }
 
 func runSmokeTestFixture(delay int, failInit, failReady, failResult, noExit, crash, uploadSuccess, uploadError bool, telemetryPath string) {
 	// Check environment
 	if os.Getenv("SMOKE_TEST") != "1" {
-		fmt.Println("Warning: SMOKE_TEST environment variable not set to 1")
-	}
-
-	// Check for environment-based delay override
-	if envDelay := os.Getenv("SMOKE_TEST_DELAY_MS"); envDelay != "" {
-		if d, err := strconv.Atoi(envDelay); err == nil && d > 0 {
-			delay = d
-		}
-	}
-
-	if os.Getenv("SMOKE_TEST_STDERR") != "" {
-		fmt.Fprintln(os.Stderr, "STDERR: Test fixture stderr output")
-		fmt.Fprintln(os.Stderr, "STDERR: This should appear in stderr logs")
+		_, _ = fmt.Fprintln(os.Stdout, "Warning: SMOKE_TEST environment variable not set to 1")
 	}
 
 	if failInit {
-		fmt.Println("Failing during initialization...")
+		_, _ = fmt.Fprintln(os.Stdout, "Failing during initialization...")
 		os.Exit(1)
 	}
 
-	fmt.Println("SMOKE_TEST_INIT=started")
+	_, _ = fmt.Fprintln(os.Stdout, "SMOKE_TEST_INIT=started")
 
 	if crash {
-		fmt.Println("About to crash...")
+		_, _ = fmt.Fprintln(os.Stdout, "About to crash...")
 		panic("simulated crash for testing")
 	}
 
 	if failReady {
-		fmt.Println("Failing before ready...")
+		_, _ = fmt.Fprintln(os.Stdout, "Failing before ready...")
 		os.Exit(1)
 	}
 
-	fmt.Println("SMOKE_TEST_READY=true")
+	_, _ = fmt.Fprintln(os.Stdout, "SMOKE_TEST_READY=true")
 
 	if telemetryPath != "" {
-		fmt.Printf("[Desktop App] Telemetry initialized at %s\n", telemetryPath)
+		_, _ = fmt.Fprintf(os.Stdout, "[Desktop App] Telemetry initialized at %s\n", telemetryPath)
 	}
 
 	if delay > 0 {
-		fmt.Printf("Delaying for %d ms...\n", delay)
+		_, _ = fmt.Fprintf(os.Stdout, "Delaying for %d ms...\n", delay)
 		time.Sleep(time.Duration(delay) * time.Millisecond)
 	}
 
 	if failResult {
-		fmt.Println("Failing before result marker...")
+		_, _ = fmt.Fprintln(os.Stdout, "Failing before result marker...")
 		os.Exit(0)
 	}
 
 	if uploadSuccess {
-		fmt.Println("SMOKE_TEST_UPLOAD=ok")
+		_, _ = fmt.Fprintln(os.Stdout, "SMOKE_TEST_UPLOAD=ok")
 	}
 	if uploadError {
-		fmt.Println("SMOKE_TEST_UPLOAD=error")
+		_, _ = fmt.Fprintln(os.Stdout, "SMOKE_TEST_UPLOAD=error")
 	}
 
-	fmt.Println("SMOKE_TEST_RESULT=passed")
+	_, _ = fmt.Fprintln(os.Stdout, "SMOKE_TEST_RESULT=passed")
 
 	if !noExit {
-		fmt.Println("SMOKE_TEST_EXIT=clean")
+		_, _ = fmt.Fprintln(os.Stdout, "SMOKE_TEST_EXIT=clean")
 	}
 
-	fmt.Println("Test fixture completed successfully")
+	_, _ = fmt.Fprintln(os.Stdout, "Test fixture completed successfully")
 }

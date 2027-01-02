@@ -1,0 +1,42 @@
+{
+  "id": "chrome",
+  "name": "Chrome",
+  "building": "round",
+  "reviewer": "Google",
+  "accepts": [
+    "extension"
+  ],
+  "papers": [
+    "Chrome Web Store developer"
+  ],
+  "limits": {
+    "name": 75,
+    "short": 132,
+    "pictures_min": 1,
+    "pictures_max": 5
+  },
+  "required": [
+    "name",
+    "short",
+    "help",
+    "privacy",
+    "description",
+    "category",
+    "brand",
+    "pictures"
+  ],
+  "questions": {
+    "collect": "What information does the app collect?",
+    "sharing": "Who receives it?"
+  },
+  "small_start": "Check account eligibility",
+  "stop": "Unpublish",
+  "back": "Submit a replacement",
+  "review_time": "Allow time for review",
+  "fee": "Developer registration required",
+  "fee_source": "https://developer.chrome.com/docs/webstore/register",
+  "checked_on": "2026-12-25",
+  "human_jobs": [
+    "Declare permissions and privacy"
+  ]
+}

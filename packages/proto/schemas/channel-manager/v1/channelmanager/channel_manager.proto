@@ -1,0 +1,292 @@
+syntax = "proto3";
+
+package vrooli.channel_manager.v1.channelmanager;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/channel-manager/v1/channelmanager;channelmanager_v1";
+
+// ChannelManagerService is the safe operator-facing account-operations
+// boundary. It returns references and recorded work only; credentials never
+// cross this contract.
+service ChannelManagerService {
+  rpc GetOverview(GetOverviewRequest) returns (GetOverviewResponse);
+  rpc GetManualHandoffRecords(GetManualHandoffRecordsRequest) returns (GetManualHandoffRecordsResponse);
+  rpc GetEligibility(GetEligibilityRequest) returns (GetEligibilityResponse);
+  rpc SubmitRelease(SubmitReleaseRequest) returns (SubmitReleaseResponse);
+  // A distinct method prevents a v1 server treating a future release as immediate.
+  rpc SubmitReleaseV2(SubmitReleaseRequest) returns (SubmitReleaseResponse);
+  rpc ActivateIdentity(ActivateIdentityRequest) returns (GetEligibilityResponse);
+  rpc GetRelease(GetReleaseRequest) returns (ReleaseReceipt);
+  rpc PrepareWorkspaceRelease(WorkspaceReleaseRequest) returns (ReleaseReceipt);
+  rpc AdmitWorkspaceRelease(WorkspaceReleaseRequest) returns (ReleaseReceipt);
+  rpc BeginRelease(ReleaseControlRequest) returns (ReleaseReceipt);
+  rpc CancelRelease(ReleaseControlRequest) returns (ReleaseReceipt);
+  rpc ReconcileRelease(ReleaseControlRequest) returns (ReleaseReceipt);
+  rpc ReportPublication(ReportPublicationRequest) returns (ReleaseReceipt);
+  rpc DeliverReleaseOutcome(DeliverReleaseOutcomeRequest) returns (DeliverReleaseOutcomeResponse);
+  rpc DeliverMetricSample(DeliverMetricSampleRequest) returns (DeliverMetricSampleResponse);
+  rpc AssignAutomation(AssignAutomationRequest) returns (AssignAutomationResponse);
+  rpc DispatchBrowserAction(DispatchBrowserActionRequest) returns (DispatchBrowserActionResponse);
+  // Recover the stored execution identifier by key. Never submits a workflow.
+  rpc RecoverBrowserAction(DispatchBrowserActionRequest) returns (DispatchBrowserActionResponse);
+  rpc GetBrowserExecutionReview(GetBrowserExecutionReviewRequest) returns (GetBrowserExecutionReviewResponse);
+}
+
+message GetOverviewRequest {}
+
+message Identity {
+  string id = 1;
+  string platform_id = 2;
+  string purpose = 3;
+  string environment_ref = 4;
+  // Opaque credential-authority identity/field reference. Values never cross
+  // the API boundary; the executor resolves them in its own authority scope.
+  string credential_ref = 5;
+  string status = 6;
+  repeated string lane_grants = 7;
+  string handle = 8;
+  string display_label = 9;
+  string lifecycle = 10;
+  string automation_mode = 11;
+}
+
+message Action {
+  string id = 1;
+  string identity_id = 2;
+  string kind = 3;
+  string window = 4;
+  string status = 5;
+  int32 rolled_count = 6;
+}
+
+message GetOverviewResponse {
+  repeated Identity identities = 1;
+  repeated Action actions = 2;
+}
+
+// Read only projection for known Content Desk drafts. It deliberately omits
+// identities, credentials, handles, actions, and other account state.
+message GetManualHandoffRecordsRequest {
+  repeated string draft_ids = 1;
+}
+message ManualReleaseRecord {
+  string id = 1;
+  string draft_id = 2;
+  string status = 3;
+  string platform_post_id = 4;
+  string published_url = 5;
+  string completed_at = 6;
+}
+message ManualMetricSample {
+  string id = 1;
+  string release_id = 2;
+  string draft_id = 3;
+  string metric = 4;
+  double value = 5;
+  string observed_at = 6;
+  string delivery_status = 7;
+}
+message GetManualHandoffRecordsResponse {
+  repeated ManualReleaseRecord releases = 1;
+  repeated ManualMetricSample metric_samples = 2;
+  repeated string draft_ids = 3;
+}
+
+message GetEligibilityRequest {
+  string identity_id = 1;
+  string lane = 2;
+  string destination = 3;
+  string action = 4;
+  string format_kind = 5;
+  string route = 6;
+}
+message GetEligibilityResponse {
+  string eligibility = 1;
+  string reason = 2;
+  string identity_revision = 3;
+  string destination = 4;
+  string route = 5;
+  string checked_at = 6;
+  string expires_at = 7;
+  string repair = 8;
+  string platform_id = 9;
+  string action = 10;
+  string format_kind = 11;
+  repeated string supported_formats = 12;
+  string descriptor_captured_at = 13;
+  repeated string source_references = 14;
+  int32 daily_ceiling = 15;
+  string attested_at = 16;
+  string lane = 17;
+}
+
+message SubmitReleaseRequest {
+  string identity_id = 1;
+  string lane = 2;
+  string draft_id = 3;
+  string idempotency_key = 4;
+  // Metadata-only Asset Studio identifiers. Channel Manager uses these to
+  // prevent cross-identity reuse after publication; it never receives bytes.
+  repeated string asset_ids = 5;
+  // Operator-confirmed result of the descriptor-driven rendered preview.
+  bool disclosure_visible = 6;
+  // Immutable approved Content Desk revision used for this exact release.
+  string draft_revision_id = 7;
+  string package_digest = 8;
+  string decision_id = 9;
+}
+message ReleaseReceipt {
+  string id = 1;
+  string draft_id = 2;
+  string action_id = 3;
+  string status = 4;
+  string platform_post_id = 5;
+  string published_url = 6;
+  string first_comment_status = 7;
+  string draft_revision_id = 8;
+  string package_digest = 9;
+  string decision_id = 10;
+  string scheduled_at = 11;
+  string attempt_id = 12;
+  string next_action = 13;
+  string outcome_source = 14;
+  string delivery_status = 15;
+  string observation_id = 16;
+  ReleasePreview preview = 17;
+  string published_at = 18;
+  string attempt_status = 19;
+  string delivery_error = 20;
+  repeated ReleaseObservation observations = 21;
+  string approved_at = 22;
+}
+message ReleaseObservation {
+  string id = 1;
+  string source = 2;
+  string observed_at = 3;
+  string published_at = 4;
+  string delivery_status = 5;
+  string first_comment_status = 6;
+}
+message SubmitReleaseResponse {
+  ReleaseReceipt receipt = 1;
+}
+
+message DeliverReleaseOutcomeRequest {
+  string release_id = 1;
+}
+message DeliverReleaseOutcomeResponse {
+  string delivery_status = 1;
+}
+message DeliverMetricSampleRequest {
+  string sample_id = 1;
+}
+message DeliverMetricSampleResponse {
+  string delivery_status = 1;
+}
+
+// A profile reference is opaque to Channel Manager. It must never contain
+// cookies or platform credentials; BAS resolves it in its own boundary.
+message AssignAutomationRequest {
+  string identity_id = 1;
+  string session_profile_ref = 2;
+  repeated string enabled_action_kinds = 3;
+  string operator_note = 4;
+  // Opaque BAS workflow UUID selected for this operator-approved action kind.
+  string workflow_ref = 5;
+  // Scenario-owned, non-secret profile key from the BAS consumer declaration.
+  // BAS remains unaware of this consumer-specific mapping.
+  string consumer_profile_key = 6;
+}
+message AssignAutomationResponse {
+  string identity_id = 1;
+}
+message DispatchBrowserActionRequest {
+  string action_id = 1;
+}
+message DispatchBrowserActionResponse {
+  string execution_id = 1;
+}
+
+// A bounded BAS review projection. Artifact IDs are stable references only;
+// raw evidence bytes and all session material stay behind BAS's own policy.
+message GetBrowserExecutionReviewRequest {
+  string action_id = 1;
+}
+message GetBrowserExecutionReviewResponse {
+  string execution_id = 1;
+  string status = 2;
+  string failure = 3;
+  repeated string artifact_refs = 4;
+}
+
+// Owner-only. A manual destination is an attestation, never an API grant.
+message ActivateIdentityRequest {
+  string identity_id = 1;
+  string destination = 2;
+  repeated string lanes = 3;
+  string proof_ref = 4;
+  string expires_at = 5;
+  string expected_revision = 6;
+  bool disconnect = 7;
+  string workspace_profile_id = 8;
+}
+message GetReleaseRequest {
+  string release_id = 1;
+  string idempotency_key = 2;
+}
+message WorkspaceReleaseRequest {
+  int64 post_id = 1;
+  int64 workspace_revision = 2;
+  string identity_id = 3;
+  string lane = 4;
+  string expires_at = 5;
+  // Explicit UTC offset, including on a daylight saving fold.
+  string scheduled_at = 6;
+  // Required for admission, ignored for preview.
+  string package_digest = 7;
+  string idempotency_key = 8;
+}
+message ReleaseControlRequest {
+  string release_id = 1;
+  string package_digest = 2;
+}
+message ReportPublicationRequest {
+  string release_id = 1;
+  string attempt_id = 2;
+  string platform_post_id = 3;
+  string published_url = 4;
+  string published_at = 5;
+  string first_comment_status = 6;
+  string first_comment_evidence = 7;
+}
+message ReleasePreview {
+  string body = 1;
+  string title = 2;
+  string destination_url = 3;
+  string destination = 4;
+  string route = 5;
+  string identity_id = 6;
+  string identity_revision = 7;
+  string lane = 8;
+  string visibility = 9;
+  string time_zone = 10;
+  string expires_at = 11;
+  string disclosure = 12;
+  string first_comment = 13;
+  string format_kind = 14;
+  repeated ReleaseMedia media = 15;
+  string origin = 16;
+  string platform_id = 17;
+  int64 workspace_post_id = 18;
+}
+message ReleaseMedia {
+  string asset_id = 1;
+  string role = 2;
+  string media_type = 3;
+  string content_sha256 = 4;
+  string release_version = 5;
+  string alt_text = 6;
+  string language = 7;
+  int64 byte_length = 8;
+  int32 width = 9;
+  int32 height = 10;
+}

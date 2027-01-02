@@ -1,0 +1,152 @@
+{
+  "_metadata": {
+    "description": "Changes to the computer itself are named before the yes.",
+    "module": "onboarding.host",
+    "schema_version": "1.0.0"
+  },
+  "requirements": [
+    {
+      "id": "ONB-HOST-CONSENT",
+      "title": "The system shall obtain explicit operator consent for every host change, with the declared risk visible before the choice.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-005",
+      "category": "host",
+      "description": "The host declares what each safeguard changes. House rules show that risk beside the setting. An optional tool or safeguard needs an explicit choice before it joins the plan.",
+      "children": [
+        "ONB-HOST-DERIVED",
+        "ONB-HOST-RISK-DISCLOSURE",
+        "ONB-HOST-CONFIG-FORMS"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/server/host_requirements_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestV2HostRequirementsDerivesMetadataAndSavedOptIn returns the declared risk and privilege, schema and saved values for the selected host requirements."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/engine/plan_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestBuildApplyPlanUsesConsentAndClosureAsOnePlan includes a required tool and a chosen safeguard and omits both unchosen items."
+        }
+      ],
+      "depends_on": []
+    },
+    {
+      "id": "ONB-HOST-DERIVED",
+      "title": "The system shall derive host tools and safeguards from the selected scenario and resource manifests.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-005",
+      "category": "host",
+      "description": "Requirements merge across every selected manifest, with a required declaration winning over an optional one. No tool or safeguard inventory is held in code.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/server/host_requirements_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestV2HostRequirementsDerivesMetadataAndSavedOptIn reads a fixture app’s required tool and optional safeguard from their own manifests and returns the saved choice."
+        }
+      ],
+      "depends_on": []
+    },
+    {
+      "id": "ONB-HOST-RISK-DISCLOSURE",
+      "title": "House rules shall show the declared risk of a host safeguard and require confirmation before saving a high-risk change.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-005",
+      "category": "host",
+      "description": "A person can read the effect on the computer before confirming. The initial edit alone cannot authorize a high-risk change.",
+      "depends_on": [],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/server/host_requirements_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestV2HostRequirementsDerivesMetadataAndSavedOptIn returns the high-risk flag for a safeguard created by the fixture."
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/flows/rules.test.tsx",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "The “changes to this computer” tests check the Big change label and that the switch writes nothing until the second yes."
+        }
+      ]
+    },
+    {
+      "id": "ONB-HOST-CONFIG-FORMS",
+      "title": "House rules shall draw supported settings from each safeguard’s own schema, enforce the declared bounds and let the person undo a saved setting.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-005",
+      "category": "host",
+      "description": "The screen names any settings that require a separate editor. Edits use the safeguard permission and the server validates the field before writing.",
+      "depends_on": [
+        "ONB-HOST-CONFIG-VALIDATED"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "ui/src/flows/rules.test.tsx",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "The setting test rejects 400 outside the declared 1–100 range, saves 70, names an unsupported list and restores 60 on Undo."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/safeguardpermissions/provider_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestListReadWriteAndDurableReplayContract verifies redaction and rejects a repeated request with a different value. TestMutationDigestBindsManifestSchemaRevision covers schema changes."
+        }
+      ]
+    },
+    {
+      "id": "ONB-HOST-SCOPE-PARITY",
+      "title": "On a repository install the host population shall include the project scope and shall equal the control-plane resolver's population for the same selection; in a desktop bundle it shall exclude the project scope.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-005",
+      "category": "host",
+      "description": "The consent step exists to obtain consent for the host changes setup performs. While onboarding read only scenario and resource manifests it showed a fraction of them, so consent was obtained for the wrong list. A desktop bundle stages no repository-root manifest by design and must not inherit a development machine's setup requirements, which is the same intent internal/hostreq states through ResolveOptions.ExcludeRoot.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/hostcheck/conformance_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Asserts the derived tool and safeguard name sets equal hostreq.Resolve output with ExcludeRoot false, and equal its ExcludeRoot true output for the bundle case."
+        }
+      ],
+      "depends_on": []
+    },
+    {
+      "id": "ONB-SELECT-NO-HARDCODED-INVENTORY",
+      "title": "If a manifest declares a scenario, resource, category, tool, or safeguard the binary does not know, then the system shall render it without a code change.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-002",
+      "category": "host",
+      "description": "Adding an app or host requirement should take a manifest. Use fixture names the installed binary has never seen.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/server/host_requirements_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestV2HostRequirementsDerivesMetadataAndSavedOptIn reads a fixture tool and safeguard from the catalog."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/installation/apps_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestV2ScenariosDerivesResourcesAndEffectiveStateFromManifests reads a fixture app’s resource declarations and locked mode. Category rendering needs separate coverage."
+        }
+      ],
+      "depends_on": []
+    }
+  ]
+}

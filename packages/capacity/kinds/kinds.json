@@ -1,0 +1,83 @@
+[
+  {
+    "id": "render",
+    "name": "Pictures and 3D",
+    "icon": "image",
+    "takes": "A Blender scene",
+    "gives": "A folder of finished frames",
+    "need": {"cores": 4, "memory_gib": 8, "gpu_memory_gib": 6, "minutes": 60},
+    "inputs": [
+      {"id": "scene", "label": "Blender scene", "type": "file", "required": true},
+      {"id": "output", "label": "Where the frames go", "type": "folder", "required": true}
+    ],
+    "argv": ["blender", "--background", "--disable-autoexec", "{scene}", "--render-output", "{output}/frame_####", "--render-anim"],
+    "requires": {"program": "blender", "install": "Blender, from blender.org or your system's app store"}
+  },
+  {
+    "id": "train",
+    "name": "Train a model",
+    "icon": "brain",
+    "takes": "A training job prepared in Model Forge",
+    "gives": "A trained model, kept in Model Forge",
+    "need": {"cores": 4, "memory_gib": 16, "gpu_memory_gib": 12, "minutes": 180},
+    "inputs": [
+      {"id": "job", "label": "Training job", "type": "choice", "from": "model-forge-jobs", "required": true}
+    ],
+    "argv": ["resource-model-forge", "jobs", "run", "--id", "{job}", "--admit", "--allow-reclaim", "--deferred"],
+    "self_admits": true,
+    "requires": {"program": "resource-model-forge", "install": "Model Forge, with: vrooli resource install model-forge"}
+  },
+  {
+    "id": "chat",
+    "name": "Run a chat model",
+    "icon": "message-circle",
+    "takes": "A model from Model Forge",
+    "gives": "A chat model that answers on this computer until you stop it",
+    "always_on": true,
+    "need": {"cores": 4, "memory_gib": 4, "gpu_memory_gib": 8, "minutes": 1440},
+    "inputs": [
+      {"id": "model", "label": "Model", "type": "choice", "from": "model-forge-models", "required": true},
+      {"id": "port", "label": "Port", "type": "text", "default": "8080", "pattern": "[0-9]{4,5}"}
+    ],
+    "argv": ["llama-server", "--model", "{model}", "--host", "127.0.0.1", "--port", "{port}", "--n-gpu-layers", "999"],
+    "requires": {"program": "llama-server", "install": "llama.cpp, with: vrooli resource install llama-cpp-server"}
+  },
+  {
+    "id": "build",
+    "name": "Build and test",
+    "icon": "hammer",
+    "takes": "A project folder with a Makefile",
+    "gives": "Pass or fail, and the full output",
+    "need": {"cores": 4, "memory_gib": 8, "gpu_memory_gib": 0, "minutes": 20},
+    "inputs": [
+      {"id": "folder", "label": "Project folder", "type": "folder", "required": true},
+      {"id": "target", "label": "What to run", "type": "text", "default": "test", "pattern": "[A-Za-z0-9][A-Za-z0-9_.-]*"}
+    ],
+    "argv": ["make", "--directory", "{folder}", "{target}"],
+    "requires": {"program": "make", "install": "Make, with your system's developer tools"}
+  },
+  {
+    "id": "website",
+    "name": "Run a website",
+    "icon": "globe",
+    "takes": "A folder with the website's files",
+    "gives": "The website, on this computer, until you stop it",
+    "always_on": true,
+    "need": {"cores": 0.5, "memory_gib": 0.25, "gpu_memory_gib": 0, "minutes": 1440},
+    "inputs": [
+      {"id": "folder", "label": "Website folder", "type": "folder", "required": true},
+      {"id": "port", "label": "Port", "type": "text", "default": "8000", "pattern": "[0-9]{4,5}"}
+    ],
+    "argv": ["python3", "-m", "http.server", "{port}", "--bind", "127.0.0.1", "--directory", "{folder}"],
+    "requires": {"program": "python3", "install": "Python 3, from python.org or your system's app store"}
+  },
+  {
+    "id": "other",
+    "name": "Something else",
+    "icon": "terminal",
+    "takes": "A command you type",
+    "gives": "Whatever the command makes, and its output",
+    "typed": true,
+    "need": {"cores": 2, "memory_gib": 4, "gpu_memory_gib": 0, "minutes": 30}
+  }
+]

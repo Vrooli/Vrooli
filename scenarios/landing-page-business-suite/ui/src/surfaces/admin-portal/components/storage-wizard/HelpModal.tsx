@@ -1,10 +1,5 @@
 import type { ReactNode } from 'react';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '../../../../shared/ui/dialog';
+import { Dialog } from '@vrooli/react-component-library/Dialog/1';
 
 interface HelpModalProps {
   open: boolean;
@@ -15,15 +10,15 @@ interface HelpModalProps {
 
 export function HelpModal({ open, onClose, title, children }: HelpModalProps) {
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-        </DialogHeader>
-        <div className="prose prose-invert prose-sm max-w-none">
-          {children}
-        </div>
-      </DialogContent>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title={title}
+      description="Reference guidance for configuring download artifact storage."
+      closeLabel="Close storage guidance"
+      panelClassName="max-h-[80vh] max-w-2xl"
+    >
+      <div className="prose prose-invert prose-sm max-w-none">{children}</div>
     </Dialog>
   );
 }

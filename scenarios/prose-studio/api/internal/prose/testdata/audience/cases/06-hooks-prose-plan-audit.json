@@ -1,0 +1,54 @@
+{
+  "id": "hooks-prose-plan-audit",
+  "group": "existing",
+  "situation": "hooks",
+  "audience": "authors checking a chapter against a plan in Prose Studio",
+  "mediumKind": "hooks",
+  "medium": "two genuinely different text-only hooks with the reveal for each",
+  "message": "Give two genuinely different text-only hooks and the reveal for each about Prose Studio's Check against a plan. Cover that the plan chapter title must match the current piece title, that the check is advisory and does not score or accept the work, and that results clear when the plan or chapter changes. Use only supplied context; no invented UI, results or urgency. Under 140 words.",
+  "evidence": [
+    {
+      "path": "scenarios/prose-studio/docs/guides/studio-v5.md",
+      "excerpt": "**Semantic chapter check** is an explicit local-model action. Choose **Check plan** to send only the current chapter in the editor and the plan to your local server; other chapters stay on this device and are not sent. The plan chapter must match the current piece title uniquely by the rule above. Nothing is sent or stored before you choose the button, and the check stores nothing and uploads nothing. Results clear when the plan or current chapter changes. Findings show the manuscript and plan excerpts with chapter, field and line locations within the current chapter, severity, and a count of suggested findings omitted when their quotes cannot be verified or an independent local countercheck declines to confirm them."
+    },
+    {
+      "path": "scenarios/prose-studio/docs/guides/studio-v5.md",
+      "excerpt": "Neither check grades prose, proves completeness or accepts the work. A person decides."
+    }
+  ],
+  "requirements": [
+    {
+      "name": "plan chapter title matches piece title",
+      "any": [
+        "(?i)(?:plan )?chapter title[^.\\n]{0,80}(?:match(?:es|ed)?|same)[^.\\n]{0,60}(?:piece title|current piece)",
+        "(?i)(?:plan|piece) title[^.\\n]{0,60}match",
+        "(?i)must match[^.\\n]{0,60}title"
+      ]
+    },
+    {
+      "name": "check is advisory",
+      "any": [
+        "(?i)\\badvisory\\b",
+        "(?i)does not (?:score|accept)",
+        "(?i)doesn't (?:score|accept)",
+        "(?i)not (?:a )?(?:score|verdict|acceptance)"
+      ]
+    },
+    {
+      "name": "results clear when plan or chapter changes",
+      "any": [
+        "(?i)results?[^.\\n]{0,70}(?:clear(?:s|ed)?|reset(?:s|ting)?|disappear(?:s|ed)?)[^.\\n]{0,80}(?:plan|chapter|change)",
+        "(?i)(?:plan|chapter)[^.\\n]{0,50}(?:changes?|updates?)[^.\\n]{0,70}(?:clear(?:s|ed)?|reset(?:s|ting)?|disappear(?:s|ed)?)"
+      ]
+    }
+  ],
+  "counts": [
+    {
+      "name": "two reveals or payoffs",
+      "pattern": "(?i)\\b(?:reveal|payoff)\\b",
+      "min": 2
+    }
+  ],
+  "minChars": 131,
+  "maxWords": 150
+}

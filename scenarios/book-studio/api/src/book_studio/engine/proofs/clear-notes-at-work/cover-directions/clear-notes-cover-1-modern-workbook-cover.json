@@ -1,0 +1,148 @@
+{
+  "variant": 1,
+  "role": "cover",
+  "title": "Clear Notes at Work",
+  "subject": "a tidy desk still life with a bright yellow envelope, a small round clock, a pencil, and three blank cream cards arranged in a clear sequence",
+  "style_id": "modern-workbook-cover",
+  "style_name": "Modern Workbook Cover",
+  "summary": "Bright system-led educational cover with one friendly motif, confident colour blocks and an open live-type field.",
+  "medium": "raster",
+  "aesthetic_refs": [
+    "poster-looks-tested-recipes#neo-swiss",
+    "poster-looks-tested-recipes#supergraphics",
+    "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+  ],
+  "form": {
+    "palette": {
+      "option": "violet-ochre-mist",
+      "prompt": "violet, ochre and pale mist grey",
+      "source": "random"
+    },
+    "composition": {
+      "option": "single-hero-field",
+      "prompt": "one large icon-like motif anchored in the lower two thirds with a clean calm open area above",
+      "source": "random"
+    },
+    "surface": {
+      "option": "screenprint-paper",
+      "prompt": "clean screen-print colour blocks with subtle uncoated paper texture",
+      "source": "random"
+    }
+  },
+  "form_axis_sources": {
+    "palette": "random",
+    "composition": "random",
+    "surface": "random"
+  },
+  "prompt": "Standalone illustration artwork only: one visual scene, never a poster, mockup or typographic layout. Do not draw any writing, lettering, signage, labels, banners or letter-like marks anywhere. Wordless illustration of a tidy desk still life with a bright yellow envelope, a small round clock, a pencil, and three blank cream cards arranged in a clear sequence. Crisp, optimistic educational illustration: one clear hero motif or object study with friendly character, simple confident shapes, disciplined flat colour blocks, subtle paper grain and excellent thumbnail clarity. violet, ochre and pale mist grey one large icon-like motif anchored in the lower two thirds with a clean calm open area above clean screen-print colour blocks with subtle uncoated paper texture Keep a generous uncluttered calm open area across the upper third for live type; render no letters, numerals or letter-like marks. Design for immediate thumbnail recognition: one dominant motif, one accent colour family, generous open space in the calm area. Avoid busy classroom collage or cluttered stationery. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type.",
+  "negative": "cluttered classroom collage, tiny illegible detail, stock-photo children, plastic 3d render, gradients, neon rainbow, busy all-over pattern, typography, letters, numbers, logo, watermark, signature, border, words, letters, title text, author name, typography",
+  "route": {
+    "id": "image-tools-ai",
+    "name": "Image Tools (local AI image generation)",
+    "why": "One command; hardware-aware selection picks the best installed fitting model; durable recipe generates, upscales and print_preps in one route; provenance and prompt/seed are retained.",
+    "owner": "scenarios/image-tools",
+    "model_policy": {
+      "operation": "text_to_image",
+      "selection": "installed_best_fit",
+      "rationale": "image-tools selector ranks GPU-fit quality-tier models above CPU fallbacks; query the live selector rather than hardcoding a checkpoint. Presets use model:auto so they inherit this choice.",
+      "reference_defaults": [
+        {
+          "when": "16GB NVIDIA GPU + installed quality tier",
+          "expected": "flux-2-klein-4b",
+          "why": "Apache-2.0, installed, recommended verdict, 4-step generation"
+        },
+        {
+          "when": "no GPU / CPU fallback",
+          "expected": "sd-1.5",
+          "why": "CPU-capable seeded default"
+        }
+      ],
+      "verify_command": "image-tools models select text_to_image --json"
+    },
+    "fallback_route": "programmatic-vector"
+  },
+  "post_routes": [
+    "live-type-composition",
+    "deterministic-ops"
+  ],
+  "image_tools": {
+    "preset_id": "book_art_cover",
+    "command": [
+      "image-tools",
+      "ai",
+      "book-art-cover",
+      "--prompt",
+      "Standalone illustration artwork only: one visual scene, never a poster, mockup or typographic layout. Do not draw any writing, lettering, signage, labels, banners or letter-like marks anywhere. Wordless illustration of a tidy desk still life with a bright yellow envelope, a small round clock, a pencil, and three blank cream cards arranged in a clear sequence. Crisp, optimistic educational illustration: one clear hero motif or object study with friendly character, simple confident shapes, disciplined flat colour blocks, subtle paper grain and excellent thumbnail clarity. violet, ochre and pale mist grey one large icon-like motif anchored in the lower two thirds with a clean calm open area above clean screen-print colour blocks with subtle uncoated paper texture Keep a generous uncluttered calm open area across the upper third for live type; render no letters, numerals or letter-like marks. Design for immediate thumbnail recognition: one dominant motif, one accent colour family, generous open space in the calm area. Avoid busy classroom collage or cluttered stationery. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type.",
+      "--negative",
+      "cluttered classroom collage, tiny illegible detail, stock-photo children, plastic 3d render, gradients, neon rainbow, busy all-over pattern, typography, letters, numbers, logo, watermark, signature, border, words, letters, title text, author name, typography",
+      "--width",
+      "1184",
+      "--height",
+      "1536",
+      "--seed",
+      "513504023",
+      "--width-in",
+      "8.5",
+      "--height-in",
+      "11",
+      "--wait",
+      "--out",
+      "out/modern-workbook-cover-v1.png"
+    ],
+    "shell_preview": "image-tools ai book-art-cover --prompt \"Standalone illustration artwork only: one visual scene, never a poster, mockup or typographic layout. Do not draw any writing, lettering, signage, labels, banners or letter-like marks anywhere. Wordless illustration of a tidy desk still life with a bright yellow envelope, a small round clock, a pencil, and three blank cream cards arranged in a clear sequence. Crisp, optimistic educational illustration: one clear hero motif or object study with friendly character, simple confident shapes, disciplined flat colour blocks, subtle paper grain and excellent thumbnail clarity. violet, ochre and pale mist grey one large icon-like motif anchored in the lower two thirds with a clean calm open area above clean screen-print colour blocks with subtle uncoated paper texture Keep a generous uncluttered calm open area across the upper third for live type; render no letters, numerals or letter-like marks. Design for immediate thumbnail recognition: one dominant motif, one accent colour family, generous open space in the calm area. Avoid busy classroom collage or cluttered stationery. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type.\" --negative \"cluttered classroom collage, tiny illegible detail, stock-photo children, plastic 3d render, gradients, neon rainbow, busy all-over pattern, typography, letters, numbers, logo, watermark, signature, border, words, letters, title text, author name, typography\" --width 1184 --height 1536 --seed 513504023 --width-in 8.5 --height-in 11 --wait --out out/modern-workbook-cover-v1.png",
+    "model_selection": "auto (resolved by image-tools models select text_to_image)"
+  },
+  "output": {
+    "width_px": 1184,
+    "height_px": 1536,
+    "dpi": 300,
+    "print_box_in": {
+      "width": 8.5,
+      "height": 11
+    },
+    "placement": "cover",
+    "live_type": "compose separately with book-studio live-type-composition using packages/design-fonts"
+  },
+  "provenance": {
+    "style_source": "packages/asset-generation/styles",
+    "prompt_sha256": "6e5e27a99e910cfb055293074612fed701a23b14b72d6496af53abd1dce559a8",
+    "negative_sha256": "3b6a9ef08cb89d2627bc825c7136879e4a80e5fd1f38508965bbaa474ef4119f",
+    "seed": 513504023,
+    "aesthetic_refs": [
+      "poster-looks-tested-recipes#neo-swiss",
+      "poster-looks-tested-recipes#supergraphics",
+      "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+    ],
+    "retain": [
+      "prompt",
+      "negative",
+      "model",
+      "seed",
+      "width_px",
+      "height_px",
+      "output_sha256",
+      "rights"
+    ]
+  },
+  "checks": [
+    "thumbnail-title-legibility",
+    "live-type-field-clear",
+    "single-focal-point",
+    "no-lettering-in-art"
+  ],
+  "evidence": [
+    "design-intelligence L12 poster-looks-tested-recipes#neo-swiss",
+    "book-interiors 06/workbook-cover",
+    "design-intelligence L14 cover calm-zone"
+  ],
+  "defaults_why": "Generate multiple complete cover directions by default using distinct styles; art route follows the style medium and tool availability, and live type is always composed separately.",
+  "kind": "cover",
+  "group": "clear-notes",
+  "job_name": "clear-notes-cover-1-modern-workbook-cover",
+  "dest": "assets/covers/clear-notes/modern-workbook-cover.png",
+  "print_box_in": {
+    "width": 8.5,
+    "height": 11.0
+  },
+  "upscale_scale": 3
+}

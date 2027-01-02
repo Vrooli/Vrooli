@@ -1,0 +1,20 @@
+# Python type-check planner input for the image-tools sidecar.
+#
+# The runtime sidecar environment is provisioned from the hashed
+# internal/pydeps/requirements.lock by pyenv-go; this file exists so Unit Health
+# has a declared, reproducible mypy plan for the Python sources that live under
+# api/. It declares no runtime dependencies of its own.
+[project]
+name = "image-tools-api-python"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = []
+
+[dependency-groups]
+dev = ["mypy>=1.11"]
+
+[tool.mypy]
+python_version = "3.11"
+check_untyped_defs = true
+ignore_missing_imports = true
+exclude = ["^\\.venv/", "(^|/)test_[^/]*\\.py$"]

@@ -1,0 +1,34 @@
+{
+  "createdAt": "2026-12-16T00:00:00Z",
+  "description": "Produce an archive/public-domain documentary that shows the primary evidence in order, states the gaps, and attributes every asset.",
+  "entry": "SKILL.md",
+  "icon": "video",
+  "id": "video-format-archive-documentary",
+  "kind": "skill",
+  "license": "CC-BY-4.0",
+  "modes": [
+    "practice"
+  ],
+  "name": "video-format-archive-documentary",
+  "origin": {
+    "kind": "authored"
+  },
+  "requires": {
+    "commands": [
+      "prompt-manager skill read",
+      "python3 tools/media-production/video_registry.py"
+    ],
+    "scenarios": [
+      "prompt-manager"
+    ]
+  },
+  "revision": 1,
+  "schemaVersion": 1,
+  "status": "active",
+  "tags": [
+    "video",
+    "format",
+    "longform-education"
+  ],
+  "updatedAt": "2026-12-16T00:00:00Z"
+}

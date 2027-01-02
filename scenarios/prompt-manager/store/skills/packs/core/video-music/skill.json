@@ -1,0 +1,43 @@
+{
+  "createdAt": "2026-12-16T00:00:00Z",
+  "description": "Choose, generate or reuse music and design sound/effects for the film's actual energy and story, with shared sound brief, genuine auditioning, licences/provenance, editable stems and measured mix.",
+  "entry": "SKILL.md",
+  "icon": "clapperboard",
+  "id": "video-music",
+  "kind": "skill",
+  "license": "CC-BY-4.0",
+  "modes": [
+    "practice"
+  ],
+  "name": "video-music",
+  "origin": {
+    "kind": "authored"
+  },
+  "requires": {
+    "scenarios": [
+      "prompt-manager",
+      "music-tools",
+      "music-library",
+      "audio-tools"
+    ],
+    "commands": [
+      "music-tools styles help",
+      "music-tools compose --help",
+      "music-tools jobs wait --help",
+      "music-tools takes --help",
+      "music-tools delivery --help",
+      "python3 tools/media-production/film.py ingest-music --help"
+    ]
+  },
+  "revision": 1,
+  "schemaVersion": 1,
+  "status": "active",
+  "tags": [
+    "video",
+    "capability",
+    "music",
+    "video-production",
+    "video-voice"
+  ],
+  "updatedAt": "2026-12-16T00:00:00Z"
+}

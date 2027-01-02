@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	runtimeapi "scenario-to-desktop-runtime/api"
-	bundlemanifest "scenario-to-desktop-runtime/manifest"
+	runtimeapi "github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/api"
+	bundlemanifest "github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/manifest"
 )
 
 // HTTPRuntimeClient is the default HTTP-based implementation of RuntimeClient.
@@ -220,9 +220,11 @@ func (c *HTTPRuntimeClient) collectLogTails(request Request) []LogTail {
 	serviceIDs := request.LogTailServices
 	if len(serviceIDs) == 0 {
 		for _, svc := range c.manifest.Services {
-			if strings.TrimSpace(svc.LogDir) != "" {
-				serviceIDs = append(serviceIDs, svc.ID)
-			}
+			// The bundled supervisor owns a bounded service.log for every
+			// launched service, even when log_dir is omitted from the manifest.
+			// Include all declared services so readiness failures remain
+			// diagnosable from the durable preflight result.
+			serviceIDs = append(serviceIDs, svc.ID)
 		}
 	}
 
@@ -262,7 +264,11 @@ func (c *HTTPRuntimeClient) collectLogTails(request Request) []LogTail {
 // fetchReadyWithPolling polls the readiness endpoint until ready or timeout.
 func (c *HTTPRuntimeClient) fetchReadyWithPolling(request Request, timeout time.Duration) (Ready, int, error) {
 	var ready Ready
-	if _, err := c.fetchJSON("/readyz", http.MethodGet, nil, &ready, nil); err != nil {
+	endpoint := "/readyz"
+	if request.CriticalOnly {
+		endpoint += "?critical_only=true"
+	}
+	if _, err := c.fetchJSON(endpoint, http.MethodGet, nil, &ready, nil); err != nil {
 		return ready, 0, err
 	}
 	if !request.StartServices || request.StatusOnly {
@@ -281,11 +287,11 @@ func (c *HTTPRuntimeClient) fetchReadyWithPolling(request Request, timeout time.
 	start := time.Now()
 	deadline := start.Add(waitBudget)
 	for time.Now().Before(deadline) {
-		if ready.Ready {
+		if ready.Ready || ready.StartupFailure != 0 {
 			break
 		}
 		time.Sleep(1 * time.Second)
-		if _, err := c.fetchJSON("/readyz", http.MethodGet, nil, &ready, nil); err != nil {
+		if _, err := c.fetchJSON(endpoint, http.MethodGet, nil, &ready, nil); err != nil {
 			return ready, int(time.Since(start).Seconds()), err
 		}
 	}

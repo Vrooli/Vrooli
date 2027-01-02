@@ -1,0 +1,74 @@
+{
+  "args": {
+    "fields": [
+      {
+        "default": "this app",
+        "kind": "text",
+        "path": "appName"
+      },
+      {
+        "kind": "enum",
+        "options": [
+          "ios",
+          "android"
+        ],
+        "path": "initialPlatform"
+      }
+    ]
+  },
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "appName": "this app",
+        "initialPlatform": "ios"
+      },
+      "id": "anatomy",
+      "name": "Anatomy",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "appName": "",
+        "initialPlatform": "ios"
+      },
+      "id": "appname-empty",
+      "name": "Empty",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "appName": "W0123456789ABCDEFGHIJ0123456789KLMNOPQRSTUVWX",
+        "initialPlatform": "ios"
+      },
+      "id": "appname-overflow",
+      "name": "Overflow",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    },
+    {
+      "args": {
+        "appName": "this app",
+        "initialPlatform": "android"
+      },
+      "axis": "initialPlatform",
+      "covers": {
+        "initialPlatform": [
+          "android"
+        ]
+      },
+      "id": "initialplatform-android",
+      "name": "InitialPlatform Android",
+      "role": "axis"
+    }
+  ]
+}

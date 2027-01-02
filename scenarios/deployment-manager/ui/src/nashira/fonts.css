@@ -1,0 +1,21 @@
+@font-face {
+  font-family: "Wix";
+  src: url("./fonts/WixMadeforDisplay.ttf") format("truetype");
+  font-weight: 400 800;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "WixT";
+  src: url("./fonts/WixMadeforText.ttf") format("truetype");
+  font-weight: 400 800;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Bungee";
+  src: url("./fonts/Bungee.ttf") format("truetype");
+  font-weight: 400;
+  font-display: swap;
+}
+

@@ -1,0 +1,18 @@
+{
+  "principals": [
+    {
+      "name": "secrets-manager-notification-hub",
+      "resource": "notification-hub",
+      "audience": "scenario-authenticator:notification-hub",
+      "scopes": ["notification-hub:send"]
+    },
+    {
+      "name": "secrets-manager-mail-code-reader",
+      "resource": "vrooli-mail",
+      "audience": "scenario-authenticator:vrooli-mail",
+      "scopes": [
+        "vrooli-mail:verification-code.read"
+      ]
+    }
+  ]
+}

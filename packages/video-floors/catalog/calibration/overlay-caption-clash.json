@@ -1,0 +1,69 @@
+{
+  "rule": "overlay-caption-clash",
+  "broken": {
+    "expected": "fail",
+    "input": {
+      "text": {
+        "layers": [
+          {
+            "id": "cap1",
+            "role": "caption",
+            "start": 0,
+            "end": 3,
+            "bbox": {
+              "x": 100,
+              "y": 1400,
+              "width": 300,
+              "height": 80
+            }
+          },
+          {
+            "id": "lt1",
+            "role": "lower-third",
+            "start": 1,
+            "end": 4,
+            "bbox": {
+              "x": 120,
+              "y": 1420,
+              "width": 300,
+              "height": 80
+            }
+          }
+        ]
+      }
+    }
+  },
+  "clean": {
+    "expected": "pass",
+    "input": {
+      "text": {
+        "layers": [
+          {
+            "id": "cap1",
+            "role": "caption",
+            "start": 0,
+            "end": 3,
+            "bbox": {
+              "x": 100,
+              "y": 1400,
+              "width": 300,
+              "height": 80
+            }
+          },
+          {
+            "id": "lt1",
+            "role": "lower-third",
+            "start": 4,
+            "end": 7,
+            "bbox": {
+              "x": 120,
+              "y": 1420,
+              "width": 300,
+              "height": 80
+            }
+          }
+        ]
+      }
+    }
+  }
+}

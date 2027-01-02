@@ -1,0 +1,113 @@
+{
+  "schema_version": "vrooli.video.format/v1",
+  "id": "abstract-brand-film",
+  "name": "Abstract Brand Film",
+  "category": "story",
+  "description": "A brand world built from one material or motif, with the product appearing as a short block inside it and the idea carried by form, rhythm and sound.",
+  "promise": "The viewer associates the brand with one distinctive, memorable world and idea.",
+  "runtime_seconds": {
+    "min": 15,
+    "max": 60,
+    "default": 30
+  },
+  "aspect_ratios": [
+    "16:9",
+    "9:16",
+    "1:1"
+  ],
+  "channels": [
+    "landing-page",
+    "youtube",
+    "x",
+    "linkedin"
+  ],
+  "hook": {
+    "archetype": "material-motif-claim",
+    "first_seconds": 2,
+    "guidance": "Open on the material/motif already in motion; land a short claim card before any product shot."
+  },
+  "structure": [
+    {
+      "role": "world",
+      "seconds": [
+        0,
+        8
+      ],
+      "guidance": "One material or motif establishes the brand world and a first claim card."
+    },
+    {
+      "role": "variation",
+      "seconds": [
+        8,
+        20
+      ],
+      "guidance": "The motif transforms or repeats to build meaning; no product feature tour."
+    },
+    {
+      "role": "product",
+      "seconds": [
+        20,
+        27
+      ],
+      "guidance": "The product appears briefly as a real block inside the same world."
+    },
+    {
+      "role": "close",
+      "seconds": [
+        27,
+        30
+      ],
+      "guidance": "Name and one line, then nothing."
+    }
+  ],
+  "visual_grammar": "One material, texture or geometric motif with controlled colour; product is a short real insert, not a full UI tour; no generic abstract gradient mesh.",
+  "typography": "One display or grotesk family; 1-4 word cards at 6-9% frame height; one accent word; no paragraph copy.",
+  "motion": "Motion follows the material (flow, fold, ripple, shatter, extrude); slow enough to read, varied over 30 s; no random particle soup.",
+  "sound": "A composed sound world and one musical phrase; foley matched to material; sparse or no voice.",
+  "design_aesthetics": [
+    "surfaces-materials-finishes-water-ripples",
+    "surfaces-materials-finishes-thermal-gradient",
+    "supergraphics"
+  ],
+  "quality_rules": [
+    "One material or motif owns the world; do not mix unrelated textures.",
+    "The product appears as a real, recognizable block, not an invented shape.",
+    "Claim cards are <=4 words and legible at phone width.",
+    "No banned AI-default purple mesh gradient or glowing orbs unless justified as the world's material.",
+    "Sound and image share one rhythm; no generic whoosh on every transition.",
+    "End with name and one line; no feature list."
+  ],
+  "technologies": [
+    "threejs",
+    "blender",
+    "remotion",
+    "hyperframes",
+    "ffmpeg",
+    "audio-tools"
+  ],
+  "skills": [
+    "video-production"
+  ],
+  "generate_skill": true,
+  "skill_icon": "video",
+  "skill_description": "The viewer associates the brand with one distinctive, memorable world and idea.",
+  "workflow": [
+    "Name the one idea and choose one material or motif that carries it.",
+    "Build a 3-4 beat visual score before choosing final shaders or renders.",
+    "Render material tests at phone width and reject the default gradient look.",
+    "Composite the product block inside the world and score sound as one phrase.",
+    "Export with provenance and disclosure."
+  ],
+  "failure_modes": [
+    "Generic purple gradient mesh",
+    "Random particle soup",
+    "Long product feature tour",
+    "Unrelated materials stitched together"
+  ],
+  "disclosure": "If any footage, voice or imagery is AI-generated, disclose at birth and apply the destination platform label.",
+  "sources": [
+    "docs/research/video/corpora/marketing-creative/lists/01-video-style-vocabulary.md#abstract-brand-film"
+  ],
+  "evidence_grade": "E1",
+  "status": "active"
+}

@@ -1,0 +1,309 @@
+{
+  "schema": "vrooli.outreach.discovery-receipt/v1",
+  "campaign": "aquila-launch-partners",
+  "date": "2026-12-15",
+  "tool": "web-search research answer L0 + direct public-page retrieval",
+  "queries": [
+    {
+      "query": "developer newsletter submit a tool",
+      "date": "2026-12-15",
+      "result_summary": "5 rows parsed; 1 accepted candidates"
+    },
+    {
+      "query": "launch directory for developer tools submit",
+      "date": "2026-12-15",
+      "result_summary": "5 rows parsed; 2 accepted candidates"
+    },
+    {
+      "query": "indie maker launch platform submit product",
+      "date": "2026-12-15",
+      "result_summary": "5 rows parsed; 4 accepted candidates"
+    },
+    {
+      "query": "developer community share side project",
+      "date": "2026-12-15",
+      "result_summary": "5 rows parsed; 2 accepted candidates"
+    },
+    {
+      "query": "devtools newsletter directory 2026",
+      "date": "2026-12-15",
+      "result_summary": "5 rows parsed; 3 accepted candidates"
+    }
+  ],
+  "accepted": [
+    {
+      "url": "https://devpages.io/submit-a-tool",
+      "source_url": "https://devpages.io/submit-a-tool",
+      "domain": "devpages.io",
+      "title": "Submit a Tool | DevPages",
+      "score": 100,
+      "components": {
+        "channel_fit": 30,
+        "audience_fit": 20,
+        "public_route": 20,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "public_email_present": false,
+      "has_form": true,
+      "status": 200
+    },
+    {
+      "url": "https://developer.chrome.com/docs/devtools/open",
+      "source_url": "https://developer.chrome.com/docs/devtools/open",
+      "domain": "developer.chrome.com",
+      "title": "Open Chrome DevTools | Chrome for Developers",
+      "score": 100,
+      "components": {
+        "channel_fit": 30,
+        "audience_fit": 20,
+        "public_route": 20,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "public_email_present": false,
+      "has_form": true,
+      "status": 200
+    },
+    {
+      "url": "https://learn.microsoft.com/en-us/microsoft-edge/visual-studio-code/microsoft-edge-devtools-extension/open-devtools-and-embedded-browser",
+      "source_url": "https://learn.microsoft.com/en-us/microsoft-edge/visual-studio-code/microsoft-edge-devtools-extension/open-devtools-and-embedded-browser",
+      "domain": "learn.microsoft.com",
+      "title": "Opening DevTools and the DevTools browser - Microsoft Edge Developer documentation | Microsoft Learn",
+      "score": 90,
+      "components": {
+        "channel_fit": 30,
+        "audience_fit": 20,
+        "public_route": 10,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "public_email_present": false,
+      "has_form": false,
+      "status": 200
+    },
+    {
+      "url": "https://www.indieneed.com/submit",
+      "source_url": "https://www.indieneed.com/submit",
+      "domain": "indieneed.com",
+      "title": "Submit your startup or product for free | IndieNeed",
+      "score": 100,
+      "components": {
+        "channel_fit": 30,
+        "audience_fit": 20,
+        "public_route": 20,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "public_email_present": true,
+      "has_form": false,
+      "status": 200
+    },
+    {
+      "url": "https://indiemakerlist.com/submit/",
+      "source_url": "https://indiemakerlist.com/submit/",
+      "domain": "indiemakerlist.com",
+      "title": "Submit Your Indie Maker Profile — Get Listed Free",
+      "score": 100,
+      "components": {
+        "channel_fit": 30,
+        "audience_fit": 20,
+        "public_route": 20,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "public_email_present": false,
+      "has_form": true,
+      "status": 200
+    },
+    {
+      "url": "https://smollaunch.com/best-of/best-product-launch-platforms",
+      "source_url": "https://smollaunch.com/best-of/best-product-launch-platforms",
+      "domain": "smollaunch.com",
+      "title": "11 Best Product Launch Platforms for Indie Makers in 2026",
+      "score": 100,
+      "components": {
+        "channel_fit": 30,
+        "audience_fit": 20,
+        "public_route": 20,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "public_email_present": true,
+      "has_form": true,
+      "status": 200
+    },
+    {
+      "url": "https://blastra.io/directories/launch/",
+      "source_url": "https://blastra.io/directories/launch/",
+      "domain": "blastra.io",
+      "title": "29 Product Launch Platforms and Sites for Startups (2026)",
+      "score": 100,
+      "components": {
+        "channel_fit": 30,
+        "audience_fit": 20,
+        "public_route": 20,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "public_email_present": true,
+      "has_form": false,
+      "status": 200
+    },
+    {
+      "url": "https://thevaluable.dev/side-project-successful/",
+      "source_url": "https://thevaluable.dev/side-project-successful/",
+      "domain": "thevaluable.dev",
+      "title": "Developer Side Projects: 10 Steps From Creation to Launch",
+      "score": 100,
+      "components": {
+        "channel_fit": 30,
+        "audience_fit": 20,
+        "public_route": 20,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "public_email_present": false,
+      "has_form": true,
+      "status": 200
+    },
+    {
+      "url": "https://redditgrow.ai/best-subreddits/side-projects",
+      "source_url": "https://redditgrow.ai/best-subreddits/side-projects",
+      "domain": "redditgrow.ai",
+      "title": "Best Subreddits for Side Projects (2026) — Top Communities | RedditGrow | RedditGrow",
+      "score": 90,
+      "components": {
+        "channel_fit": 30,
+        "audience_fit": 20,
+        "public_route": 10,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "public_email_present": false,
+      "has_form": false,
+      "status": 200
+    },
+    {
+      "url": "https://devtools.directory/newsletters/db-weekly/",
+      "source_url": "https://devtools.directory/newsletters/db-weekly/",
+      "domain": "devtools.directory",
+      "title": "DB Weekly — Newsletter — devtools/",
+      "score": 90,
+      "components": {
+        "channel_fit": 30,
+        "audience_fit": 20,
+        "public_route": 10,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "public_email_present": false,
+      "has_form": false,
+      "status": 200
+    },
+    {
+      "url": "https://tools.cafe/compare/best-directories-for-developer-tools",
+      "source_url": "https://tools.cafe/compare/best-directories-for-developer-tools",
+      "domain": "tools.cafe",
+      "title": "7 Best Directories for Developer Tools in 2026 | tools.cafe",
+      "score": 90,
+      "components": {
+        "channel_fit": 30,
+        "audience_fit": 20,
+        "public_route": 10,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "public_email_present": false,
+      "has_form": false,
+      "status": 200
+    },
+    {
+      "url": "https://ajlaunch.com/category/dev-tools",
+      "source_url": "https://ajlaunch.com/category/dev-tools",
+      "domain": "ajlaunch.com",
+      "title": "Best Developer Tools Directories 2026 — Ranked by Domain Rating | AjLaunch",
+      "score": 90,
+      "components": {
+        "channel_fit": 30,
+        "audience_fit": 20,
+        "public_route": 10,
+        "page_accessible": 15,
+        "service_clarity": 15
+      },
+      "public_email_present": false,
+      "has_form": false,
+      "status": 200
+    }
+  ],
+  "rejected": [
+    {
+      "url": "https://webtoolsweekly.com/submit",
+      "reason": "duplicate_domain"
+    },
+    {
+      "url": "https://www.sequenzy.com/blog/best-email-tools-for-developer-newsletters",
+      "reason": "page_unreachable_or_untitled",
+      "status": 0,
+      "error": "HTTP Error 429: Too Many Requests"
+    },
+    {
+      "url": "https://developers.home.google.com/newsletters/2025/08",
+      "reason": "excluded_host"
+    },
+    {
+      "url": "https://bytes.dev/",
+      "domain": "bytes.dev",
+      "reason": "below_min_score",
+      "score": 55
+    },
+    {
+      "url": "https://www.youtube.com/watch?v=8ZA9FcpIIHk",
+      "reason": "excluded_host"
+    },
+    {
+      "url": "https://stackoverflow.com/questions/12212504/automatically-open-chrome-developer-tools-when-new-tab-new-window-is-opened",
+      "reason": "page_unreachable_or_untitled",
+      "status": 0,
+      "error": "HTTP Error 403: Forbidden"
+    },
+    {
+      "url": "https://www.youtube.com/watch?v=fxplz32rgEQ",
+      "reason": "excluded_host"
+    },
+    {
+      "url": "https://indiemakershub.com/",
+      "reason": "page_unreachable_or_untitled",
+      "status": 0,
+      "error": "HTTP Error 403: Forbidden"
+    },
+    {
+      "url": "https://www.reddit.com/r/SideProject/",
+      "reason": "excluded_host"
+    },
+    {
+      "url": "https://www.sideprojectors.com/",
+      "reason": "page_unreachable_or_untitled",
+      "status": 0,
+      "error": "HTTP Error 403: Forbidden"
+    },
+    {
+      "url": "https://dev.to/moibra/15-side-projects-that-will-make-you-a-better-developer-16k8",
+      "reason": "excluded_host"
+    },
+    {
+      "url": "https://devtools.directory/newsletters/frontend-focus/",
+      "reason": "duplicate_domain"
+    },
+    {
+      "url": "https://devrel.directory/directory",
+      "domain": "devrel.directory",
+      "reason": "below_min_score",
+      "score": 55
+    }
+  ],
+  "applied": false,
+  "added_lead_ids": [],
+  "external_effects": "none",
+  "note": "Discovery only. No contact, send, provider draft or post. Candidates remain prepared and unqualified until manual/public gates and operator approval."
+}

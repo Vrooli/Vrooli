@@ -1,0 +1,10 @@
+{
+  "_metadata": {
+    "description": "Evidence for the proof and attempt contracts",
+    "schema_version": "1.0.0"
+  },
+  "imports": [
+    "01-proof-workflow/module.json"
+  ],
+  "requirements": []
+}

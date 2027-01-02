@@ -1,0 +1,219 @@
+{
+  "schema": "vrooli.video.work-classifications/v1",
+  "note": "Historical work triage applied to Video Studio works so filtering, review queue grouping and related-work propagation are useful without inventing production provenance. A format_key here is an editorial classification of the historical deliverable, not a claim that the original run followed that format recipe; campaign groups preserve known portfolio/family lineage.",
+  "applied_at": "2026-12-16",
+  "works": {
+    "a-chicken-built-a-road": {
+      "format_key": "minecraft-story",
+      "campaign": "minecraft-chicken"
+    },
+    "a2-inmi-cross-genre-profile-replay": {
+      "format_key": "motion-explainer",
+      "campaign": "pilot-round-2026-11"
+    },
+    "aquila-launch-film-next": {
+      "format_key": "ui-launch-film",
+      "campaign": "aquila-launch"
+    },
+    "aquila-launch-film-taste-round": {
+      "format_key": "ui-launch-film",
+      "campaign": "aquila-launch"
+    },
+    "beacon-boat-reply": {
+      "format_key": "in-this-town-roblox",
+      "campaign": "portfolio-2026-12-08"
+    },
+    "beacon-final-raw": {
+      "format_key": "in-this-town-roblox",
+      "campaign": "portfolio-2026-12-08"
+    },
+    "beacon-native-raw": {
+      "format_key": "in-this-town-roblox",
+      "campaign": "portfolio-2026-12-08"
+    },
+    "beacon-release-raw": {
+      "format_key": "in-this-town-roblox",
+      "campaign": "portfolio-2026-12-08"
+    },
+    "beacon-replay-raw": {
+      "format_key": "in-this-town-roblox",
+      "campaign": "portfolio-2026-12-08"
+    },
+    "book-studio-comic-panel-and-publisher-handoff": {
+      "format_key": "screen-demo-voiceover",
+      "campaign": "book-studio-proofs"
+    },
+    "book-studio-planner-note-to-proof": {
+      "format_key": "screen-demo-voiceover",
+      "campaign": "book-studio-proofs"
+    },
+    "capture": {
+      "format_key": "ugc-native-ad",
+      "campaign": "portfolio-2026-12-08"
+    },
+    "chicken-algorithm-player-view": {
+      "format_key": "minecraft-story",
+      "campaign": "portfolio-2026-12-08"
+    },
+    "coin-that-turns-twice": {
+      "format_key": "motion-explainer",
+      "campaign": "pilot-round-2026-11"
+    },
+    "current-state-walkthrough": {
+      "format_key": "screen-demo-voiceover",
+      "campaign": "lpbs-audit-2026-12-14"
+    },
+    "dec8-freelance": {
+      "format_key": "screen-demo-voiceover",
+      "campaign": "portfolio-2026-12-08"
+    },
+    "dec8-math": {
+      "format_key": "3d-explainer",
+      "campaign": "portfolio-2026-12-08"
+    },
+    "dec8-minecraft": {
+      "format_key": "minecraft-story",
+      "campaign": "portfolio-2026-12-08"
+    },
+    "dec8-roblox": {
+      "format_key": "in-this-town-roblox",
+      "campaign": "portfolio-2026-12-08"
+    },
+    "dec8-storefront": {
+      "format_key": "screen-demo-voiceover",
+      "campaign": "portfolio-2026-12-08"
+    },
+    "dec8-storefront-buyer-copy": {
+      "format_key": "screen-demo-voiceover",
+      "campaign": "portfolio-2026-12-08"
+    },
+    "diagnostic-truncated-take": {
+      "format_key": "minecraft-story",
+      "campaign": "minecraft-chicken"
+    },
+    "eleven-minutes-late-mars-first-opening": {
+      "format_key": "motion-explainer",
+      "campaign": "pilot-round-2026-11"
+    },
+    "eleven-minutes-late-opening-comparison": {
+      "format_key": "motion-explainer",
+      "campaign": "pilot-round-2026-11"
+    },
+    "freelance-income-readiness-walkthrough": {
+      "format_key": "screen-demo-voiceover",
+      "campaign": "freelance-storefront"
+    },
+    "freelance-service-storefront": {
+      "format_key": "screen-demo-voiceover",
+      "campaign": "freelance-storefront"
+    },
+    "half-line-and-out-of-range-review": {
+      "format_key": "motion-explainer",
+      "campaign": "pilot-round-2026-11"
+    },
+    "minecraft-cart-tiktok-v2-typography-proof": {
+      "format_key": "minecraft-story",
+      "campaign": "minecraft-chicken"
+    },
+    "minecraft-cart-youtube-landscape-proof": {
+      "format_key": "minecraft-story",
+      "campaign": "minecraft-chicken"
+    },
+    "minecraft-cart-youtube-shorts-v2-typography-proof": {
+      "format_key": "minecraft-story",
+      "campaign": "minecraft-chicken"
+    },
+    "native-auto-raw": {
+      "format_key": "minecraft-story",
+      "campaign": "portfolio-2026-12-08"
+    },
+    "native-master": {
+      "format_key": "minecraft-story",
+      "campaign": "portfolio-2026-12-08"
+    },
+    "native-portrait-raw": {
+      "format_key": "minecraft-story",
+      "campaign": "portfolio-2026-12-08"
+    },
+    "native-raw": {
+      "format_key": "minecraft-story",
+      "campaign": "portfolio-2026-12-08"
+    },
+    "one-fix": {
+      "format_key": "ugc-native-ad",
+      "campaign": "portfolio-2026-12-08"
+    },
+    "one-fix-b": {
+      "format_key": "ugc-native-ad",
+      "campaign": "portfolio-2026-12-08"
+    },
+    "p2-boundary-podcast-short-v0-6": {
+      "format_key": "podcast-clip",
+      "campaign": "p2-boundary"
+    },
+    "p2-boundary-short": {
+      "format_key": "podcast-clip",
+      "campaign": "p2-boundary"
+    },
+    "picture": {
+      "format_key": "ugc-native-ad",
+      "campaign": "portfolio-2026-12-08"
+    },
+    "picture-b": {
+      "format_key": "ugc-native-ad",
+      "campaign": "portfolio-2026-12-08"
+    },
+    "proposed-v2-rive-demo": {
+      "format_key": "screen-demo-voiceover",
+      "campaign": "lpbs-audit-2026-12-14"
+    },
+    "proposed-v3-demo": {
+      "format_key": "screen-demo-voiceover",
+      "campaign": "lpbs-audit-2026-12-14"
+    },
+    "proposed-v4-demo": {
+      "format_key": "screen-demo-voiceover",
+      "campaign": "lpbs-audit-2026-12-14"
+    },
+    "review": {
+      "format_key": "ugc-native-ad",
+      "campaign": "portfolio-2026-12-08"
+    },
+    "riemann-and-mars-film-review": {
+      "format_key": "motion-explainer",
+      "campaign": "pilot-round-2026-11"
+    },
+    "shape-of-night": {
+      "format_key": "motion-explainer",
+      "campaign": "pilot-round-2026-11"
+    },
+    "sky-crane-step-by-step": {
+      "format_key": "3d-explainer",
+      "campaign": "pilot-round-2026-11"
+    },
+    "sky-crane-v7-source-to-picture-revision": {
+      "format_key": "3d-explainer",
+      "campaign": "pilot-round-2026-11"
+    },
+    "the-third-knock": {
+      "format_key": "in-this-town-roblox",
+      "campaign": "pilot-round-2026-11"
+    },
+    "two-chickens-one-board": {
+      "format_key": "minecraft-story",
+      "campaign": "minecraft-chicken"
+    },
+    "videoportfolio": {
+      "format_key": "showreel",
+      "campaign": "legacy-library"
+    },
+    "videostream": {
+      "format_key": "screen-demo-voiceover",
+      "campaign": "legacy-library"
+    },
+    "world-voxel-animatic": {
+      "format_key": "minecraft-story",
+      "campaign": "portfolio-2026-12-08"
+    }
+  }
+}

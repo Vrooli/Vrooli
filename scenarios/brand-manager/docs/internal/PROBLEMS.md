@@ -1,19 +1,31 @@
-# Problems & Deferred Ideas
+# Brand Manager problems
 
-## Open Issues
-- ~~Auditor violations~~ **RESOLVED** (Phase 18-iter3): 0 security, 0 standards violations.
-- modernc.org/sqlite registers as driver "sqlite" not "sqlite3" — api-core DriverSQLite constant doesn't match; using string literal "sqlite" as workaround
-- ~~Version snapshot duplication~~ **RESOLVED** (Phase 19): Extracted `snapshotVersion()` shared helper; version snapshot creation degrades gracefully (logged warning) if it fails.
-- ~~AI config boundary leak~~ **RESOLVED** (Phase 19): AI provider env vars moved from handler-layer `aiChain()` to `config.Load()`.
-- 4 requirements pending (blocked on external dependencies): BM-REQ-AGENT-SPAWN/INSTRUCT/VALIDATE (need agent-manager service), BM-REQ-LIGHTHOUSE (need test-genie browserless)
-- Completeness coverage subscore (6/15) limited by stale test-genie cache (48 tests tracked); actual test count is 503+ (269 Go + 214 UI + 20 CLI). A test-genie run would refresh this to ~93+ score.
+## What belongs here
 
-## Deferred Ideas
-- Framework-extensible scanner plugins (P2) — support Tailwind config, SCSS beyond CSS + JSON
-- test-genie Lighthouse integration (P2) — supplemental WCAG accessibility checking
-- Error rate metrics / counters — currently errors are logged but not counted; future observability improvement
+Record reproducible product limitations and unresolved cross-domain behavior with evidence, impact and an owner.
 
-## Known Risks
-- OpenRouter image generation quality may be insufficient for professional logos — configurable models + user upload override as mitigation
-- Agent-assisted application must mandate inline markers or fail — hard constraint to maintain validation guarantee
-- CSS brand-manager: markers could be stripped by aggressive minification — document supported minifier configs, consider `/*!` prefix
+## What does NOT belong here
+
+Keep completed changes in [Progress](PROGRESS.md) and operational recovery procedures in the [runbook](../operations/RUNBOOK.md).
+
+## Entry template
+
+Use a dated heading followed by the observed symptom, source evidence, available recovery, owner and acceptance test for a fix.
+
+## Entries
+
+### 2026-12-31 — Artwork separation needs visual review
+
+Touching regions with the same color can form one layer. Inspect the extracted symbol against both light and dark backgrounds. Use the original whole icon or manually separate and adjust the affected regions. Image Tools owns the extraction logic. Preserve comparison fixtures when improving it.
+
+### 2026-09-15 — Duplicate Aquila candidate records
+
+Earlier imports recorded two rounds against the same original assets. The migration preserved all 140 candidate records, including these references. The picked candidate remains available. Filter set-aside records when comparing active concepts. A future merge operation should preserve prompts and avoid deleting assets still used by another attempt.
+
+## Architecture Drift
+
+The endpoint inventory does not enumerate all directly mounted handlers. Consult the [API reference](../reference/api-endpoints.md) alongside the generated inventory until both surfaces have a single discovery mechanism.
+
+## Cross-references
+
+[Seams](SEAMS.md) · [Testing](TESTING.md) · [Decisions](DECISIONS.md)

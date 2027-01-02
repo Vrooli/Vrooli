@@ -1,0 +1,46 @@
+syntax = "proto3";
+
+package vrooli.react_component_library.v1.workspacecapture;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/react-component-library/v1/workspacecapture;workspacecapture_v1";
+
+import "react-component-library/v1/shared/shared.proto";
+
+// WorkspaceCaptureService owns producer-backed capture operations for exact workspace renders.
+service WorkspaceCaptureService {
+  rpc GetCaptureScreenshot(GetCaptureScreenshotRequest) returns (CaptureScreenshot);
+  rpc RetryCapture(RetryCaptureRequest) returns (CaptureOperation);
+  rpc CancelCapture(GetCaptureRequest) returns (CaptureOperation);
+  rpc AttachCapture(GetCaptureRequest) returns (CaptureOperation);
+  rpc CaptureCandidate(CaptureCandidateRequest) returns (CaptureOperation);
+  rpc GetCapture(GetCaptureRequest) returns (CaptureOperation);
+}
+
+message CaptureCandidateRequest {
+  shared.RenderCandidateRequest render = 1;
+  string expected_render_hash = 2;
+  string idempotency_key = 3;
+  int32 width = 4;
+  int32 height = 5;
+}
+message GetCaptureRequest { string id = 1; }
+message CapturedRegionGeometry { string region = 1; double x = 2; double y = 3; double width = 4; double height = 5; }
+message CapturedTargetEvidence { string render_hash = 1; double width = 2; double height = 3; repeated CapturedRegionGeometry regions = 4; }
+message CaptureArtifact { string kind = 1; string reference = 2; CapturedTargetEvidence evidence = 3; }
+message CaptureOperation {
+  string id = 1;
+  string state = 2;
+  string producer_id = 3;
+  shared.CandidateReference candidate = 4;
+  shared.CompositionRenderTarget target = 5;
+  int32 width = 6;
+  int32 height = 7;
+  repeated CaptureArtifact artifacts = 8;
+  string detail = 9;
+  int64 version = 10;
+  string previous_id = 11;
+}
+message GetCaptureScreenshotRequest { string id = 1; string reference = 2; }
+message CaptureScreenshot { string reference = 1; string url = 2; int32 width = 3; int32 height = 4; string content_type = 5; }
+message RetryCaptureRequest { string id = 1; string idempotency_key = 2; }
+

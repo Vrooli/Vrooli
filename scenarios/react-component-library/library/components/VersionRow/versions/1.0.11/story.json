@@ -1,0 +1,624 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "adoptionCurrent": 3,
+        "adoptionPeak": 5,
+        "dependencyCount": 4,
+        "fileCount": 3,
+        "gateFailCount": 0,
+        "gatePassCount": 8,
+        "linesOfCode": 210,
+        "sha": "abc123def4567890",
+        "sourcePath": "components/VersionRow/versions/2.4.0/VersionRow.tsx",
+        "status": "released",
+        "testPassRate": 0.92,
+        "testRuns": 12,
+        "trend": [
+          1,
+          2,
+          3,
+          5,
+          4,
+          3
+        ],
+        "version": "2.4.0"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "v2.4.0"
+        },
+        {
+          "kind": "text",
+          "value": "released"
+        },
+        {
+          "kind": "text",
+          "value": "92% pass"
+        },
+        {
+          "kind": "text",
+          "value": "8 pass · 0 fail"
+        },
+        {
+          "kind": "text",
+          "value": "3 current · 5 peak"
+        },
+        {
+          "kind": "role",
+          "name": "2.4.0 adoption trend",
+          "role": "img"
+        },
+        {
+          "kind": "role",
+          "name": "Show version details",
+          "role": "button"
+        }
+      ],
+      "id": "default",
+      "name": "Released version",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "adoptionCurrent": 3,
+        "adoptionPeak": 5,
+        "dependencyCount": 4,
+        "fileCount": 3,
+        "gateFailCount": 0,
+        "gatePassCount": 8,
+        "lifecycleState": "deprecated",
+        "linesOfCode": 210,
+        "sha": "abc123def4567890",
+        "sourcePath": "components/VersionRow/versions/2.4.0/VersionRow.tsx",
+        "status": "released",
+        "testPassRate": 0.92,
+        "testRuns": 12,
+        "trend": [
+          1,
+          2,
+          3,
+          5,
+          4,
+          3
+        ],
+        "version": "2.3.0"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "deprecated"
+        }
+      ],
+      "id": "deprecated",
+      "name": "Deprecated version",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "adoptionCurrent": 3,
+        "adoptionPeak": 5,
+        "dependencyCount": 4,
+        "fileCount": 3,
+        "gateFailCount": 3,
+        "gatePassCount": 8,
+        "linesOfCode": 210,
+        "sha": "abc123def4567890",
+        "sourcePath": "components/VersionRow/versions/2.4.0/VersionRow.tsx",
+        "status": "released",
+        "testPassRate": 0.5,
+        "testRuns": 12,
+        "trend": [
+          1,
+          2,
+          3,
+          5,
+          4,
+          3
+        ],
+        "version": "2.4.0"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "50% pass"
+        },
+        {
+          "kind": "text",
+          "value": "8 pass · 3 fail"
+        }
+      ],
+      "id": "unhealthy",
+      "name": "Failing tests",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "adoptionCurrent": 3,
+        "adoptionPeak": 5,
+        "dependencyCount": 4,
+        "fileCount": 3,
+        "gateFailCount": 0,
+        "gatePassCount": 8,
+        "linesOfCode": 210,
+        "sha": "abc123def4567890",
+        "sourcePath": "components/VersionRow/versions/2.4.0/VersionRow.tsx",
+        "status": "released",
+        "testPassRate": 0,
+        "testRuns": 0,
+        "trend": [
+          1,
+          2,
+          3,
+          5,
+          4,
+          3
+        ],
+        "version": "2.4.0"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "unknown"
+        },
+        {
+          "kind": "text",
+          "value": "0 runs"
+        }
+      ],
+      "id": "no-tests",
+      "name": "No test runs",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "adoptionCurrent": 3,
+        "adoptionPeak": 5,
+        "dependencyCount": 4,
+        "fileCount": 3,
+        "gateFailCount": 0,
+        "gatePassCount": 8,
+        "linesOfCode": 210,
+        "requiredTokens": [
+          "--color-info",
+          "--space-xs"
+        ],
+        "sha": "abc123def4567890",
+        "sourcePath": "components/VersionRow/versions/2.4.0/VersionRow.tsx",
+        "status": "released",
+        "testPassRate": 0.92,
+        "testRuns": 12,
+        "trend": [
+          1,
+          2,
+          3,
+          5,
+          4,
+          3
+        ],
+        "version": "2.4.0"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Requires --color-info, --space-xs"
+        }
+      ],
+      "id": "required-tokens",
+      "name": "Requires tokens",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "adoptionCurrent": 3,
+        "adoptionPeak": 5,
+        "dependencyCount": 4,
+        "fileCount": 3,
+        "gateFailCount": 0,
+        "gatePassCount": 8,
+        "linesOfCode": 210,
+        "selected": true,
+        "sha": "abc123def4567890",
+        "sourcePath": "components/VersionRow/versions/2.4.0/VersionRow.tsx",
+        "status": "released",
+        "testPassRate": 0.92,
+        "testRuns": 12,
+        "trend": [
+          1,
+          2,
+          3,
+          5,
+          4,
+          3
+        ],
+        "version": "2.4.0"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Selectable",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "attribute": "data-selected",
+          "kind": "attribute",
+          "selector": "[data-testid='data-display.version-row'] [data-rcl-version-row]",
+          "value": "true"
+        },
+        {
+          "kind": "role",
+          "name": "View version 2.4.0",
+          "role": "button"
+        }
+      ],
+      "id": "selectable",
+      "name": "Selectable, selected",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "adopters": [
+          {
+            "forkStatus": "forked",
+            "scenario": "catalog"
+          },
+          {
+            "scenario": "studio"
+          }
+        ],
+        "adoptionCurrent": 3,
+        "adoptionPeak": 5,
+        "captures": [
+          {
+            "id": "c1",
+            "status": "pass",
+            "theme": "light",
+            "viewport": "390 px"
+          },
+          {
+            "id": "c2",
+            "status": "stale",
+            "theme": "dark",
+            "viewport": "390 px"
+          }
+        ],
+        "dependencyCount": 4,
+        "diffSummary": {
+          "additions": 42,
+          "fromVersion": "2.3.0",
+          "note": "Tokens replace literal spacing.",
+          "removals": 7
+        },
+        "fileCount": 3,
+        "findings": [
+          {
+            "id": "f1",
+            "message": "Touch target is 32px tall.",
+            "severity": "error"
+          }
+        ],
+        "gateFailCount": 0,
+        "gatePassCount": 8,
+        "linesOfCode": 210,
+        "previousVersion": "2.3.0",
+        "sha": "abc123def4567890",
+        "sourcePath": "components/VersionRow/versions/2.4.0/VersionRow.tsx",
+        "status": "released",
+        "testPassRate": 0.92,
+        "testRuns": 12,
+        "trend": [
+          1,
+          2,
+          3,
+          5,
+          4,
+          3
+        ],
+        "version": "2.4.0"
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "2.4.0 captured states",
+          "role": "region"
+        },
+        {
+          "kind": "role",
+          "name": "2.4.0 failing checks",
+          "role": "region"
+        },
+        {
+          "kind": "text",
+          "value": "Touch target is 32px tall."
+        },
+        {
+          "kind": "text",
+          "value": "+42 additions · −7 removals"
+        },
+        {
+          "kind": "text",
+          "value": "Changed from 2.3.0"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='data-display.version-row'] [data-rcl-version-row-adopter]",
+          "value": "2"
+        }
+      ],
+      "id": "expanded",
+      "interactions": [
+        {
+          "kind": "click",
+          "target": {
+            "name": "Show version details",
+            "role": "button"
+          }
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Expanded details",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "adopters": [],
+        "adoptionCurrent": 3,
+        "adoptionPeak": 5,
+        "dependencyCount": 4,
+        "fileCount": 3,
+        "gateFailCount": 0,
+        "gatePassCount": 8,
+        "linesOfCode": 210,
+        "sha": "abc123def4567890",
+        "sourcePath": "components/VersionRow/versions/2.4.0/VersionRow.tsx",
+        "status": "released",
+        "testPassRate": 0.92,
+        "testRuns": 12,
+        "trend": [
+          1,
+          2,
+          3,
+          5,
+          4,
+          3
+        ],
+        "version": "2.4.0"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "No recorded adopters."
+        },
+        {
+          "kind": "text",
+          "value": "No comparison has been run."
+        }
+      ],
+      "id": "expanded-bare",
+      "interactions": [
+        {
+          "kind": "click",
+          "target": {
+            "name": "Show version details",
+            "role": "button"
+          }
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Expanded without evidence",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "sha": "",
+        "status": "",
+        "version": ""
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "v(no @version)"
+        },
+        {
+          "kind": "text",
+          "value": "unknown"
+        }
+      ],
+      "id": "empty",
+      "name": "No version data",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "adopters": [
+          {
+            "scenario": "scenario-1"
+          }
+        ],
+        "adoptionCurrent": 3,
+        "adoptionPeak": 5,
+        "dependencyCount": 4,
+        "fileCount": 3,
+        "gateFailCount": 0,
+        "gatePassCount": 8,
+        "linesOfCode": 210,
+        "sha": "abc123def4567890",
+        "sourcePath": "components/VersionRow/versions/2.4.0/VersionRow.tsx",
+        "status": "released",
+        "testPassRate": 0.92,
+        "testRuns": 12,
+        "trend": [
+          1,
+          2,
+          3,
+          5,
+          4,
+          3
+        ],
+        "version": "2.4.0"
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-testid='data-display.version-row'] [data-rcl-version-row-adopter]",
+          "value": "1"
+        }
+      ],
+      "id": "one",
+      "interactions": [
+        {
+          "kind": "click",
+          "target": {
+            "name": "Show version details",
+            "role": "button"
+          }
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "One adopter",
+      "role": "boundary",
+      "states": [
+        "one"
+      ]
+    },
+    {
+      "args": {
+        "adopters": [
+          {
+            "scenario": "scenario-1"
+          },
+          {
+            "scenario": "scenario-2"
+          },
+          {
+            "scenario": "scenario-3"
+          },
+          {
+            "scenario": "scenario-4"
+          },
+          {
+            "scenario": "scenario-5"
+          },
+          {
+            "scenario": "scenario-6"
+          },
+          {
+            "scenario": "scenario-7"
+          },
+          {
+            "scenario": "scenario-8"
+          }
+        ],
+        "adoptionCurrent": 3,
+        "adoptionPeak": 5,
+        "dependencyCount": 4,
+        "fileCount": 3,
+        "gateFailCount": 0,
+        "gatePassCount": 8,
+        "linesOfCode": 210,
+        "sha": "abc123def4567890",
+        "sourcePath": "components/VersionRow/versions/2.4.0/VersionRow.tsx",
+        "status": "released",
+        "testPassRate": 0.92,
+        "testRuns": 12,
+        "trend": [
+          1,
+          2,
+          3,
+          5,
+          4,
+          3
+        ],
+        "version": "2.4.0"
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-testid='data-display.version-row'] [data-rcl-version-row-adopter]",
+          "value": "8"
+        }
+      ],
+      "id": "many",
+      "interactions": [
+        {
+          "kind": "click",
+          "target": {
+            "name": "Show version details",
+            "role": "button"
+          }
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Many adopters",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    },
+    {
+      "args": {
+        "adoptionCurrent": 3,
+        "adoptionPeak": 5,
+        "dependencyCount": 4,
+        "fileCount": 3,
+        "gateFailCount": 0,
+        "gatePassCount": 8,
+        "linesOfCode": 210,
+        "sha": "abc123def4567890",
+        "sourcePath": "components/react-component-library/library/components/VersionRow/versions/2.4.0/with-a-deliberately-long-provenance-path/that-has-no-natural-break-points/VersionRow.tsx",
+        "status": "released",
+        "testPassRate": 0.92,
+        "testRuns": 12,
+        "trend": [
+          1,
+          2,
+          3,
+          5,
+          4,
+          3
+        ],
+        "version": "2.4.0"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "with-a-deliberately-long-provenance-path"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='data-display.version-row']"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long source path wraps",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "VersionRow"
+}

@@ -1,0 +1,132 @@
+{
+  "_metadata": {
+    "description": "Every published address asks a stranger to sign in on every path except /public.",
+    "last_validated_at": "2026-12-28T23:21:41-05:00",
+    "module": "access",
+    "prd_ref": "PRD.md",
+    "priority": "P0",
+    "schema_version": "1.0.0"
+  },
+  "requirements": [
+    {
+      "id": "SIGNIN-001",
+      "title": "Open addresses are found by two independent signals",
+      "status": "complete",
+      "prd_ref": "OT-P0-013",
+      "category": "access",
+      "criticality": "P0",
+      "description": "The Access setup (all pages, all address fields, groups) and a stranger's request each give a verdict; an address asks only when both say so, and what can't be checked is not known.",
+      "tags": [
+        "audit"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/access/service_test.go",
+          "phase": "api",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SIGNIN-002",
+      "title": "A proven open address is repaired or closed",
+      "status": "complete",
+      "prd_ref": "OT-P0-013",
+      "category": "access",
+      "criticality": "P0",
+      "description": "After two proven looks a minute apart: remove the weaker application for our own name after saving it, put a lost wildcard back, or take the address off the tunnel; it comes back once its sign-in is proven.",
+      "tags": [
+        "repair"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/access/repair_test.go",
+          "phase": "api",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SIGNIN-003",
+      "title": "Nothing is changed without proof",
+      "status": "complete",
+      "prd_ref": "OT-P0-013",
+      "category": "access",
+      "criticality": "P0",
+      "description": "Cloudflare errors, a lost network, a stopped app, WARP, unreadable policies and rules for some never lead to a change; the person is told once.",
+      "tags": [
+        "safety"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/access/repair_test.go",
+          "phase": "api",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SIGNIN-004",
+      "title": "A new address is published only once its sign-in is proven",
+      "status": "complete",
+      "prd_ref": "OT-P0-013",
+      "category": "access",
+      "criticality": "P0",
+      "description": "Sync and expose leave out a name that doesn't ask, say why, and never bring a closed address back.",
+      "tags": [
+        "publishing"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/config/guard_test.go",
+          "phase": "api",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SIGNIN-005",
+      "title": "What can open an address needs a person",
+      "status": "complete",
+      "prd_ref": "OT-P0-013",
+      "category": "access",
+      "criticality": "P0",
+      "description": "Restoring a saved application and declaring an address public refuse agents and apps.",
+      "tags": [
+        "authorization"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/handlers/access/access_test.go",
+          "phase": "api",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "SIGNIN-006",
+      "title": "The person sees the state of each address and can act",
+      "status": "complete",
+      "prd_ref": "OT-P0-013",
+      "category": "access",
+      "criticality": "P0",
+      "description": "The page names each address that doesn't simply ask, shows a repair before it is made, and takes a declaration only with a reason.",
+      "tags": [
+        "ui"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "ui/src/features/access/SignInPanel.test.tsx",
+          "phase": "ui",
+          "status": "implemented"
+        }
+      ]
+    }
+  ]
+}

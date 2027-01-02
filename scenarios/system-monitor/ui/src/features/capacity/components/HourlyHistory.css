@@ -1,0 +1,31 @@
+.hourly-history section { border-top: 1px solid var(--color-border); padding-top: .8rem; }
+.hourly-history h3 { color: var(--color-text-heading); font-size: .95rem; margin: 0; }
+.hourly-values { display: flex; flex-wrap: wrap; gap: .65rem; font-variant-numeric: tabular-nums; color: var(--color-gpu); }
+.hourly-values b { color: var(--color-primary); }
+.hourly-columns { display: grid; grid-template-columns: repeat(24, 1fr); gap: clamp(2px, .45cqi, 6px); margin-block: .7rem .35rem; height: clamp(3.4rem, 9cqi, 6rem); }
+.hourly-columns div { position: relative; border-radius: .3rem; background: color-mix(in srgb, var(--color-text-muted) 9%, transparent); }
+.hourly-columns [data-gap=true] { background: none; border-bottom: 2px dotted var(--color-text-muted); }
+.hourly-columns i { position: absolute; inset: auto 0 0; background: var(--color-primary); border-radius: .23rem .23rem 0 0; }
+.hourly-columns i + i { background: linear-gradient(var(--color-gpu), color-mix(in srgb, var(--color-gpu) 48%, var(--color-surface))); }
+.hourly-columns [data-current=true] { outline: 2px solid var(--color-text-heading); outline-offset: 1px; }
+.hourly-history summary { color: var(--color-text-secondary); font-size: .8rem; cursor: pointer; padding-block: .45rem; }
+.hourly-scrub { width: 100%; height: 2rem; accent-color: var(--color-primary); cursor: pointer; margin: 0; }
+.hourly-columns [data-over=true]::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: .3rem;
+  background: var(--color-warning-foreground);
+  border-radius: .23rem .23rem 0 0;
+}
+.hourly-history .hourly-excess { font-size: .82rem; color: var(--color-warning-foreground); }
+.hourly-history .hourly-gap::before { background: transparent; border-radius: 0; height: 0; border-top: 2px dotted currentColor; }
+.hourly-processes { display: grid; gap: .7rem; color: var(--color-text-secondary); font-size: .85rem; }
+.hourly-actions { display: flex; gap: .55rem; flex-wrap: wrap; }
+.hourly-actions button[aria-pressed=true] { background: var(--color-primary); color: var(--color-primary-text); }
+.hourly-processes ol { list-style: none; margin: 0; padding: 0; }
+.hourly-processes li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .6rem; padding-block: .7rem; border-top: 1px solid var(--color-border); overflow-wrap: anywhere; }
+.hourly-processes li div:last-child { text-align: end; font-variant-numeric: tabular-nums; }
+.hourly-processes strong { color: var(--color-text-heading); }
+.hourly-processes b { color: var(--color-primary); }
+.hourly-processes small { display: block; font-size: .76rem; margin-top: .2rem; }

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { RunInfoTab } from './RunInfoTab'
+import { fireEvent, render, screen, waitFor } from '@/test-utils/renderWithProviders'
+import { RunEditorPanel } from '../RunEditorPanel'
 import { getRunDetails, retryRun } from '@/services/heartbeatService'
 
 const toastMock = vi.fn()
@@ -10,8 +10,8 @@ vi.mock('@/services/heartbeatService', () => ({
   retryRun: vi.fn(),
 }))
 
-vi.mock('@/hooks/use-toast', () => ({
-  toast: (...args: unknown[]) => toastMock(...args),
+vi.mock('@/lib/notifications', () => ({
+  useNotifications: () => (...args: unknown[]) => toastMock(...args),
 }))
 
 vi.mock('@/components/shared/EventsDisplay', () => ({
@@ -46,10 +46,12 @@ describe('RunInfoTab', () => {
   })
 
   it('shows Retry in error section and triggers retry endpoint', async () => {
-    render(<RunInfoTab runId="run-failed-1" />)
+    render(<RunEditorPanel runId="run-failed-1" onClose={vi.fn()} />)
 
     await screen.findByText('intermittent upstream error')
 
+    expect(getRunDetails).toHaveBeenCalledTimes(1)
+    expect(screen.getAllByText('1m 0s')).toHaveLength(2)
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
 
     await waitFor(() => {
@@ -59,5 +61,22 @@ describe('RunInfoTab', () => {
       title: 'Retry triggered',
       variant: 'success',
     }))
+  })
+
+  it('does not infer retry permission from an error', async () => {
+    vi.mocked(getRunDetails).mockResolvedValue({id:'failed',taskId:'task',status:'failed',error:'Timeout'})
+    render(<RunEditorPanel runId="failed" onClose={vi.fn()} />)
+    await screen.findByText('Timeout')
+    expect(screen.getByRole('button', {name:'Retry'})).toBeDisabled()
+  })
+
+  it('clears the previous run and rejects mismatched details', async () => {
+    const { rerender } = render(<RunEditorPanel runId="run-failed-1" onClose={vi.fn()} />)
+    await screen.findByText('intermittent upstream error')
+    rerender(<RunEditorPanel runId="another" onClose={vi.fn()} />)
+    expect(screen.queryByText('intermittent upstream error')).toBeNull()
+    expect(screen.queryByText('1m 0s')).toBeNull()
+    await screen.findByText('Received details for a different run.')
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
   })
 })

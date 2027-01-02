@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type DragEvent } from 'react';
 import { GripVertical, Plus } from 'lucide-react';
 import { Button } from '../../../../shared/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../../../shared/ui/card';
-import { Callout } from '../Callout';
+import { AdminCallout } from '../AdminCallout';
 import { LAYOUT } from '../../config/layout.constants';
 import { isDemoPlanOption } from '../../../../shared/lib/pricingPlaceholders';
 import {
@@ -78,7 +78,7 @@ export function BundleCard({
       const priceIdentifier = getPriceIdentifier(price);
       const key = `${entry.bundle.bundle_key}:${priceIdentifier}`;
       const formState = priceForms[key];
-      const weight = formState?.values.displayWeight ?? price.display_weight ?? 0;
+      const weight = formState?.values.displayWeight ?? price.display_weight;
       const rank = typeof price.plan_rank === 'number' ? price.plan_rank : Number.MAX_SAFE_INTEGER;
       return { price, priceIdentifier, weight, rank, index };
     });
@@ -101,25 +101,18 @@ export function BundleCard({
   useEffect(() => {
     if (sortedVisiblePrices.length === 0) return;
     setCollapsedById((prev) => {
-      let changed = false;
       const next = { ...prev };
       const ids = new Set(sortedVisiblePrices.map((item) => item.priceIdentifier));
 
       sortedVisiblePrices.forEach((item) => {
         if (next[item.priceIdentifier] === undefined) {
           next[item.priceIdentifier] = true;
-          changed = true;
         }
       });
 
-      Object.keys(next).forEach((id) => {
-        if (!ids.has(id)) {
-          delete next[id];
-          changed = true;
-        }
-      });
+      const retained = Object.fromEntries(Object.entries(next).filter(([id]) => ids.has(id)));
 
-      return changed ? next : prev;
+      return retained;
     });
   }, [sortedVisiblePrices]);
 
@@ -183,7 +176,7 @@ export function BundleCard({
     }
 
     const reordered = moveItem(ids, sourceIndex, targetIndex);
-    onReorderPlans?.(entry.bundle.bundle_key, reordered);
+    onReorderPlans(entry.bundle.bundle_key, reordered);
     setDraggingId(null);
     setDragOverId(null);
   };
@@ -218,14 +211,14 @@ export function BundleCard({
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => onAddPlan(entry.bundle.bundle_key)}
+                onClick={() => { onAddPlan(entry.bundle.bundle_key); }}
                 className="gap-1"
               >
                 <Plus className="h-4 w-4" />
                 Add Plan
               </Button>
             )}
-            <span className="text-xs text-slate-400">Bundle key: {entry.bundle.bundle_key}</span>
+            <span className="text-xs text-app-muted-foreground">Bundle key: {entry.bundle.bundle_key}</span>
           </div>
         </CardTitle>
         <CardDescription>
@@ -236,7 +229,7 @@ export function BundleCard({
       </CardHeader>
       <CardContent className={LAYOUT.contentSpacing}>
         {demoHidden && (
-          <Callout
+          <AdminCallout
             type="warning"
             message="Demo placeholders hidden. Turn them back on to see filler tiers until you add real Stripe prices."
           />
@@ -278,7 +271,7 @@ export function BundleCard({
                   formState={formState}
                   priceCheck={priceChecks[key]}
                   isCollapsed={collapsedById[priceIdentifier] ?? true}
-                  onToggleCollapse={() => handleToggleCollapse(priceIdentifier)}
+                  onToggleCollapse={() => { handleToggleCollapse(priceIdentifier); }}
                   onPriceChange={onPriceChange}
                   onSavePrice={onSavePrice}
                   onVerifyPrice={onVerifyPrice}
@@ -303,7 +296,7 @@ export function BundleCard({
             })}
             {visiblePrices.length === 0 && (
               <div className="py-6 text-center">
-                <p className="text-sm text-slate-400">
+                <p className="text-sm text-app-muted-foreground">
                   No plans found for this interval.
                 </p>
               </div>
@@ -322,11 +315,11 @@ export function BundleCard({
             {/* Visual indicator bar */}
             <div
               className={`absolute inset-y-0 left-1/2 -translate-x-1/2 w-1 rounded-full transition-colors ${
-                isResizing ? 'bg-primary' : 'bg-slate-600 group-hover:bg-primary/70'
+                isResizing ? 'bg-primary' : 'bg-app-surface group-hover:bg-primary/70'
               }`}
             />
             <GripVertical
-              className={`h-8 w-4 text-slate-400 opacity-60 group-hover:opacity-100 transition-opacity z-10 ${
+              className={`h-8 w-4 text-app-muted-foreground opacity-60 group-hover:opacity-100 transition-opacity z-10 ${
                 isResizing ? 'opacity-100 text-primary' : ''
               }`}
             />
@@ -371,7 +364,7 @@ export function BundleCard({
                   formState={formState}
                   priceCheck={priceChecks[key]}
                   isCollapsed={collapsedById[priceIdentifier] ?? true}
-                  onToggleCollapse={() => handleToggleCollapse(priceIdentifier)}
+                  onToggleCollapse={() => { handleToggleCollapse(priceIdentifier); }}
                   onPriceChange={onPriceChange}
                   onSavePrice={onSavePrice}
                   onVerifyPrice={onVerifyPrice}
@@ -396,7 +389,7 @@ export function BundleCard({
             })}
             {visiblePrices.length === 0 && (
               <div className="py-6 text-center">
-                <p className="text-sm text-slate-400">
+                <p className="text-sm text-app-muted-foreground">
                   No plans found for this interval.
                 </p>
               </div>

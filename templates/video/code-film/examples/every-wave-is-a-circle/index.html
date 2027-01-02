@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Every Wave Is a Circle</title>
+<style>
+  @font-face { font-family: "Inter"; src: url("../../../../../scenarios/video-studio/ui/public/InterVariable.woff2") format("woff2"); font-weight: 100 900; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #0e1116; }
+  #stage { position: fixed; inset: 0; overflow: hidden; background: #0e1116; }
+  svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .t { position: absolute; margin: 0; color: #e8e6df; font-family: "Inter", system-ui, sans-serif; opacity: 0; }
+  #title { left: 0; width: 1920px; text-align: center; top: 452px; font-weight: 720; font-size: 82px; letter-spacing: -0.02em; }
+  #subtitle { left: 0; width: 1920px; text-align: center; top: 566px; font-size: 38px; font-weight: 460; color: #9aa3ad; }
+  #cap { left: 0; width: 1920px; text-align: center; top: 958px; font-size: 40px; font-weight: 520; }
+  #formula { left: 950px; width: 850px; text-align: center; top: 214px; font-size: 46px; font-weight: 620; color: #ffff00; }
+  #terms { left: 1500px; top: 300px; font-size: 40px; font-weight: 640; color: #58c4dd; }
+  #done { left: 0; width: 1920px; text-align: center; top: 150px; font-size: 44px; font-weight: 600; color: #83c167; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <svg id="art" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+    <defs>
+      <radialGradient id="vig" cx="40%" cy="50%" r="72%">
+        <stop offset="0%" stop-color="#0e1116" stop-opacity="0"/>
+        <stop offset="100%" stop-color="#05070a" stop-opacity="0.92"/>
+      </radialGradient>
+      <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#58c4dd" stop-opacity="0.13"/>
+        <stop offset="100%" stop-color="#58c4dd" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+    <rect x="0" y="0" width="1920" height="1080" fill="#0e1116"/>
+    <ellipse id="glowDisc" cx="520" cy="540" rx="470" ry="440" fill="url(#glow)" opacity="0"/>
+    <g id="machine" opacity="0">
+      <g id="circles" stroke="#58c4dd" stroke-opacity="0.5" fill="none"></g>
+      <g id="chain" stroke="#83c167" stroke-width="2" stroke-opacity="0.85"></g>
+      <circle id="tip" r="7" fill="#ffff00"/>
+      <line id="reach" stroke="#e8e6df" stroke-width="1.4" stroke-opacity="0.5" stroke-dasharray="4 6"/>
+    </g>
+    <g id="panel" opacity="0">
+      <line x1="950" y1="540" x2="1800" y2="540" stroke="#242a31" stroke-width="2"/>
+      <line x1="950" y1="300" x2="950" y2="780" stroke="#242a31" stroke-width="1.5"/>
+      <line x1="1800" y1="300" x2="1800" y2="780" stroke="#242a31" stroke-width="1.5"/>
+      <path id="ideal" fill="none" stroke="#3a4048" stroke-width="2" stroke-dasharray="7 8"/>
+      <path id="wave" fill="none" stroke="#58c4dd" stroke-width="4" stroke-linecap="round"/>
+      <line id="scan" y1="300" y2="780" stroke="#ffff00" stroke-width="1.6" stroke-opacity="0.55"/>
+      <circle id="marker" r="7" fill="#ffff00"/>
+    </g>
+    <rect x="0" y="0" width="1920" height="1080" fill="url(#vig)"/>
+  </svg>
+  <p class="t" id="title">Every wave is a circle</p>
+  <p class="t" id="subtitle">Fourier's strange machine</p>
+  <p class="t" id="cap">A single point, going round at a steady rate</p>
+  <p class="t" id="formula">f(&#952;) = &#931; (4 / n&#960;) &#183; sin(n&#952;)</p>
+  <p class="t" id="terms">1 circle</p>
+  <p class="t" id="done">Stack enough circles and any shape comes out</p>
+</div>
+<script>
+(function () {
+  const CX = 520, CY = 540, K = 150;      // machine centre and scale
+  const PX0 = 950, PX1 = 1800, PY = 540;  // waveform panel
+  const PERIOD = 6.0;                     // seconds per revolution
+  const NS = [1, 3, 5, 7, 9, 11];         // odd harmonics (square wave)
+  const radius = (n) => (4 / (n * Math.PI)) * K;
+
+  const el = {
+    glowDisc: document.getElementById("glowDisc"),
+    machine: document.getElementById("machine"),
+    circles: document.getElementById("circles"),
+    chain: document.getElementById("chain"),
+    tip: document.getElementById("tip"),
+    reach: document.getElementById("reach"),
+    panel: document.getElementById("panel"),
+    ideal: document.getElementById("ideal"),
+    wave: document.getElementById("wave"),
+    scan: document.getElementById("scan"),
+    marker: document.getElementById("marker"),
+    title: document.getElementById("title"),
+    subtitle: document.getElementById("subtitle"),
+    cap: document.getElementById("cap"),
+    formula: document.getElementById("formula"),
+    terms: document.getElementById("terms"),
+    done: document.getElementById("done"),
+  };
+
+  const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+  const ramp = (t, a, b) => clamp01((t - a) / (b - a));
+  const smooth = (t, a, b) => { const u = ramp(t, a, b); return u * u * (3 - 2 * u); };
+  const fade = (t, a, b, peak) => Number((peak * smooth(t, a, b)).toFixed(3));
+  const show = (node, v) => { node.style.opacity = Number(v).toFixed(3); };
+
+  function activeCount(t) {
+    if (t < 20) return 1;
+    if (t < 42) return 2;
+    if (t < 64) return 3;
+    if (t < 86) return 4;
+    return NS.length;
+  }
+  function signal(theta, count) {
+    let y = 0;
+    for (let i = 0; i < count; i++) y += (4 / (NS[i] * Math.PI)) * Math.sin(NS[i] * theta);
+    return y;
+  }
+  function wavePath(count) {
+    const steps = 360;
+    let d = "";
+    for (let s = 0; s <= steps; s++) {
+      const theta = (s / steps) * Math.PI * 2;
+      const x = PX0 + (s / steps) * (PX1 - PX0);
+      const y = PY - K * signal(theta, count);
+      d += (s ? "L" : "M") + x.toFixed(1) + " " + y.toFixed(1) + " ";
+    }
+    return d;
+  }
+  const idealPath = (() => {
+    const steps = 720;
+    let d = "";
+    for (let s = 0; s <= steps; s++) {
+      const theta = (s / steps) * Math.PI * 2;
+      const x = PX0 + (s / steps) * (PX1 - PX0);
+      const y = PY - K * (Math.sin(theta) >= 0 ? 1 : -1);
+      d += (s ? "L" : "M") + x.toFixed(1) + " " + y.toFixed(1) + " ";
+    }
+    return d;
+  })();
+  el.ideal.setAttribute("d", idealPath);
+
+  const caps = [
+    [12, 20, "A point, going round one circle at a steady rate"],
+    [20, 42, "One circle traces a pure sine wave"],
+    [42, 64, "Add a circle spinning three times faster and the top begins to flatten"],
+    [64, 86, "More circles: the corners start to fill in"],
+    [86, 108, "Six circles, and the trace is nearly a square wave"],
+    [108, 180, "Each circle spins an odd whole number of times faster, with radius 4/n\u03c0"],
+    [180, 288, "More terms fill in the corners \u2014 a square wave is circles added up"],
+    [288, 360, "Spin the circles together and you can draw any repeating shape"],
+  ];
+  function captionFor(t) { for (const [a, b, s] of caps) if (t >= a && t < b) return s; return ""; }
+
+  window.__renderAt = function (t) {
+    const theta = (t / PERIOD) * Math.PI * 2;
+    const count = activeCount(t);
+
+    show(el.title, fade(t, 0.4, 2.0, 1) - fade(t, 8.6, 9.6, 1));
+    show(el.subtitle, fade(t, 2.2, 4.0, 0.9) - fade(t, 8.6, 9.6, 1));
+
+    el.machine.setAttribute("opacity", fade(t, 10.5, 12.5, 1));
+    el.panel.setAttribute("opacity", fade(t, 12.0, 14.5, 1));
+    el.glowDisc.setAttribute("opacity", fade(t, 10.5, 13.0, 1));
+    el.wave.setAttribute("d", wavePath(count));
+    el.terms.textContent = count === 1 ? "1 circle" : count + " circles";
+    show(el.terms, fade(t, 12.5, 14.0, 0.95));
+
+    let x0 = CX, y0 = CY, circles = "", chain = "";
+    for (let i = 0; i < count; i++) {
+      const n = NS[i], r = radius(n);
+      circles += `<circle cx="${x0.toFixed(1)}" cy="${y0.toFixed(1)}" r="${r.toFixed(1)}"/>`;
+      const x1 = x0 + r * Math.cos(n * theta);
+      const y1 = y0 + r * Math.sin(n * theta);
+      chain += `<line x1="${x0.toFixed(1)}" y1="${y0.toFixed(1)}" x2="${x1.toFixed(1)}" y2="${y1.toFixed(1)}"/>`;
+      x0 = x1; y0 = y1;
+    }
+    el.circles.innerHTML = circles;
+    el.chain.innerHTML = chain;
+    el.tip.setAttribute("cx", x0.toFixed(1));
+    el.tip.setAttribute("cy", y0.toFixed(1));
+
+    const frac = ((t / PERIOD) % 1 + 1) % 1;
+    const scanX = PX0 + frac * (PX1 - PX0);
+    const markerY = PY - K * signal(theta, count);
+    el.scan.setAttribute("x1", scanX.toFixed(1));
+    el.scan.setAttribute("x2", scanX.toFixed(1));
+    el.marker.setAttribute("cx", scanX.toFixed(1));
+    el.marker.setAttribute("cy", markerY.toFixed(1));
+    el.reach.setAttribute("x1", x0.toFixed(1));
+    el.reach.setAttribute("y1", y0.toFixed(1));
+    el.reach.setAttribute("x2", scanX.toFixed(1));
+    el.reach.setAttribute("y2", y0.toFixed(1));
+
+    el.cap.textContent = captionFor(t);
+    show(el.cap, fade(t, 12.5, 14.0, 1) - fade(t, 356, 360, 1));
+    show(el.formula, fade(t, 112, 116, 1) - fade(t, 356, 360, 1));
+    show(el.done, fade(t, 292, 297, 1));
+  };
+
+  window.__renderAt(0);
+})();
+</script>
+</body>
+</html>

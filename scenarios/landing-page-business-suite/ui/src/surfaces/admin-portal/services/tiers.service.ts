@@ -4,7 +4,7 @@ import {
   updateTierLimit as apiUpdateTierLimit,
   formatDollars,
 } from '../../../shared/api';
-import { TIER_OPTIONS } from '../../../shared/lib/tierUtils';
+import { limitsForScope, TIER_OPTIONS } from '../../../shared/lib/tierUtils';
 
 /**
  * Default values for tier limits
@@ -68,9 +68,9 @@ export function calculateDoubledLimits(
 /**
  * Fetch all tier limits
  */
-export async function fetchAllTierLimits(): Promise<Record<string, TierLimit[]>> {
+export async function fetchAllTierLimits() {
   const response = await apiGetAllTierLimits();
-  return response.limits || {};
+  return { limits: limitsForScope(response.limits), warnings: response.paid_credit_warnings };
 }
 
 /**

@@ -1,0 +1,9 @@
+{
+  "$schema": "../../.vrooli/schemas/design-vocabulary-ids.schema.json",
+  "ids": [
+    "optimistic",
+    "soft",
+    "confident",
+    "almost-borderless"
+  ]
+}

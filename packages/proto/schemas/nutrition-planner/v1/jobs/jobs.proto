@@ -1,0 +1,67 @@
+syntax = "proto3";
+package vrooli.nutrition_planner.v1.jobs;
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/jobs;jobs_v1";
+
+service JobsService {
+  rpc ListJobs(ListJobsRequest) returns (ListJobsResponse);
+  rpc CreateJob(CreateJobRequest) returns (CreateJobResponse);
+  rpc TransitionJob(TransitionJobRequest) returns (TransitionJobResponse);
+  rpc CancelJob(CancelJobRequest) returns (CancelJobResponse);
+  rpc GetWeeklyDraftStatus(GetWeeklyDraftStatusRequest) returns (GetWeeklyDraftStatusResponse);
+  rpc UpdateWeeklyDraftSchedule(UpdateWeeklyDraftScheduleRequest) returns (GetWeeklyDraftStatusResponse);
+  rpc DismissWeeklyDraft(DismissWeeklyDraftRequest) returns (GetWeeklyDraftStatusResponse);
+}
+
+message Job {
+  string id = 1;
+  string workspace_id = 2;
+  string type = 3;
+  string dedup_key = 4;
+  string state = 5;
+  repeated string input_revisions = 6;
+  int32 attempts = 7;
+  string provider = 8;
+  int32 budget_units = 9;
+  string result_reference = 10;
+  string error_code = 11;
+}
+message ListJobsRequest { string workspace_id = 1; }
+message ListJobsResponse { repeated Job jobs = 1; }
+message CreateJobRequest { string workspace_id = 1; string id = 2; string type = 3; string dedup_key = 4; repeated string input_revisions = 5; string provider = 6; int32 budget_units = 7; }
+message CreateJobResponse { Job job = 1; }
+message TransitionJobRequest { string workspace_id = 1; string id = 2; string next_state = 3; string provider = 4; int32 attempts = 5; string result_reference = 6; string error_code = 7; }
+message TransitionJobResponse { Job job = 1; }
+message CancelJobRequest { string workspace_id = 1; string id = 2; }
+message CancelJobResponse { Job job = 1; }
+
+
+message WeeklyDraftSchedule {
+  bool enabled = 1;
+  int32 weekday = 2; // 0 is Sunday.
+  string local_time = 3; // HH:MM wall-clock time.
+  string timezone = 4; // IANA timezone.
+}
+
+message WeeklyDraftProposal {
+  string period = 1; // Monday civil date of the scheduled week.
+  string from_date = 2;
+  string to_date = 3;
+  int64 base_revision = 4;
+  string draft_json = 5;
+}
+
+message GetWeeklyDraftStatusRequest { string workspace_id = 1; }
+message GetWeeklyDraftStatusResponse {
+  WeeklyDraftSchedule schedule = 1;
+  WeeklyDraftProposal latest_draft = 2;
+}
+
+message UpdateWeeklyDraftScheduleRequest {
+  string workspace_id = 1;
+  WeeklyDraftSchedule schedule = 2;
+}
+
+message DismissWeeklyDraftRequest {
+  string workspace_id = 1;
+  string period = 2;
+}

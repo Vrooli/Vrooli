@@ -1,0 +1,50 @@
+{
+  "metadata": {
+    "name": "experience-review-link-spec-smoke",
+    "description": "Check Open a review at /review without editing records.",
+    "requirement": "PS-P0-041",
+    "version": "2",
+    "labels": {
+      "reset": "none",
+      "spec_entry_id": "review-link",
+      "surface": "experience-review-link"
+    },
+    "execution_mode": "observer"
+  },
+  "settings": {
+    "viewport_width": 1280,
+    "viewport_height": 800
+  },
+  "nodes": [
+    {
+      "id": "open-review-link-1",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "prose-studio",
+          "scenario_path": "/review",
+          "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE",
+          "timeout_ms": 30000
+        },
+        "metadata": {
+          "label": "Open /review"
+        }
+      }
+    },
+    {
+      "id": "wait-review-link-1-1",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/studio.library",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "See studio.library"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+data/
+ui/dist/
+ui/node_modules/
+api/web-studio-api
+api/*-api
+coverage.out
+api/coverage.out
+cli/coverage.out

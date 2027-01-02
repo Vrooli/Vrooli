@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 6,
+  "kind": "temporal",
+  "flowId": "git-control-tower.queue-stage.api",
+  "domain": "git-control-tower",
+  "description": "Stage and recovery lifecycle for one immutable queued selection. Commit reservation and already-staged handoff are separate formal flows.",
+  "model": {
+    "module": "WorktreeStageFlow",
+    "seed": "2026121001",
+    "maxSteps": 8,
+    "traceCount": 8,
+    "verify": { "invariants": ["TypeOK", "TerminalClosure", "IllegalTransitionsPreserveState"] }
+  },
+  "states": [
+    { "id": "queued", "quint": "Queued", "initial": true },
+    { "id": "staged", "quint": "Staged" },
+    { "id": "failed", "quint": "Failed" },
+    { "id": "stale", "quint": "Stale" },
+    { "id": "removed", "quint": "Removed", "terminal": true }
+  ],
+  "events": [
+    { "id": "stage_confirmed", "quint": "StageConfirmed" },
+    { "id": "stage_failed", "quint": "StageFailed" },
+    { "id": "selection_mismatch", "quint": "SelectionMismatch" },
+    { "id": "remove_selection", "quint": "RemoveSelection" },
+    { "id": "stage_revoked", "quint": "StageRevoked" },
+    { "id": "retry_stage", "quint": "RetryStage" },
+    { "id": "refresh_selection", "quint": "RefreshSelection" }
+  ],
+  "transitionDefaults": {
+    "invalid": { "to": "self", "wantError": true },
+    "terminal": { "to": "self", "wantError": true }
+  },
+  "transitions": [
+    { "from": "queued", "event": "stage_confirmed", "to": "staged" },
+    { "from": "queued", "event": "stage_failed", "to": "failed" },
+    { "from": "queued", "event": "selection_mismatch", "to": "stale" },
+    { "from": "queued", "event": "remove_selection", "to": "removed" },
+    { "from": "staged", "event": "stage_revoked", "to": "queued" },
+    { "from": "staged", "event": "stage_failed", "to": "failed" },
+    { "from": "staged", "event": "selection_mismatch", "to": "stale" },
+    { "from": "staged", "event": "remove_selection", "to": "removed" },
+    { "from": "failed", "event": "retry_stage", "to": "queued" },
+    { "from": "failed", "event": "remove_selection", "to": "removed" },
+    { "from": "stale", "event": "refresh_selection", "to": "queued" },
+    { "from": "stale", "event": "remove_selection", "to": "removed" }
+  ],
+  "invariants": [
+    { "id": "type_ok", "quint": "TypeOK", "description": "Queue stage state and event values remain in their finite declared domains." },
+    { "id": "terminal_closure", "quint": "TerminalClosure", "description": "A removed queue selection cannot be reopened." },
+    { "id": "illegal_transitions_preserve_state", "quint": "IllegalTransitionsPreserveState", "description": "Rejected stage and recovery events preserve queue state." }
+  ],
+  "traces": [
+    {
+      "name": "stage_revoke_retry_and_remove",
+      "initial": "queued",
+      "steps": [
+        { "event": "stage_confirmed", "want": "staged", "wantError": false },
+        { "event": "stage_revoked", "want": "queued", "wantError": false },
+        { "event": "stage_failed", "want": "failed", "wantError": false },
+        { "event": "retry_stage", "want": "queued", "wantError": false },
+        { "event": "selection_mismatch", "want": "stale", "wantError": false },
+        { "event": "refresh_selection", "want": "queued", "wantError": false },
+        { "event": "remove_selection", "want": "removed", "wantError": false }
+      ]
+    },
+    {
+      "name": "staged_selection_can_be_removed",
+      "initial": "staged",
+      "steps": [{ "event": "remove_selection", "want": "removed", "wantError": false }]
+    }
+  ],
+  "runtime": {
+    "go": { "package": "flow", "statusType": "WorktreeStageStatus", "eventType": "WorktreeStageEvent", "constantPrefix": "WorktreeStage" }
+  },
+  "replay": {
+    "transition": { "function": "TransitionWorktreeStage", "stateType": "WorktreeStageStatus", "statusField": "Status" }
+  }
+}

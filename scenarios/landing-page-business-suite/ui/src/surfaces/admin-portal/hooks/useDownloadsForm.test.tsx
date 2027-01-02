@@ -9,6 +9,7 @@ import type {
 } from '../../../shared/api';
 import { useDownloadsForm } from './useDownloadsForm';
 import { assertDefined } from '../../../shared/test-utils/api-mocks';
+vi.mock('../../../shared/ui/ActionDialogProvider', () => import('../../../shared/test/answeredDialogs'));
 
 // Mock API functions
 type ListDownloadAppsAdminFn = typeof listDownloadAppsAdmin;
@@ -16,10 +17,10 @@ type CreateDownloadAppAdminFn = typeof createDownloadAppAdmin;
 type SaveDownloadAppAdminFn = typeof saveDownloadAppAdmin;
 type DeleteDownloadAppAdminFn = typeof deleteDownloadAppAdmin;
 
-const listDownloadAppsAdminMock = vi.fn<Parameters<ListDownloadAppsAdminFn>, ReturnType<ListDownloadAppsAdminFn>>();
-const createDownloadAppAdminMock = vi.fn<Parameters<CreateDownloadAppAdminFn>, ReturnType<CreateDownloadAppAdminFn>>();
-const saveDownloadAppAdminMock = vi.fn<Parameters<SaveDownloadAppAdminFn>, ReturnType<SaveDownloadAppAdminFn>>();
-const deleteDownloadAppAdminMock = vi.fn<Parameters<DeleteDownloadAppAdminFn>, ReturnType<DeleteDownloadAppAdminFn>>();
+const listDownloadAppsAdminMock = vi.fn<ListDownloadAppsAdminFn>();
+const createDownloadAppAdminMock = vi.fn<CreateDownloadAppAdminFn>();
+const saveDownloadAppAdminMock = vi.fn<SaveDownloadAppAdminFn>();
+const deleteDownloadAppAdminMock = vi.fn<DeleteDownloadAppAdminFn>();
 
 vi.mock('../../../shared/api', async () => {
   const actual = await vi.importActual<typeof import('../../../shared/api')>('../../../shared/api');
@@ -56,7 +57,7 @@ const mockApp: DownloadApp = {
     {
       store: 'app_store',
       label: 'App Store',
-      url: 'https://apps.apple.com/123',
+      url: 'https://apps.apple.com/us/app/aquila/id123',
     },
   ],
 };
@@ -72,6 +73,7 @@ const mockApp2: DownloadApp = {
 type DownloadAppInputPayload = Parameters<CreateDownloadAppAdminFn>[0];
 
 const buildDownloadApp = (appKey: string, payload: DownloadAppInputPayload): DownloadApp => ({
+  platforms: [],
   bundle_key: mockApp.bundle_key,
   app_key: appKey,
   name: payload.name,
@@ -84,19 +86,6 @@ const buildDownloadApp = (appKey: string, payload: DownloadAppInputPayload): Dow
   storefronts: payload.storefronts ?? [],
   metadata: payload.metadata,
   display_order: payload.display_order ?? 0,
-  platforms: payload.platforms.map((platform) => ({
-    bundle_key: mockApp.bundle_key,
-    app_key: appKey,
-    platform: platform.platform,
-    artifact_url: platform.artifact_url,
-    artifact_source: platform.artifact_source,
-    artifact_id: platform.artifact_id,
-    release_version: platform.release_version,
-    release_notes: platform.release_notes,
-    checksum: platform.checksum,
-    requires_entitlement: platform.requires_entitlement ?? false,
-    metadata: platform.metadata,
-  })),
 });
 
 describe('useDownloadsForm', () => {
@@ -142,6 +131,13 @@ describe('useDownloadsForm', () => {
 
       expect(result.current.error).toBe('Network error');
       expect(result.current.forms).toHaveLength(0);
+    });
+
+    it('uses a stable fallback when the app catalog rejects with a non-Error value', async () => {
+      listDownloadAppsAdminMock.mockRejectedValue('offline');
+      const { result } = renderHook(() => useDownloadsForm());
+      await waitFor(() => { expect(result.current.loading).toBe(false); });
+      expect(result.current.error).toBe('Failed to load download apps');
     });
 
     it('sorts apps by display_order', async () => {
@@ -195,40 +191,6 @@ describe('useDownloadsForm', () => {
       const form0 = result.current.forms[0];
       assertDefined(form0, 'forms[0]');
       expect(form0.values.displayOrder).toBe(5);
-    });
-  });
-
-  describe('handlePlatformChange', () => {
-    it('updates platform field value', async () => {
-      const { result } = renderHook(() => useDownloadsForm());
-
-      await waitFor(() => {
-        expect(result.current.loading).toBe(false);
-      });
-
-      act(() => {
-        result.current.handlePlatformChange('test-app', 'windows', 'releaseVersion', '2.0.0');
-      });
-
-      const form0 = result.current.forms[0];
-      assertDefined(form0, 'forms[0]');
-      expect(form0.values.platforms.windows.releaseVersion).toBe('2.0.0');
-    });
-
-    it('updates platform enabled state', async () => {
-      const { result } = renderHook(() => useDownloadsForm());
-
-      await waitFor(() => {
-        expect(result.current.loading).toBe(false);
-      });
-
-      act(() => {
-        result.current.handlePlatformChange('test-app', 'mac', 'enabled', true);
-      });
-
-      const form0 = result.current.forms[0];
-      assertDefined(form0, 'forms[0]');
-      expect(form0.values.platforms.mac.enabled).toBe(true);
     });
   });
 
@@ -384,9 +346,49 @@ describe('useDownloadsForm', () => {
       expect(form0.error).toBe('Delete failed');
       expect(result.current.forms).toHaveLength(1);
     });
+
+    it('keeps an existing app editable after a non-Error delete failure', async () => {
+      deleteDownloadAppAdminMock.mockRejectedValue('network lost');
+      const { result } = renderHook(() => useDownloadsForm());
+      await waitFor(() => { expect(result.current.loading).toBe(false); });
+      await act(async () => { await result.current.handleDelete('test-app'); });
+      expect(result.current.forms[0]).toMatchObject({ key: 'test-app', saving: false, error: 'Failed to delete app' });
+    });
   });
 
   describe('handleSave', () => {
+    it('ignores save requests for forms that no longer exist', async () => {
+      const { result } = renderHook(() => useDownloadsForm());
+      await waitFor(() => { expect(result.current.loading).toBe(false); });
+      await act(async () => { await result.current.handleSave('missing-app'); });
+      expect(saveDownloadAppAdminMock).not.toHaveBeenCalled();
+      expect(createDownloadAppAdminMock).not.toHaveBeenCalled();
+    });
+    it('blocks invalid enabled store links before the API call', async () => {
+      const { result } = renderHook(() => useDownloadsForm());
+      await waitFor(() => { expect(result.current.loading).toBe(false); });
+      act(() => {
+        result.current.handleFieldChange('test-app', 'appleUrl', 'https://apps.apple.com.evil.test/app/id123');
+      });
+      await act(async () => { await result.current.handleSave('test-app'); });
+      expect(saveDownloadAppAdminMock).not.toHaveBeenCalled();
+      expect(result.current.forms[0]).toMatchObject({
+        saving: false,
+        error: 'App Store URL must be an HTTPS listing on apps.apple.com or itunes.apple.com.',
+      });
+    });
+    it('saves listing details when an enabled managed asset has no checksum', async () => {
+      listDownloadAppsAdminMock.mockResolvedValue({ apps: [{
+        ...mockApp,
+        platforms: [{ ...mockApp.platforms[0]!, artifact_source: 'managed', artifact_id: 42, checksum: '', artifact_url: 'https://stale.example/app.exe' }],
+      }] });
+      const { result } = renderHook(() => useDownloadsForm());
+      await waitFor(() => { expect(result.current.loading).toBe(false); });
+      act(() => { result.current.handleFieldChange('test-app', 'name', 'Edited'); });
+      await act(async () => { await result.current.handleSave('test-app'); });
+      expect(saveDownloadAppAdminMock).toHaveBeenCalledOnce();
+      expect(saveDownloadAppAdminMock.mock.calls[0]?.[1]).not.toHaveProperty('platforms');
+    });
     it('saves existing app', async () => {
       const { result } = renderHook(() => useDownloadsForm());
 
@@ -485,9 +487,72 @@ describe('useDownloadsForm', () => {
       expect(form0.error).toBe('Save failed');
       expect(form0.saving).toBe(false);
     });
+
+    it('uses a safe error message when an API rejection is not an Error object', async () => {
+      saveDownloadAppAdminMock.mockRejectedValueOnce('offline');
+      const { result } = renderHook(() => useDownloadsForm());
+      await waitFor(() => { expect(result.current.loading).toBe(false); });
+      await act(async () => { await result.current.handleSave('test-app'); });
+      expect(result.current.forms[0]?.error).toBe('Failed to save app');
+    });
   });
 
   describe('handleSaveAll', () => {
+    it('skips invalid storefront forms and preserves an actionable error', async () => {
+      const { result } = renderHook(() => useDownloadsForm());
+      await waitFor(() => { expect(result.current.loading).toBe(false); });
+      act(() => {
+        result.current.handleFieldChange('test-app', 'googleEnabled', true);
+        result.current.handleFieldChange('test-app', 'googleUrl', 'https://play.google.com.evil.test/store/apps/details?id=org.vrooli.aquila');
+      });
+      await act(async () => { await result.current.handleSaveAll(); });
+      expect(saveDownloadAppAdminMock).not.toHaveBeenCalled();
+      expect(result.current.forms[0]).toMatchObject({
+        saving: false,
+        error: 'Google Play URL must be an HTTPS listing on play.google.com with an app ID.',
+      });
+      expect(result.current.savingAll).toBe(false);
+    });
+
+    it('saves valid dirty forms while leaving invalid storefront forms untouched', async () => {
+      listDownloadAppsAdminMock.mockResolvedValue({ apps: [mockApp, mockApp2] });
+      const { result } = renderHook(() => useDownloadsForm());
+      await waitFor(() => { expect(result.current.loading).toBe(false); });
+      act(() => {
+        result.current.handleFieldChange('test-app', 'googleEnabled', true);
+        result.current.handleFieldChange('test-app', 'googleUrl', 'https://play.google.com.evil.test/store/apps/details?id=org.vrooli.aquila');
+        result.current.handleFieldChange('test-app-2', 'name', 'Valid updated app');
+      });
+      await act(async () => { await result.current.handleSaveAll(); });
+      expect(saveDownloadAppAdminMock).toHaveBeenCalledTimes(1);
+      expect(saveDownloadAppAdminMock.mock.calls[0]?.[0]).toBe('test-app-2');
+      expect(result.current.forms.find((form) => form.key === 'test-app')).toMatchObject({
+        saving: false,
+        error: 'Google Play URL must be an HTTPS listing on play.google.com with an app ID.',
+      });
+      expect(result.current.forms.find((form) => form.key === 'test-app-2')).toMatchObject({
+        values: { name: 'Valid updated app' },
+        error: undefined,
+      });
+    });
+
+    it('saves both listings without writing versions', async () => {
+      const incompleteManaged = {
+        ...mockApp,
+        platforms: [{ ...mockApp.platforms[0]!, artifact_source: 'managed' as const, artifact_id: 42, checksum: '', artifact_url: 'https://stale.example/app.exe' }],
+      };
+      listDownloadAppsAdminMock.mockResolvedValue({ apps: [incompleteManaged, mockApp2] });
+      const { result } = renderHook(() => useDownloadsForm());
+      await waitFor(() => { expect(result.current.loading).toBe(false); });
+      act(() => {
+        result.current.handleFieldChange('test-app', 'name', 'Managed edited');
+        result.current.handleFieldChange('test-app-2', 'name', 'Valid updated app');
+      });
+      await act(async () => { await result.current.handleSaveAll(); });
+      expect(saveDownloadAppAdminMock).toHaveBeenCalledTimes(2);
+      for (const [, payload] of saveDownloadAppAdminMock.mock.calls) expect(payload).not.toHaveProperty('platforms');
+    });
+
     it('saves all dirty forms', async () => {
       listDownloadAppsAdminMock.mockResolvedValue({ apps: [mockApp, mockApp2] });
 
@@ -557,6 +622,21 @@ describe('useDownloadsForm', () => {
       assertDefined(form1, 'forms[1]');
       expect(form1.error).toBe('Second save failed');
     });
+
+    it('keeps a non-Error bulk-save rejection actionable without failing the other form', async () => {
+      listDownloadAppsAdminMock.mockResolvedValue({ apps: [mockApp, mockApp2] });
+      saveDownloadAppAdminMock.mockResolvedValueOnce(mockApp).mockRejectedValueOnce('connection lost');
+      const { result } = renderHook(() => useDownloadsForm());
+      await waitFor(() => { expect(result.current.loading).toBe(false); });
+      act(() => {
+        result.current.handleFieldChange('test-app', 'name', 'Saved');
+        result.current.handleFieldChange('test-app-2', 'name', 'Retry later');
+      });
+      await act(async () => { await result.current.handleSaveAll(); });
+      expect(result.current.forms[0]?.error).toBeUndefined();
+      expect(result.current.forms[1]).toMatchObject({ saving: false, error: 'Failed to save app' });
+      expect(result.current.savingAll).toBe(false);
+    });
   });
 
   describe('dirtyCount', () => {
@@ -602,6 +682,21 @@ describe('useDownloadsForm', () => {
   });
 
   describe('drag and drop', () => {
+    it('clears drag state without changing order for same or unknown drag sources', async () => {
+      const { result } = renderHook(() => useDownloadsForm());
+      await waitFor(() => { expect(result.current.loading).toBe(false); });
+      const event = { dataTransfer: { getData: vi.fn(() => 'test-app'), effectAllowed: '', dropEffect: '', setData: vi.fn() }, preventDefault: vi.fn() } as unknown as React.DragEvent;
+      act(() => { result.current.handleDragStart('test-app')(event); });
+      act(() => { result.current.handleDrop('test-app')(event); });
+      expect(result.current.draggingKey).toBeNull();
+      expect(result.current.forms[0]?.values.appKey).toBe('test-app');
+      const unknownEvent = {
+        dataTransfer: { getData: vi.fn(() => 'unknown'), effectAllowed: '', dropEffect: '', setData: vi.fn() },
+        preventDefault: vi.fn(),
+      } as unknown as React.DragEvent;
+      act(() => { result.current.handleDrop('test-app')(unknownEvent); });
+      expect(result.current.forms).toHaveLength(1);
+    });
     it('reorders forms on drop', async () => {
       listDownloadAppsAdminMock.mockResolvedValue({ apps: [mockApp, mockApp2] });
 
@@ -676,6 +771,23 @@ describe('useDownloadsForm', () => {
       });
 
       expect(result.current.draggingKey).toBeNull();
+      expect(result.current.dragOverKey).toBeNull();
+    });
+
+    it('exposes a distinct drag-over target and clears it when the pointer leaves', async () => {
+      listDownloadAppsAdminMock.mockResolvedValue({ apps: [mockApp, mockApp2] });
+      const { result } = renderHook(() => useDownloadsForm());
+      await waitFor(() => { expect(result.current.loading).toBe(false); });
+      const preventDefault = vi.fn();
+      const event = {
+        dataTransfer: { effectAllowed: '', dropEffect: '', getData: vi.fn(), setData: vi.fn() },
+        preventDefault,
+      } as unknown as React.DragEvent;
+      act(() => { result.current.handleDragStart('test-app')(event); });
+      act(() => { result.current.handleDragOver('test-app-2')(event); });
+      expect(result.current.dragOverKey).toBe('test-app-2');
+      expect(preventDefault).toHaveBeenCalled();
+      act(() => { result.current.handleDragLeave(); });
       expect(result.current.dragOverKey).toBeNull();
     });
   });

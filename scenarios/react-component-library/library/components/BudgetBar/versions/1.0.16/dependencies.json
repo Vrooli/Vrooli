@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 2,
+  "libraryId": "react-component-library:BudgetBar",
+  "version": "1.0.16",
+  "resolvedAt": "2026-11-27T07:27:23Z",
+  "dependencies": [
+    {
+      "libraryId": "react-component-library:BoundedMeter",
+      "major": 1,
+      "observed": "1.0.10",
+      "rank": 4
+    },
+    {
+      "libraryId": "react-component-library:ClassMerge",
+      "major": 1,
+      "observed": "1.0.6",
+      "rank": 1
+    },
+    {
+      "libraryId": "react-component-library:StyleSheet",
+      "major": 1,
+      "observed": "1.0.2",
+      "rank": 1
+    },
+    {
+      "libraryId": "react-component-library:useLocale",
+      "major": 1,
+      "observed": "1.1.2",
+      "rank": 2
+    }
+  ]
+}

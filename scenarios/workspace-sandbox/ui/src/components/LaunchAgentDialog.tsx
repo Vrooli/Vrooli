@@ -1,16 +1,14 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import {
   Zap,
   Clock,
   MessageSquare,
   Lock,
-  Link,
   Loader2,
   ChevronDown,
   ChevronRight,
   Copy,
   Check,
-  Play,
   Terminal,
   AlertCircle,
   Cpu,
@@ -20,19 +18,20 @@ import {
   Network,
 } from "lucide-react";
 import {
-  Dialog,
+  DialogRoot as Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
   DialogDescription,
-  DialogFooter,
-  DialogClose,
-} from "./ui/dialog";
-import { Button } from "./ui/button";
-import { Input, Label } from "./ui/input";
+  DialogBody,
+} from "@vrooli/react-component-library/Dialog/1";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import type { Sandbox, IsolationProfile } from "../lib/api";
+import { networkAccessLabel } from "../lib/networkAccess";
 import { useProfiles, useExecutionConfig } from "../lib/hooks";
 import { SELECTORS } from "../consts/selectors";
+import { buildApiUrl, resolveApiBase } from "@vrooli/api-base";
+import { OverlayActionBar } from "@vrooli/react-component-library/OverlayActionBar/1";
 
 // --- Types ---
 
@@ -98,12 +97,14 @@ const EXECUTION_MODES: Array<{
   },
 ];
 
+const API_BASE = resolveApiBase({ appendSuffix: true });
+const WS_BASE = API_BASE.replace(/^http/, "ws");
+
 // --- Helper Components ---
 
 // Get icon for profile based on network access and builtin status
 function getProfileIcon(profile: IsolationProfile): React.ElementType {
   if (profile.networkAccess === "none") return Lock;
-  if (profile.networkAccess === "localhost") return Link;
   return Network;
 }
 
@@ -129,11 +130,8 @@ function getProfileSummary(profile: IsolationProfile): { access: string[]; block
   // Network access
   if (profile.networkAccess === "none") {
     blocked.push("Network access");
-  } else if (profile.networkAccess === "localhost") {
-    access.push("Localhost network");
-    blocked.push("External network");
   } else {
-    access.push("Full network access");
+    access.push(networkAccessLabel(profile.networkAccess));
   }
 
   // Common blocked items
@@ -330,6 +328,7 @@ export function LaunchAgentDialog({
   onLaunch,
   isLaunching,
 }: LaunchAgentDialogProps) {
+  const formRef = useRef<HTMLFormElement>(null);
   // Fetch profiles and execution config from API
   const profilesQuery = useProfiles();
   const execConfigQuery = useExecutionConfig();
@@ -498,7 +497,7 @@ export function LaunchAgentDialog({
       });
 
       return `# WebSocket URL (connect and send start message):
-ws://localhost:15427/api/v1/sandboxes/${sandbox.id}/exec-interactive
+${buildApiUrl(`/sandboxes/${sandbox.id}/exec-interactive`, { baseUrl: WS_BASE })}
 
 # First message to send after connecting:
 ${JSON.stringify(wsBody, null, 2)}`;
@@ -529,7 +528,7 @@ ${JSON.stringify(wsBody, null, 2)}`;
       if (body[key] === undefined) delete body[key];
     });
 
-    return `curl -X POST localhost:15427${endpoint} \\
+    return `curl -X POST ${buildApiUrl(endpoint.replace(/^\/api\/v1/, ""), { baseUrl: API_BASE })} \\
   -H "Content-Type: application/json" \\
   -d '${JSON.stringify(body, null, 2)}'`;
   }, [
@@ -570,14 +569,12 @@ ${JSON.stringify(wsBody, null, 2)}`;
   };
 
   return (
-    <Dialog open={open} onOpenChange={handleClose}>
+    <Dialog open={open} onOpenChange={handleClose} closeLabel="Close dialog" fullScreenMobile>
       <DialogContent
-        className="max-w-6xl max-h-[90vh] overflow-y-auto"
+        className="!w-[min(100%,72rem)] max-w-6xl max-h-[90vh] overflow-y-auto"
         data-testid={SELECTORS.launchDialog}
       >
-        <DialogClose onClose={handleClose} />
-
-        <DialogHeader>
+        <DialogHeader onClose={handleClose}>
           <DialogTitle className="flex items-center gap-2">
             <Terminal className="h-5 w-5 text-slate-400" />
             Launch Agent in Sandbox
@@ -586,11 +583,12 @@ ${JSON.stringify(wsBody, null, 2)}`;
             Configure how to run commands in this isolated workspace
           </DialogDescription>
         </DialogHeader>
+        <DialogBody>
 
-        <form onSubmit={handleSubmit} className="mt-4 space-y-5">
+        <form ref={formRef} onSubmit={handleSubmit} className="mt-4 space-y-5">
           {/* Execution Mode Selection */}
           <div className="space-y-2">
-            <Label>Execution Mode</Label>
+            <label className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">Execution Mode</label>
             <div className="grid grid-cols-3 gap-2">
               {EXECUTION_MODES.map((m) => (
                 <ModeCard
@@ -605,7 +603,7 @@ ${JSON.stringify(wsBody, null, 2)}`;
 
           {/* Isolation Profile Selection */}
           <div className="space-y-2">
-            <Label>Isolation Profile</Label>
+            <label className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">Isolation Profile</label>
             {profilesQuery.isLoading ? (
               <div className="flex items-center gap-2 text-sm text-slate-500 py-2">
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -631,13 +629,13 @@ ${JSON.stringify(wsBody, null, 2)}`;
 
           {/* Command Input */}
           <div className="space-y-2">
-            <Label htmlFor="command">
+            <label className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70" htmlFor="command">
               Command{" "}
               {mode !== "interactive" && <span className="text-red-400">*</span>}
               {mode === "interactive" && (
                 <span className="text-slate-500 font-normal">(optional)</span>
               )}
-            </Label>
+            </label>
             <Input
               id="command"
               placeholder={
@@ -660,7 +658,7 @@ ${JSON.stringify(wsBody, null, 2)}`;
           {/* Process Name (for background) */}
           {mode === "run" && (
             <div className="space-y-2">
-              <Label htmlFor="name">Process Name (optional)</Label>
+              <label className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70" htmlFor="name">Process Name (optional)</label>
               <Input
                 id="name"
                 placeholder="my-agent"
@@ -774,9 +772,9 @@ ${JSON.stringify(wsBody, null, 2)}`;
 
                 {/* Working directory */}
                 <div className="space-y-1">
-                  <Label htmlFor="workdir" className="text-xs">
+                  <label htmlFor="workdir" className="text-xs">
                     Working Directory
-                  </Label>
+                  </label>
                   <Input
                     id="workdir"
                     value={workingDir}
@@ -863,47 +861,12 @@ ${JSON.stringify(wsBody, null, 2)}`;
             )}
           </div>
 
-          {/* Footer */}
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handleClose}
-              disabled={isLaunching}
-            >
-              {isInteractiveMode ? "Close" : "Cancel"}
-            </Button>
-            {isInteractiveMode ? (
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => setShowCommands(true)}
-                data-testid={SELECTORS.launchSubmit}
-              >
-                <Terminal className="h-4 w-4 mr-2" />
-                Show CLI Commands
-              </Button>
-            ) : (
-              <Button
-                type="submit"
-                disabled={!canSubmit}
-                data-testid={SELECTORS.launchSubmit}
-              >
-                {isLaunching ? (
-                  <>
-                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                    Launching...
-                  </>
-                ) : (
-                  <>
-                    <Play className="h-4 w-4 mr-2" />
-                    {mode === "run" ? "Start Process" : "Execute"}
-                  </>
-                )}
-              </Button>
-            )}
-          </DialogFooter>
+          <OverlayActionBar className="flex-row-reverse" actions={[
+            { id: "launch", label: isInteractiveMode ? "Show CLI commands" : isLaunching ? "Launching…" : mode === "run" ? "Start process" : "Execute", onSelect: isInteractiveMode ? () => setShowCommands(true) : () => formRef.current?.requestSubmit(), disabled: !isInteractiveMode && !canSubmit, primary: true, testId: SELECTORS.launchSubmit },
+            { id: "close", label: isInteractiveMode ? "Close" : "Cancel", onSelect: handleClose, disabled: isLaunching },
+          ]} />
         </form>
+        </DialogBody>
       </DialogContent>
     </Dialog>
   );

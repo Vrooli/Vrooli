@@ -1,0 +1,110 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "notApplicable": {
+    "empty": "Presence only animates the boundary around whatever children it is given; with no children it is an empty element that paints nothing and exposes nothing to assert on."
+  },
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "children": "Ready to continue",
+        "duration": "moderate",
+        "initial": false,
+        "keepMounted": false,
+        "present": true
+      },
+      "description": "Present content settles to its entered phase inside the boundary.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Ready to continue"
+        },
+        {
+          "attribute": "data-presence-phase",
+          "kind": "attribute",
+          "selector": "[data-rcl-presence]",
+          "value": "entered"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Present",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "children": "Ready to continue",
+        "duration": "moderate",
+        "initial": false,
+        "keepMounted": true,
+        "present": false
+      },
+      "description": "With keepMounted an exited boundary stays in the tree, hidden.",
+      "expect": [
+        {
+          "attribute": "data-presence-hidden",
+          "kind": "attribute",
+          "selector": "[data-rcl-presence]",
+          "value": "true"
+        },
+        {
+          "attribute": "data-presence-phase",
+          "kind": "attribute",
+          "selector": "[data-rcl-presence]",
+          "value": "exited"
+        }
+      ],
+      "id": "hidden",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Exited, kept mounted",
+      "reason": "An exited boundary is display: none by design; it keeps its place in the tree and paints nothing.",
+      "rendersNothing": true,
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "children": "A deliberately long presence description that must wrap cleanly across several lines inside the boundary without widening it",
+        "duration": "moderate",
+        "initial": false,
+        "keepMounted": false,
+        "present": true
+      },
+      "description": "Long content wraps inside the boundary instead of widening it.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "must wrap cleanly"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-presence]"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long content",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "Presence"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "declared-states",
+  "kind": "source",
+  "source": "map/02-rcl-validation-workbench.md#4.5",
+  "detector": "source-rule/declared-states",
+  "severity": "warning",
+  "pastFailure": "A data or input layer has no declared empty, loading, or error behavior.",
+  "remediation": "Declare the empty, loading, and error states the data or input surface can reach.",
+  "threshold": {
+    "interactiveNodeTypes": ["stat", "meter", "slot", "button", "input"],
+    "stateProps": ["states", "state"],
+    "requiresNonEmptyString": true
+  },
+  "calibration": "source-declared-states.json"
+}

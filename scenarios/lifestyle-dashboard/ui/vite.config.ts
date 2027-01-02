@@ -1,24 +1,6 @@
-// INTEROP-CRITICAL: Vite config for iframe-embedded deployment in web-console
-import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { scenarioViteConfig } from "../../../packages/react-component-library/tooling/scenario-vite-config.mjs";
 
-export default defineConfig({
-  base: './',  // INTEROP-CRITICAL: Required for tunnel/proxy contexts
-  plugins: [react()],
-  test: {
-    globals: true,
-    environment: 'jsdom',
-    setupFiles: ['./src/test-setup.ts'],
-    coverage: {
-      provider: 'v8',
-      reporter: ['json-summary', 'json', 'text'],
-      reportOnFailure: true,
-      thresholds: {
-        lines: 0,
-        functions: 0,
-        branches: 0,
-        statements: 0
-      }
-    }
-  }
+export default scenarioViteConfig([react()], {
+  test: { coverage: { reporter: ["json-summary", "json", "text"] } },
 });

@@ -1,0 +1,29 @@
+{
+  "background_color": "#103949",
+  "description": "Your passwords, agents and sign-in history.",
+  "display": "standalone",
+  "icons": [
+    {
+      "sizes": "any",
+      "src": "favicon.svg",
+      "type": "image/svg+xml"
+    },
+    {
+      "sizes": "192x192",
+      "src": "icon-192.png",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "sizes": "512x512",
+      "src": "icon-512.png",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "name": "Pherkad",
+  "scope": "../",
+  "short_name": "Pherkad",
+  "start_url": "../",
+  "theme_color": "#103949"
+}

@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "condition": "cpu",
+  "platforms": [
+    {"id": "linux", "os": "linux", "arch": "amd64"},
+    {"id": "macOS", "os": "darwin", "arch": "arm64"},
+    {"id": "Windows", "os": "windows", "arch": "amd64"}
+  ],
+  "required_routes": [
+    "qwen3-vl:4b",
+    "whisper-large-v3-turbo",
+    "whisper-medium",
+    "whisper-small"
+  ]
+}

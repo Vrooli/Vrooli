@@ -1,0 +1,106 @@
+{
+  "_metadata": {
+    "last_validated_at": "2026-12-15T01:23:42-05:00"
+  },
+  "requirements": [
+    {
+      "id": "REQ-P1-003",
+      "title": "Per-query telemetry row",
+      "status": "complete",
+      "prd_ref": "OT-P1-002",
+      "category": "core",
+      "description": "Each query writes a telemetry row (query hashed/opt-in, classified types, providers hit, per-provider counts, latency_ms, zero-result flag). No corpus content is stored.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/handlers/routing/telemetry_commit_test.go::TestLocalTimingReportsCommittedAndDroppedObservations",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "A local Connect query commits one query and provider observation. Rejected provider writes report loss without changing retrieval."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/routing/telemetry_status_test.go::TestQueryRecordsTelemetry",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "The router emits one hashed query sample with routed types, provider counts and latency."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/routing/telemetry_status_test.go::TestQueryRecordsZeroResultAndDegraded",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "A failed provider produces a degraded zero-result observation."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/metrics/store_test.go::TestRecordRollsBackIncompleteProviderSet",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Failure on the second provider rolls back both the query and earlier provider rows."
+        }
+      ]
+    },
+    {
+      "id": "REQ-P1-004",
+      "title": "Insights aggregates",
+      "status": "complete",
+      "prd_ref": "OT-P1-002",
+      "category": "core",
+      "description": "Status/insights compute per-provider utilization, under-utilized providers, zero-result rate, and p50/p95 latency from the telemetry table.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/metrics/store_test.go::TestRecordAndAggregate",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Seeded query and provider observations yield utilization and zero-result counts."
+        },
+        {
+          "type": "test",
+          "ref": "api/handlers/metrics/connect_handler_test.go::TestInsightsReconcilesUnderUtilized",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Insights reconciles active providers with observed traffic."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/metrics/store_test.go::TestLatencyPercentilesBecomeStableAtMinimumSampleCount",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Query and provider latency percentiles require sufficient observations."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/metrics/store_test.go::TestRoutingBucketsSeparateZeroAndRejectUnboundedLabels",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Routing modes stay bounded and zero-provider calls remain distinct from one-provider calls."
+        }
+      ]
+    },
+    {
+      "id": "REQ-P1-018",
+      "title": "Safe embedding migration controls",
+      "status": "in_progress",
+      "prd_ref": "OT-P1-007",
+      "category": "operations",
+      "description": "Search Hub shall expose read-only embedding inventory, shadow reindex planning, evaluation-gated cutover, abort, and pointer-only rollback while retaining the previous live collection and never writing a migration into that collection.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "cli/domains/embedding/handlers_test.go::TestRequirePassingCompareRejectsMissingOrNonPassingVerdicts",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Cutover is rejected unless a recorded comparison verdict is pass. Shared inventory and retarget planning behavior is covered by packages/ai-go/search tests; the Search Hub requirement remains anchored to this scenario's orchestration boundary."
+        },
+        {
+          "type": "test",
+          "phase": "integration",
+          "status": "planned",
+          "notes": "Rehearse shadow reindex, abort, gated cutover and pointer rollback against an isolated inventory. Verify the original collection remains unchanged."
+        }
+      ]
+    }
+  ]
+}

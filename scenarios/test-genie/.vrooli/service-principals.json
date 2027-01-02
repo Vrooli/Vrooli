@@ -1,0 +1,16 @@
+{
+  "principals": [
+    {
+      "name": "test-genie-s2c-source-reader",
+      "resource": "scenario-to-cloud",
+      "audience": "scenario-authenticator:default",
+      "scopes": ["scenario-to-cloud:read"]
+    },
+    {
+      "name": "test-genie-s2d-artifact-reader",
+      "resource": "scenario-to-desktop",
+      "audience": "scenario-authenticator:scenario-to-desktop",
+      "scopes": ["scenario-to-desktop:read"]
+    }
+  ]
+}

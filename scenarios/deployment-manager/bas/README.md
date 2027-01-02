@@ -1,28 +1,9 @@
-# Scenario Playbooks
+# Nashira browser checks
 
-Store automation workflows here. Keep it short:
+Phone and wide observers navigate to the Street and then directly to `/?page=add`. They never click, submit, select an app or alter a profile. Each route must render useful controls or show the workspace access screen.
 
-- `capabilities/<operational-target>/<surface>/` mirrors the PRD targets (rename folders as needed).
-- `journeys/` contains multi-surface flows (new user onboarding, AI happy path, etc.).
-- `__subflows/` hosts fixtures referenced via `@fixture/<slug>`.
-- `__seeds/` includes optional setup/cleanup scripts when deterministic data is required.
+- With a verified workspace session and Deployment Manager read access, inspect the Street heading, app tray and attention area, then the searchable catalog. An empty portfolio is valid.
+- Without access, inspect the access heading, explanation and recovery button. Keep the browser signed out. A pass here proves only that the access boundary rendered. Label this evidence **access screen**.
+- To claim authenticated evidence, confirm the recording shows the app tray, attention area and search field. Retain the route, viewport and identity class with the recording. An observer pass alone cannot establish that the picker button works or that a user can create an app.
 
-Each workflow JSON must include:
-
-```json
-{
-  "metadata": {
-    "description": "What the workflow validates",
-    "requirement": "REQ-ID",
-    "version": 1
-  }
-}
-```
-
-Reference selectors via `@selector/<key>` from `ui/src/consts/selectors.ts`. After adding or moving a workflow, run from the scenario directory:
-
-```bash
-test-genie registry build
-```
-
-This regenerates `bas/registry.json`, which is tracked so other agents can see which files exist, which requirements they validate, and what fixtures they depend on.
+Run `pnpm selector:manifest` in `ui` after changing selectors. Run `test-genie registry build` from the scenario directory after changing cases. Use `workflow-health validate scenario deployment-manager` for static checks. The scenario suite exercises the registered journeys.

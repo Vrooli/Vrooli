@@ -1,0 +1,294 @@
+{
+  "$schema": "https://vrooli.dev/schemas/test-genie-phase-descriptor.schema.json",
+  "schemaVersion": "1.0.0",
+  "scenario": "brand-manager",
+  "phase": "branding",
+  "displayName": "Branding",
+  "description": "Check deployed icons, tab visibility, app names, shared links and approved versions.",
+  "source": "validation-provider",
+  "orderHint": 18,
+  "timeout": "120s",
+  "findingSource": "branding",
+  "validation": {
+    "contract": "scenario-validation/v1",
+    "detailCommand": "brand-manager provider validate {{scenario}}"
+  },
+  "targets": {
+    "kinds": [
+      "scenario"
+    ],
+    "selection": "enumerate",
+    "notApplicableKinds": [
+      {
+        "kind": "control-plane",
+        "reason": "This provider requires scenario brand manifests, design tokens, and rendered UI assets; the control plane has no product branding surface."
+      }
+    ]
+  },
+  "applicability": {
+    "default": "applies"
+  },
+  "policy": {
+    "selection": "default_when_applicable",
+    "providerReadiness": "best_effort",
+    "providerLifecycle": "start_if_needed",
+    "freshness": "require_live_contract",
+    "resultGating": "gating",
+    "unavailable": "skip_without_failing"
+  },
+  "runnability": {},
+  "docs": {
+    "path": "scenarios/test-genie/docs/phases/branding/README.md"
+  },
+  "maturity": {
+    "version": "2.1.0",
+    "capabilities": [
+      {
+        "id": "icon",
+        "label": "Own icon",
+        "description": "The app links its own working artwork.",
+        "levels": [
+          {
+            "id": "L0",
+            "name": "Skipped",
+            "status_label": "Skipped",
+            "description": "This question could not be checked.",
+            "capability_summary": "This question was skipped.",
+            "next_unlock": "Make the app’s icon links and artwork files available for inspection."
+          },
+          {
+            "id": "L1",
+            "name": "Needs review",
+            "status_label": "Review",
+            "description": "Check the linked icons and any declared artwork targets.",
+            "capability_summary": "Check the linked icons and any declared artwork targets.",
+            "next_unlock": "Replace missing, broken or starter artwork with the app’s own icon and recheck its links."
+          },
+          {
+            "id": "L2",
+            "name": "Checked",
+            "status_label": "Clear",
+            "description": "The app links its own working artwork.",
+            "capability_summary": "The app links its own working artwork.",
+            "next_unlock": "The app links its own working artwork."
+          }
+        ]
+      },
+      {
+        "id": "tab",
+        "label": "Visible tab",
+        "description": "The browser tab icon remains recognisable on light and dark tabs.",
+        "levels": [
+          {
+            "id": "L0",
+            "name": "Skipped",
+            "status_label": "Skipped",
+            "description": "This question could not be checked.",
+            "capability_summary": "This question was skipped.",
+            "next_unlock": "Link a readable, original tab icon before checking its visibility."
+          },
+          {
+            "id": "L1",
+            "name": "Needs review",
+            "status_label": "Review",
+            "description": "Check the tab icon against both light and dark backgrounds.",
+            "capability_summary": "Check the tab icon against both light and dark backgrounds.",
+            "next_unlock": "Adjust the icon so the mark remains visible on both light and dark tabs."
+          },
+          {
+            "id": "L2",
+            "name": "Checked",
+            "status_label": "Clear",
+            "description": "The browser tab icon remains recognisable on light and dark tabs.",
+            "capability_summary": "The browser tab icon remains recognisable on light and dark tabs.",
+            "next_unlock": "The browser tab icon remains recognisable on light and dark tabs."
+          }
+        ]
+      },
+      {
+        "id": "name",
+        "label": "Real name",
+        "description": "The app shows its display name in the browser and on phones.",
+        "levels": [
+          {
+            "id": "L0",
+            "name": "Skipped",
+            "status_label": "Skipped",
+            "description": "This question could not be checked.",
+            "capability_summary": "This question was skipped.",
+            "next_unlock": "Make the app’s display name and browser entry page available for comparison."
+          },
+          {
+            "id": "L1",
+            "name": "Needs review",
+            "status_label": "Review",
+            "description": "Compare the service display name with browser and phone labels.",
+            "capability_summary": "Compare the service display name with browser and phone labels.",
+            "next_unlock": "Preview the label repair and compare the browser and phone labels with the display name."
+          },
+          {
+            "id": "L2",
+            "name": "Checked",
+            "status_label": "Clear",
+            "description": "The app shows its display name in the browser and on phones.",
+            "capability_summary": "The app shows its display name in the browser and on phones.",
+            "next_unlock": "The app shows its display name in the browser and on phones."
+          }
+        ]
+      },
+      {
+        "id": "link",
+        "label": "Shared link",
+        "description": "Shared links carry a title, description and image.",
+        "levels": [
+          {
+            "id": "L0",
+            "name": "Skipped",
+            "status_label": "Skipped",
+            "description": "This question could not be checked.",
+            "capability_summary": "This question was skipped.",
+            "next_unlock": "Make the app’s browser entry page available for a link preview check."
+          },
+          {
+            "id": "L1",
+            "name": "Needs review",
+            "status_label": "Review",
+            "description": "Check the shared title, description and preview image.",
+            "capability_summary": "Check the shared title, description and preview image.",
+            "next_unlock": "Review the shared title and description and supply a reachable preview image."
+          },
+          {
+            "id": "L2",
+            "name": "Checked",
+            "status_label": "Clear",
+            "description": "Shared links carry a title, description and image.",
+            "capability_summary": "Shared links carry a title, description and image.",
+            "next_unlock": "Shared links carry a title, description and image."
+          }
+        ]
+      },
+      {
+        "id": "ver",
+        "label": "Approved version",
+        "description": "Delivered files match the approved brand version.",
+        "levels": [
+          {
+            "id": "L0",
+            "name": "Skipped",
+            "status_label": "Skipped",
+            "description": "This question could not be checked.",
+            "capability_summary": "This question was skipped.",
+            "next_unlock": "Link an approved version and its delivery record before comparing installed files."
+          },
+          {
+            "id": "L1",
+            "name": "Needs review",
+            "status_label": "Review",
+            "description": "Compare the installed files with the last approved delivery.",
+            "capability_summary": "Compare the installed files with the last approved delivery.",
+            "next_unlock": "Compare changed files with the approved delivery before deciding whether to reapply it."
+          },
+          {
+            "id": "L2",
+            "name": "Checked",
+            "status_label": "Clear",
+            "description": "Delivered files match the approved brand version.",
+            "capability_summary": "Delivered files match the approved brand version.",
+            "next_unlock": "Delivered files match the approved brand version."
+          }
+        ]
+      }
+    ],
+    "findings": {
+      "icon": {
+        "capability_id": "icon",
+        "local_level_impact": "L2",
+        "global_impact": "hardening_gap",
+        "dimension": "branding",
+        "severity_default": "SEVERITY_WARNING",
+        "fix_class": "manual",
+        "clean_requirement": "required",
+        "recommended_skill_ids": [
+          "brand-manager"
+        ],
+        "reason": "Artwork and release selection require approval."
+      },
+      "tab": {
+        "capability_id": "tab",
+        "local_level_impact": "L2",
+        "global_impact": "hardening_gap",
+        "dimension": "branding",
+        "severity_default": "SEVERITY_WARNING",
+        "fix_class": "manual",
+        "clean_requirement": "required",
+        "recommended_skill_ids": [
+          "brand-manager"
+        ],
+        "reason": "Artwork and release selection require approval."
+      },
+      "name": {
+        "capability_id": "name",
+        "local_level_impact": "L2",
+        "global_impact": "hardening_gap",
+        "dimension": "branding",
+        "severity_default": "SEVERITY_WARNING",
+        "fix_class": "auto",
+        "clean_requirement": "required",
+        "recommended_skill_ids": [
+          "brand-manager"
+        ],
+        "fixer_status": "implemented"
+      },
+      "link": {
+        "capability_id": "link",
+        "local_level_impact": "L2",
+        "global_impact": "hardening_gap",
+        "dimension": "branding",
+        "severity_default": "SEVERITY_WARNING",
+        "fix_class": "auto",
+        "clean_requirement": "required",
+        "recommended_skill_ids": [
+          "brand-manager"
+        ],
+        "fixer_status": "implemented"
+      },
+      "ver": {
+        "capability_id": "ver",
+        "local_level_impact": "L2",
+        "global_impact": "hardening_gap",
+        "dimension": "branding",
+        "severity_default": "SEVERITY_WARNING",
+        "fix_class": "manual",
+        "clean_requirement": "required",
+        "recommended_skill_ids": [
+          "brand-manager"
+        ],
+        "reason": "Artwork and release selection require approval."
+      }
+    },
+    "fallback": {
+      "capability_id": "icon",
+      "local_level_impact": "L2",
+      "global_impact": "hardening_gap",
+      "dimension": "branding",
+      "severity_default": "SEVERITY_WARNING",
+      "clean_requirement": "required"
+    }
+  },
+  "profileMembership": [],
+  "freshnessRequirement": "never",
+  "phaseClass": "quality",
+  "runtimeClass": "static",
+  "concurrency": {
+    "mode": "provider-serial"
+  },
+  "determinism": {
+    "default": "file-determined",
+    "inputs": [
+      "**"
+    ]
+  },
+  "dimensions": [
+    "branding"
+  ]
+}

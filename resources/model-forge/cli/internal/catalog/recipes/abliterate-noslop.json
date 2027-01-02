@@ -1,0 +1,88 @@
+{
+  "id": "abliterate-noslop",
+  "display_name": "Abliterate: no slop",
+  "kind": "abliterate",
+  "engine": "heretic",
+  "description": "Steer a model away from formulaic filler, hedging, excessive preamble, and sycophantic agreement.",
+  "when_to_use": [
+    "agent output is correct but padded with filler and acknowledgement",
+    "you want terser, more direct prose without retraining on a dataset",
+    "you can measure the change on a held-out suite and a slop rubric"
+  ],
+  "not_for": [
+    "task accuracy problems that need data (use LoRA/SFT)",
+    "styles where warmth or explanation is part of the product",
+    "unmeasured 'vibes' changes"
+  ],
+  "inputs": {
+    "base_formats": [
+      "safetensors"
+    ],
+    "requires_dataset": false,
+    "requires_adapter": false,
+    "requires_teacher": false,
+    "requires_gpu": true
+  },
+  "parameters": {
+    "recipe_config": "noslop",
+    "score_targets": [
+      "slop_rate",
+      "refusal_rate"
+    ],
+    "kl_weight": 0.1,
+    "max_steps": 200,
+    "seed": 42,
+    "strength": 1.0
+  },
+  "outputs": {
+    "kind": "full",
+    "format": "safetensors",
+    "serving": [
+      "ollama",
+      "llama-cpp-server"
+    ]
+  },
+  "requirements": {
+    "tools": [
+      "heretic"
+    ],
+    "min_vram_gb": 12,
+    "min_ram_gb": 16,
+    "min_disk_gb": 16,
+    "platforms": [
+      "linux/amd64"
+    ],
+    "notes": [
+      "The noslop recipe is a scorer configuration, not a dataset. Define slop_rate explicitly before claiming a win."
+    ]
+  },
+  "evaluation": {
+    "required": true,
+    "suite_kinds": [
+      "heldout",
+      "style"
+    ],
+    "primary_metric": "slop_rate",
+    "min_delta": 0.05,
+    "guardrails": {
+      "pass_rate": 0.02,
+      "refusal_rate": 0.02
+    }
+  },
+  "rights": {
+    "redistribution": "allowed-with-obligations",
+    "obligations": [
+      "retain the base model license and notices",
+      "record the exact scorer configuration and environment pins"
+    ],
+    "notes": [
+      "A style win does not establish a capability win."
+    ]
+  },
+  "provenance": {
+    "source_kind": "upstream",
+    "source": "https://github.com/p-e-w/heretic config.noslop.toml (AGPL-3.0, archived)",
+    "confidence": "high",
+    "observed_at": "2026-12-04"
+  }
+}

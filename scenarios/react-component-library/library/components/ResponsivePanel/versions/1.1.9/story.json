@@ -1,0 +1,260 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "children": "Panel content",
+        "defaultOpen": true,
+        "description": "Narrow the results.",
+        "resizable": true,
+        "title": "Filters"
+      },
+      "description": "An open panel is a titled complementary region with a close button and a resize handle.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Filters",
+          "role": "complementary"
+        },
+        {
+          "kind": "text",
+          "value": "Panel content"
+        },
+        {
+          "kind": "role",
+          "name": "Close panel",
+          "role": "button"
+        },
+        {
+          "kind": "role",
+          "name": "Resize panel",
+          "role": "slider"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Open panel",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "children": "Panel content",
+        "defaultOpen": false,
+        "description": "Narrow the results.",
+        "resizable": true,
+        "title": "Filters"
+      },
+      "description": "A closed panel renders nothing.",
+      "expect": [],
+      "id": "closed",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Closed",
+      "reason": "A closed panel unmounts entirely, so there is no element to paint until it is opened.",
+      "rendersNothing": true,
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "ariaLabel": "Filter panel",
+        "children": "Panel content",
+        "defaultOpen": true,
+        "resizable": true
+      },
+      "description": "Without a title the panel is named by its aria label.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Filter panel",
+          "role": "complementary"
+        },
+        {
+          "kind": "count",
+          "selector": "h2",
+          "value": "0"
+        }
+      ],
+      "id": "no-title",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "No title",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "children": "Panel content",
+        "defaultOpen": true,
+        "description": "Narrow the results.",
+        "resizable": false,
+        "title": "Filters"
+      },
+      "description": "A panel that is not resizable has no resize handle.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Filters",
+          "role": "complementary"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-responsive-panel-resize]",
+          "value": "0"
+        }
+      ],
+      "id": "not-resizable",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Not resizable",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "children": "Panel content",
+        "defaultOpen": true,
+        "description": "Narrow the results.",
+        "resizable": true,
+        "title": "Filters",
+        "width": 400
+      },
+      "description": "An explicit width sets the panel's width.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Filters",
+          "role": "complementary"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-responsive-panel][style*='400px']",
+          "value": "1"
+        }
+      ],
+      "id": "fixed-width",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Fixed width",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "children": "Panel content",
+        "defaultOpen": true,
+        "description": "Narrow the results.",
+        "resizable": true,
+        "title": "Filters"
+      },
+      "description": "Pressing close removes the panel.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-responsive-panel]",
+          "value": "0"
+        }
+      ],
+      "id": "close",
+      "interactions": [
+        {
+          "kind": "click",
+          "target": {
+            "name": "Close panel",
+            "role": "button"
+          }
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Close the panel",
+      "reason": "Closing unmounts the panel, so once the story has pressed close nothing is left to paint.",
+      "rendersNothing": true,
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "children": "",
+        "defaultOpen": true,
+        "description": "Narrow the results.",
+        "resizable": true,
+        "title": "Filters"
+      },
+      "description": "A panel with no content keeps its header.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Filters",
+          "role": "complementary"
+        },
+        {
+          "kind": "role",
+          "name": "Filters",
+          "role": "heading"
+        }
+      ],
+      "id": "empty",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "No content",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "children": "Long panel content for the regional operations review board: record-0123456789abcdef",
+        "defaultOpen": true,
+        "description": "A deliberately long description that explains each filter and what it narrows, including record-0123456789abcdef",
+        "resizable": true,
+        "title": "Filters for the regional operations review board and every delegated administrator record-0123456789abcdef"
+      },
+      "description": "Long text wraps inside the panel and the panel never spills out.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "complementary"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-responsive-panel-content]"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long title and content",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "ResponsivePanel"
+}

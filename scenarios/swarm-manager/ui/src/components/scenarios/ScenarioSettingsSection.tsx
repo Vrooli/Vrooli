@@ -1,5 +1,5 @@
 import { CheckCircle2, Loader2, Settings2, XCircle } from "lucide-react";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { DetailSection } from "../detail/DetailSection";
 import { selectors } from "../../consts/selectors";
 
@@ -33,12 +33,12 @@ export function ScenarioSettingsSection({
                 <XCircle className="h-4 w-4 text-slate-500" />
               )}
             </div>
-            <p className="text-sm text-slate-400">
+            <p className="text-sm text-app-muted-foreground">
               Treat this scenario as a new project without existing code base
             </p>
           </div>
           <Button
-            variant={localGreenfield ? "default" : "outline"}
+            variant={localGreenfield ? "primary" : "ghost"} data-swarm-outline={!localGreenfield || undefined}
             size="sm"
             onClick={onGreenfieldToggle}
             disabled={updatePending}

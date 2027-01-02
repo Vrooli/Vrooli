@@ -1,0 +1,27 @@
+{
+  "_metadata": {
+    "schema_version": "1.0.0",
+    "module": "model-tiers-relight"
+  },
+  "requirements": [
+    {
+      "category": "feature",
+      "dependencies": [],
+      "description": "Qualify additional providers for speed, quality, rights and resource fit.",
+      "id": "IMG-P2-004",
+      "prd_ref": "OT-P2-004",
+      "status": "planned",
+      "title": "More makers",
+      "validation": [
+        {
+          "type": "manual",
+          "ref": "docs/internal/PROGRESS.md",
+          "phase": "business",
+          "status": "planned",
+          "notes": "Qualify additional providers for speed, quality, rights and resource fit."
+        }
+      ],
+      "criticality": "P2"
+    }
+  ]
+}

@@ -10,12 +10,13 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"regexp"
 	"strings"
+
+	"prompt-manager/cli/internal/appctx"
 
 	"github.com/vrooli/cli-core/cliapp"
 	"github.com/vrooli/cli-core/cliutil"
-
-	"prompt-manager/cli/internal/appctx"
 )
 
 // Agent represents an agent from the API
@@ -55,12 +56,12 @@ type UpdateAgentRequest struct {
 	Tags        []string    `json:"tags,omitempty"`
 }
 
-// SoulRequest is the request body for setting SOUL.md content
+// SoulRequest is the request body for setting AGENT.md content
 type SoulRequest struct {
 	Content string `json:"content"`
 }
 
-// SoulResponse is the response for SOUL.md operations
+// SoulResponse is the response for AGENT.md operations
 type SoulResponse struct {
 	AgentID string `json:"agentId"`
 	Content string `json:"content"`
@@ -73,13 +74,16 @@ func Commands(ctx appctx.Context) cliapp.CommandGroup {
 		Commands: []cliapp.Command{
 			{
 				Name:        "agent",
+				Usage:       "prompt-manager agent <subcommand> [args]",
+				HelpText:    usageText(),
 				Aliases:     []string{"agents", "a"},
 				NeedsAPI:    true,
-				Description: "Manage agents (list|show|create|update|delete|soul)",
+				Description: "Manage agents (list|show|create|update|delete|soul|preview-conversation|conversations|verify-conversation|run-task)",
 				Run: func(args []string) error {
 					return route(ctx, args)
 				},
 			},
+			folderCommand(ctx),
 		},
 	}
 }
@@ -104,6 +108,14 @@ func route(ctx appctx.Context, args []string) error {
 		return cmdUpdate(ctx, subArgs)
 	case "delete", "rm":
 		return cmdDelete(ctx, subArgs)
+	case "run-task":
+		return showRunTask(ctx, subArgs)
+	case "preview-conversation":
+		return conversationRead(ctx, subArgs, true)
+	case "conversations":
+		return conversationRead(ctx, subArgs, false)
+	case "verify-conversation":
+		return verifyConversation(ctx, subArgs)
 	case "soul":
 		return cmdSoul(ctx, subArgs)
 	case "search", "find":
@@ -127,7 +139,15 @@ Subcommands:
   create, add <name>    Create a new agent
   update, edit <id>     Update an agent
   delete, rm <id>       Delete an agent
-  soul <id>             Get/set agent SOUL.md content
+  soul <id>             Get/set agent AGENT.md content
+  run-task <run-id>... [--json]
+                        Show Agent Manager tasks for one or more saved runs
+  preview-conversation <id> [--team <team-id>] [--json]
+                        Check the configured profile without a message or run
+  conversations <id> [--team <team-id>] [--json]
+                        List saved threads for one team or, without --team, independent threads
+  verify-conversation <id> --run <run-id> --first-request <uuid> [--team <team-id>] [--json]
+                        Check a saved destination without reading messages or dispatching work
   search, find <query>  Search agents (AI-powered, --text for text-only, --content for file content)`
 }
 
@@ -331,6 +351,7 @@ func cmdUpdate(ctx appctx.Context, args []string) error {
 func cmdDelete(ctx appctx.Context, args []string) error {
 	fs := flag.NewFlagSet("delete", flag.ContinueOnError)
 	force := fs.Bool("force", false, "Skip confirmation prompt")
+	jsonOut := fs.Bool("json", false, "Output as JSON")
 	if err := cliutil.ParseInterspersed(fs, args); err != nil {
 		return err
 	}
@@ -360,6 +381,9 @@ func cmdDelete(ctx appctx.Context, args []string) error {
 	if err := ctx.Delete(fmt.Sprintf("/agents/%s", agentID)); err != nil {
 		return fmt.Errorf("failed to delete agent: %w", err)
 	}
+	if *jsonOut {
+		return json.NewEncoder(os.Stdout).Encode(map[string]any{"deleted": true, "id": agentID, "displayName": agent.DisplayName})
+	}
 
 	fmt.Printf("Deleted agent: %s\n", agent.DisplayName)
 	return nil
@@ -367,8 +391,8 @@ func cmdDelete(ctx appctx.Context, args []string) error {
 
 func cmdSoul(ctx appctx.Context, args []string) error {
 	fs := flag.NewFlagSet("soul", flag.ContinueOnError)
-	setContent := fs.String("set", "", "Set SOUL.md content from string")
-	setFile := fs.String("file", "", "Set SOUL.md content from file")
+	setContent := fs.String("set", "", "Set AGENT.md content from string")
+	setFile := fs.String("file", "", "Set AGENT.md content from file")
 	jsonOut := fs.Bool("json", false, "Output as JSON")
 	if err := cliutil.ParseInterspersed(fs, args); err != nil {
 		return err
@@ -404,11 +428,11 @@ func cmdSoul(ctx appctx.Context, args []string) error {
 			return enc.Encode(resp)
 		}
 
-		fmt.Printf("Updated SOUL.md for agent %s (%d bytes)\n", agentID, len(content))
+		fmt.Printf("Updated AGENT.md for agent %s (%d bytes)\n", agentID, len(content))
 		return nil
 	}
 
-	// Get SOUL.md content
+	// Get AGENT.md content
 	var resp SoulResponse
 	if err := ctx.Get(fmt.Sprintf("/agents/%s/soul", agentID), &resp); err != nil {
 		return fmt.Errorf("failed to get soul: %w", err)
@@ -421,7 +445,7 @@ func cmdSoul(ctx appctx.Context, args []string) error {
 	}
 
 	if resp.Content == "" {
-		fmt.Println("No SOUL.md content defined for this agent")
+		fmt.Println("No AGENT.md content defined for this agent")
 		return nil
 	}
 
@@ -650,6 +674,181 @@ func agentContentSearch(ctx appctx.Context, query string, limit int, caseSensiti
 			line = line[:117] + "..."
 		}
 		fmt.Printf("  %s/%s:%d: %s\n", m.AgentName, m.File, m.LineNumber, line)
+	}
+	return nil
+}
+
+type conversationTarget struct {
+	AgentID        string `json:"agent_id"`
+	TeamID         string `json:"team_id"`
+	FirstRequestID string `json:"first_request_id"`
+}
+
+func verifyConversation(ctx appctx.Context, args []string) error {
+	fs := flag.NewFlagSet("verify-conversation", flag.ContinueOnError)
+	team := fs.String("team", "", "Team membership, omitted for an independent agent")
+	run := fs.String("run", "", "Saved run ID")
+	first := fs.String("first-request", "", "Original conversation request UUID")
+	jsonOut := fs.Bool("json", false, "Output the verified destination as JSON")
+	if err := cliutil.ParseInterspersed(fs, args); err != nil {
+		return err
+	}
+	if fs.NArg() != 1 || strings.TrimSpace(fs.Arg(0)) == "" || strings.TrimSpace(*first) == "" || strings.TrimSpace(*run) == "" || *run == "." || *run == ".." || strings.ContainsAny(*run, "/\\?#%") {
+		return fmt.Errorf("usage: agent verify-conversation <agent-id> --run <run-id> --first-request <uuid> [--team <team-id>] [--json]")
+	}
+	target := conversationTarget{AgentID: fs.Arg(0), TeamID: *team, FirstRequestID: *first}
+	q := url.Values{"agent_id": {target.AgentID}, "team_id": {target.TeamID}, "first_request_id": {target.FirstRequestID}, "verify_only": {"true"}}
+	var result struct {
+		RunID  string             `json:"run_id"`
+		Target conversationTarget `json:"verified_conversation"`
+	}
+	if err := ctx.GetWithQuery("/runs/"+url.PathEscape(*run)+"/events", q, &result); err != nil {
+		return fmt.Errorf("verify conversation: %w", err)
+	}
+	if result.RunID != *run || result.Target != target {
+		return fmt.Errorf("server did not confirm the exact conversation destination")
+	}
+	if *jsonOut {
+		return json.NewEncoder(os.Stdout).Encode(result)
+	}
+	fmt.Printf("Verified run %s for agent %s", result.RunID, target.AgentID)
+	if target.TeamID != "" {
+		fmt.Printf(" on team %s", target.TeamID)
+	}
+	fmt.Println()
+	return nil
+}
+
+type conversationThread struct {
+	FirstRequestID string `json:"firstRequestId"`
+	RunID          string `json:"runId"`
+	AgentID        string `json:"agentId"`
+	TeamID         string `json:"teamId"`
+	CreatedAt      string `json:"createdAt"`
+}
+
+func conversationRead(ctx appctx.Context, args []string, preview bool) error {
+	command := "conversations"
+	if preview {
+		command = "preview-conversation"
+	}
+	fs := flag.NewFlagSet(command, flag.ContinueOnError)
+	team := fs.String("team", "", "Team membership, omitted for an independent agent")
+	jsonOut := fs.Bool("json", false, "Output as JSON")
+	if err := cliutil.ParseInterspersed(fs, args); err != nil {
+		return err
+	}
+	if fs.NArg() != 1 || strings.TrimSpace(fs.Arg(0)) == "" || (*team != "" && strings.TrimSpace(*team) == "") {
+		return fmt.Errorf("usage: agent %s <agent-id> [--team <team-id>] [--json]", command)
+	}
+	q := url.Values{"agent_id": {fs.Arg(0)}, "team_id": {*team}}
+	if preview {
+		var result struct {
+			AgentID    string `json:"agentId"`
+			TeamID     string `json:"teamId"`
+			ProfileKey string `json:"profileKey"`
+			RoleRef    string `json:"roleRef"`
+			MaxTurns   int32  `json:"maxTurns"`
+		}
+		if err := ctx.GetWithQuery("/conversation-preview", q, &result); err != nil {
+			return fmt.Errorf("preview conversation: %w", err)
+		}
+		if result.AgentID != fs.Arg(0) || result.TeamID != *team || strings.TrimSpace(result.ProfileKey) == "" || result.MaxTurns < 0 {
+			return fmt.Errorf("server returned an incomplete or mismatched execution profile")
+		}
+		if *jsonOut {
+			return json.NewEncoder(os.Stdout).Encode(result)
+		}
+		fmt.Printf("Profile %q\n", result.ProfileKey)
+		if result.RoleRef != "" {
+			fmt.Printf("Role %q\n", result.RoleRef)
+		}
+		if result.MaxTurns == 0 {
+			fmt.Println("No profile turn limit")
+		} else {
+			fmt.Printf("Turn limit %d\n", result.MaxTurns)
+		}
+		fmt.Println("Model and cost unknown. Provider charges may apply. No message sent.")
+		return nil
+	}
+	var threads []conversationThread
+	if err := ctx.GetWithQuery("/conversation-threads", q, &threads); err != nil {
+		return fmt.Errorf("list conversations: %w", err)
+	}
+	for _, thread := range threads {
+		if thread.AgentID != fs.Arg(0) || thread.TeamID != *team || thread.FirstRequestID == "" {
+			return fmt.Errorf("server returned an incomplete or mismatched conversation destination")
+		}
+	}
+	if *jsonOut {
+		return json.NewEncoder(os.Stdout).Encode(threads)
+	}
+	if len(threads) == 0 {
+		fmt.Println("No conversations found")
+		return nil
+	}
+	for _, thread := range threads {
+		run := thread.RunID
+		if run == "" {
+			run = "(pending)"
+		}
+		fmt.Printf("%s  run %s  first request %s\n", thread.CreatedAt, run, thread.FirstRequestID)
+	}
+	return nil
+}
+
+var uuidPattern = regexp.MustCompile("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+
+func canonicalUUID(id string) bool {
+	return id != "00000000-0000-0000-0000-000000000000" && uuidPattern.MatchString(id)
+}
+
+func showRunTask(ctx appctx.Context, args []string) error {
+	fs := flag.NewFlagSet("run-task", flag.ContinueOnError)
+	jsonOut := fs.Bool("json", false, "Output as JSON")
+	if err := cliutil.ParseInterspersed(fs, args); err != nil {
+		return err
+	}
+	if fs.NArg() == 0 {
+		return fmt.Errorf("usage: agent run-task <run-id>... [--json] (expected one or more canonical UUIDs)")
+	}
+	type runTask struct {
+		RunID        string `json:"runId"`
+		TaskID       string `json:"taskId"`
+		Title        string `json:"title"`
+		Status       string `json:"status"`
+		CurrentRunID string `json:"currentRunId,omitempty"`
+	}
+	runIDs := fs.Args()
+	seen := make(map[string]bool, len(runIDs))
+	for _, runID := range runIDs {
+		if !canonicalUUID(runID) || seen[runID] {
+			return fmt.Errorf("usage: agent run-task <run-id>... [--json] (expected unique canonical UUIDs)")
+		}
+		seen[runID] = true
+	}
+	tasks := make([]runTask, 0, len(runIDs))
+	for _, runID := range runIDs {
+		var task runTask
+		if err := ctx.Get("/runs/"+runID+"/task", &task); err != nil {
+			return fmt.Errorf("get run task %s: %w", runID, err)
+		}
+		if task.RunID != runID || !canonicalUUID(task.TaskID) || (task.CurrentRunID != "" && !canonicalUUID(task.CurrentRunID)) {
+			return fmt.Errorf("server returned an invalid or mismatched run task for %s", runID)
+		}
+		tasks = append(tasks, task)
+	}
+	if *jsonOut {
+		if len(tasks) == 1 {
+			return json.NewEncoder(os.Stdout).Encode(tasks[0])
+		}
+		return json.NewEncoder(os.Stdout).Encode(tasks)
+	}
+	for _, task := range tasks {
+		fmt.Printf("Task %s  %s  %s\nRun %s\n", task.TaskID, task.Status, task.Title, task.RunID)
+		if task.CurrentRunID != "" && task.CurrentRunID != task.RunID {
+			fmt.Println("Current run", task.CurrentRunID)
+		}
 	}
 	return nil
 }

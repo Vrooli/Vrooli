@@ -1,0 +1,39 @@
+{
+  "family_id": "bk2-weather-window-v1",
+  "book_id": "BK2",
+  "composition": "weather-window",
+  "palette": {
+    "paper": "#F1F1E8",
+    "ink": "#496A70",
+    "accent": "#B88748",
+    "rule": "#D9E1DB"
+  },
+  "type_pairing": {
+    "display": "Georgia, serif",
+    "body": "Arial, sans-serif",
+    "audit": "CSS system font stacks only; no font files bundled. Licensing and glyph coverage are not audited."
+  },
+  "grid": {
+    "viewBox": "0 0 600 900",
+    "safeInset": 54,
+    "titleBand": [
+      55,
+      665,
+      490,
+      125
+    ],
+    "artSlot": [
+      0,
+      95,
+      600,
+      460
+    ],
+    "artScale": 1.0,
+    "displaySize": 49,
+    "titleAlign": "left"
+  },
+  "art_asset": "assets/covers/nb7/BK2/bk2-weather-window-v1.svg",
+  "source_family": "families/BK2/weather-window/family.json",
+  "art_sha256": "f32e9bcdbc2b8a5c0cb18898e1bff4971c602c17462d84ed2eeabaf2c16b6ce0",
+  "rights": "Original SVG geometry created for this family; no external assets."
+}

@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 6,
+  "kind": "temporal",
+  "flowId": "git-control-tower.worktree-suggestion-start-claim.api",
+  "domain": "reviewjobs",
+  "description": "Fenced lifecycle for claiming a captured selection before suggestion context lookup.",
+  "model": {
+    "module": "WorktreeSuggestionStartClaim",
+    "seed": "2026121001",
+    "maxSteps": 8,
+    "traceCount": 8,
+    "verify": { "invariants": ["TypeOK", "TerminalClosure", "IllegalTransitionsPreserveState", "TakeoverFenced"] }
+  },
+  "states": [
+    { "id": "unclaimed", "quint": "Unclaimed", "initial": true },
+    { "id": "claimed", "quint": "Claimed" },
+    { "id": "expired", "quint": "Expired" },
+    { "id": "consumed", "quint": "Consumed", "terminal": true },
+    { "id": "released", "quint": "Released", "terminal": true }
+  ],
+  "events": [
+    { "id": "claim", "quint": "Claim" },
+    { "id": "resume_same_key", "quint": "ResumeSameKey" },
+    { "id": "different_key_conflict", "quint": "DifferentKeyConflict" },
+    { "id": "expire_lease", "quint": "ExpireLease" },
+    { "id": "takeover", "quint": "Takeover" },
+    { "id": "cleanup_expired", "quint": "CleanupExpired" },
+    { "id": "consume", "quint": "Consume" },
+    { "id": "release", "quint": "Release" }
+  ],
+  "transitionDefaults": {
+    "invalid": { "to": "self", "wantError": true },
+    "terminal": { "to": "self", "wantError": true }
+  },
+  "transitions": [
+    { "from": "unclaimed", "event": "claim", "to": "claimed" },
+    { "from": "claimed", "event": "resume_same_key", "to": "claimed" },
+    { "from": "claimed", "event": "expire_lease", "to": "expired" },
+    { "from": "expired", "event": "takeover", "to": "claimed" },
+    { "from": "expired", "event": "cleanup_expired", "to": "released" },
+    { "from": "claimed", "event": "consume", "to": "consumed" },
+    { "from": "claimed", "event": "release", "to": "released" }
+  ],
+  "invariants": [
+    { "id": "type_ok", "quint": "TypeOK", "description": "Claim status and events remain in their declared domains." },
+    { "id": "terminal_closure", "quint": "TerminalClosure", "description": "A consumed or released claim cannot be reopened." },
+    { "id": "illegal_transitions_preserve_state", "quint": "IllegalTransitionsPreserveState", "description": "A different key cannot displace an unexpired claim; rejected transitions preserve state." },
+    { "id": "takeover_fenced", "quint": "TakeoverFenced", "description": "Only an expired claim can be taken over; the durable request key is the fence for later consume or cleanup." }
+  ],
+  "traces": [
+    { "name": "first_claim_same_key_resume_and_consume", "initial": "unclaimed", "steps": [
+      { "event": "claim", "want": "claimed", "wantError": false },
+      { "event": "resume_same_key", "want": "claimed", "wantError": false },
+      { "event": "consume", "want": "consumed", "wantError": false }
+    ] },
+    { "name": "different_key_conflicts_until_expiry_then_takeover", "initial": "unclaimed", "steps": [
+      { "event": "claim", "want": "claimed", "wantError": false },
+      { "event": "different_key_conflict", "want": "claimed", "wantError": true },
+      { "event": "expire_lease", "want": "expired", "wantError": false },
+      { "event": "takeover", "want": "claimed", "wantError": false },
+      { "event": "different_key_conflict", "want": "claimed", "wantError": true }
+    ] },
+    { "name": "release_only_before_consume", "initial": "unclaimed", "steps": [
+      { "event": "claim", "want": "claimed", "wantError": false },
+      { "event": "release", "want": "released", "wantError": false },
+      { "event": "claim", "want": "released", "wantError": true }
+    ] },
+    { "name": "expired_claim_can_be_cleaned_by_queue_mutation", "initial": "unclaimed", "steps": [
+      { "event": "claim", "want": "claimed", "wantError": false },
+      { "event": "expire_lease", "want": "expired", "wantError": false },
+      { "event": "cleanup_expired", "want": "released", "wantError": false }
+    ] }
+  ],
+  "runtime": {
+    "go": { "package": "flow", "statusType": "StartClaimStatus", "eventType": "StartClaimEvent", "constantPrefix": "StartClaim" }
+  },
+  "replay": {
+    "transition": { "function": "TransitionStartClaim", "stateType": "StartClaimState", "statusField": "Status" }
+  }
+}

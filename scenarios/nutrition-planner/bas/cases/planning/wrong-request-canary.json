@@ -1,0 +1,87 @@
+{
+  "metadata": {
+    "name": "nooch-wrong-request-canary",
+    "description": "In isolated Nooch storage, emit one labeled invalid RPC request, then complete ordinary page navigation so Workflow Health evaluates the captured network event.",
+    "requirement": "PLAN-004",
+    "version": "1",
+    "labels": {
+      "reset": "none",
+      "purpose": "np5-wrong-request-detector-canary",
+      "capture_network": "true",
+      "routed_isolation": "true",
+      "seed": "bas/seeds/seed.sh",
+      "requires_confirmation": "true"
+    },
+    "execution_mode": "mutating"
+  },
+  "settings": {
+    "viewport_width": 390,
+    "viewport_height": 844
+  },
+  "nodes": [
+    {
+      "id": "open-isolated-week",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "nutrition-planner",
+          "scenario_path": "/week?range=day",
+          "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE",
+          "timeout_ms": 30000
+        },
+        "metadata": { "label": "Open the isolated Nooch week" }
+      }
+    },
+    {
+      "id": "week-ready",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/pages.week",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 15000,
+          "failure_message": "The isolated Nooch week should be ready before the wrong request is planted."
+        },
+        "metadata": { "label": "Confirm the week is ready" }
+      }
+    },
+    {
+      "id": "plant-labeled-wrong-request",
+      "action": {
+        "type": "ACTION_TYPE_EVALUATE",
+        "evaluate": {
+          "expression": "fetch('/api/v1/rpc/np5-canary-missing-method?token=private').then(() => true)"
+        },
+        "metadata": { "label": "Plant a labeled request to a missing RPC method" }
+      }
+    },
+    {
+      "id": "continue-normal-navigation",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": { "selector": "@selector/layout.navTab(key=groceries)" },
+        "metadata": { "label": "Continue with ordinary navigation after the canary" }
+      }
+    },
+    {
+      "id": "groceries-page-remains-usable",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/pages.groceries",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 15000,
+          "failure_message": "The ordinary navigation should still reach Groceries."
+        },
+        "metadata": { "label": "Confirm ordinary navigation completed" }
+      }
+    }
+  ],
+  "edges": [
+    { "id": "canary-open-to-ready", "source": "open-isolated-week", "target": "week-ready", "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP" },
+    { "id": "canary-ready-to-request", "source": "week-ready", "target": "plant-labeled-wrong-request", "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP" },
+    { "id": "canary-request-to-navigation", "source": "plant-labeled-wrong-request", "target": "continue-normal-navigation", "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP" },
+    { "id": "canary-navigation-to-ready", "source": "continue-normal-navigation", "target": "groceries-page-remains-usable", "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP" }
+  ]
+}

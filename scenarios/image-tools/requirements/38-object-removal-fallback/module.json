@@ -1,0 +1,62 @@
+{
+  "_metadata": {
+    "schema_version": "1.0.0",
+    "module": "object-removal-fallback"
+  },
+  "requirements": [
+    {
+      "id": "MASKFILL-001",
+      "title": "builtin mask_fill provider",
+      "status": "complete",
+      "prd_ref": "OT-P0-016",
+      "category": "ai-enhancement",
+      "criticality": "P0",
+      "description": "mask_fill dilates the mask, grows it over connected pixels differing from a local background estimate beyond halo_threshold, solves the Laplace equation inside the grown mask, and composites the result. It is registered as a standalone builtin provider ranked below iopaint.",
+      "tags": [
+        "ai",
+        "object-removal"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/ai/maskfill_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/ai/maskfill_regression_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "MASKFILL-002",
+      "title": "Governed iopaint provisioning",
+      "status": "complete",
+      "prd_ref": "OT-P0-016",
+      "category": "ai-enhancement",
+      "criticality": "P0",
+      "description": "iopaint gains a governed installer handler (uv tool install, pinned, into ~/.vrooli) and is declared in image-tools hostTools[] as optional, with the backends matrix regenerated.",
+      "tags": [
+        "ai",
+        "host-tool"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/ai/maskfill_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/ai/maskfill_regression_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    }
+  ]
+}

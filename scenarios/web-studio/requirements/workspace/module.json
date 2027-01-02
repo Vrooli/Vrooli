@@ -1,0 +1,200 @@
+{
+  "_metadata": {
+    "last_validated_at": "2026-12-20T00:51:26-05:00",
+    "module_name": "Workspace",
+    "priority": "P0"
+  },
+  "requirements": [
+    {
+      "id": "WS-P0-001",
+      "title": "Exact version snapshots",
+      "status": "complete",
+      "prd_ref": "OT-P0-001",
+      "criticality": "P0",
+      "description": "Any HTML folder or image registers as a hashed, immutable version snapshot served only from the snapshot copy.",
+      "tags": [
+        "versions",
+        "snapshot",
+        "preview"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/studio/studio_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/studio/open_recover_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "WS-P0-002",
+      "title": "Projects, works, artifact formats and scopes",
+      "status": "complete",
+      "prd_ref": "OT-P0-002",
+      "criticality": "P0",
+      "description": "Projects group works; works carry artifact format and scope and share one review loop.",
+      "tags": [
+        "works",
+        "projects",
+        "artifacts"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/studio/studio_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "cli/main_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "automation",
+          "ref": "bas/cases/works/gallery.json",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "WS-P0-003",
+      "title": "Sandboxed live and still previews",
+      "status": "complete",
+      "prd_ref": "OT-P0-003",
+      "criticality": "P0",
+      "description": "HTML versions run in opaque srcdoc + base + wasm-unsafe-eval CSP; image versions render as still assets.",
+      "tags": [
+        "preview",
+        "rive",
+        "security"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "ui/scripts/test-review-shell.py",
+          "phase": "integration",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/studio/studio_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "WS-P0-004",
+      "title": "Per-version measured capture evidence",
+      "status": "complete",
+      "prd_ref": "OT-P0-004",
+      "criticality": "P0",
+      "description": "Capture records real Web Vitals, payload, checks and screenshots per exact version; missing Lighthouse is labelled unavailable.",
+      "tags": [
+        "capture",
+        "metrics",
+        "evidence"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/studio/browser_evidence_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/studio/studio_p2_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "WS-P0-005",
+      "title": "Findings, feedback, markups, attachments and compare",
+      "status": "complete",
+      "prd_ref": "OT-P0-005",
+      "criticality": "P0",
+      "description": "Review evidence persists per version and exports as exact-version JSON; compare shows deltas.",
+      "tags": [
+        "review",
+        "feedback"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/studio/studio_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/studio/studio_p2_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "WS-P0-006",
+      "title": "Generation/input provenance",
+      "status": "complete",
+      "prd_ref": "OT-P0-006",
+      "criticality": "P0",
+      "description": "Distinguish source imports from recorded generation context. Bind composed inputs, references and exclusions to the exact snapshot.",
+      "tags": [
+        "inputs",
+        "provenance"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/studio/inputs_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "cli/compose_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    },
+    {
+      "id": "WS-P0-007",
+      "title": "Decisions with Hub delivery and answer write-back",
+      "status": "complete",
+      "prd_ref": "OT-P0-007",
+      "criticality": "P0",
+      "description": "Decisions are asks attached to exact-version reviews: compose explainer + packet, optionally deliver through Notification Hub, write answers back to feedback/status. Decision versions share the review thread + composer with Input + Decision tabs, answer choices, notes/ratings/annotations/attachments, collapsed delivery details, and no Results/Feedback/capture.",
+      "tags": [
+        "decisions",
+        "notification-hub"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/studio/reviews_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/studio/studio_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ]
+    }
+  ]
+}

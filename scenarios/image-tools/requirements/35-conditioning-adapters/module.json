@@ -1,0 +1,82 @@
+{
+  "_metadata": {
+    "schema_version": "1.0.0",
+    "module": "conditioning-adapters"
+  },
+  "requirements": [
+    {
+      "id": "IMG-CN-001",
+      "title": "Conditioning-adapter catalog + resolution",
+      "status": "complete",
+      "prd_ref": "OT-P1-001",
+      "category": "feature.conditioning",
+      "description": "A first-class adapter catalog (internal/adapters) of LoRA / ControlNet / IP-Adapter entries that modify an existing operation on a compatible base model. Adapters carry a single compatible architecture, a consent weight, a scale range, and a Ready gate; compatibility is data (adapter.architecture == model.architecture). A generation request carries a typed, ordered adapter stack; the resolver validates each adapter (architecture, enabled, installed, Ready), orders the stack LoRA→ControlNet→IP-Adapter, elevates the consent weight to max(op, adapters...), and fails closed on an incompatible / not-Ready / uninstalled adapter or a missing required reference image. No vaporware: every adapter ships Ready=false until an attended GPU run proves its kind×architecture.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/adapters/conditioning_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/adapters/adapters_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ],
+      "criticality": "P1"
+    },
+    {
+      "id": "IMG-CN-E2E-LORA",
+      "title": "Attended GPU E2E — LoRA",
+      "status": "in_progress",
+      "prd_ref": "OT-P1-001",
+      "category": "feature.conditioning.e2e",
+      "description": "SD1.5 + an LCM-LoRA at 512px with sequential offload produces non-empty, visibly LoRA-influenced output that fits ~7-8 GB VRAM.",
+      "validation": [
+        {
+          "type": "manual",
+          "ref": "Makefile:gpu-e2e-lora",
+          "phase": "integration",
+          "status": "planned",
+          "notes": "Repeat the attended test on the target hardware. Prior RTX 4070 Ti SUPER observation of SD1.5 + LCM-LoRA @512 sequential offload → real output; lcm-lora-sdv1-5 Ready=true. `make gpu-e2e-lora`. Re-prove within the 90-day window."
+        }
+      ]
+    },
+    {
+      "id": "IMG-CN-E2E-CONTROLNET",
+      "title": "Attended GPU E2E — ControlNet (canny/depth/pose)",
+      "status": "in_progress",
+      "prd_ref": "OT-P1-001",
+      "category": "feature.conditioning.e2e",
+      "description": "SD1.5 + a ControlNet at 512px (canny deterministic preprocess; depth reuses depth_map) produces output whose structure tracks the control map.",
+      "validation": [
+        {
+          "type": "manual",
+          "ref": "Makefile:gpu-e2e-controlnet",
+          "phase": "integration",
+          "status": "planned",
+          "notes": "Repeat the attended test on the target hardware. The previous run on this host used SD1.5 + Canny ControlNet @512 (control-image blob) → real output; controlnet-canny-sd15 Ready=true (revision pinned). depth/pose-sd15 + SDXL ControlNets remain Ready=false pending their own attended runs. `make gpu-e2e-controlnet`."
+        }
+      ]
+    },
+    {
+      "id": "IMG-CN-E2E-IPADAPTER",
+      "title": "Attended GPU E2E — IP-Adapter",
+      "status": "in_progress",
+      "prd_ref": "OT-P1-001",
+      "category": "feature.conditioning.e2e",
+      "description": "SD1.5 + IP-Adapter + a reference image at 512px produces output reflecting the reference style/subject.",
+      "validation": [
+        {
+          "type": "manual",
+          "ref": "Makefile:gpu-e2e-ipadapter",
+          "phase": "integration",
+          "status": "planned",
+          "notes": "Repeat the attended test on the target hardware. The previous run on this host used SD1.5 + IP-Adapter @512 (reference-image blob, CLIP image encoder loaded) → real output; ip-adapter-sd15 Ready=true. `make gpu-e2e-ipadapter`."
+        }
+      ]
+    }
+  ]
+}

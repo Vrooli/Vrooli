@@ -1,0 +1,615 @@
+{
+  "metadata": {
+    "name": "shell-rail-and-sky-controls",
+    "description": "Given a private test workspace, when the rail takes the owner through Inbox, Calendar, Goals, Review, Settings and back to Today, and the Sky control is set to Night and then Day, then each destination marks itself current and the page's sky follows the choice.",
+    "requirement": "PLAN-P0-006",
+    "version": "1",
+    "labels": {
+      "reset": "none",
+      "routed_isolation": "true",
+      "requires_confirmation": "true",
+      "safety": "fixture-only",
+      "surface": "navigation"
+    },
+    "execution_mode": "mutating"
+  },
+  "settings": {
+    "viewport_width": 1280,
+    "viewport_height": 800
+  },
+  "nodes": [
+    {
+      "id": "navigate-01",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "personal-planner",
+          "scenario_path": "/",
+          "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE",
+          "timeout_ms": 30000
+        },
+        "metadata": {
+          "label": "Open Today"
+        }
+      }
+    },
+    {
+      "id": "wait-02",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "body[data-scene=\"today\"]",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "Today scene is active"
+        }
+      }
+    },
+    {
+      "id": "click-03",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "nav[aria-label=\"Main\"] button[aria-label=\"Inbox\"]",
+          "scroll_into_view": true
+        },
+        "metadata": {
+          "label": "Open Inbox from the rail"
+        }
+      }
+    },
+    {
+      "id": "wait-04",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "nav[aria-label=\"Main\"] button[aria-label=\"Inbox\"][aria-current=\"page\"]",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "The rail marks Inbox as current"
+        }
+      }
+    },
+    {
+      "id": "assert-05",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "body[data-scene=\"inbox\"]",
+          "mode": "ASSERTION_MODE_EXISTS",
+          "timeout_ms": 10000,
+          "failure_message": "The inbox scene is active"
+        },
+        "metadata": {
+          "label": "The inbox scene is active"
+        }
+      }
+    },
+    {
+      "id": "click-06",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "nav[aria-label=\"Main\"] button[aria-label=\"Calendar\"]",
+          "scroll_into_view": true
+        },
+        "metadata": {
+          "label": "Open Calendar from the rail"
+        }
+      }
+    },
+    {
+      "id": "wait-07",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "nav[aria-label=\"Main\"] button[aria-label=\"Calendar\"][aria-current=\"page\"]",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "The rail marks Calendar as current"
+        }
+      }
+    },
+    {
+      "id": "assert-08",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "body[data-scene=\"cal\"]",
+          "mode": "ASSERTION_MODE_EXISTS",
+          "timeout_ms": 10000,
+          "failure_message": "The cal scene is active"
+        },
+        "metadata": {
+          "label": "The cal scene is active"
+        }
+      }
+    },
+    {
+      "id": "click-09",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "nav[aria-label=\"Main\"] button[aria-label=\"Goals\"]",
+          "scroll_into_view": true
+        },
+        "metadata": {
+          "label": "Open Goals from the rail"
+        }
+      }
+    },
+    {
+      "id": "wait-10",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "nav[aria-label=\"Main\"] button[aria-label=\"Goals\"][aria-current=\"page\"]",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "The rail marks Goals as current"
+        }
+      }
+    },
+    {
+      "id": "assert-11",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "body[data-scene=\"goals\"]",
+          "mode": "ASSERTION_MODE_EXISTS",
+          "timeout_ms": 10000,
+          "failure_message": "The goals scene is active"
+        },
+        "metadata": {
+          "label": "The goals scene is active"
+        }
+      }
+    },
+    {
+      "id": "click-12",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "nav[aria-label=\"Main\"] button[aria-label=\"Review\"]",
+          "scroll_into_view": true
+        },
+        "metadata": {
+          "label": "Open Review from the rail"
+        }
+      }
+    },
+    {
+      "id": "wait-13",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "nav[aria-label=\"Main\"] button[aria-label=\"Review\"][aria-current=\"page\"]",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "The rail marks Review as current"
+        }
+      }
+    },
+    {
+      "id": "assert-14",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "body[data-scene=\"review\"]",
+          "mode": "ASSERTION_MODE_EXISTS",
+          "timeout_ms": 10000,
+          "failure_message": "The review scene is active"
+        },
+        "metadata": {
+          "label": "The review scene is active"
+        }
+      }
+    },
+    {
+      "id": "click-15",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "nav[aria-label=\"Main\"] button[aria-label=\"Settings\"]",
+          "scroll_into_view": true
+        },
+        "metadata": {
+          "label": "Open Settings from the rail"
+        }
+      }
+    },
+    {
+      "id": "wait-16",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "body[data-scene=\"settings\"]",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "The settings scene is active"
+        }
+      }
+    },
+    {
+      "id": "assert-17",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "nav[aria-label=\"Main\"] button.on[aria-label=\"Settings\"]",
+          "mode": "ASSERTION_MODE_EXISTS",
+          "timeout_ms": 10000,
+          "failure_message": "The rail marks Settings as current"
+        },
+        "metadata": {
+          "label": "The rail marks Settings as current"
+        }
+      }
+    },
+    {
+      "id": "click-18",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "nav[aria-label=\"Main\"] button[aria-label=\"Today\"]",
+          "scroll_into_view": true
+        },
+        "metadata": {
+          "label": "Return to Today from the rail"
+        }
+      }
+    },
+    {
+      "id": "wait-19",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "nav[aria-label=\"Main\"] button[aria-label=\"Today\"][aria-current=\"page\"]",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "The rail marks Today as current"
+        }
+      }
+    },
+    {
+      "id": "click-20",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "[role=\"radiogroup\"][aria-label=\"Sky\"] button[aria-label=\"Night sky\"]",
+          "scroll_into_view": true
+        },
+        "metadata": {
+          "label": "Choose the Night sky"
+        }
+      }
+    },
+    {
+      "id": "wait-21",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "body.night",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "The page takes the night sky"
+        }
+      }
+    },
+    {
+      "id": "assert-22",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "[role=\"radiogroup\"][aria-label=\"Sky\"] button[aria-label=\"Night sky\"][aria-checked=\"true\"]",
+          "mode": "ASSERTION_MODE_EXISTS",
+          "timeout_ms": 10000,
+          "failure_message": "Night is the chosen sky"
+        },
+        "metadata": {
+          "label": "Night is the chosen sky"
+        }
+      }
+    },
+    {
+      "id": "capture-23",
+      "action": {
+        "type": "ACTION_TYPE_SCREENSHOT",
+        "screenshot": {
+          "full_page": true
+        },
+        "metadata": {
+          "label": "Capture Today under the Night sky"
+        }
+      }
+    },
+    {
+      "id": "click-24",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "[role=\"radiogroup\"][aria-label=\"Sky\"] button[aria-label=\"Day sky\"]",
+          "scroll_into_view": true
+        },
+        "metadata": {
+          "label": "Choose the Day sky"
+        }
+      }
+    },
+    {
+      "id": "wait-25",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "body.day",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "The page takes the day sky"
+        }
+      }
+    },
+    {
+      "id": "assert-26",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "[role=\"radiogroup\"][aria-label=\"Sky\"] button[aria-label=\"Day sky\"][aria-checked=\"true\"]",
+          "mode": "ASSERTION_MODE_EXISTS",
+          "timeout_ms": 10000,
+          "failure_message": "Day is the chosen sky"
+        },
+        "metadata": {
+          "label": "Day is the chosen sky"
+        }
+      }
+    },
+    {
+      "id": "capture-27",
+      "action": {
+        "type": "ACTION_TYPE_SCREENSHOT",
+        "screenshot": {
+          "full_page": true
+        },
+        "metadata": {
+          "label": "Capture Today under the Day sky"
+        }
+      }
+    },
+    {
+      "id": "pause-28",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "duration_ms": 1500
+        },
+        "metadata": {
+          "label": "Let the choice be saved before reloading"
+        }
+      }
+    },
+    {
+      "id": "navigate-29",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "personal-planner",
+          "scenario_path": "/",
+          "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE",
+          "timeout_ms": 30000
+        },
+        "metadata": {
+          "label": "Reopen Today"
+        }
+      }
+    },
+    {
+      "id": "wait-30",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "body.day",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "The chosen Day sky is still in place after reopening"
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-01",
+      "source": "navigate-01",
+      "target": "wait-02",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-02",
+      "source": "wait-02",
+      "target": "click-03",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-03",
+      "source": "click-03",
+      "target": "wait-04",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-04",
+      "source": "wait-04",
+      "target": "assert-05",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-05",
+      "source": "assert-05",
+      "target": "click-06",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-06",
+      "source": "click-06",
+      "target": "wait-07",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-07",
+      "source": "wait-07",
+      "target": "assert-08",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-08",
+      "source": "assert-08",
+      "target": "click-09",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-09",
+      "source": "click-09",
+      "target": "wait-10",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-10",
+      "source": "wait-10",
+      "target": "assert-11",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-11",
+      "source": "assert-11",
+      "target": "click-12",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-12",
+      "source": "click-12",
+      "target": "wait-13",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-13",
+      "source": "wait-13",
+      "target": "assert-14",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-14",
+      "source": "assert-14",
+      "target": "click-15",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-15",
+      "source": "click-15",
+      "target": "wait-16",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-16",
+      "source": "wait-16",
+      "target": "assert-17",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-17",
+      "source": "assert-17",
+      "target": "click-18",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-18",
+      "source": "click-18",
+      "target": "wait-19",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-19",
+      "source": "wait-19",
+      "target": "click-20",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-20",
+      "source": "click-20",
+      "target": "wait-21",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-21",
+      "source": "wait-21",
+      "target": "assert-22",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-22",
+      "source": "assert-22",
+      "target": "capture-23",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-23",
+      "source": "capture-23",
+      "target": "click-24",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-24",
+      "source": "click-24",
+      "target": "wait-25",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-25",
+      "source": "wait-25",
+      "target": "assert-26",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-26",
+      "source": "assert-26",
+      "target": "capture-27",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-27",
+      "source": "capture-27",
+      "target": "pause-28",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-28",
+      "source": "pause-28",
+      "target": "navigate-29",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-29",
+      "source": "navigate-29",
+      "target": "wait-30",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    }
+  ]
+}

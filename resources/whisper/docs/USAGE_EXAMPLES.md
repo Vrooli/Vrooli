@@ -8,7 +8,8 @@ This directory contains examples demonstrating how to use Whisper for various au
 
 ```bash
 # Install and start Whisper
-./manage.sh --action install
+vrooli resource install whisper
+vrooli resource start whisper
 
 # Transcribe an audio file
 curl -X POST "http://localhost:8090/asr?output=json" \
@@ -57,21 +58,26 @@ curl -X POST "http://localhost:8090/asr?output=srt" \
 
 ## Model Selection
 
-### Use Different Model Sizes
+Use the [acquisition groups](OPERATIONS.md#streaming-transcription-cpu-tuning)
+to obtain another model size. Capacity transitions change device placement
+or unload the managed model.
 
 ```bash
-# Install with small model for faster processing
-./manage.sh --action install --model small
-
-# Install with large model for best accuracy
-./manage.sh --action install --model large
+# Preview the managed placement callbacks without changing the server
+resource-whisper capacity degrade --to cpu --dry-run
+resource-whisper capacity degrade --to unloaded --dry-run
+resource-whisper capacity upshift --to vulkan --dry-run
 ```
 
 ## GPU Acceleration
 
+Whisper prefers Vulkan. The CPU placement runs with `--no-gpu`. Check the
+selected backend and reservation independently.
+
 ```bash
-# Install with GPU support for faster processing
-./manage.sh --action install --gpu yes --model large
+vrooli resource acceleration explain whisper
+vrooli resource status whisper --json
+vrooli capacity list --owner whisper --active
 ```
 
 ## Integration Examples
@@ -105,12 +111,12 @@ print(f"Transcription: {result['text']}")
 
 ### Check Service Status
 ```bash
-./manage.sh --action status
+vrooli resource status whisper
 ```
 
 ### View Logs
 ```bash
-./manage.sh --action logs
+vrooli resource logs whisper
 ```
 
 ### Test with Sample Audio

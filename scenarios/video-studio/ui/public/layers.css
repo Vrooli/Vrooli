@@ -1,0 +1,126 @@
+#lyCanvas {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: move;
+}
+#lyRoot {
+  font-size: 13px;
+  gap: 12px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+#lyRoot .row {
+  gap: 5px;
+}
+#lyRoot button {
+  padding: 7px 9px;
+  font-size: 12px;
+}
+#lyRoot button.ghost {
+  padding: 6px;
+}
+#lyRoot textarea {
+  resize: vertical;
+  width: 100%;
+  font: 500 14px/1.5 inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 10px;
+}
+#lyRoot .lyList {
+  max-height: 154px;
+  overflow: auto;
+  scrollbar-width: thin;
+  display: grid;
+  gap: 3px;
+}
+#lyRoot .lyTrack {
+  display: flex;
+  align-items: center;
+  border-radius: 8px;
+  border: 1px solid transparent;
+}
+#lyRoot .lyTrack button:first-child {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#lyRoot .lyTrack span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#lyRoot .lyTrack small {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+#lyRoot .live svg {
+  color: var(--accent);
+}
+#lyRoot .chosen {
+  border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+  background: #ccfa7010;
+}
+#lyRoot .lyStyles,
+#lyRoot .lyGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+#lyRoot .lyStyles button {
+  padding: 12px 0;
+  display: block;
+  font: 900 15px Arial;
+  letter-spacing: -0.4px;
+  text-shadow: 1px 2px 2px black;
+}
+#lyRoot button.Story {
+  color: #ffea98;
+  background: linear-gradient(150deg, #4e3427, #17130d);
+}
+#lyRoot button.Cinema {
+  font: italic 16px Georgia;
+  background: linear-gradient(155deg, #434252, #14162a);
+}
+#lyRoot button.Signal {
+  font: 12px monospace;
+  background: #111923;
+  color: #88dfff;
+  text-transform: uppercase;
+}
+#lyRoot .Punch b {
+  color: var(--accent);
+}
+#lyRoot .lyGrid label {
+  font-size: 11px;
+  color: var(--muted);
+}
+#lyRoot input[type="number"] {
+  width: 100%;
+  padding: 7px 4px;
+  margin-top: 5px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+#lyRoot input[type="color"] {
+  width: 28px;
+  height: 28px;
+  padding: 2px;
+  cursor: pointer;
+}
+#lyRoot small {
+  font-size: 11px;
+  line-height: 1.55;
+}
+#lyCanvas[hidden] {
+  display: none;
+}

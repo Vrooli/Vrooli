@@ -1,0 +1,232 @@
+.v5:has(dialog.cc[open]) {
+  overflow: hidden;
+}
+.v5 dialog.cc {
+  --line: color-mix(in srgb, var(--ink) 19%, transparent);
+  --gutter: clamp(22px, 5vw, 42px);
+  position: fixed;
+  inset: 0 0 0 auto;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: -10px 0 56px #0003;
+  width: min(100%, 562px);
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  accent-color: var(--red);
+  font:
+    15px/1.5 Arc,
+    sans-serif;
+}
+.v5 dialog.cc[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.v5 .cc::backdrop {
+  background: #0a102b91;
+}
+.v5 .cc * {
+  min-width: 0;
+}
+.v5 .cc-top,
+.v5 .cc-bottom,
+.v5 .cc-body {
+  padding-inline: var(--gutter);
+}
+.v5 .cc-top,
+.v5 .cc-buttons,
+.v5 .cc-inline,
+.v5 .cc-source {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.v5 .cc-top {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+  padding-block: calc(6px + env(safe-area-inset-top)) 6px;
+}
+.v5 .cc-top button {
+  margin-right: -12px;
+}
+.v5 .cc-body {
+  overflow: auto;
+  padding-block: 26px 32px;
+  overscroll-behavior: contain;
+}
+.v5 .cc-body h2 {
+  font-size: clamp(28px, 5vw, 36px);
+  margin: 0 0 18px;
+  outline: 0;
+}
+.v5 .cc-bottom {
+  border-top: 1px solid var(--line);
+  padding-block: 14px calc(14px + env(safe-area-inset-bottom));
+}
+.v5 .cc-bottom .cc-meta {
+  margin-bottom: 10px;
+}
+.v5 .cc-buttons {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.v5 .cc-source {
+  margin: 24px 0 18px;
+  border-bottom: 1px solid var(--line);
+  gap: 22px;
+}
+.v5 .cc-source button {
+  padding-inline: 2px;
+  border-radius: 0;
+  font-size: 16px;
+}
+.v5 .cc-source [aria-pressed="true"] {
+  color: var(--red);
+  box-shadow: 0 2px;
+}
+.v5 .cc button {
+  min-height: 44px;
+}
+.v5 .cc button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.v5 .cc :is(button, input, textarea, summary, a):focus-visible {
+  outline: 2px solid var(--red);
+  outline-offset: 3px;
+}
+.v5 .cc input,
+.v5 .cc textarea {
+  font-size: 16px;
+  margin-bottom: 5px;
+  border-color: var(--line);
+}
+.v5 .cc textarea {
+  font:
+    400 16px/1.55 Lit,
+    serif;
+}
+.v5 .cc-inline {
+  gap: 22px;
+  margin-bottom: 15px;
+}
+.v5 .cc-meta {
+  display: block;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.v5 .cc-check,
+.v5 .cc-item,
+.v5 .cc-access {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  cursor: pointer;
+  min-height: 44px;
+  padding: 11px 0;
+}
+.v5 .cc :is([type="checkbox"], [type="radio"]) {
+  flex: none;
+  appearance: auto;
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  padding: 0;
+}
+.v5 .cc-meta + .cc-check {
+  margin-top: 15px;
+}
+.v5 .cc-item,
+.v5 .cc-access {
+  border-top: 1px solid var(--line);
+  padding-block: 15px;
+}
+.v5 .cc-access:has(:checked) {
+  box-shadow: -3px 0 var(--red);
+  padding-left: 12px;
+  background: color-mix(in srgb, var(--red) 5%, transparent);
+}
+.v5 .cc-access .cc-meta {
+  margin-top: 3px;
+}
+.v5 .cc-text {
+  font:
+    400 16px/1.65 Lit,
+    serif;
+  display: block;
+  white-space: pre-wrap;
+  margin: 6px 0 9px;
+}
+.v5 .cc-summary {
+  background: var(--soft);
+  padding: 16px 20px;
+  border-radius: 6px;
+}
+.v5 .cc-summary summary {
+  cursor: pointer;
+  color: var(--red);
+  padding-top: 10px;
+}
+.v5 .cc-summary details p {
+  white-space: pre-wrap;
+  margin: 6px 0;
+  font:
+    400 15px/1.6 Lit,
+    serif;
+}
+.v5 .cc-error:not(:empty) {
+  margin-top: 12px;
+  color: var(--red);
+  font-weight: 550;
+}
+.v5 .cc progress {
+  width: 100%;
+}
+@media (max-width: 550px) {
+  .v5 .cc-body {
+    padding-block: 20px;
+  }
+  .v5 .cc-buttons .primary {
+    flex: 1;
+  }
+  .v5 .cc-buttons:has([data-ca="again"]) button.primary {
+    flex-basis: 100%;
+  }
+  .v5 .cc-bottom .cc-meta {
+    font-size: 13px;
+  }
+  .v5 .cc-buttons button {
+    padding-inline: 10px;
+  }
+}
+@media (max-height: 460px) {
+  .v5 dialog.cc[open] {
+    display: block;
+    overflow: auto;
+  }
+  .v5 .cc-body {
+    overflow: visible;
+  }
+}
+@media (max-width: 550px) {
+  .v5 .cc-source {
+    margin: 12px 0;
+  }
+  .v5 .cc-inline {
+    margin-bottom: 8px;
+  }
+  .v5 .cc-meta + .cc-check {
+    margin-top: 5px;
+  }
+  .v5 .cc-body h2 {
+    margin-bottom: 12px;
+  }
+  .v5 .cc-body h2 + p {
+    margin-block: 10px;
+  }
+}

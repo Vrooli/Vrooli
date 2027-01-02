@@ -1,0 +1,241 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "credits": 42,
+        "label": "credits",
+        "multiplier": 1,
+        "plan": "pro",
+        "status": "active"
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Subscription status",
+          "role": "region"
+        },
+        {
+          "kind": "text",
+          "value": "pro"
+        },
+        {
+          "kind": "text",
+          "value": "active"
+        },
+        {
+          "kind": "text",
+          "value": "42 credits"
+        }
+      ],
+      "id": "default",
+      "name": "Active subscription",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "credits": 42,
+        "label": "credits",
+        "multiplier": 1,
+        "plan": "pro",
+        "status": "trialing"
+      },
+      "axis": "status",
+      "covers": {
+        "status": [
+          "trialing"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Subscription status",
+          "role": "region"
+        },
+        {
+          "kind": "text",
+          "value": "trialing"
+        }
+      ],
+      "id": "status-trialing",
+      "name": "Trialing",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "credits": 42,
+        "label": "credits",
+        "multiplier": 1,
+        "plan": "pro",
+        "status": "past_due"
+      },
+      "axis": "status",
+      "covers": {
+        "status": [
+          "past_due"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Subscription status",
+          "role": "region"
+        },
+        {
+          "kind": "text",
+          "value": "past_due"
+        }
+      ],
+      "id": "status-past-due",
+      "name": "Past due",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "credits": 42,
+        "label": "credits",
+        "multiplier": 1,
+        "plan": "pro",
+        "status": "canceled"
+      },
+      "axis": "status",
+      "covers": {
+        "status": [
+          "canceled"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Subscription status",
+          "role": "region"
+        },
+        {
+          "kind": "text",
+          "value": "canceled"
+        }
+      ],
+      "id": "status-canceled",
+      "name": "Canceled",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "credits": 42,
+        "label": "credits",
+        "multiplier": 1,
+        "plan": "pro",
+        "status": "inactive"
+      },
+      "axis": "status",
+      "covers": {
+        "status": [
+          "inactive"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Subscription status",
+          "role": "region"
+        },
+        {
+          "kind": "text",
+          "value": "inactive"
+        }
+      ],
+      "id": "status-inactive",
+      "name": "Inactive",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "credits": 10,
+        "label": "credits",
+        "multiplier": 3,
+        "plan": "pro",
+        "status": "active"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "30 credits"
+        }
+      ],
+      "id": "multiplier",
+      "name": "Credits with a multiplier",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "credits": 5,
+        "label": "runs left",
+        "multiplier": 1,
+        "plan": "pro",
+        "status": "active"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "5 runs left"
+        }
+      ],
+      "id": "custom-label",
+      "name": "Custom balance label",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "credits": 42,
+        "label": "",
+        "multiplier": 1,
+        "plan": "pro",
+        "status": "active"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "pro"
+        }
+      ],
+      "id": "empty",
+      "name": "Empty label",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "credits": 42,
+        "label": "credits remaining across every connected workspace, scenario and deployment target on the account credits remaining across every connected workspace, scenario and deployment target on the account ",
+        "multiplier": 1,
+        "plan": "pro",
+        "status": "active"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "credits remaining across every connected"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[aria-label='Subscription status']"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long label wraps",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "SubscriptionStatusCard"
+}

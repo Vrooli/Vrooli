@@ -25,7 +25,7 @@ export function InlineCode({ children }: InlineCodeProps) {
           aria-label={copied ? 'Copied' : 'Copy inline code'}
         >
           {copied ? (
-            <Check className="h-3.5 w-3.5 text-green-400" />
+            <Check className="h-3.5 w-3.5 text-app-success" />
           ) : (
             <Copy className="h-3.5 w-3.5" />
           )}

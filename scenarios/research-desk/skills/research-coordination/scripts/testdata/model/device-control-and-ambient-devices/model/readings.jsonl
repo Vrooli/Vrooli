@@ -1,0 +1,24 @@
+{"at":"2026-12-03T08:00:00Z","ws":"DC1","reading":"good","metric":"check","value":1,"unit":"pass","check":"dc1-vocabulary","target":"emulator","source":{"kind":"checks","ref":"test-genie:run/dc-conformance-1203"}}
+{"at":"2026-12-03T08:00:00Z","ws":"DC1","reading":"good","metric":"check","value":0,"unit":"pass","check":"dc1-vocabulary","target":"hisense-tv","source":{"kind":"checks","ref":"test-genie:run/dc-conformance-1203"}}
+{"at":"2026-12-03T08:00:00Z","ws":"DC1","reading":"good","metric":"check","value":1,"unit":"pass","check":"dc1-vocabulary","target":"pixel-phone","source":{"kind":"checks","ref":"test-genie:run/dc-conformance-1203"}}
+{"at":"2026-12-01T08:00:00Z","ws":"DC1","reading":"sound","metric":"failure","value":1,"unit":"run","source":{"kind":"agent-manager","ref":"agent-manager:run/dc1-wake-1201"}}
+{"at":"2026-12-01T09:00:00Z","ws":"DC1","reading":"sound","metric":"failure","value":0,"unit":"run","source":{"kind":"agent-manager","ref":"agent-manager:run/dc1-wake-1201b"}}
+{"at":"2026-12-02T08:00:00Z","ws":"DC1","reading":"sound","metric":"failure","value":1,"unit":"run","source":{"kind":"agent-manager","ref":"agent-manager:run/dc1-unlock-1202"}}
+{"at":"2026-12-02T09:00:00Z","ws":"DC1","reading":"sound","metric":"failure","value":1,"unit":"run","source":{"kind":"agent-manager","ref":"agent-manager:run/dc1-unlock-1202b"}}
+{"at":"2026-12-03T09:00:00Z","ws":"DC1","reading":"sound","metric":"failure","value":1,"unit":"run","source":{"kind":"agent-manager","ref":"agent-manager:run/dc1-ready-1203"}}
+{"at":"2026-12-03T12:00:00Z","ws":"DC1","reading":"fast","metric":"agent_h","value":7,"unit":"h","per":"window","source":{"kind":"agent-manager","ref":"agent-manager:session/device-fast-control-dc1"}}
+{"at":"2026-12-03T12:00:00Z","ws":"DC1","reading":"sound","metric":"interest_h","value":1.2,"unit":"h","source":{"kind":"agent-manager","ref":"agent-manager:session/device-fast-control-dc1#workarounds"}}
+{"at":"2026-12-02T10:00:00Z","ws":"DC2","reading":"good","metric":"check","value":1,"unit":"pass","check":"dc2-full-frame","target":"hisense-tv","source":{"kind":"checks","ref":"runs/device-fast-control-20261201/evidence/capture-tv.json"}}
+{"at":"2026-12-02T10:00:00Z","ws":"DC2","reading":"good","metric":"check","value":1,"unit":"pass","check":"dc2-full-frame","target":"pixel-phone","source":{"kind":"checks","ref":"runs/device-fast-control-20261201/evidence/capture-phone.json"}}
+{"at":"2026-12-02T11:00:00Z","ws":"DC2","reading":"good","metric":"check","value":1,"unit":"pass","check":"dc2-30fps","target":"hisense-tv","source":{"kind":"checks","ref":"runs/device-fast-control-20261201/evidence/fps-tv.json"}}
+{"at":"2026-12-02T11:00:00Z","ws":"DC2","reading":"good","metric":"check","value":1,"unit":"pass","check":"dc2-30fps","target":"pixel-phone","source":{"kind":"checks","ref":"runs/device-fast-control-20261201/evidence/fps-phone.json"}}
+{"at":"2026-12-02T12:00:00Z","ws":"DC2","reading":"fast","metric":"agent_h","value":8,"unit":"h","per":"window","source":{"kind":"agent-manager","ref":"agent-manager:session/device-fast-control-dc2"}}
+{"at":"2026-12-02T12:00:00Z","ws":"DC2","reading":"sound","metric":"interest_h","value":0.8,"unit":"h","source":{"kind":"agent-manager","ref":"agent-manager:session/device-fast-control-dc2#fixes"}}
+{"at":"2026-12-03T10:00:00Z","ws":"DC7","reading":"good","metric":"check","value":0,"unit":"pass","check":"dc7-suite-90","target":"emulator","source":{"kind":"checks","ref":"runs/device-fast-control-20261201/evidence/dc7-suite-emulator.json"}}
+{"at":"2026-12-03T10:00:00Z","ws":"DC7","reading":"cheap","metric":"quota_pct","value":0.12,"unit":"% weekly quota","per":"task","source":{"kind":"agent-manager","ref":"agent-manager:run/dc7-suite-emulator"}}
+{"at":"2026-12-03T10:00:00Z","ws":"DC7","reading":"fast","metric":"agent_h","value":0.004,"unit":"h","per":"task","source":{"kind":"agent-manager","ref":"agent-manager:run/dc7-suite-emulator"}}
+{"at":"2026-12-03T12:00:00Z","ws":"DC7","reading":"fast","metric":"agent_h","value":5,"unit":"h","per":"window","source":{"kind":"agent-manager","ref":"agent-manager:session/device-fast-control-dc7"}}
+{"at":"2026-12-03T12:00:00Z","ws":"DC7","reading":"sound","metric":"interest_h","value":0.5,"unit":"h","source":{"kind":"agent-manager","ref":"agent-manager:session/device-fast-control-dc7"}}
+{"at":"2026-11-20T10:00:00Z","ws":"DC5","reading":"good","metric":"check","value":1,"unit":"pass","check":"dc5-soak","target":"hisense-tv","source":{"kind":"checks","ref":"runs/portal-soak-20261113/SOAK.md"}}
+{"at":"2026-11-20T12:00:00Z","ws":"DC5","reading":"fast","metric":"agent_h","value":3,"unit":"h","per":"window","source":{"kind":"agent-manager","ref":"agent-manager:session/portal-soak-dc5"}}
+{"at":"2026-11-20T12:00:00Z","ws":"DC5","reading":"sound","metric":"interest_h","value":0,"unit":"h","source":{"kind":"agent-manager","ref":"agent-manager:session/portal-soak-dc5"}}

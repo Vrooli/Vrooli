@@ -1,0 +1,15 @@
+{
+  "id": "transition-all",
+  "kind": "source",
+  "source": "L02.89",
+  "detector": "source-text",
+  "severity": "warning",
+  "pastFailure": "A component transitioned every property, allowing layout and unrelated state changes to animate together.",
+  "remediation": "Name only the properties that need motion, such as opacity or transform.",
+  "threshold": {
+    "operation": "forbid-pattern",
+    "pattern": "(?i)\\btransition\\s*:\\s*all\\b",
+    "extensions": [".css", ".ts", ".tsx"]
+  },
+  "calibration": "source-transition-all.json"
+}

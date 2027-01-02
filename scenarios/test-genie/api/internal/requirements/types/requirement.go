@@ -1,6 +1,9 @@
 package types
 
-import "time"
+import (
+	"slices"
+	"time"
+)
 
 // Requirement represents a single requirement with its validations.
 type Requirement struct {
@@ -10,12 +13,16 @@ type Requirement struct {
 	PRDRef      string         `json:"prd_ref,omitempty"`
 	Category    string         `json:"category,omitempty"`
 	Criticality Criticality    `json:"criticality,omitempty"`
-	Description string         `json:"description,omitempty"`
-	Tags        []string       `json:"tags,omitempty"`
-	Children    []string       `json:"children,omitempty"`
-	DependsOn   []string       `json:"depends_on,omitempty"`
-	Blocks      []string       `json:"blocks,omitempty"`
-	Validations []Validation   `json:"validation,omitempty"`
+	// DeliveryScope is committed unless explicitly marked roadmap. Roadmap
+	// requirements remain traceable but are excluded from current delivery
+	// completion reporting.
+	DeliveryScope DeliveryScope `json:"delivery_scope,omitempty"`
+	Description   string        `json:"description,omitempty"`
+	Tags          []string      `json:"tags,omitempty"`
+	Children      []string      `json:"children,omitempty"`
+	DependsOn     []string      `json:"depends_on,omitempty"`
+	Blocks        []string      `json:"blocks,omitempty"`
+	Validations   []Validation  `json:"validation,omitempty"`
 
 	// Enriched fields (not persisted to requirement files)
 	LiveStatus       LiveStatus       `json:"-"`
@@ -71,43 +78,23 @@ func (r *Requirement) Clone() *Requirement {
 		return nil
 	}
 
-	clone := &Requirement{
-		ID:           r.ID,
-		Title:        r.Title,
-		Status:       r.Status,
-		PRDRef:       r.PRDRef,
-		Category:     r.Category,
-		Criticality:  r.Criticality,
-		Description:  r.Description,
-		LiveStatus:   r.LiveStatus,
-		SourceFile:   r.SourceFile,
-		SourceModule: r.SourceModule,
+	clone := *r
+	clone.Tags = slices.Clone(r.Tags)
+	clone.Children = slices.Clone(r.Children)
+	clone.DependsOn = slices.Clone(r.DependsOn)
+	clone.Blocks = slices.Clone(r.Blocks)
+	clone.Validations = slices.Clone(r.Validations)
+	for i, v := range r.Validations {
+		clone.Validations[i] = v.Clone()
 	}
 
-	if len(r.Tags) > 0 {
-		clone.Tags = make([]string, len(r.Tags))
-		copy(clone.Tags, r.Tags)
-	}
-	if len(r.Children) > 0 {
-		clone.Children = make([]string, len(r.Children))
-		copy(clone.Children, r.Children)
-	}
-	if len(r.DependsOn) > 0 {
-		clone.DependsOn = make([]string, len(r.DependsOn))
-		copy(clone.DependsOn, r.DependsOn)
-	}
-	if len(r.Blocks) > 0 {
-		clone.Blocks = make([]string, len(r.Blocks))
-		copy(clone.Blocks, r.Blocks)
-	}
-	if len(r.Validations) > 0 {
-		clone.Validations = make([]Validation, len(r.Validations))
-		for i, v := range r.Validations {
-			clone.Validations[i] = v.Clone()
-		}
-	}
+	return &clone
+}
 
-	return clone
+// IsRoadmap reports whether the requirement is intentionally deferred from the
+// current delivery commitment while remaining in the registry.
+func (r *Requirement) IsRoadmap() bool {
+	return r != nil && NormalizeDeliveryScope(string(r.DeliveryScope)) == ScopeRoadmap
 }
 
 // HasValidations returns true if the requirement has any validations.
@@ -145,10 +132,7 @@ func (v Validation) Clone() Validation {
 	}
 
 	if v.Metadata != nil {
-		clone.Metadata = make(map[string]any, len(v.Metadata))
-		for k, val := range v.Metadata {
-			clone.Metadata[k] = val
-		}
+		clone.Metadata = cloneMetadata(v.Metadata)
 	}
 
 	if v.LiveDetails != nil {
@@ -157,6 +141,35 @@ func (v Validation) Clone() Validation {
 	}
 
 	return clone
+}
+
+// cloneMetadata recursively copies the mutable map and slice containers used
+// by JSON-decoded validation metadata. Scalar JSON values are immutable by
+// value, so they can be carried through without reflection or serialization.
+func cloneMetadata(metadata map[string]any) map[string]any {
+	if metadata == nil {
+		return nil
+	}
+	clone := make(map[string]any, len(metadata))
+	for key, value := range metadata {
+		clone[key] = cloneMetadataValue(value)
+	}
+	return clone
+}
+
+func cloneMetadataValue(value any) any {
+	switch value := value.(type) {
+	case map[string]any:
+		return cloneMetadata(value)
+	case []any:
+		clone := make([]any, len(value))
+		for i := range value {
+			clone[i] = cloneMetadataValue(value[i])
+		}
+		return clone
+	default:
+		return value
+	}
 }
 
 // Key returns a unique identifier for the validation within its requirement.

@@ -1,0 +1,31 @@
+{
+  "_metadata": {
+    "schema_version": "1.0.0",
+    "module": "image-diff"
+  },
+  "requirements": [
+    {
+      "id": "IMG-P1-009",
+      "title": "Compare",
+      "status": "complete",
+      "prd_ref": "OT-P1-009",
+      "category": "feature",
+      "description": "Compare two images and return a difference image and metrics. Support a wipe in Studio.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/diff/diff_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/handlers/diff/rest_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ],
+      "criticality": "P1"
+    }
+  ]
+}

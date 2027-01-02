@@ -1,0 +1,19 @@
+{
+  "rule": "touch",
+  "broken": {
+    "input": {
+      "measurement": {
+        "targetPixels": 43
+      }
+    },
+    "expected": "warn"
+  },
+  "clean": {
+    "input": {
+      "measurement": {
+        "targetPixels": 44
+      }
+    },
+    "expected": "pass"
+  }
+}

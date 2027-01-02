@@ -1,61 +1,55 @@
 # Product Requirements Document (PRD)
 
-> **Template Version**: 2.0
-> **Canonical Reference**: `/scenarios/prd-control-tower/docs/CANONICAL_PRD_TEMPLATE.md`
-> **Validation**: Enforced by `prd-control-tower` + `scenario-auditor`
-> **Policy**: Generated once and treated as read-only (checkboxes may auto-update)
-
 ## 🎯 Overview
-- **Purpose**: Manages the full branding lifecycle for all Vrooli scenarios — generating, storing, applying, and validating brand identity. Replaces the deleted Brand Manager and App Personalizer scenarios with a clean rewrite.
-- **Primary users/verticals**: Human designers (via UI wizard) and autonomous agents (via CLI/API) equally. Any Vrooli scenario owner needing consistent, professional branding.
-- **Deployment surfaces**: CLI, API, UI (React dashboard + wizard)
-- **Value promise**: Eliminates ad-hoc branding across scenarios, ensures monetization readiness with professional identity, and provides a reusable brand library that compounds across the ecosystem.
+
+### Purpose
+
+Brand Manager is a shared library for standalone identities and app branding. An operator can develop a mark, compare ideas, publish a guide and deliver an approval to several apps. Agents use the same library and check results through the CLI and API. Test Genie delegates its branding phase to Brand Manager.
 
 ## 🎯 Operational Targets
 
 ### 🔴 P0 – Must ship for viability
-- [ ] OT-P0-001 | Brand CRUD | Create, read, update, and version brands with identity, visuals, colors, typography, voice, and notes via API and CLI
-- [ ] OT-P0-002 | SQLite Storage | Single SQLite DB with tables for brands, brand_versions, assignments, and assets. Asset files stored at `~/.vrooli/brand-manager/assets/{brand_id}/`
-- [ ] OT-P0-003 | AI Generation | Ollama-first with OpenRouter fallback for text (palette, typography, copy) and image (logo, favicon, icon) generation using AIProviderChain pattern
-- [ ] OT-P0-004 | Programmatic Application | Apply brand elements to scenarios via CSS custom properties with `/* brand-manager:<element> */` markers, manifest.json with `_brand` keys, favicon paths, static assets
-- [ ] OT-P0-005 | Design Language File | Generate `docs/DESIGN_LANGUAGE.md` per-scenario during apply from structured brand data + user notes
-- [ ] OT-P0-006 | Scenario Auditor Integration | HTTP provider (`external_rules_brand_manager.go`) reporting branding compliance rules: has-logo, has-favicon, has-color-system, has-display-name, has-typography
-- [ ] OT-P0-007 | Inline Validation Scanner | Grep for `brand-manager:` prefixed CSS comments and `_brand` JSON keys to validate branding is actually applied in code
-- [ ] OT-P0-008 | Discovery Scanner | Scan existing scenario state (service.json, theme files, static assets, manifests, .vrooli/branding.json) and auto-populate draft brands with confidence scores
-- [ ] OT-P0-009 | Brand Assignment | Link brands to scenarios, track what was applied, when, and what version. Support partial application (individual elements)
-- [ ] OT-P0-010 | CLI Surface | Commands: create, list, get, update, generate, discover, apply, status
-- [ ] OT-P0-011 | REST API | Resource-centric endpoints: /brands, /brands/{id}/versions, /assignments, /assets/{id}, /scenarios/{name}/status, /standards
-- [ ] OT-P0-012 | WCAG AA Contrast | Validate contrast for defined color pairings (primary-on-background, text-on-surface) during generation, reject non-compliant pairings
+- [x] OT-P0-001 | Brand CRUD + Versioning | Create, read, update, delete, and version brands with identity, visuals, colors, typography, voice, and notes via Connect-RPC API and CLI (optimistic concurrency + idempotency preserved)
+- [x] OT-P0-002 | Managed library | Keep brand documents, original artwork, directions, layers, version snapshots and places in the managed workspace. Keep the SQLite index with its installation.
+- [x] OT-P0-003 | AI Generation | **Text** facets (palette, typography, voice) use the local LLM provider chain (Ollama-first, OpenRouter fallback). **Image** facets — logo/favicon generation, prompt-based logo editing, background removal, and derived icon variants — run through the **image-tools** scenario (the reusable image capability) via a narrow `ImageBackend` client seam: submit the AI op → wait once for the durable job → download the blob → store as a brand asset. image-tools owns model/backend/provider selection, local backends, and an opt-in BYOK cloud fallback; brand-manager owns brand semantics, prompt recipes, and asset/version policy.
+- [x] OT-P0-004 | Programmatic Application | Apply brand elements to scenarios via CSS custom properties with `/* brand-manager:<element> */` markers, `manifest.json` `_brand`/`icons`/`theme_color`/`background_color` keys, the derived favicon/apple-touch/maskable icon set, and atomic static-asset copy
+- [x] OT-P0-005 | Design export | Generate DESIGN.md on request from the stored brand and its guidance.
+- [x] OT-P0-006 | Branding validation | Answer five questions about installed artwork, name, tab visibility, link preview and version. Preserve ValidateScenario, PreviewFix and ApplyFix. Only distributed apps can block a release.
+- [x] OT-P0-007 | Discovery | Read the scenario catalog and actual app assets. Present unclaimed apps without creating draft records until adoption or a configured new-app action.
+- [x] OT-P0-008 | Brand Assignment | Link brands to scenarios, track what was applied, when, and at what version; support partial application (individual elements)
+- [x] OT-P0-009 | CLI | Expose library, approval, delivery, status and legacy Connect operations through the installed command.
+- [x] OT-P0-010 | Contrast | Show legibility on light and dark backgrounds. Keep layout and interface colour diagnostics in UI Health.
+- [x] OT-P0-011 | Logo Candidates | Explore N concepts × M variations in one request, import existing images, refine with lineage (instruction, masked object removal, background removal, vectorize), and pick/reject/restore. Each candidate stores prompt, concept, role, model, seed, origin, parent and status; a pick sets the brand's canonical mark. Linked requirements: CAND-001…CAND-006.
+- [x] OT-P0-012 | Mark versus Container | Generation requests a mark on a transparent background; container styles and product lines are records so a product line shares one tile, background, padding, glow and safe zone. Linked requirements: STYLE-001…STYLE-003.
+- [x] OT-P0-013 | Artwork | Keep the editable mark separate from presentation finishes. Render target sizes from the approved design and preserve vector candidates when available.
+- [x] OT-P0-014 | Declared targets | Plan delivery against app targets, write finished files and update the scenario reference.
+- [x] OT-P0-015 | Delivery integrity | Detect modified or missing files against the delivery lock, even offline. Compare the installed version with the latest approval when online.
 
 ### 🟠 P1 – Should have post-launch
-- [ ] OT-P1-001 | Agent-Assisted Application | Spawn sandboxed agents via agent-manager API for complex/non-standard scenario integrations with mandatory inline marker constraint
-- [ ] OT-P1-002 | UI Dashboard | Scenario-centric view of branding status across all scenarios with brand library browsing and search
-- [ ] OT-P1-003 | UI Wizard | Brand creation/editing with live preview, generation option selection, and application preview before applying
-- [ ] OT-P1-004 | Dark/Light Theme Preview | Preview brand application in both theme modes before committing
+- [x] OT-P1-001 | Brand library | Search, filter and sort linked and standalone identities, use covers or board, and browse families.
+- [x] OT-P1-002 | Brand editor | Start from an idea, file, website or app. Edit layers, wordmark, guide and approvals, preview delivery, and export by recipient.
+- [x] OT-P1-003 | Dark/Light Theme Preview | Preview brand application in both theme modes before committing
+- [ ] OT-P1-004 | Framework-Extensible Scanning | Scanner plugins per framework/language beyond CSS + JSON (e.g., Tailwind config, SCSS)
+- [x] OT-P1-005 | Logo Page | A repo-owned operator surface: candidate gallery grouped by concept with lineage, side-by-side compare, pick/reject/restore, refine by instruction or brush mask, and a live preview of every declared target at 16/32/64/180/512 px on light and dark grounds with the maskable circle overlay. Linked requirements: LOGOUI-001…LOGOUI-004.
 
 ### 🟢 P2 – Future / expansion
-- [ ] OT-P2-001 | Framework-Extensible Scanning | Scanner plugins per framework/language beyond CSS + JSON (e.g., Tailwind config, SCSS)
-- [ ] OT-P2-002 | Lighthouse Integration | test-genie lighthouse audits for supplemental WCAG accessibility checking on applied branding
+- [ ] OT-P2-001 | Agent-Assisted Application | Spawn sandboxed agents via agent-manager for complex/non-standard scenario integrations with a mandatory inline-marker constraint (deferred; declare agent-manager only when built)
+- [ ] OT-P2-002 | Fleet-Wide Brand Adoption | Apply + validate branding across the whole scenario fleet (tracked under the `brand-manager-readiness` initiative, out of scope for this rebuild)
 
 ## 🧱 Tech Direction Snapshot
-- Preferred stacks / frameworks: Go (API + CLI), React + Vite (UI), SQLite (metadata), filesystem (assets)
-- Data + storage expectations: Single SQLite DB at `~/.vrooli/brand-manager/brand-manager.db`, asset files at `~/.vrooli/brand-manager/assets/{brand_id}/`, atomic writes (temp file + rename)
-- Integration strategy: Scenario Auditor HTTP provider pattern (like test-genie, tidiness-manager). AIProviderChain pattern from web-console. Agent-manager API for agentic tasks. Storage via `api-core/storage` module.
-- Non-goals / guardrails: No auto-push of brand updates (pull model only). No ComfyUI or local image pipelines. No direct writes to scenario branding from outside Brand Manager. No MinIO. No service.json schema modifications for branding. No digital twin/behavioral personalization. No multi-tenant white-labeling. No A/B testing or analytics.
+
+### Preferred stack
+
+Go owns the managed workspace, catalog and delivery. Connect serves existing consumers and Test Genie. The browser and CLI also use the JSON workspace endpoints. Image Tools owns image analysis, generation and conversion. The editor draws previews locally.
 
 ## 🤝 Dependencies & Launch Plan
-- Required resources: SQLite (declared in service.json), Ollama (OLLAMA_URL), OpenRouter (OPENROUTER_API_KEY)
-- Scenario dependencies: scenario-auditor (for validation provider registration), agent-manager (for agent-assisted application), web-console (reference for AIProviderChain pattern)
-- Operational risks: OpenRouter image quality for logos (mitigated by configurable models + user upload override). Agent-assisted changes must use inline markers (hard constraint, fail rather than degrade). CSS markers could be stripped by aggressive minification (document supported configs).
-- Launch sequencing: Phase 1 (Foundation) → Phase 2 (Discovery + Validation) → Phase 3 (Generation) → Phase 4 (Application) → Phase 5 (UI Wizard). Each phase has gate checks.
+
+Use the scenario lifecycle and storage resolver. Verify migration counts, catalog classifications, per-layer reconstruction and delivery into a disposable app. Check both online and offline drift. A missing generation model must leave drafts usable.
 
 ## 🎨 UX & Branding
-- Look & feel: Follows Vrooli theming conventions — CSS custom properties with RGB space-separated values, `data-resolved-theme` attribute switching, dark/light mode support
-- Accessibility: WCAG AA contrast validation for defined color pairings during brand generation. Lighthouse audits via test-genie for applied scenarios
-- Voice & messaging: Professional, practical, tool-oriented. Serves both designers and agents equally
-- Branding hooks: Brand Manager is itself a brandable scenario. Logo, favicon, color system, typography all manageable through its own system
 
-## 📎 Appendix
-- Existing branding reference: LPBS `.vrooli/branding.json` format (site_name, tagline, theme colors, logo URLs, SEO)
-- Key reference files: web-console `ai_provider.go` (AIProviderChain), scenario-auditor `external_rules.go` (provider registration), swarm-manager `json_store.go` (atomic writes)
-- Workshop rounds: 4 rounds covering AI provider strategy, validation markers, SQLite schema, application workflow, testing strategy, acceptance scope
+[The Manual](DESIGN.md) is the selected direction. Keep the cover wall, phone navigation, five display finishes, measured drawings, flat placement previews, layers, recipient-specific downloads and settings. A review tour belongs in the design proposal only.
+
+### Accessibility
+
+Keep the active page identifiable by keyboard and screen reader. Give each icon action a name. Support reduced motion, preserve visible focus, and keep the last library card reachable above phone navigation.

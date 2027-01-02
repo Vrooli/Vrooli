@@ -1,0 +1,16 @@
+{
+  "sections": {
+    "summary": ["profile","professional summary","objective","about me"],
+    "experience": ["professional experience","work experience","employment","employment history","work history","relevant experience"],
+    "education": ["academic background","qualifications"],
+    "skills": ["technical skills","core competencies","technologies","tools"],
+    "projects": ["selected projects","personal projects"],
+    "certifications": ["certificates","licenses"],
+    "volunteer": ["volunteering","volunteer experience"],
+    "languages": [],
+    "awards": ["honors"]
+  },
+  "skills": ["go","python","typescript","javascript","react","sql","aws","docker","kubernetes","leadership","communication","c++","c#","java",".net","node.js","next.js","rust","ruby","php","swift","kotlin","html","css","postgresql","mysql","redis","linux","azure","gcp","terraform","git","figma","excel","salesforce","accounting","sales","marketing","copywriting","seo","design","analytics","operations","management","editing","research","writing","support","recruiting","finance","teaching","translation"],
+  "aliases": {"golang":"go","reactjs":"react","react.js":"react","nodejs":"node.js","postgres":"postgresql","dotnet":".net","js":"javascript","ts":"typescript","k8s":"kubernetes"},
+  "ignore": ["the","and","for","with","from","this","that","you","your","are","our","will","have","has","into","using","who","their","they","all","but","can","may","about","must","should","required","requirements","preferred","qualifications","ability","work","working","role","job","looking","seeking","years","year","experience","including","strong","knowledge","skills","team","join","candidate","responsibilities","able","etc","plus","such","also","other"]
+}

@@ -2,7 +2,7 @@
 
 ## Related Scenarios
 
-- **browser-automation-studio**: Reference for React + Vite template pattern, iframe bridge, api-base integration.
+- [Device Control](../../../device-control/README.md) owns browser and desktop sessions, browser evidence and the Chrome sharing extension.
 - **app-monitor**: Reference for pane-based workspace ergonomics (web-console layout should align).
 
 ## Key Technical References

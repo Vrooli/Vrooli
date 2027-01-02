@@ -1,6 +1,7 @@
 import { cva } from "class-variance-authority";
 import { cn } from "../../../lib/utils";
 
+import { Button } from "@vrooli/react-component-library/Button/2";
 const tabTriggerVariants = cva(
   "flex items-center gap-2 border-b-2 px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary/70",
   {
@@ -28,7 +29,7 @@ interface TabTriggerProps extends React.ButtonHTMLAttributes<HTMLButtonElement> 
 
 export function TabTrigger({ active = false, size = "compact", className, ...props }: TabTriggerProps) {
   return (
-    <button
+    <Button
       type="button"
       className={cn(tabTriggerVariants({ active, size }), className)}
       {...props}

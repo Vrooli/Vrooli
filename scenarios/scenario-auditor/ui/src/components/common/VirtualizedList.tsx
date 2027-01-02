@@ -197,11 +197,7 @@ export function VirtualizedList<T>({
   }, [])
 
   const containerClasses = clsx('overflow-y-auto', className)
-  const containerStyle: CSSProperties = {
-    position: 'relative',
-    ...style,
-  }
-
+  const containerStyle: CSSProperties = { position: 'relative', ...style }
   if (items.length === 0) {
     return (
       <div ref={containerRef} className={containerClasses} style={containerStyle}>
@@ -212,7 +208,9 @@ export function VirtualizedList<T>({
 
   return (
     <div ref={containerRef} className={containerClasses} style={containerStyle}>
-      <div style={{ height: totalHeight, position: 'relative' }}>
+      <div className="relative" style={{
+        height: String(totalHeight) + "px",
+      }}>
         {items.slice(startIndex, endIndex).map((item, localIdx) => {
           const index = startIndex + localIdx
           const top = cumulativeHeights[index]
@@ -222,12 +220,8 @@ export function VirtualizedList<T>({
             <div
               key={key}
               ref={node => setMeasuredNode(index, node)}
-              style={{
-                position: 'absolute',
-                top,
-                left: 0,
-                right: 0,
-                width: '100%',
+              className="absolute left-0 right-0 w-full" style={{
+                top: String(top) + "px",
               }}
             >
               {renderItem(item, index)}

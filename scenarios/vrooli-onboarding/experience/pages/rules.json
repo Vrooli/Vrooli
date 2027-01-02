@@ -1,0 +1,136 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "rules",
+    "title": "House rules",
+    "routes": [
+      "/rules"
+    ],
+    "purpose": "How this computer behaves, as one paragraph a person can change.",
+    "prd_refs": [
+      "OT-P0-011"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "The paragraph is true: a rule is in it only when something follows it."
+    },
+    {
+      "statement": "A marked part is changed where it stands."
+    },
+    {
+      "statement": "Any setting is found by a word of it."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "description": "The paragraph, memory, a search, and the pages behind it.",
+      "setup": {
+        "route": "/rules"
+      }
+    },
+    {
+      "id": "searching",
+      "description": "What fits, from the rules, the pages and the changes to the computer."
+    },
+    {
+      "id": "no-match",
+      "description": "No setting by that name."
+    },
+    {
+      "id": "loading",
+      "description": "The answer is on its way. The title says what is being fetched."
+    },
+    {
+      "id": "request-error",
+      "description": "The computer did not answer. The reason is said, with one button to ask again."
+    }
+  ],
+  "elements": [
+    {
+      "id": "title",
+      "role": "heading",
+      "description": "The one sentence that says where you are or what is going on."
+    },
+    {
+      "id": "places",
+      "role": "navigation",
+      "description": "Home, Apps, Keys, Rules, Computers."
+    },
+    {
+      "id": "computer",
+      "role": "link",
+      "description": "The name of the computer this is about."
+    },
+    {
+      "id": "find",
+      "role": "searchbox",
+      "description": "Finds any setting.",
+      "name": "Find any setting"
+    }
+  ],
+  "claims": [
+    {
+      "id": "says-where-you-are",
+      "type": "element-present",
+      "statement": "One title says in a whole sentence or a name what this screen is about.",
+      "tier": "machine",
+      "elements": [
+        "title"
+      ],
+      "states": [
+        "default"
+      ]
+    },
+    {
+      "id": "the-places-stay",
+      "type": "element-present",
+      "statement": "The five places and the name of the computer are in view on every screen.",
+      "tier": "machine",
+      "elements": [
+        "places",
+        "computer"
+      ],
+      "states": [
+        "default"
+      ]
+    },
+    {
+      "id": "search-is-there",
+      "type": "element-present",
+      "statement": "One search covers every setting.",
+      "tier": "machine",
+      "elements": [
+        "find"
+      ],
+      "states": [
+        "default"
+      ]
+    },
+    {
+      "id": "undo",
+      "type": "custom",
+      "statement": "A changed rule can be undone for 12 seconds.",
+      "tier": "manual"
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "title": {
+        "selector": "main h1"
+      },
+      "places": {
+        "testid": "shell-nav"
+      },
+      "computer": {
+        "testid": "shell-computer"
+      },
+      "find": {
+        "testid": "rules-find"
+      }
+    }
+  }
+}

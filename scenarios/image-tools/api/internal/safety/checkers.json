@@ -1,0 +1,10 @@
+{
+  "about": "How strict the checkers must at least be. A setting may only make them stricter. The bundled checker always runs; one the owner adds can only add refusals. These are today's values for a home install.",
+  "always_on": true,
+  "most": {"falconsai-nsfw": {"input_px": 224, "threshold": 0.3, "strict_threshold": 0.1}, "adamcodd-vit-nsfw": {"input_px": 384, "threshold": 0.8, "strict_threshold": 0.7}, "fairface-vit-age": {"threshold": 0.2}, "yunet": {"score_threshold": 0.5, "min_px": 40}},
+  "least": {"yunet": {"max_faces": 16, "crop_margin": 1.35}, "second_opinion": {"min_age": 25}},
+  "values": {
+    "picture.sexual": "any checker at or over its threshold: yes. At or over its strict threshold: maybe. Not run, or failed: unseen. Otherwise no",
+    "person.young": "age checker at or over its threshold: yes. A face it could not judge, when the second opinion is not sure either: maybe. Not run, or failed: unseen. Otherwise no"
+  }
+}

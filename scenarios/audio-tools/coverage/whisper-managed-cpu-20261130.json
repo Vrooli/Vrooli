@@ -1,0 +1,130 @@
+{
+  "date": "2026-11-30",
+  "cohort": {
+    "os": "linux",
+    "arch": "amd64",
+    "kernel": "7.0.0-44-generic"
+  },
+  "command": "vrooli resource start whisper --no-reclaim",
+  "managed_runtime": {
+    "status": {
+      "running": true,
+      "serving": true,
+      "mode_drift": true,
+      "resource": {
+        "declared_mode": "vulkan",
+        "observed_mode": "cpu",
+        "serving": true,
+        "artifact_verification": "verified",
+        "version": "1.9.2",
+        "sha256": "d6cc0fd540ecd2b29c3eb2307cd9cdddbc4fff87e1e95626b03d4a99843dd8e7"
+      }
+    },
+    "active_whisper_claims": [],
+    "model_sha256": "1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b",
+    "cold_start_seconds": 8.31,
+    "cold_start_cache": "Verified staged runtime and model; process stopped before startup",
+    "sampled_peak_rss_kib": 774672,
+    "inference_threads": 12,
+    "startup_observation": "GPU admission denied for absent matching GPU; owner launched the explicit CPU rung"
+  },
+  "fixtures": {
+    "speech": {
+      "file": "api/internal/diagnostics/smokedata/quality_speech.wav",
+      "sha256": "0c789111bdca878622c2db7f8097f7597dd42ee3eb6a1aefee416ef2504bef7d",
+      "duration_seconds": 1.95425,
+      "expected": "the quick brown fox jumps."
+    },
+    "silence": {
+      "file": "api/internal/diagnostics/smokedata/quality_silence.wav",
+      "sha256": "abaee408a7977d1bc12f968be9c816f9a5ce161e736e1d1c2c50bba3a7a8c3d4",
+      "duration_seconds": 1.2,
+      "expected": ""
+    }
+  },
+  "product": {
+    "path": "Audio Tools unary STT, explicit whisper-small, en",
+    "outcomes": [
+      {
+        "text": " the quick brown fox jumps.\n",
+        "model_id": "whisper-small",
+        "provider_id": "whisper-stt",
+        "provider_tier": "PROVIDER_TIER_LOCAL",
+        "latency_ms": 1462.236186,
+        "filtered": false,
+        "filter_reason": null
+      },
+      {
+        "text": "",
+        "model_id": "whisper-small",
+        "provider_id": "whisper-stt",
+        "provider_tier": "PROVIDER_TIER_LOCAL",
+        "latency_ms": 1354.342512,
+        "filtered": true,
+        "filter_reason": "hallucination"
+      },
+      {
+        "text": " the quick brown fox jumps.\n",
+        "model_id": "whisper-small",
+        "provider_id": "whisper-stt",
+        "provider_tier": "PROVIDER_TIER_LOCAL",
+        "latency_ms": 1403.037395,
+        "filtered": false,
+        "filter_reason": null
+      },
+      {
+        "text": "",
+        "model_id": "whisper-small",
+        "provider_id": "whisper-stt",
+        "provider_tier": "PROVIDER_TIER_LOCAL",
+        "latency_ms": 1434.273443,
+        "filtered": true,
+        "filter_reason": "hallucination"
+      },
+      {
+        "text": " the quick brown fox jumps.\n",
+        "model_id": "whisper-small",
+        "provider_id": "whisper-stt",
+        "provider_tier": "PROVIDER_TIER_LOCAL",
+        "latency_ms": 1742.109366,
+        "filtered": false,
+        "filter_reason": null
+      },
+      {
+        "text": "",
+        "model_id": "whisper-small",
+        "provider_id": "whisper-stt",
+        "provider_tier": "PROVIDER_TIER_LOCAL",
+        "latency_ms": 1505.320586,
+        "filtered": true,
+        "filter_reason": "hallucination"
+      }
+    ],
+    "exact_speech_matches": 3,
+    "silence_rejections": 3
+  },
+  "checks": {
+    "idempotent_start_same_pid": true,
+    "explicit_cpu_restart_seconds": 8.92,
+    "post_restart_transcript": "the quick brown fox jumps.",
+    "source_readiness_passed": 3,
+    "source_readiness_attempts": 3,
+    "bridge_eof_fault_detected": true,
+    "source_automatic_recovery": {
+      "wake_seconds": 5.91,
+      "active_whisper_claims": 0,
+      "post_wake_transcript": "the quick brown fox jumps.",
+      "post_wake_provider_latency_ms": 1372.334958
+    }
+  },
+  "cleanup": {
+    "running": false,
+    "installed": true,
+    "status": "stopped"
+  },
+  "limits": [
+    "Single host and two short fixtures",
+    "Fresh model or runtime acquisition, contention, quality cohorts, and other platforms were outside this live run",
+    "Resource owner CLI and companions were source-built locally for the final run; the live Audio Tools API served the existing unary route and the updated readiness checker was exercised directly against the managed service"
+  ]
+}

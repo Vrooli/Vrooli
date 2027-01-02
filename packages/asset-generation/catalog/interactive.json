@@ -1,0 +1,172 @@
+{
+  "schema_version": 1,
+  "generated_by": "packages/asset-generation/bin/generation.mjs",
+  "digest": "48bcd9efcbaddccc3c85ea00ac8740e8db53301aea77f134257250971e77ab11",
+  "count": 3,
+  "styles": [
+    {
+      "id": "cafe-roleplay-lesson",
+      "role": "interactive",
+      "name": "Café role-play lesson",
+      "summary": "Distinctive phone-first staged lesson with flat café illustration, bold display serif, sticky reply cards and role-play turns. The operator preferred this design direction on the Running late A/B experiment (option B).",
+      "layout": "staged",
+      "book_types": [
+        "interactive-lesson",
+        "exercise-workbook"
+      ],
+      "theme": {
+        "paper": "#fff9ec",
+        "backdrop": "#d1cdc3",
+        "ink": "#282040",
+        "accent": "#a43321",
+        "accent_soft": "#ffd36d",
+        "quote_bg": "#282040",
+        "quote_ink": "#ffffff",
+        "muted": "#62566b",
+        "line": "#282040",
+        "serif": "Georgia, 'Noto Serif', serif",
+        "sans": "Arial, Helvetica, sans-serif",
+        "mono": "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
+      },
+      "print": {
+        "trim_width_in": 8.5,
+        "trim_height_in": 11,
+        "margin_pt": 48,
+        "body_font_pt": 11.5,
+        "display_font_pt": 34
+      },
+      "components": [
+        "staged-pages",
+        "choice-feedback",
+        "write-area",
+        "model-reveal",
+        "direct-answer-route",
+        "inline-svg",
+        "print-css",
+        "clean-print-pdf"
+      ],
+      "quality_checks": [
+        "Phone-first measure at 320-430 CSS pixels with no horizontal overflow.",
+        "Every choice states a bounded retry or confirmation response in a live status region.",
+        "Writing practice survives page navigation in the open tab and becomes ruled lines in print.",
+        "Every exercise links directly to its answer/model; the paper edition keeps the answer with the lesson.",
+        "Self-contained offline document: no server, account, remote font, remote script or external image.",
+        "No eval/new Function or inline event handlers; safe in the Web Console HTML preview CSP.",
+        "Clean print companion generated from the same document and print CSS at the stated trim."
+      ],
+      "evidence": [
+        "Operator feedback 2026-12-13 on English practice Running late: Prefer B, distinctive design, web-first convertible to print, two versions per round.",
+        "output/portfolio-2026-12-08/books/shift/index-b.html and EXPERIMENT.md (Running late B)",
+        "output/portfolio-2026-12-08/books/next/README.md (Six for the road call/rule editions and Playwright checks)"
+      ]
+    },
+    {
+      "id": "workbook-staged-writer",
+      "role": "interactive",
+      "name": "Staged writer's workbook",
+      "summary": "Calm editorial workbook pages: staged prompts, writing space with model replies and direct answer-key navigation. The Running late A direction, refined for independent writing practice.",
+      "layout": "staged",
+      "book_types": [
+        "interactive-lesson",
+        "exercise-workbook",
+        "activity-workbook"
+      ],
+      "theme": {
+        "paper": "#f4f0e5",
+        "backdrop": "#c9c7ba",
+        "ink": "#202927",
+        "accent": "#bf5940",
+        "accent_soft": "#dce7e2",
+        "quote_bg": "#205646",
+        "quote_ink": "#ffffff",
+        "muted": "#58645f",
+        "line": "#c9cbbd",
+        "serif": "Georgia, 'Times New Roman', serif",
+        "sans": "Arial, Helvetica, sans-serif",
+        "mono": "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
+      },
+      "print": {
+        "trim_width_in": 8.5,
+        "trim_height_in": 11,
+        "margin_pt": 48,
+        "body_font_pt": 11.5,
+        "display_font_pt": 34
+      },
+      "components": [
+        "staged-pages",
+        "write-area",
+        "model-reveal",
+        "direct-answer-route",
+        "inline-svg",
+        "print-css",
+        "clean-print-pdf"
+      ],
+      "quality_checks": [
+        "Writing lines are sized for the hand at print size; answer space is not a tiny bare box.",
+        "A worked/model reply is visible on the answer page and reached by one direct link from each prompt.",
+        "The page sequence varies by stage instead of repeating one chassis.",
+        "Phone-first reading and print use the same content; no remote dependencies."
+      ],
+      "evidence": [
+        "output/portfolio-2026-12-08/books/shift/index.html and EXPERIMENT.md (Running late A)",
+        "packages/book-interiors/templates/exercise-workbook.json",
+        "niche-book-production list 06 workbook page architecture (unit module, answer space, worked example)"
+      ]
+    },
+    {
+      "id": "field-guide-reader",
+      "role": "interactive",
+      "name": "Illustrated field-guide reader",
+      "summary": "Long-form editorial reader with a sticky contents rail, chapter lead-ins, original inline SVG figures, expandable worked answer keys and a configurable interactive figure. Derived from the six-chapter Rule 30 reader proof.",
+      "layout": "chapters",
+      "book_types": [
+        "interactive-lesson",
+        "illustrated-nonfiction",
+        "chapter-book"
+      ],
+      "theme": {
+        "paper": "#f4f0e5",
+        "backdrop": "#e7e4d9",
+        "ink": "#202927",
+        "accent": "#bf5940",
+        "accent_soft": "#e6eee3",
+        "quote_bg": "#205646",
+        "quote_ink": "#ffffff",
+        "muted": "#58645f",
+        "line": "#c9cbbd",
+        "serif": "Georgia, 'Times New Roman', serif",
+        "sans": "Arial, Helvetica, sans-serif",
+        "mono": "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
+      },
+      "print": {
+        "trim_width_in": 8.5,
+        "trim_height_in": 11,
+        "margin_pt": 49,
+        "body_font_pt": 10.5,
+        "display_font_pt": 42
+      },
+      "components": [
+        "contents-rail",
+        "chapters",
+        "inline-svg-figures",
+        "worked-keys",
+        "direct-answer-route",
+        "interactive-figure",
+        "print-css",
+        "clean-print-pdf"
+      ],
+      "quality_checks": [
+        "Every chapter has a contents anchor, each exercise links directly to its worked key, and each key returns to its chapter.",
+        "Every SVG figure carries an accessible title and description or labelled role.",
+        "Interactive figure has a print representation; controls disappear in print and are keyboard reachable on screen.",
+        "Self-contained offline document with reduced-motion handling and no server/account requirement.",
+        "No eval/new Function; works under a no-eval CSP such as the Web Console HTML preview."
+      ],
+      "evidence": [
+        "output/portfolio-2026-12-08/books/patterns-one-rule-at-a-time.html and REVIEW-GUIDE.md",
+        "output/portfolio-2026-12-08/books/RELEASE-READER-TEST.md (direct exercise-to-answer navigation lesson from Say It Clearly at Work)",
+        "tools/book-proof-preflight structural checks"
+      ]
+    }
+  ]
+}

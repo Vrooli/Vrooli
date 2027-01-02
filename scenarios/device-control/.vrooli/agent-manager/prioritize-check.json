@@ -1,0 +1,188 @@
+{
+  "schemaVersion": "agent-workflow/v1",
+  "owner": "device-control",
+  "key": "device-control/prioritize-check",
+  "version": "1.0.0",
+  "description": "Select the single most relevant anonymous local page check for a reviewed objective. Only Workflow Health may execute the check.",
+  "inputSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "packet": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "goal": {
+            "type": "string",
+            "enum": [
+              "first_visit",
+              "key_action",
+              "troubleshooting"
+            ]
+          },
+          "routes": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 8,
+            "items": {
+              "type": "string",
+              "pattern": "^/[a-zA-Z_/-]{0,96}$"
+            }
+          }
+        },
+        "required": [
+          "goal",
+          "routes"
+        ]
+      }
+    },
+    "required": [
+      "packet"
+    ]
+  },
+  "outputSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "result": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "choice": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 8
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "entry",
+              "task",
+              "status",
+              "insufficient"
+            ]
+          }
+        },
+        "required": [
+          "choice",
+          "reason"
+        ]
+      }
+    },
+    "required": [
+      "result"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "select",
+      "kind": "run",
+      "run": {
+        "profileKey": "device-control/prioritize-check",
+        "promptRef": {
+          "skillId": "device-control-prioritize-check"
+        },
+        "bindings": [
+          {
+            "name": "packet",
+            "source": "workflow_input",
+            "selector": "$.packet",
+            "limit": 1,
+            "maxBytes": 2048,
+            "renderAs": "json",
+            "missingPolicy": "error"
+          }
+        ],
+        "sandboxConfig": {
+          "mode": "protected",
+          "writePolicy": {
+            "paths": []
+          },
+          "networkMode": "none",
+          "manualReview": false,
+          "autoApply": false,
+          "applyOnFailure": false
+        },
+        "maxTurns": 1,
+        "timeoutSeconds": 40,
+        "resultSpec": {
+          "version": "result-spec/v1",
+          "kind": "json_schema",
+          "extractionMode": "deterministic_only",
+          "schemaRepairAttempts": 0,
+          "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "choice": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 8
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "entry",
+                  "task",
+                  "status",
+                  "insufficient"
+                ]
+              }
+            },
+            "required": [
+              "choice",
+              "reason"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "done",
+      "kind": "end",
+      "end": {
+        "status": "succeeded",
+        "bindings": [
+          {
+            "name": "result",
+            "source": "structured_result",
+            "selector": "node=select;$.value",
+            "order": "desc",
+            "limit": 1,
+            "maxBytes": 512,
+            "renderAs": "json",
+            "missingPolicy": "error"
+          }
+        ]
+      }
+    }
+  ],
+  "budgets": {
+    "wallTimeSeconds": 45,
+    "maxTurns": 1,
+    "maxTokens": 12000,
+    "maxChargeMicroUsd": 1000000,
+    "maxNodeAttempts": 1,
+    "maxChildren": 1,
+    "maxConcurrency": 1,
+    "maxRecursion": 1,
+    "maxRetries": 1,
+    "maxWaitSeconds": 30,
+    "enforcement": "metered-cancellation"
+  },
+  "entryNode": "select",
+  "edges": [
+    {
+      "from": "select",
+      "to": "done"
+    }
+  ],
+  "trigger": {
+    "initiators": [
+      "human"
+    ],
+    "selfTrigger": {
+      "mode": "deny"
+    }
+  }
+}

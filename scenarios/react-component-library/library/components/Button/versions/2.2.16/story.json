@@ -1,0 +1,1440 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "retired": [
+    {
+      "id": "loading",
+      "reason": "The specimen only wrapped the button in a page card and a status line; the pending story renders the real pending prop.",
+      "replacedBy": "pending"
+    },
+    {
+      "id": "disabled-long-label",
+      "reason": "Renamed to disabled; the story is a plain disabled button, the long label was never part of it.",
+      "replacedBy": "disabled"
+    },
+    {
+      "id": "shared-showcase",
+      "reason": "Rendered the primary button inside the shared showcase harness frame; a frame is page context and belongs to In Context.",
+      "replacedBy": "primary"
+    },
+    {
+      "id": "async-save",
+      "reason": "A specimen owned the pending state and a status line; the button has no request logic, and pending is rendered directly by the pending story.",
+      "replacedBy": "pending"
+    },
+    {
+      "id": "long-content",
+      "reason": "Forced inline width on a wrapped specimen; overflow now renders the long label through args and the component wraps it.",
+      "replacedBy": "overflow"
+    },
+    {
+      "id": "error-retry",
+      "reason": "A specimen swapped label and status text after a click to imitate app recovery; Button has no error state of its own to render.",
+      "replacedBy": "primary"
+    }
+  ],
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "children": "Save changes",
+        "density": "comfortable",
+        "shape": "pill",
+        "size": "md",
+        "variant": "primary"
+      },
+      "description": "A labelled primary button at rest.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Save changes",
+          "role": "button"
+        },
+        {
+          "attribute": "data-control-variant",
+          "kind": "attribute",
+          "selector": "[data-rcl-button]",
+          "value": "primary"
+        },
+        {
+          "attribute": "data-control-shape",
+          "kind": "attribute",
+          "selector": "[data-rcl-button]",
+          "value": "pill"
+        }
+      ],
+      "id": "primary",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Primary action",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "children": "Save changes",
+        "density": "comfortable",
+        "shape": "pill",
+        "size": "md",
+        "variant": "secondary"
+      },
+      "axis": "variant",
+      "covers": {
+        "variant": [
+          "secondary"
+        ]
+      },
+      "description": "The secondary variant sits on a raised surface.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Save changes",
+          "role": "button"
+        },
+        {
+          "attribute": "data-control-variant",
+          "kind": "attribute",
+          "selector": "[data-rcl-button]",
+          "value": "secondary"
+        }
+      ],
+      "id": "variant-secondary",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Secondary",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Save changes",
+        "density": "comfortable",
+        "shape": "pill",
+        "size": "md",
+        "variant": "ghost"
+      },
+      "axis": "variant",
+      "covers": {
+        "variant": [
+          "ghost"
+        ]
+      },
+      "description": "The ghost variant has no fill until hovered.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Save changes",
+          "role": "button"
+        },
+        {
+          "attribute": "data-control-variant",
+          "kind": "attribute",
+          "selector": "[data-rcl-button]",
+          "value": "ghost"
+        }
+      ],
+      "id": "variant-ghost",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Ghost",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Delete project",
+        "density": "comfortable",
+        "shape": "pill",
+        "size": "md",
+        "variant": "danger"
+      },
+      "axis": "variant",
+      "covers": {
+        "variant": [
+          "danger"
+        ]
+      },
+      "description": "The danger variant marks a destructive action.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Delete project",
+          "role": "button"
+        },
+        {
+          "attribute": "data-control-variant",
+          "kind": "attribute",
+          "selector": "[data-rcl-button]",
+          "value": "danger"
+        }
+      ],
+      "id": "variant-danger",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Danger",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Save changes",
+        "density": "comfortable",
+        "shape": "pill",
+        "size": "xs",
+        "variant": "primary"
+      },
+      "axis": "size",
+      "covers": {
+        "size": [
+          "xs"
+        ]
+      },
+      "description": "The smallest rung for dense rows.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Save changes",
+          "role": "button"
+        },
+        {
+          "attribute": "data-control-size",
+          "kind": "attribute",
+          "selector": "[data-rcl-button]",
+          "value": "xs"
+        }
+      ],
+      "id": "size-xs",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Extra small",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Save changes",
+        "density": "comfortable",
+        "shape": "pill",
+        "size": "sm",
+        "variant": "primary"
+      },
+      "axis": "size",
+      "covers": {
+        "size": [
+          "sm"
+        ]
+      },
+      "description": "A compact rung for toolbars.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Save changes",
+          "role": "button"
+        },
+        {
+          "attribute": "data-control-size",
+          "kind": "attribute",
+          "selector": "[data-rcl-button]",
+          "value": "sm"
+        }
+      ],
+      "id": "size-sm",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Small",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Save changes",
+        "density": "comfortable",
+        "shape": "pill",
+        "size": "lg",
+        "variant": "primary"
+      },
+      "axis": "size",
+      "covers": {
+        "size": [
+          "lg"
+        ]
+      },
+      "description": "A larger rung for primary calls to action.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Save changes",
+          "role": "button"
+        },
+        {
+          "attribute": "data-control-size",
+          "kind": "attribute",
+          "selector": "[data-rcl-button]",
+          "value": "lg"
+        }
+      ],
+      "id": "size-lg",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Large",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Save changes",
+        "density": "comfortable",
+        "shape": "pill",
+        "size": "xl",
+        "variant": "primary"
+      },
+      "axis": "size",
+      "covers": {
+        "size": [
+          "xl"
+        ]
+      },
+      "description": "The largest rung for hero actions.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Save changes",
+          "role": "button"
+        },
+        {
+          "attribute": "data-control-size",
+          "kind": "attribute",
+          "selector": "[data-rcl-button]",
+          "value": "xl"
+        }
+      ],
+      "id": "size-xl",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Extra large",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "aria-label": "Continue",
+        "children": "",
+        "density": "comfortable",
+        "iconName": "arrowEnd",
+        "shape": "pill",
+        "size": "icon",
+        "variant": "primary"
+      },
+      "axis": "size",
+      "covers": {
+        "size": [
+          "icon"
+        ]
+      },
+      "description": "The icon rung is a square target named by aria-label.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Continue",
+          "role": "button"
+        },
+        {
+          "attribute": "data-control-size",
+          "kind": "attribute",
+          "selector": "[data-rcl-button]",
+          "value": "icon"
+        }
+      ],
+      "id": "size-icon",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Icon only",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Save changes",
+        "density": "compact",
+        "iconName": "arrowEnd",
+        "shape": "pill",
+        "size": "md",
+        "variant": "primary"
+      },
+      "axis": "density",
+      "covers": {
+        "density": [
+          "compact"
+        ]
+      },
+      "description": "Compact density tightens the gap between icon and label.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Save changes",
+          "role": "button"
+        },
+        {
+          "attribute": "data-control-density",
+          "kind": "attribute",
+          "selector": "[data-rcl-button]",
+          "value": "compact"
+        }
+      ],
+      "id": "density-compact",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Compact density",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Save changes",
+        "density": "comfortable",
+        "shape": "square",
+        "size": "md",
+        "variant": "primary"
+      },
+      "axis": "shape",
+      "covers": {
+        "shape": [
+          "square"
+        ]
+      },
+      "description": "The square shape is for repeated controls in a column or grid.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Save changes",
+          "role": "button"
+        },
+        {
+          "attribute": "data-control-shape",
+          "kind": "attribute",
+          "selector": "[data-rcl-button]",
+          "value": "square"
+        }
+      ],
+      "id": "shape-square",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Square",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Continue",
+        "density": "comfortable",
+        "iconName": "arrowEnd",
+        "shape": "pill",
+        "size": "lg",
+        "variant": "primary"
+      },
+      "axis": "iconName",
+      "covers": {
+        "iconName": [
+          "arrowEnd"
+        ]
+      },
+      "description": "The arrowEnd governed icon sits before the label with a deliberate gap.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Continue",
+          "role": "button"
+        },
+        {
+          "kind": "visible",
+          "selector": "[data-testid=\"button-icon\"]"
+        },
+        {
+          "attribute": "data-control-size",
+          "kind": "attribute",
+          "selector": "[data-rcl-button]",
+          "value": "lg"
+        }
+      ],
+      "id": "start-icon",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Leading icon",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Save changes",
+        "density": "comfortable",
+        "pending": true,
+        "pendingLabel": "Saving changes…",
+        "shape": "pill",
+        "size": "md",
+        "variant": "primary"
+      },
+      "description": "While work is in flight the label gives way to a spinner and the pending label is announced.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Saving changes…",
+          "role": "button"
+        },
+        {
+          "attribute": "aria-busy",
+          "kind": "attribute",
+          "selector": "[data-rcl-button]",
+          "value": "true"
+        },
+        {
+          "attribute": "data-rcl-pending",
+          "kind": "attribute",
+          "selector": "[data-rcl-button]",
+          "value": "true"
+        }
+      ],
+      "id": "pending",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Pending",
+      "role": "boundary",
+      "states": [
+        "loading"
+      ]
+    },
+    {
+      "args": {
+        "children": "Save changes",
+        "density": "comfortable",
+        "disabled": true,
+        "shape": "pill",
+        "size": "md",
+        "variant": "primary"
+      },
+      "description": "A disabled button keeps its label and cannot be activated.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Save changes",
+          "role": "button"
+        },
+        {
+          "attribute": "disabled",
+          "kind": "attribute",
+          "selector": "[data-rcl-button]",
+          "value": ""
+        },
+        {
+          "attribute": "aria-disabled",
+          "kind": "attribute",
+          "selector": "[data-rcl-button]",
+          "value": "true"
+        }
+      ],
+      "id": "disabled",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Disabled",
+      "role": "boundary",
+      "states": [
+        "disabled"
+      ]
+    },
+    {
+      "args": {
+        "aria-label": "Save changes",
+        "children": "",
+        "density": "comfortable",
+        "shape": "pill",
+        "size": "md",
+        "variant": "primary"
+      },
+      "description": "With no visible label the button still has its accessible name.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Save changes",
+          "role": "button"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-button] [data-control-slot=\"label\"]",
+          "value": "1"
+        }
+      ],
+      "id": "empty",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "No label",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "children": "Review and apply all pending workspace configuration changes to /var/lib/workspace/configuration/pending/changes-2026-11-26.json",
+        "density": "comfortable",
+        "shape": "pill",
+        "size": "md",
+        "variant": "primary"
+      },
+      "description": "A label longer than the control stays on one line and is cut with an ellipsis instead of spilling or breaking.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "button"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-button]"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long label",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    },
+    {
+      "args": {
+        "children": "Save changes",
+        "density": "comfortable",
+        "shape": "pill",
+        "size": "default",
+        "variant": "primary"
+      },
+      "axis": "size",
+      "covers": {
+        "size": [
+          "default"
+        ]
+      },
+      "description": "The legacy default size.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Save changes",
+          "role": "button"
+        },
+        {
+          "attribute": "data-control-size",
+          "kind": "attribute",
+          "selector": "[data-rcl-button]",
+          "value": "default"
+        }
+      ],
+      "id": "size-default",
+      "inert": {
+        "reason": "Measured: the legacy default size draws the same pixels as the md anatomy.",
+        "sameAs": "primary"
+      },
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Default size",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Save changes",
+        "density": "comfortable",
+        "shape": "pill",
+        "size": "md",
+        "variant": "default"
+      },
+      "axis": "variant",
+      "covers": {
+        "variant": [
+          "default"
+        ]
+      },
+      "description": "The legacy default variant.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Save changes",
+          "role": "button"
+        },
+        {
+          "attribute": "data-control-variant",
+          "kind": "attribute",
+          "selector": "[data-rcl-button]",
+          "value": "default"
+        }
+      ],
+      "id": "variant-default",
+      "inert": {
+        "reason": "Measured: the legacy default variant draws the same pixels as the primary anatomy.",
+        "sameAs": "primary"
+      },
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Default variant",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Save changes",
+        "density": "comfortable",
+        "shape": "pill",
+        "size": "md",
+        "variant": "pipeline"
+      },
+      "axis": "variant",
+      "covers": {
+        "variant": [
+          "pipeline"
+        ]
+      },
+      "description": "The pipeline variant.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Save changes",
+          "role": "button"
+        },
+        {
+          "attribute": "data-control-variant",
+          "kind": "attribute",
+          "selector": "[data-rcl-button]",
+          "value": "pipeline"
+        }
+      ],
+      "id": "variant-pipeline",
+      "inert": {
+        "reason": "Measured: the pipeline variant draws the same pixels as the primary anatomy.",
+        "sameAs": "primary"
+      },
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Pipeline variant",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Save changes",
+        "density": "comfortable",
+        "shape": "pill",
+        "size": "md",
+        "variant": "outline"
+      },
+      "axis": "variant",
+      "covers": {
+        "variant": [
+          "outline"
+        ]
+      },
+      "description": "The outline variant draws a border over a clear fill.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Save changes",
+          "role": "button"
+        },
+        {
+          "attribute": "data-control-variant",
+          "kind": "attribute",
+          "selector": "[data-rcl-button]",
+          "value": "outline"
+        }
+      ],
+      "id": "variant-outline",
+      "inert": {
+        "reason": "Measured: the outline variant draws the same pixels as the secondary variant.",
+        "sameAs": "variant-secondary"
+      },
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Outline variant",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Save changes",
+        "density": "comfortable",
+        "shape": "pill",
+        "size": "md",
+        "variant": "destructive"
+      },
+      "axis": "variant",
+      "covers": {
+        "variant": [
+          "destructive"
+        ]
+      },
+      "description": "The legacy destructive variant.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Save changes",
+          "role": "button"
+        },
+        {
+          "attribute": "data-control-variant",
+          "kind": "attribute",
+          "selector": "[data-rcl-button]",
+          "value": "destructive"
+        }
+      ],
+      "id": "variant-destructive",
+      "inert": {
+        "reason": "Measured: the destructive variant draws the same pixels as the error variant.",
+        "sameAs": "variant-error"
+      },
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Destructive variant",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Save changes",
+        "density": "comfortable",
+        "shape": "pill",
+        "size": "md",
+        "variant": "info"
+      },
+      "axis": "variant",
+      "covers": {
+        "variant": [
+          "info"
+        ]
+      },
+      "description": "The info variant.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Save changes",
+          "role": "button"
+        },
+        {
+          "attribute": "data-control-variant",
+          "kind": "attribute",
+          "selector": "[data-rcl-button]",
+          "value": "info"
+        }
+      ],
+      "id": "variant-info",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Info variant",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Save changes",
+        "density": "comfortable",
+        "shape": "pill",
+        "size": "md",
+        "variant": "success"
+      },
+      "axis": "variant",
+      "covers": {
+        "variant": [
+          "success"
+        ]
+      },
+      "description": "The success variant.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Save changes",
+          "role": "button"
+        },
+        {
+          "attribute": "data-control-variant",
+          "kind": "attribute",
+          "selector": "[data-rcl-button]",
+          "value": "success"
+        }
+      ],
+      "id": "variant-success",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Success variant",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Save changes",
+        "density": "comfortable",
+        "shape": "pill",
+        "size": "md",
+        "variant": "warning"
+      },
+      "axis": "variant",
+      "covers": {
+        "variant": [
+          "warning"
+        ]
+      },
+      "description": "The warning variant.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Save changes",
+          "role": "button"
+        },
+        {
+          "attribute": "data-control-variant",
+          "kind": "attribute",
+          "selector": "[data-rcl-button]",
+          "value": "warning"
+        }
+      ],
+      "id": "variant-warning",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Warning variant",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Save changes",
+        "density": "comfortable",
+        "shape": "pill",
+        "size": "md",
+        "variant": "error"
+      },
+      "axis": "variant",
+      "covers": {
+        "variant": [
+          "error"
+        ]
+      },
+      "description": "The error variant, drawn identically by the legacy destructive variant, marks a failed or blocked action.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Save changes",
+          "role": "button"
+        },
+        {
+          "attribute": "data-control-variant",
+          "kind": "attribute",
+          "selector": "[data-rcl-button]",
+          "value": "error"
+        }
+      ],
+      "id": "variant-error",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Error variant",
+      "role": "axis",
+      "states": [
+        "error"
+      ]
+    },
+    {
+      "args": {
+        "children": "Save changes",
+        "density": "comfortable",
+        "iconName": "arrowStart",
+        "shape": "pill",
+        "size": "md",
+        "variant": "primary"
+      },
+      "axis": "iconName",
+      "covers": {
+        "iconName": [
+          "arrowStart"
+        ]
+      },
+      "description": "The arrowStart governed icon sits before the label.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Save changes",
+          "role": "button"
+        },
+        {
+          "kind": "visible",
+          "selector": "[data-testid=\"button-icon\"]"
+        }
+      ],
+      "id": "icon-arrow-start",
+      "inert": {
+        "reason": "Only the glyph inside the icon slot differs; the drawn box, gap, label and colours are the same as the story it names.",
+        "sameAs": "density-compact"
+      },
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Icon arrowStart",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Save changes",
+        "density": "comfortable",
+        "iconName": "check",
+        "shape": "pill",
+        "size": "md",
+        "variant": "primary"
+      },
+      "axis": "iconName",
+      "covers": {
+        "iconName": [
+          "check"
+        ]
+      },
+      "description": "The check governed icon sits before the label.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Save changes",
+          "role": "button"
+        },
+        {
+          "kind": "visible",
+          "selector": "[data-testid=\"button-icon\"]"
+        }
+      ],
+      "id": "icon-check",
+      "inert": {
+        "reason": "Only the glyph inside the icon slot differs; the drawn box, gap, label and colours are the same as the story it names.",
+        "sameAs": "density-compact"
+      },
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Icon check",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Save changes",
+        "density": "comfortable",
+        "iconName": "chevronDown",
+        "shape": "pill",
+        "size": "md",
+        "variant": "primary"
+      },
+      "axis": "iconName",
+      "covers": {
+        "iconName": [
+          "chevronDown"
+        ]
+      },
+      "description": "The chevronDown governed icon sits before the label.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Save changes",
+          "role": "button"
+        },
+        {
+          "kind": "visible",
+          "selector": "[data-testid=\"button-icon\"]"
+        }
+      ],
+      "id": "icon-chevron-down",
+      "inert": {
+        "reason": "Only the glyph inside the icon slot differs; the drawn box, gap, label and colours are the same as the story it names.",
+        "sameAs": "density-compact"
+      },
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Icon chevronDown",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Save changes",
+        "density": "comfortable",
+        "iconName": "chevronRight",
+        "shape": "pill",
+        "size": "md",
+        "variant": "primary"
+      },
+      "axis": "iconName",
+      "covers": {
+        "iconName": [
+          "chevronRight"
+        ]
+      },
+      "description": "The chevronRight governed icon sits before the label.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Save changes",
+          "role": "button"
+        },
+        {
+          "kind": "visible",
+          "selector": "[data-testid=\"button-icon\"]"
+        }
+      ],
+      "id": "icon-chevron-right",
+      "inert": {
+        "reason": "Only the glyph inside the icon slot differs; the drawn box, gap, label and colours are the same as the story it names.",
+        "sameAs": "density-compact"
+      },
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Icon chevronRight",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Save changes",
+        "density": "comfortable",
+        "iconName": "close",
+        "shape": "pill",
+        "size": "md",
+        "variant": "primary"
+      },
+      "axis": "iconName",
+      "covers": {
+        "iconName": [
+          "close"
+        ]
+      },
+      "description": "The close governed icon sits before the label.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Save changes",
+          "role": "button"
+        },
+        {
+          "kind": "visible",
+          "selector": "[data-testid=\"button-icon\"]"
+        }
+      ],
+      "id": "icon-close",
+      "inert": {
+        "reason": "Only the glyph inside the icon slot differs; the drawn box, gap, label and colours are the same as the story it names.",
+        "sameAs": "density-compact"
+      },
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Icon close",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Save changes",
+        "density": "comfortable",
+        "iconName": "eye",
+        "shape": "pill",
+        "size": "md",
+        "variant": "primary"
+      },
+      "axis": "iconName",
+      "covers": {
+        "iconName": [
+          "eye"
+        ]
+      },
+      "description": "The eye governed icon sits before the label.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Save changes",
+          "role": "button"
+        },
+        {
+          "kind": "visible",
+          "selector": "[data-testid=\"button-icon\"]"
+        }
+      ],
+      "id": "icon-eye",
+      "inert": {
+        "reason": "Only the glyph inside the icon slot differs; the drawn box, gap, label and colours are the same as the story it names.",
+        "sameAs": "density-compact"
+      },
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Icon eye",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Save changes",
+        "density": "comfortable",
+        "iconName": "eyeOff",
+        "shape": "pill",
+        "size": "md",
+        "variant": "primary"
+      },
+      "axis": "iconName",
+      "covers": {
+        "iconName": [
+          "eyeOff"
+        ]
+      },
+      "description": "The eyeOff governed icon sits before the label.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Save changes",
+          "role": "button"
+        },
+        {
+          "kind": "visible",
+          "selector": "[data-testid=\"button-icon\"]"
+        }
+      ],
+      "id": "icon-eye-off",
+      "inert": {
+        "reason": "Only the glyph inside the icon slot differs; the drawn box, gap, label and colours are the same as the story it names.",
+        "sameAs": "density-compact"
+      },
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Icon eyeOff",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Save changes",
+        "density": "comfortable",
+        "iconName": "menu",
+        "shape": "pill",
+        "size": "md",
+        "variant": "primary"
+      },
+      "axis": "iconName",
+      "covers": {
+        "iconName": [
+          "menu"
+        ]
+      },
+      "description": "The menu governed icon sits before the label.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Save changes",
+          "role": "button"
+        },
+        {
+          "kind": "visible",
+          "selector": "[data-testid=\"button-icon\"]"
+        }
+      ],
+      "id": "icon-menu",
+      "inert": {
+        "reason": "Only the glyph inside the icon slot differs; the drawn box, gap, label and colours are the same as the story it names.",
+        "sameAs": "density-compact"
+      },
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Icon menu",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Save changes",
+        "density": "comfortable",
+        "iconName": "plus",
+        "shape": "pill",
+        "size": "md",
+        "variant": "primary"
+      },
+      "axis": "iconName",
+      "covers": {
+        "iconName": [
+          "plus"
+        ]
+      },
+      "description": "The plus governed icon sits before the label.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Save changes",
+          "role": "button"
+        },
+        {
+          "kind": "visible",
+          "selector": "[data-testid=\"button-icon\"]"
+        }
+      ],
+      "id": "icon-plus",
+      "inert": {
+        "reason": "Only the glyph inside the icon slot differs; the drawn box, gap, label and colours are the same as the story it names.",
+        "sameAs": "density-compact"
+      },
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Icon plus",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Save changes",
+        "density": "comfortable",
+        "iconName": "search",
+        "shape": "pill",
+        "size": "md",
+        "variant": "primary"
+      },
+      "axis": "iconName",
+      "covers": {
+        "iconName": [
+          "search"
+        ]
+      },
+      "description": "The search governed icon sits before the label.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Save changes",
+          "role": "button"
+        },
+        {
+          "kind": "visible",
+          "selector": "[data-testid=\"button-icon\"]"
+        }
+      ],
+      "id": "icon-search",
+      "inert": {
+        "reason": "Only the glyph inside the icon slot differs; the drawn box, gap, label and colours are the same as the story it names.",
+        "sameAs": "density-compact"
+      },
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Icon search",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Save changes",
+        "density": "comfortable",
+        "iconName": "send",
+        "shape": "pill",
+        "size": "md",
+        "variant": "primary"
+      },
+      "axis": "iconName",
+      "covers": {
+        "iconName": [
+          "send"
+        ]
+      },
+      "description": "The send governed icon sits before the label.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Save changes",
+          "role": "button"
+        },
+        {
+          "kind": "visible",
+          "selector": "[data-testid=\"button-icon\"]"
+        }
+      ],
+      "id": "icon-send",
+      "inert": {
+        "reason": "Only the glyph inside the icon slot differs; the drawn box, gap, label and colours are the same as the story it names.",
+        "sameAs": "density-compact"
+      },
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Icon send",
+      "role": "axis"
+    }
+  ],
+  "title": "Button"
+}

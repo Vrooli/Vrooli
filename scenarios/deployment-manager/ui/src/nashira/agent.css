@@ -1,0 +1,144 @@
+.ws-help {
+  overflow-wrap: anywhere;
+}
+.ws-help .wh-flex {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.ws-help .wh-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 13px;
+  background: var(--soft);
+}
+.ws-help .wh-tabs button {
+  flex: 1;
+  min-width: 0;
+  padding: 6px;
+}
+.ws-help .wh-tabs [aria-pressed="true"] {
+  background: var(--bg);
+  color: var(--pri);
+  box-shadow: 0 1px 5px #131a5420;
+}
+.ws-help .b {
+  white-space: normal;
+  text-align: center;
+}
+.ws-help .wh-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+.ws-help .wh-item > div {
+  flex: 1;
+  min-width: 0;
+}
+.ws-help .wh-item svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.ws-help .wh-note {
+  font-size: 14px;
+  color: var(--mut);
+  margin-top: 5px;
+}
+.ws-help .wh-ok {
+  color: var(--ok);
+}
+.ws-help :is(textarea, input, select) {
+  background: var(--bg);
+  border: 1px solid var(--mut);
+  border-radius: 9px;
+  padding: 9px 11px;
+  min-height: 44px;
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+}
+.ws-help textarea {
+  resize: vertical;
+}
+.ws-help input:is([type="checkbox"], [type="radio"]) {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  accent-color: var(--pri);
+  margin: 2px 0 0;
+  cursor: pointer;
+}
+.ws-help .wh-cap {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  margin-top: 16px;
+  flex-wrap: wrap;
+}
+.ws-help .wh-cap label {
+  width: 140px;
+}
+.ws-help .wh-cap p {
+  flex: 1;
+  min-width: 135px;
+}
+.ws-help .wh-summary {
+  margin: 20px 0;
+  padding: 16px;
+  background: var(--soft);
+  border-radius: 12px;
+  white-space: pre-wrap;
+}
+.ws-help progress {
+  accent-color: var(--pri);
+  width: 100%;
+  height: 10px;
+}
+.ws-help details {
+  margin: 12px 0;
+}
+.ws-help summary {
+  cursor: pointer;
+}
+.ws-help .wh-setup {
+  margin: 16px 0 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.ws-help .wh-setup legend {
+  font-weight: 700;
+}
+.ws-help .wh-setup .wh-flex {
+  min-height: 44px;
+}
+.ws-help .wh-setup .wh-flex span {
+  flex: 1;
+}
+.ws-help .wh-setup .wh-cap label {
+  flex: 1;
+  min-width: 150px;
+}
+.ws-help .wh-summary ul {
+  margin: 8px 0;
+  padding-left: 20px;
+  list-style: disc;
+}
+.ws-help [role="alert"] {
+  color: var(--bad);
+  margin-block: 12px;
+}
+.ws-help .wh-account {
+  margin-top: 12px;
+}
+.ws-help .wh-account .wh-summary {
+  margin: 8px 0;
+}
+.ws-help .wh-account .wh-note {
+  margin-bottom: 12px;
+}

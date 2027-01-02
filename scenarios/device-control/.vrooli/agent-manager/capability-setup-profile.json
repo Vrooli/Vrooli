@@ -1,0 +1,40 @@
+{
+  "schemaVersion": "agent-profile/v1",
+  "name": "device-control-capability-setup",
+  "profileKey": "device-control/capability-setup",
+  "description": "Bounded device-type setup agent: research, observe and package a reviewed capability pack inside the fixed operator grant. Physical actions default to ask; no credential storage; no automatic activation.",
+  "roleRef": "code.smart",
+  "roleReason": "Device capability setup needs multi-step research, fixture-backed tool authoring and careful safety judgement.",
+  "maxTurns": 80,
+  "timeout": "1800s",
+  "allowedTools": [
+    "read",
+    "write",
+    "edit",
+    "glob",
+    "grep",
+    "shell",
+    "web_search",
+    "web_fetch"
+  ],
+  "toolRestrictionPolicy": "enforced",
+  "skipPermissionPrompt": false,
+  "networkAccess": "NETWORK_ACCESS_LOCALHOST",
+  "sandboxConfig": {
+    "mode": "SANDBOX_MODE_PROTECTED",
+    "writePolicy": {
+      "paths": [
+        "packs"
+      ]
+    },
+    "networkMode": "NETWORK_ACCESS_LOCALHOST",
+    "manualReview": true,
+    "autoApply": false,
+    "applyOnFailure": false
+  },
+  "createdBy": "device-control",
+  "declaredScopes": [
+    "device-control:read"
+  ],
+  "effort": "high"
+}

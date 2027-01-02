@@ -1,39 +1,25 @@
-import { defineConfig } from 'vite'
-import react from '@vitejs/plugin-react'
-import path from 'path'
+import react from "@vitejs/plugin-react";
+import path from "path";
+import { scenarioViteConfig } from "../../../packages/react-component-library/tooling/scenario-vite-config.mjs";
 
-// https://vitejs.dev/config/
-export default defineConfig({
-  base: './',  // Required for tunnel/proxy contexts
-  plugins: [react()],
-  resolve: {
-    alias: {
-      "@": path.resolve(__dirname, "./src"),
-    },
-  },
-  server: {
-    port: 3000,
-    open: false,
-    host: true,
-  },
+export default scenarioViteConfig([react()], ({ mode }) => ({
+  profileAliases: false, profileKeepNames: false, esbuild: { keepNames: false },
+  resolve: { alias: [{ find: "@", replacement: path.resolve(__dirname, "./src") }, ...(mode === "profile" ? [{ find: "react-dom/client", replacement: "react-dom/profiling" }] : [])] },
+  server: { port: 3000, open: false, host: true },
   build: {
-    outDir: 'dist',
-    sourcemap: true,
+    outDir: "dist",
+    minify: mode === "profile" ? false : "esbuild",
+    sourcemap: mode === "profile",
     rollupOptions: {
       output: {
-        manualChunks: {
-          vendor: ['react', 'react-dom'],
-          // Perf: three.js + R3F + drei are ~700KB gzipped — split for independent browser caching
-          three: ['three', '@react-three/fiber', '@react-three/drei'],
-          ui: ['@radix-ui/react-dialog', '@radix-ui/react-dropdown-menu', '@radix-ui/react-select'],
-          motion: ['framer-motion'],
-          editor: ['@monaco-editor/react'],
-          mermaid: ['mermaid'],
+        // Group shared icons and merge tiny shared chunks so a route does not
+        // pay for dozens of sub-kilobyte module requests.
+        experimentalMinChunkSize: 20000,
+        manualChunks(id) {
+          if (/[\\/]lucide-react[\\/]/.test(id)) return "icons"
         },
       },
     },
   },
-  define: {
-    'process.env': {}
-  }
-})
+  define: { "process.env": {} },
+}));

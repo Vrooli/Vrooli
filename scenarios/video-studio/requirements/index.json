@@ -1,0 +1,10 @@
+{
+  "_metadata": {
+    "auto_sync_enabled": true,
+    "description": "Parent registry for Video Studio operational targets and technical requirements",
+    "schema_version": "1.0.0"
+  },
+  "imports": [
+    "01-library/module.json"
+  ]
+}

@@ -2,33 +2,28 @@
 
 :root {
   /* GitHub Dark Theme Colors */
-  --bg-canvas: #0d1117;
-  --bg-default: #161b22;
-  --bg-subtle: #21262d;
-  --bg-muted: #30363d;
+  --color-background: #0d1117;
+  --color-surface: #161b22;
+  --color-surface-muted: #21262d;
+  --color-surface-raised: #30363d;
   
-  --border-default: #30363d;
-  --border-muted: #21262d;
+  --color-border: #30363d;
+  --color-border-strong: #21262d;
   
-  --fg-default: #c9d1d9;
-  --fg-muted: #8b949e;
-  --fg-subtle: #6e7681;
+  --color-foreground: #c9d1d9;
+  --color-muted-foreground: #8b949e;
   
-  --accent-primary: #58a6ff;
-  --accent-secondary: #f78166;
-  --accent-success: #3fb950;
-  --accent-warning: #d29922;
-  --accent-danger: #f85149;
+  --color-primary: #58a6ff;
+  --color-accent: #f78166;
+  --color-success: #3fb950;
+  --color-warning: #d29922;
   
   /* Syntax highlighting */
   --syntax-string: #a5d6ff;
-  --syntax-keyword: #ff7b72;
-  --syntax-comment: #8b949e;
-  --syntax-number: #79c0ff;
   
   /* Typography */
   --font-mono: 'SF Mono', Monaco, 'Cascadia Code', 'Roboto Mono', Consolas, 'Courier New', monospace;
-  --font-ui: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
 }
 
 * {
@@ -36,7 +31,7 @@
 }
 
 html {
-  font-family: var(--font-ui);
+  font-family: var(--font-sans);
   line-height: 1.5;
   font-weight: 400;
   color-scheme: dark;
@@ -47,8 +42,8 @@ body {
   display: flex;
   min-width: 320px;
   min-height: 100vh;
-  background: var(--bg-canvas);
-  color: var(--fg-default);
+  background: var(--color-background);
+  color: var(--color-foreground);
 }
 
 #root {
@@ -63,8 +58,8 @@ body {
 
 .sidebar {
   width: 320px;
-  background: var(--bg-default);
-  border-right: 1px solid var(--border-default);
+  background: var(--color-surface);
+  border-right: 1px solid var(--color-border);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -79,8 +74,8 @@ body {
 
 /* Header */
 .header {
-  background: var(--bg-default);
-  border-bottom: 1px solid var(--border-default);
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
   padding: 1rem 1.5rem;
   display: flex;
   align-items: center;
@@ -91,11 +86,11 @@ body {
   margin: 0;
   font-size: 1.5rem;
   font-weight: 600;
-  color: var(--fg-default);
+  color: var(--color-foreground);
 }
 
 .header .subtitle {
-  color: var(--fg-muted);
+  color: var(--color-muted-foreground);
   font-size: 0.875rem;
   margin-left: 0.5rem;
 }
@@ -103,22 +98,22 @@ body {
 /* Search */
 .search-container {
   padding: 1rem;
-  border-bottom: 1px solid var(--border-default);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .search-input {
   width: 100%;
   padding: 0.5rem 0.75rem;
-  background: var(--bg-subtle);
-  border: 1px solid var(--border-default);
+  background: var(--color-surface-muted);
+  border: 1px solid var(--color-border);
   border-radius: 6px;
-  color: var(--fg-default);
+  color: var(--color-foreground);
   font-size: 0.875rem;
 }
 
 .search-input:focus {
   outline: none;
-  border-color: var(--accent-primary);
+  border-color: var(--color-primary);
   box-shadow: 0 0 0 3px rgba(88, 166, 255, 0.3);
 }
 
@@ -128,7 +123,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-  border-bottom: 1px solid var(--border-default);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .filter-group {
@@ -140,17 +135,17 @@ body {
 .filter-label {
   font-size: 0.75rem;
   font-weight: 600;
-  color: var(--fg-muted);
+  color: var(--color-muted-foreground);
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
 
 .filter-select {
   padding: 0.25rem 0.5rem;
-  background: var(--bg-subtle);
-  border: 1px solid var(--border-default);
+  background: var(--color-surface-muted);
+  border: 1px solid var(--color-border);
   border-radius: 4px;
-  color: var(--fg-default);
+  color: var(--color-foreground);
   font-size: 0.75rem;
 }
 
@@ -169,7 +164,7 @@ body {
   padding: 0.5rem 1rem;
   font-size: 0.75rem;
   font-weight: 600;
-  color: var(--fg-muted);
+  color: var(--color-muted-foreground);
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
@@ -179,20 +174,20 @@ body {
   align-items: center;
   padding: 0.5rem 1rem;
   text-decoration: none;
-  color: var(--fg-default);
+  color: var(--color-foreground);
   border-left: 3px solid transparent;
   transition: all 0.2s ease;
 }
 
 .nav-item:hover {
-  background: var(--bg-subtle);
-  color: var(--accent-primary);
+  background: var(--color-surface-muted);
+  color: var(--color-primary);
 }
 
 .nav-item.active {
-  background: var(--bg-subtle);
-  border-left-color: var(--accent-primary);
-  color: var(--accent-primary);
+  background: var(--color-surface-muted);
+  border-left-color: var(--color-primary);
+  color: var(--color-primary);
 }
 
 .nav-item-title {
@@ -202,7 +197,7 @@ body {
 
 .nav-item-meta {
   font-size: 0.75rem;
-  color: var(--fg-muted);
+  color: var(--color-muted-foreground);
   margin-top: 0.125rem;
 }
 
@@ -216,14 +211,14 @@ body {
 .content-header {
   margin-bottom: 2rem;
   padding-bottom: 1rem;
-  border-bottom: 1px solid var(--border-default);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .content-title {
   font-size: 2rem;
   font-weight: 700;
   margin: 0 0 0.5rem 0;
-  color: var(--fg-default);
+  color: var(--color-foreground);
 }
 
 .content-meta {
@@ -231,12 +226,12 @@ body {
   align-items: center;
   gap: 1rem;
   font-size: 0.875rem;
-  color: var(--fg-muted);
+  color: var(--color-muted-foreground);
 }
 
 .badge {
-  background: var(--bg-subtle);
-  border: 1px solid var(--border-default);
+  background: var(--color-surface-muted);
+  border: 1px solid var(--color-border);
   border-radius: 12px;
   padding: 0.25rem 0.5rem;
   font-size: 0.75rem;
@@ -244,9 +239,9 @@ body {
 }
 
 .badge.maturity {
-  background: var(--accent-primary);
+  background: var(--color-primary);
   color: white;
-  border-color: var(--accent-primary);
+  border-color: var(--color-primary);
 }
 
 /* Sections */
@@ -258,12 +253,12 @@ body {
   font-size: 1.25rem;
   font-weight: 600;
   margin: 0 0 1rem 0;
-  color: var(--fg-default);
+  color: var(--color-foreground);
 }
 
 .section-content {
   line-height: 1.6;
-  color: var(--fg-default);
+  color: var(--color-foreground);
 }
 
 /* Recipe Cards */
@@ -275,8 +270,8 @@ body {
 }
 
 .recipe-card {
-  background: var(--bg-default);
-  border: 1px solid var(--border-default);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: 8px;
   padding: 1.5rem;
   transition: all 0.2s ease;
@@ -284,7 +279,7 @@ body {
 }
 
 .recipe-card:hover {
-  border-color: var(--accent-primary);
+  border-color: var(--color-primary);
   transform: translateY(-2px);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
 }
@@ -299,7 +294,7 @@ body {
 .recipe-title {
   font-size: 1rem;
   font-weight: 600;
-  color: var(--fg-default);
+  color: var(--color-foreground);
   margin: 0;
 }
 
@@ -313,28 +308,28 @@ body {
 
 .recipe-type.greenfield {
   background: rgba(63, 185, 80, 0.15);
-  color: var(--accent-success);
+  color: var(--color-success);
 }
 
 .recipe-type.brownfield {
   background: rgba(210, 153, 34, 0.15);
-  color: var(--accent-warning);
+  color: var(--color-warning);
 }
 
 .recipe-type.migration {
   background: rgba(88, 166, 255, 0.15);
-  color: var(--accent-primary);
+  color: var(--color-primary);
 }
 
 .recipe-meta {
   font-size: 0.875rem;
-  color: var(--fg-muted);
+  color: var(--color-muted-foreground);
 }
 
 /* Code blocks */
 .code-block {
-  background: var(--bg-subtle);
-  border: 1px solid var(--border-default);
+  background: var(--color-surface-muted);
+  border: 1px solid var(--color-border);
   border-radius: 6px;
   padding: 1rem;
   font-family: var(--font-mono);
@@ -345,16 +340,16 @@ body {
 
 .code-block pre {
   margin: 0;
-  color: var(--fg-default);
+  color: var(--color-foreground);
 }
 
 /* Buttons */
 .btn {
-  background: var(--bg-subtle);
-  border: 1px solid var(--border-default);
+  background: var(--color-surface-muted);
+  border: 1px solid var(--color-border);
   border-radius: 6px;
   padding: 0.5rem 1rem;
-  color: var(--fg-default);
+  color: var(--color-foreground);
   cursor: pointer;
   font-size: 0.875rem;
   text-decoration: none;
@@ -363,13 +358,13 @@ body {
 }
 
 .btn:hover {
-  background: var(--bg-muted);
-  border-color: var(--border-muted);
+  background: var(--color-surface-raised);
+  border-color: var(--color-border-strong);
 }
 
 .btn.primary {
-  background: var(--accent-primary);
-  border-color: var(--accent-primary);
+  background: var(--color-primary);
+  border-color: var(--color-primary);
   color: white;
 }
 
@@ -386,12 +381,12 @@ body {
 }
 
 .tag {
-  background: var(--bg-subtle);
-  border: 1px solid var(--border-default);
+  background: var(--color-surface-muted);
+  border: 1px solid var(--color-border);
   border-radius: 12px;
   padding: 0.25rem 0.5rem;
   font-size: 0.75rem;
-  color: var(--fg-muted);
+  color: var(--color-muted-foreground);
 }
 
 /* Responsive */

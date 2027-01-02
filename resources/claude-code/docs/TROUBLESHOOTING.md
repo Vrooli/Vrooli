@@ -391,13 +391,17 @@ openssl s_client -connect claude.ai:443
 **Symptoms**: Unexpected behavior or errors in ongoing sessions
 
 **Solutions**:
+
+Run `claude doctor` to diagnose the local installation. Start a fresh session
+if the problem is limited to a single conversation. Preserve the affected
+session and its scratch directory while diagnosing it. Claude's temporary
+directory can contain unsaved work, diagnostic evidence, and recovery copies.
+
+If you have decided to delete the project's saved Claude Code state, use
+`claude purge --dry-run "$PWD"` to preview which transcripts, tasks, and file
+history the installed CLI would remove.
+
 ```bash
-# Start fresh session
-claude  # Exit current session first
-
-# Clear temporary files if needed
-rm -rf /tmp/claude-*
-
 # Check session status
 ./manage.sh --action session
 ```

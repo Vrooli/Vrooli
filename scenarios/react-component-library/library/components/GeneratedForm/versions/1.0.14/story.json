@@ -1,0 +1,442 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "description": "Tell us who is reviewing.",
+        "fields": [
+          {
+            "defaultValue": "Maya Chen",
+            "label": "Full name",
+            "name": "fullName",
+            "required": true,
+            "type": "text"
+          },
+          {
+            "defaultValue": "maya@example.test",
+            "description": "Used for review notices.",
+            "label": "Email",
+            "name": "email",
+            "type": "email"
+          },
+          {
+            "defaultValue": "reviewer",
+            "label": "Role",
+            "name": "role",
+            "options": [
+              {
+                "label": "Reviewer",
+                "value": "reviewer"
+              },
+              {
+                "label": "Administrator",
+                "value": "admin"
+              }
+            ],
+            "type": "select"
+          },
+          {
+            "defaultValue": "",
+            "label": "Notes",
+            "name": "notes",
+            "type": "textarea"
+          },
+          {
+            "defaultValue": true,
+            "label": "Send me review notices",
+            "name": "notify",
+            "type": "checkbox"
+          }
+        ],
+        "mode": "uncontrolled",
+        "submitLabel": "Save profile",
+        "title": "Reviewer profile"
+      },
+      "description": "Fields render as labelled controls under a titled form with one submit action.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Reviewer profile",
+          "role": "form"
+        },
+        {
+          "kind": "role",
+          "role": "textbox"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-generated-form-field]",
+          "value": "5"
+        },
+        {
+          "kind": "role",
+          "name": "Save profile",
+          "role": "button"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Profile form",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "description": "Tell us who is reviewing.",
+        "fields": [
+          {
+            "defaultValue": "Maya Chen",
+            "label": "Full name",
+            "name": "fullName",
+            "required": true,
+            "type": "text"
+          },
+          {
+            "defaultValue": "maya@example.test",
+            "description": "Used for review notices.",
+            "label": "Email",
+            "name": "email",
+            "type": "email"
+          }
+        ],
+        "mode": "controlled",
+        "submitLabel": "Save profile",
+        "title": "Reviewer profile"
+      },
+      "axis": "mode",
+      "covers": {
+        "mode": [
+          "controlled"
+        ]
+      },
+      "description": "A controlled form reads and writes the store it is given.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Reviewer profile",
+          "role": "form"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-generated-form-field]",
+          "value": "2"
+        }
+      ],
+      "id": "mode-controlled",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Controlled mode",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "description": "Tell us who is reviewing.",
+        "fields": [],
+        "mode": "uncontrolled",
+        "submitLabel": "Save profile",
+        "title": "Reviewer profile"
+      },
+      "description": "A form with no fields still shows its title and submit action.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Reviewer profile",
+          "role": "form"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-generated-form-field]",
+          "value": "0"
+        },
+        {
+          "kind": "role",
+          "name": "Save profile",
+          "role": "button"
+        }
+      ],
+      "id": "empty",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "No fields",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "description": "Tell us who is reviewing.",
+        "fields": [
+          {
+            "defaultValue": "Maya Chen",
+            "label": "Full name",
+            "name": "fullName",
+            "required": true,
+            "type": "text"
+          }
+        ],
+        "mode": "uncontrolled",
+        "submitLabel": "Save profile",
+        "title": "Reviewer profile"
+      },
+      "description": "A single field is a complete form.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-generated-form-field]",
+          "value": "1"
+        },
+        {
+          "kind": "role",
+          "role": "textbox"
+        }
+      ],
+      "id": "one",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "One field",
+      "role": "boundary",
+      "states": [
+        "one"
+      ]
+    },
+    {
+      "args": {
+        "description": "Tell us who is reviewing.",
+        "fields": [
+          {
+            "defaultValue": "Maya Chen",
+            "label": "Full name",
+            "name": "fullName",
+            "required": true,
+            "type": "text"
+          },
+          {
+            "defaultValue": "maya@example.test",
+            "description": "Used for review notices.",
+            "label": "Email",
+            "name": "email",
+            "type": "email"
+          },
+          {
+            "defaultValue": "reviewer",
+            "label": "Role",
+            "name": "role",
+            "options": [
+              {
+                "label": "Reviewer",
+                "value": "reviewer"
+              },
+              {
+                "label": "Administrator",
+                "value": "admin"
+              }
+            ],
+            "type": "select"
+          },
+          {
+            "defaultValue": "",
+            "label": "Notes",
+            "name": "notes",
+            "type": "textarea"
+          },
+          {
+            "defaultValue": true,
+            "label": "Send me review notices",
+            "name": "notify",
+            "type": "checkbox"
+          },
+          {
+            "defaultValue": "Operations",
+            "label": "Team",
+            "name": "team",
+            "type": "text"
+          },
+          {
+            "defaultValue": "Ravi Shah",
+            "label": "Manager",
+            "name": "manager",
+            "type": "text"
+          },
+          {
+            "defaultValue": 4,
+            "label": "Seats",
+            "name": "seats",
+            "type": "number"
+          },
+          {
+            "defaultValue": "North",
+            "label": "Region",
+            "name": "region",
+            "type": "text"
+          }
+        ],
+        "mode": "uncontrolled",
+        "submitLabel": "Save profile",
+        "title": "Reviewer profile"
+      },
+      "description": "A long form keeps one block per field.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-generated-form-field]",
+          "value": "9"
+        }
+      ],
+      "id": "many",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Many fields",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    },
+    {
+      "args": {
+        "description": "Tell us who is reviewing.",
+        "fields": [
+          {
+            "defaultValue": "Maya Chen",
+            "label": "Full name",
+            "name": "fullName",
+            "required": true,
+            "section": "who",
+            "type": "text"
+          },
+          {
+            "defaultValue": "maya@example.test",
+            "description": "Used for review notices.",
+            "label": "Email",
+            "name": "email",
+            "section": "who",
+            "type": "email"
+          },
+          {
+            "defaultValue": "reviewer",
+            "label": "Role",
+            "name": "role",
+            "options": [
+              {
+                "label": "Reviewer",
+                "value": "reviewer"
+              },
+              {
+                "label": "Administrator",
+                "value": "admin"
+              }
+            ],
+            "section": "access",
+            "type": "select"
+          },
+          {
+            "defaultValue": true,
+            "label": "Send me review notices",
+            "name": "notify",
+            "section": "access",
+            "type": "checkbox"
+          }
+        ],
+        "mode": "uncontrolled",
+        "sections": [
+          {
+            "description": "Identity details.",
+            "id": "who",
+            "title": "Who"
+          },
+          {
+            "id": "access",
+            "title": "Access"
+          }
+        ],
+        "submitLabel": "Save profile",
+        "title": "Reviewer profile"
+      },
+      "description": "Fields assigned to a section render under that section's heading.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Who"
+        },
+        {
+          "kind": "text",
+          "value": "Access"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-generated-form-field]",
+          "value": "4"
+        }
+      ],
+      "id": "sections",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Grouped into sections",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "description": "A long form description that goes on for more than one line so that wrapping is exercised: record-0123456789abcdef",
+        "fields": [
+          {
+            "defaultValue": "Maya Chen-Rodriguez record-0123456789abcdef",
+            "description": "A deliberately long description that explains how this value is used, who can see it, and when it is reviewed, including record-0123456789abcdef",
+            "label": "Full legal name as it appears on the delegated administrator agreement record-0123456789abcdef",
+            "name": "fullName",
+            "type": "text"
+          }
+        ],
+        "mode": "uncontrolled",
+        "submitLabel": "Save the reviewer profile and notify the regional operations group",
+        "title": "Quarterly access review for the regional operations group and every delegated administrator beneath it"
+      },
+      "description": "Long text wraps and no field spills out of the form.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "form"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-generated-form]"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long title, labels and values",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "GeneratedForm"
+}

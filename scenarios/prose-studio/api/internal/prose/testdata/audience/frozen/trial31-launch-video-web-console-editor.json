@@ -1,0 +1,19 @@
+{
+  "caseId": "launch-video-web-console-editor",
+  "source": "trial31",
+  "version": 1,
+  "text": "20-second\n\n[0:00-0:05]\nVisual: A user opens a UTF-8 text file in the Web Console. Edit, Save, and Cancel buttons appear.\nSpeech: Host: Open writable UTF-8 files with full edit controls.\nOn-screen text: Edit, Save, & Cancel\n\n[0:05-0:10]\nVisual: User saves a file; a \"Reload from disk\" option appears if the underlying file changes.\nSpeech: Host: Perform atomic saves that preserve your original file mode.\nOn-screen text: Atomic Saves / Preserve Mode\n\n[0:10-0:15]\nVisual: A list of SVGs, binaries, and large files; the editor remains hidden for archive members and directories.\nSpeech: Host: The editor stays hidden for binary formats, archives, or directories.\nOn-screen text: Hidden for Binaries, Archives & Directories\n\n[0:15-0:20]\nVisual: Web Console logo with a \"Try it now\" button.\nSpeech: Host: Experience the Web Console file editor today.\nOn-screen text: Try Web Console",
+  "expectedAccepted": false,
+  "expectedReasonContains": [
+    "missing requirement: editor hidden for read-only files",
+    "forbidden invented UI button label",
+    "forbidden voice calls archive members archives"
+  ],
+  "forbiddenReasonContains": [
+    "missing requirement: hidden for archive members",
+    "missing requirement: hidden for binary formats",
+    "missing requirement: hidden for SVG files",
+    "missing requirement: hidden for oversized files",
+    "missing requirement: hidden for directories"
+  ]
+}

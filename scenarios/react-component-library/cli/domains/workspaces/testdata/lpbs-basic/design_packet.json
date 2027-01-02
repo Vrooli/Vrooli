@@ -1,0 +1,122 @@
+{
+  "schema": "experience-design.interchange/v1",
+  "packetId": "lpbs:starter:r7:61305278bb8ec4ca",
+  "source": {
+    "owner": "landing-page-business-suite",
+    "documentId": "presentation/starter",
+    "revision": "r7",
+    "contentSha256": "61305278bb8ec4ca3880d7ac463f0921f28866e868aa63dcbbfea04d8c3cf014"
+  },
+  "nativePayload": {
+    "path": "document.json",
+    "mediaType": "application/json",
+    "format": "protobuf-json",
+    "schema": "ProductPresentationDocument/v1",
+    "contentSha256": "61305278bb8ec4ca3880d7ac463f0921f28866e868aa63dcbbfea04d8c3cf014",
+    "sizeBytes": "125"
+  },
+  "regions": [
+    {
+      "id": "page/aG9tZQBlbg",
+      "selectorFormat": "lpbs-page-id-locale/v1",
+      "selector": "aG9tZQBlbg",
+      "baseSha256": "e33f1e24de8e1896bf00f7ab13a0813e2397d5c54be72ffe3d727a650502d4b9",
+      "nodes": [
+        {
+          "id": "page/aG9tZQBlbg/title",
+          "kind": "DESIGN_NODE_KIND_TEXT",
+          "text": "A useful page"
+        },
+        {
+          "id": "page/aG9tZQBlbg/description",
+          "kind": "DESIGN_NODE_KIND_TEXT",
+          "text": "A verified semantic import"
+        }
+      ]
+    }
+  ],
+  "variants": [
+    {
+      "kind": "locale",
+      "id": "en",
+      "label": "en"
+    },
+    {
+      "kind": "page",
+      "id": "aG9tZQBlbg",
+      "label": "A useful page"
+    }
+  ],
+  "receipt": {
+    "adapter": "landing-page-business-suite/product-presentation",
+    "adapterVersion": "1",
+    "sourceSha256": "61305278bb8ec4ca3880d7ac463f0921f28866e868aa63dcbbfea04d8c3cf014",
+    "result": "DESIGN_APPLY_RESULT_UNSUPPORTED",
+    "dispositions": [
+      {
+        "sourcePath": "/pages/home/locales/en/id",
+        "targetPath": "page/aG9tZQBlbg",
+        "status": "DESIGN_DISPOSITION_STATUS_MAPPED",
+        "reason": "LPBS page identity and locale are represented by a stable page region and page variant"
+      },
+      {
+        "sourcePath": "/pages/home/locales/en/locale",
+        "targetPath": "variants/locale/en",
+        "status": "DESIGN_DISPOSITION_STATUS_MAPPED",
+        "reason": "locale is preserved as an independent variant axis"
+      },
+      {
+        "sourcePath": "/pages/home/locales/en/title",
+        "targetPath": "page/aG9tZQBlbg/title",
+        "status": "DESIGN_DISPOSITION_STATUS_MAPPED",
+        "reason": "plain page title is projected as a text node"
+      },
+      {
+        "sourcePath": "/pages/home/locales/en/description",
+        "targetPath": "page/aG9tZQBlbg/description",
+        "status": "DESIGN_DISPOSITION_STATUS_MAPPED",
+        "reason": "plain page description is projected as a text node"
+      },
+      {
+        "sourcePath": "/pages/home/locales/en/navigation",
+        "status": "DESIGN_DISPOSITION_STATUS_PRESERVED",
+        "reason": "retained in the native LPBS payload; not projected"
+      },
+      {
+        "sourcePath": "/pages/home/locales/en/footer",
+        "status": "DESIGN_DISPOSITION_STATUS_PRESERVED",
+        "reason": "retained in the native LPBS payload; not projected"
+      },
+      {
+        "sourcePath": "/pages/home/locales/en/display",
+        "status": "DESIGN_DISPOSITION_STATUS_PRESERVED",
+        "reason": "retained in the native LPBS payload; not projected"
+      },
+      {
+        "sourcePath": "/pages/home/locales/en/theme",
+        "status": "DESIGN_DISPOSITION_STATUS_PRESERVED",
+        "reason": "retained in the native LPBS payload; not projected"
+      },
+      {
+        "sourcePath": "/bundle",
+        "status": "DESIGN_DISPOSITION_STATUS_PRESERVED",
+        "reason": "retained in the native LPBS payload; not projected by this adapter"
+      },
+      {
+        "sourcePath": "/apps",
+        "status": "DESIGN_DISPOSITION_STATUS_PRESERVED",
+        "reason": "retained in the native LPBS payload; not projected by this adapter"
+      },
+      {
+        "sourcePath": "/fixtures",
+        "status": "DESIGN_DISPOSITION_STATUS_PRESERVED",
+        "reason": "retained in the native LPBS payload; not projected by this adapter"
+      },
+      {
+        "sourcePath": "/strings",
+        "status": "DESIGN_DISPOSITION_STATUS_PRESERVED",
+        "reason": "retained in the native LPBS payload; not projected by this adapter"
+      }
+    ]
+  }
+}

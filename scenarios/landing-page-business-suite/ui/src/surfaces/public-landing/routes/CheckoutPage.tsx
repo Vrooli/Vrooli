@@ -1,36 +1,50 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { WifiOff, RefreshCw, AlertTriangle } from 'lucide-react';
-import { Button } from '../../../shared/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../../shared/ui/card';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Code, ConnectError } from '@connectrpc/connect';
+import { AlertTriangle, ArrowLeft, ArrowRight, Check, Lock, RefreshCw, SearchX, Download, WifiOff } from 'lucide-react';
+import { listBusinessAccounts, type BusinessAccount } from '../../../shared/api/auth';
+import { useUserAuth } from '../../../app/providers/useUserAuth';
+import { SiteShell } from '../site/SiteShell';
+import { formatOwnerPrice, planAppKeys } from '../presentation/commerce';
 import { createCheckoutSession, getPlans, isApiError, type PlanOption, type PricingOverview } from '../../../shared/api';
+import { accountFor, householdApp, householdName, matchesHousehold } from '../../../shared/lib/household';
+import { getAttributionContext } from '../../../shared/lib/attribution';
 
-function formatCurrency(amount: number, currency = 'usd') {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: currency.toUpperCase(),
-    maximumFractionDigits: 0,
-  }).format(amount / 100);
-}
+const SHELL_META = { title: 'Checkout', description: 'Secure checkout powered by Stripe.', noindex: true };
 
 function describePlan(plan?: PlanOption) {
   if (!plan) return '';
-  const interval = plan.billing_interval === 'year' ? 'year' : 'month';
-  const price = typeof plan.amount_cents === 'number' && plan.amount_cents > 0 ? formatCurrency(plan.amount_cents, plan.currency) : 'Custom';
-  return `${price} / ${interval}`;
+  const interval = plan.billing_interval === 'one_time' ? 'one-time' : plan.billing_interval === 'year' ? 'year' : 'month';
+  const price = !plan.is_variable_amount && Number.isSafeInteger(plan.amount_cents) && plan.amount_cents > 0
+    ? formatOwnerPrice(plan, 'en-US') : 'Custom';
+  return interval === 'one-time' ? price : `${price} / ${interval}`;
+}
+
+function getPlanFeatures(plan: PlanOption): string[] {
+  const metadata = plan.metadata as { features?: unknown } | undefined;
+  return Array.isArray(metadata?.features)
+    ? metadata.features.filter((feature): feature is string => typeof feature === 'string')
+    : [];
+}
+
+function checkoutOfferName(plan: PlanOption | undefined, bundleName: string | undefined): string {
+  if (plan && planAppKeys(plan).length) {
+    return plan.plan_name.trim() || 'the selected plan';
+  }
+  return bundleName?.trim() || 'the selected plan';
 }
 
 function buildDefaultURLs() {
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
   return {
-    success: origin ? `${origin}/?checkout=success` : '/?checkout=success',
+    success: `${origin}/thank-you?type=checkout&session_id={CHECKOUT_SESSION_ID}`,
     cancel: typeof window !== 'undefined' ? window.location.href : '/checkout',
   };
 }
 
 interface ErrorState {
   message: string;
-  type: 'network' | 'server' | 'validation' | 'unknown';
+  type: 'network' | 'server' | 'validation' | 'account' | 'unknown';
   retryable: boolean;
 }
 
@@ -44,43 +58,55 @@ function classifyErrorState(err: unknown): ErrorState {
   }
   if (isApiError(err, 'server_error')) {
     return {
-      message: isApiError(err) ? err.userMessage : 'Our servers are experiencing issues. Please try again later.',
+      message: err.userMessage,
       type: 'server',
       retryable: true,
     };
   }
   if (isApiError(err, 'rate_limited')) {
     return {
-      message: isApiError(err) ? err.userMessage : 'Too many requests. Please wait a moment and try again.',
+      message: err.userMessage,
       type: 'server',
       retryable: true,
     };
   }
   if (isApiError(err, 'validation')) {
     return {
-      message: isApiError(err) ? err.userMessage : 'Invalid request. Please try again.',
+      message: err.userMessage,
       type: 'validation',
       retryable: false,
     };
   }
   if (isApiError(err, 'not_found')) {
     return {
-      message: isApiError(err) ? err.userMessage : 'Requested resource was not found.',
+      message: err.userMessage,
       type: 'validation',
       retryable: false,
     };
   }
-  return {
-    message: err instanceof Error ? err.message : 'Something went wrong. Please try again.',
-    type: 'unknown',
-    retryable: true,
-  };
+  // Only words written for a buyer are shown. An error's own text is for logs.
+  if (err instanceof ConnectError) {
+    const offline = err.code === Code.Unavailable || err.code === Code.DeadlineExceeded;
+    return offline
+      ? { message: 'Unable to connect. Please check your internet connection.', type: 'network', retryable: true }
+      : { message: 'Payments are temporarily unavailable. Please try again later.', type: 'server', retryable: true };
+  }
+  return { message: 'Something went wrong. Please try again.', type: 'unknown', retryable: true };
 }
 
 export function CheckoutPage() {
+  const { isAuthenticated } = useUserAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const priceParam = params.get('price_id') || '';
+  const planParam = params.get('plan')?.trim().toLowerCase() || '';
+  const requestedAccount = params.get('business_account_id')?.trim() || undefined;
+  const [wallets, setWallets] = useState<BusinessAccount[] | null>(null);
+  const [approved, setApproved] = useState<{price: string; account: string} | null>(null);
+  const requestedApp = params.get('household_app');
+  const requiredFeature = params.get('feature') ?? '';
+  const [confirmed, setConfirmed] = useState<PlanOption>();
+  const freeRequested = planParam === 'free' && requestedApp === null;
 
   const [pricing, setPricing] = useState<PricingOverview | null>(null);
   const [loading, setLoading] = useState(true);
@@ -90,56 +116,123 @@ export function CheckoutPage() {
   const [attemptKey, setAttemptKey] = useState(0);
   const [loadAttemptKey, setLoadAttemptKey] = useState(0);
   const startedRef = useRef(false);
+  const loadRequestRef = useRef(0);
 
   useEffect(() => {
-    let mounted = true;
-    (async () => {
+    const requestId = ++loadRequestRef.current;
+    const loadPlans = async () => {
+      if (freeRequested) {
+        setLoading(false);
+        return;
+      }
       setLoading(true);
       setError(null);
       try {
         const plans = await getPlans();
-        if (mounted) {
+        if (loadRequestRef.current === requestId) {
           setPricing(plans);
         }
       } catch (err) {
-        if (mounted) {
+        if (loadRequestRef.current === requestId) {
           setError(classifyErrorState(err));
         }
       } finally {
-        if (mounted) setLoading(false);
+        if (loadRequestRef.current === requestId) setLoading(false);
       }
-    })();
-    return () => {
-      mounted = false;
     };
-  }, [loadAttemptKey]);
+    void loadPlans();
+    return () => {
+      if (loadRequestRef.current === requestId) {
+        loadRequestRef.current += 1;
+      }
+    };
+  }, [freeRequested, loadAttemptKey]);
 
   const selectedPlan = useMemo<PlanOption | undefined>(() => {
     if (!pricing) return undefined;
-    const candidates = [...(pricing.monthly || []), ...(pricing.yearly || [])].filter((plan) => plan.display_enabled);
+    const monthlyPlans = Array.isArray(pricing.monthly) ? pricing.monthly : [];
+    const yearlyPlans = Array.isArray(pricing.yearly) ? pricing.yearly : [];
+    const creditTopupPlans = Array.isArray(pricing.credit_topups) ? pricing.credit_topups : [];
+    const supportPlans = Array.isArray(pricing.supporter_contributions) ? pricing.supporter_contributions : [];
+    const candidates = [...monthlyPlans, ...yearlyPlans, ...creditTopupPlans, ...supportPlans, ...(pricing.household_licenses ?? [])].filter((plan) => plan.display_enabled);
     if (priceParam) {
-      const match = candidates.find((plan) => plan.stripe_price_id === priceParam);
-      if (match) return match;
+      const exact = candidates.filter((plan) => plan.stripe_price_id === priceParam);
+      const match = exact.length === 1 ? exact[0] : undefined;
+      if (requestedApp !== null) {
+        if (!match || match.bundle_key !== pricing.bundle.bundle_key || !pricing.household_licenses?.includes(match) ||
+          !matchesHousehold(match, householdApp(requestedApp), requiredFeature)) return undefined;
+      }
+      return match;
     }
-    return candidates[0];
-  }, [pricing, priceParam]);
+    if (requestedApp !== null) return undefined;
+    if (planParam) {
+      const names = candidates.filter((plan) => plan.plan_name.trim().toLowerCase() === planParam);
+      if (names.length) return names.length === 1 ? names[0] : undefined;
+      const tiers = candidates.filter((plan) => plan.plan_tier.trim().toLowerCase() === planParam);
+      if (tiers.length <= 1) return tiers[0];
+      const scopes = new Set(tiers.map((plan) => JSON.stringify(planAppKeys(plan))));
+      const monthly = tiers.filter((plan) => plan.billing_interval === 'month');
+      // Existing tier links prefer monthly when the yearly offer covers the same apps.
+      return scopes.size === 1 && monthly.length === 1 ? monthly[0] : undefined;
+    }
+    return undefined;
+  }, [planParam, pricing, priceParam, requestedApp, requiredFeature]);
+  const needsWallet = Boolean(selectedPlan && selectedPlan.monthly_included_credits > 0 && pricing?.bundle.metadata?.subscription_credits === true);
+  const household = selectedPlan?.kind === 'household_license';
+  const app = household ? householdApp(planAppKeys(selectedPlan)[0] ?? null) : '';
+  const reviewing = household && confirmed !== selectedPlan;
+  const supportOffer = selectedPlan?.kind === 'supporter_contribution';
+  const businessAccountId = needsWallet
+    ? (approved?.price === selectedPlan?.stripe_price_id ? approved?.account : undefined)
+    : requestedAccount;
+  useEffect(() => {
+    if (!needsWallet) return;
+    let active = true;
+    void listBusinessAccounts().then(accounts => {
+      if (active) setWallets(accounts.filter(a => !requestedAccount || a.id === requestedAccount));
+    }).catch(() => { if (active) setWallets([]); });
+    return () => { active = false; };
+  }, [needsWallet, requestedAccount]);
+
+  const selectedPlanFeatures = useMemo(
+    () => (selectedPlan ? getPlanFeatures(selectedPlan) : []),
+    [selectedPlan],
+  );
 
   useEffect(() => {
     let cancelled = false;
     const startCheckout = async () => {
-      if (!selectedPlan || startedRef.current) return;
+      if (reviewing || freeRequested || !selectedPlan || (needsWallet && !businessAccountId) || startedRef.current) return;
       startedRef.current = true;
       setSubmitting(true);
       setSessionError(null);
       try {
         const urls = buildDefaultURLs();
+        if (household) {
+          const cancel = new URLSearchParams({ price_id: selectedPlan.stripe_price_id });
+          if (app) cancel.set('household_app', app);
+          if (requiredFeature) cancel.set('feature', requiredFeature);
+          cancel.set('cancelled', '1');
+          urls.cancel = window.location.origin + '/checkout?' + cancel.toString();
+          urls.success = window.location.origin + '/thank-you?type=household&app=' + encodeURIComponent(app) + '&session_id={CHECKOUT_SESSION_ID}';
+        }
         const session = await createCheckoutSession({
+          ...(household ? { household: true } : {}),
           price_id: selectedPlan.stripe_price_id,
           success_url: urls.success,
           cancel_url: urls.cancel,
+          business_account_id: businessAccountId,
+          attribution: getAttributionContext(new URLSearchParams(window.location.search).get('variant_slug') ?? new URLSearchParams(window.location.search).get('variant')),
         });
 
-        if (!cancelled && session?.url) {
+        if (!cancelled && household && (session.session_kind !== 'household_license' ||
+          session.stripe_price_id !== selectedPlan.stripe_price_id || session.amount_cents !== selectedPlan.amount_cents ||
+          session.currency?.toLowerCase() !== selectedPlan.currency.toLowerCase() || !session.url.startsWith('https://'))) {
+          setSessionError({ type: 'validation', retryable: false, message: 'The offer changed. Check the price again in the app before paying.' });
+          startedRef.current = false;
+          return;
+        }
+        if (!cancelled && session.url) {
           window.location.href = session.url;
           return;
         }
@@ -153,7 +246,10 @@ export function CheckoutPage() {
         }
       } catch (err) {
         if (!cancelled) {
-          setSessionError(classifyErrorState(err));
+          const code = err instanceof ConnectError ? err.code : undefined;
+          setSessionError(businessAccountId && (code === Code.PermissionDenied || code === Code.Unauthenticated)
+            ? { type: 'account', retryable: false, message: 'Sign in to the account selected for this checkout.' }
+            : classifyErrorState(err));
           startedRef.current = false;
         }
       } finally {
@@ -163,186 +259,180 @@ export function CheckoutPage() {
       }
     };
 
-    startCheckout();
+    void startCheckout();
 
     return () => {
       cancelled = true;
     };
-  }, [selectedPlan, attemptKey]);
+  }, [attemptKey, businessAccountId, freeRequested, selectedPlan, needsWallet, household, app, reviewing, requiredFeature]);
+
+  const back = <button type="button" className="button button-secondary" onClick={() => { navigate('/'); }}><ArrowLeft aria-hidden="true" />Back to home</button>;
+  const status = (props: { icon: ReactNode; tone?: 'warning' | 'danger' | 'success'; title: string; body: ReactNode; actions: ReactNode }) => (
+    <SiteShell signedIn={isAuthenticated} meta={SHELL_META} width="narrow">
+      <section className="site-card site-status-card" data-tone={props.tone}>
+        <span className="site-status-mark" aria-hidden="true">{props.icon}</span>
+        <h1>{props.title}</h1>
+        <p className="site-lede">{props.body}</p>
+        <div className="site-actions">{props.actions}</div>
+      </section>
+    </SiteShell>
+  );
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-950 flex items-center justify-center text-white">
-        <div className="animate-pulse text-lg">Loading pricing…</div>
-      </div>
+      <SiteShell signedIn={isAuthenticated} meta={SHELL_META} width="narrow">
+        <section className="site-card site-status-card" aria-busy="true">
+          <span className="site-status-mark" aria-hidden="true"><span className="site-spinner" /></span>
+          <h1>Loading pricing…</h1>
+          <p className="site-lede">Getting the latest plan details.</p>
+        </section>
+      </SiteShell>
     );
+  }
+
+  if (freeRequested) {
+    return status({
+      icon: <Download />, title: 'Check download availability',
+      body: 'Choose an app and your operating system to see what’s available. Some downloads may require a plan or trial.',
+      actions: <><Link className="button button-primary" to="/download">View downloads<ArrowRight aria-hidden="true" /></Link>{back}</>,
+    });
+  }
+
+  const hasPublishedOffers = [pricing?.monthly, pricing?.yearly, pricing?.credit_topups, pricing?.household_licenses, pricing?.supporter_contributions]
+    .some((plans) => plans?.some((plan) => plan.display_enabled));
+  if (pricing && (requestedApp !== null || priceParam || planParam || hasPublishedOffers) && !selectedPlan) {
+    return status({
+      icon: <SearchX />, tone: 'danger', title: priceParam || planParam ? 'Plan unavailable' : 'Choose a plan',
+      body: requestedApp !== null ? 'Go back to the app and check the current price. If you already paid, look for the file in your account.' : 'Choose an offer from the pricing page to continue.',
+      actions: requestedApp !== null ? <Link className="button button-primary" to={accountFor(householdApp(requestedApp))}>Find my license</Link> : <Link className="button button-primary" to="/#plans">View plans</Link>,
+    });
   }
 
   if (error) {
-    const ErrorIcon = error.type === 'network' ? WifiOff : AlertTriangle;
-    const borderColor = error.type === 'network' ? 'border-amber-500/30' : 'border-rose-500/30';
-    const iconColor = error.type === 'network' ? 'text-amber-400' : 'text-rose-400';
-    const bgColor = error.type === 'network' ? 'bg-amber-500/10' : 'bg-rose-500/10';
-
-    return (
-      <div className="min-h-screen bg-slate-950 flex items-center justify-center text-white px-6">
-        <Card className={`max-w-xl bg-slate-900 ${borderColor} text-white`}>
-          <CardHeader>
-            <div className={`w-12 h-12 rounded-full ${bgColor} flex items-center justify-center mb-4`}>
-              <ErrorIcon className={`w-6 h-6 ${iconColor}`} />
-            </div>
-            <CardTitle>
-              {error.type === 'network' ? 'Connection Issue' : 'Unable to Load Checkout'}
-            </CardTitle>
-            <CardDescription className="text-slate-300">{error.message}</CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-3 sm:flex-row">
-            {error.retryable && (
-              <Button
-                onClick={() => setLoadAttemptKey((k) => k + 1)}
-                className="gap-2"
-              >
-                <RefreshCw className="w-4 h-4" />
-                Try Again
-              </Button>
-            )}
-            <Button variant="ghost" onClick={() => navigate('/')}>
-              Back to Landing
-            </Button>
-          </CardContent>
-        </Card>
-      </div>
-    );
+    return status({
+      icon: error.type === 'network' ? <WifiOff /> : <AlertTriangle />, tone: error.type === 'network' ? 'warning' : 'danger',
+      title: error.type === 'network' ? 'Connection issue' : 'Unable to load checkout',
+      body: error.message,
+      actions: <>{error.retryable && <button type="button" className="button button-primary" onClick={() => { setLoadAttemptKey((k) => k + 1); }}><RefreshCw aria-hidden="true" />Try again</button>}{back}</>,
+    });
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 text-white">
-      <div className="mx-auto max-w-5xl px-6 py-16 space-y-10">
-        <div className="flex flex-col gap-3">
-          <button
-            type="button"
-            onClick={() => navigate(-1)}
-            className="self-start rounded-full border border-white/10 px-3 py-1 text-xs uppercase tracking-[0.25em] text-slate-300 hover:border-white/30"
-          >
-            Go back
-          </button>
-          <h1 className="text-4xl font-semibold leading-tight">Secure checkout</h1>
-          <p className="text-lg text-slate-300">
-            We&apos;re sending you to Stripe to finish payment. Stripe will collect your email during checkout.
+    <SiteShell signedIn={isAuthenticated} meta={SHELL_META}>
+      <div className="site-checkout">
+        <header className="site-hero">
+          <h1>{reviewing ? (params.get('cancelled') === '1' ? 'Checkout cancelled' : 'Review your household license') : needsWallet ? 'Review your subscription' : <>You&apos;re almost there.</>}</h1>
+          <p className="site-lede">
+            {reviewing
+              ? 'Check the one-time price before paying.'
+              : needsWallet
+              ? 'Your subscription renews monthly until you cancel. You can manage billing from your account.'
+              : <>We&apos;re sending you to Stripe to finish payment. Stripe will collect your email during checkout.</>}
           </p>
-        </div>
+        </header>
 
-        <div className="grid gap-6 lg:grid-cols-[1.25fr_1fr]">
-          <Card className="bg-slate-900 border-slate-800 shadow-2xl shadow-indigo-900/30">
-            <CardHeader>
-              <CardTitle>Plan details</CardTitle>
-              <CardDescription className="text-slate-300">
-                {selectedPlan ? selectedPlan.plan_name : 'No plan selected'}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {selectedPlan ? (
-                <div className="space-y-4">
-                  <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <p className="text-sm uppercase tracking-[0.3em] text-indigo-300">Plan</p>
-                        <h2 className="text-2xl font-bold">{selectedPlan.plan_name}</h2>
-                        <p className="text-slate-300">{selectedPlan.plan_tier.toUpperCase()}</p>
-                      </div>
-                      <div className="text-right">
-                        <p className="text-3xl font-bold">{describePlan(selectedPlan)}</p>
-                        {selectedPlan.intro_enabled && selectedPlan.intro_amount_cents != null && (
-                          <p className="text-xs text-emerald-300">
-                            Intro {formatCurrency(selectedPlan.intro_amount_cents, selectedPlan.currency)} for{' '}
-                            {selectedPlan.intro_periods || 1} month{selectedPlan.intro_periods === 1 ? '' : 's'}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                    {Array.isArray(selectedPlan.metadata?.features) && selectedPlan.metadata?.features.length > 0 && (
-                      <div className="mt-4 grid gap-2 sm:grid-cols-2">
-                        {(selectedPlan.metadata?.features as string[]).map((feature) => (
-                          <div key={feature} className="rounded-xl border border-white/5 bg-black/20 px-3 py-2 text-sm text-slate-200">
-                            {feature}
-                          </div>
-                        ))}
-                      </div>
+        <div className="site-checkout-grid">
+          <section className="site-card site-checkout-plan" aria-label="Plan details">
+            {selectedPlan ? (
+              <>
+                <div className="site-checkout-plan-head">
+                  <div>
+                    <p className="site-checkout-kicker">{(needsWallet || household) && pricing?.bundle.environment === 'test' ? 'Stripe test mode' : selectedPlan.plan_tier.toUpperCase()}
+                      {app && <> · {householdName(app)}</>}</p>
+                    <h2>{selectedPlan.plan_name}</h2>
+                  </div>
+                  <div className="site-checkout-price">
+                    <p>{describePlan(selectedPlan)}</p>
+                    {selectedPlan.intro_enabled && selectedPlan.intro_amount_cents != null && (
+                      <small>
+                        Intro {formatOwnerPrice({ amount_cents: selectedPlan.intro_amount_cents, currency: selectedPlan.currency }, 'en-US')} for{' '}
+                        {selectedPlan.intro_periods || 1} month{selectedPlan.intro_periods === 1 ? '' : 's'}
+                      </small>
                     )}
                   </div>
-                  <p className="text-sm text-slate-400">
-                    Payments are processed by Stripe. You&apos;ll get a portal link to manage billing after checkout.
-                  </p>
                 </div>
-              ) : (
-                <p className="text-slate-300">No active plans are available right now.</p>
-              )}
-            </CardContent>
-          </Card>
-
-          <Card className="bg-slate-900 border-slate-800 shadow-2xl shadow-indigo-900/30">
-            <CardHeader>
-              <CardTitle>Redirecting to Stripe</CardTitle>
-              <CardDescription className="text-slate-300">Sit tight — we&apos;re creating your checkout session.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-4">
-                {sessionError ? (
-                  <div className="space-y-4">
-                    <div className={`rounded-lg border p-4 ${
-                      sessionError.type === 'network'
-                        ? 'border-amber-500/20 bg-amber-500/10'
-                        : 'border-rose-500/20 bg-rose-500/10'
-                    }`}>
-                      <div className="flex items-start gap-3">
-                        {sessionError.type === 'network' ? (
-                          <WifiOff className="w-5 h-5 text-amber-400 flex-shrink-0 mt-0.5" />
-                        ) : (
-                          <AlertTriangle className="w-5 h-5 text-rose-400 flex-shrink-0 mt-0.5" />
-                        )}
-                        <div>
-                          <p className={`text-sm font-medium ${
-                            sessionError.type === 'network' ? 'text-amber-300' : 'text-rose-300'
-                          }`}>
-                            {sessionError.type === 'network' ? 'Connection Issue' : 'Checkout Failed'}
-                          </p>
-                          <p className={`text-sm mt-1 ${
-                            sessionError.type === 'network' ? 'text-amber-200/80' : 'text-rose-200/80'
-                          }`}>
-                            {sessionError.message}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                    {sessionError.retryable && (
-                      <Button
-                        onClick={() => {
-                          startedRef.current = false;
-                          setSessionError(null);
-                          setAttemptKey((key) => key + 1);
-                        }}
-                        className="w-full gap-2"
-                        variant="default"
-                      >
-                        <RefreshCw className="w-4 h-4" />
-                        Retry Checkout
-                      </Button>
-                    )}
-                  </div>
-                ) : (
-                  <Button disabled className="w-full">
-                    {submitting ? 'Redirecting…' : 'Preparing checkout…'}
-                  </Button>
+                {selectedPlanFeatures.length > 0 && (
+                  <ul className="site-checkout-features">
+                    {selectedPlanFeatures.map((feature) => (
+                      <li key={feature}><Check aria-hidden="true" />{feature}</li>
+                    ))}
+                  </ul>
                 )}
-                <Button variant="ghost" onClick={() => navigate('/')}>Back to landing</Button>
-              </div>
-              <p className="pt-4 text-xs text-slate-500">
-                By continuing you agree to the terms and acknowledge this subscription powers the Silent Founder OS suite.
-              </p>
-            </CardContent>
-          </Card>
+                <p className="site-checkout-note"><Lock aria-hidden="true" />Payments are processed by Stripe. {household
+                  ? 'Get a year of updates and keep using those versions offline.'
+                  : supportOffer
+                  ? 'Use the email of your Vrooli account, so your apps can see your support.'
+                  : <>You&apos;ll get a portal link to manage billing after checkout.</>}</p>
+              </>
+            ) : (
+              <p className="site-lede">No active plans are available right now.</p>
+            )}
+          </section>
+
+          <section className="site-card site-checkout-status" aria-live="polite">
+            {reviewing ? (
+              <>
+                <h2>After payment</h2>
+                <p className="site-checkout-note">Sign in with your checkout email. Choose Save license, then open the file in the app.</p>
+                <button type="button" className="button button-primary" onClick={() => { setConfirmed(selectedPlan); }}>
+                  Continue to Stripe <ArrowRight aria-hidden="true" />
+                </button>
+                <Link className="button button-secondary" to={accountFor(app)}>I already paid</Link>
+              </>
+            ) : needsWallet && !businessAccountId && selectedPlan && pricing ? (
+              <>
+                <h2>Choose where your credits go</h2>
+                <p>{(selectedPlan.monthly_included_credits * pricing.bundle.display_credits_multiplier).toLocaleString()} {pricing.bundle.display_credits_label} with each monthly payment. Unused credits carry over.</p>
+                {wallets?.length === 0 && <p>Credits are kept in your account, so sign in first. New here? The same step makes your account. You then come back to this plan.</p>}
+                {wallets === null ? <p role="status">Checking accounts…</p> : wallets.length ? wallets.map(wallet => (
+                  <button key={wallet.id} type="button" className="button button-primary"
+                    onClick={() => { setApproved({ price: selectedPlan.stripe_price_id, account: wallet.id }); }}>
+                    Continue to Stripe for {wallet.display_name}
+                  </button>
+                )) : <Link className="button button-primary" to={'/auth/login?next=' + encodeURIComponent(window.location.pathname + window.location.search)}>Sign in to continue</Link>}
+              </>
+            ) : sessionError ? (
+              <>
+                <div className="site-alert" data-tone={sessionError.type === 'network' ? 'warning' : 'danger'} role="alert">
+                  {sessionError.type === 'network' ? <WifiOff aria-hidden="true" /> : <AlertTriangle aria-hidden="true" />}
+                  <div>
+                    <p className="site-alert-title">{sessionError.type === 'network' ? 'Connection issue' : 'Checkout failed'}</p>
+                    <p>{sessionError.message}</p>
+                  </div>
+                </div>
+                {sessionError.type === 'account' && <Link className="button button-primary" to="/account">View your account</Link>}
+                {sessionError.retryable && (
+                  <button
+                    type="button"
+                    className="button button-primary"
+                    onClick={() => {
+                      startedRef.current = false;
+                      setSessionError(null);
+                      setAttemptKey((key) => key + 1);
+                    }}
+                  >
+                    <RefreshCw aria-hidden="true" />
+                    Retry checkout
+                  </button>
+                )}
+              </>
+            ) : (
+              <>
+                <span className="site-status-mark" aria-hidden="true"><span className="site-spinner" /></span>
+                <h2>Redirecting to Stripe</h2>
+                <p className="site-checkout-note">Sit tight — we&apos;re creating your checkout session.</p>
+                <button type="button" className="button button-primary" disabled>
+                  {submitting ? 'Redirecting…' : 'Preparing checkout…'}
+                </button>
+              </>
+            )}
+            {back}
+            <p className="site-checkout-fine">
+              By continuing you agree to the <Link to="/terms">terms</Link> and acknowledge this {household ? 'is a one-time purchase with no automatic renewal' : supportOffer ? 'is a one-time payment that supports Vrooli' : `subscription is for ${checkoutOfferName(selectedPlan, pricing?.bundle.name)}`}. See our <Link to="/privacy">privacy policy</Link>.
+            </p>
+          </section>
         </div>
       </div>
-    </div>
+    </SiteShell>
   );
 }

@@ -88,7 +88,7 @@ export function EvidenceItemCard({
         )}
 
         {/* Type badge */}
-        <span className="flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+        <span className="flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-500 dark:bg-app-surface-muted dark:text-app-muted-foreground">
           <Icon className="h-3 w-3" />
           {typeLabels[item.type]}
         </span>
@@ -98,7 +98,7 @@ export function EvidenceItemCard({
           className={`flex-1 line-clamp-2 text-xs ${
             isUnread
               ? "font-semibold text-slate-800 dark:text-slate-100"
-              : "font-normal text-slate-500 dark:text-slate-400"
+              : "font-normal text-slate-500 dark:text-app-muted-foreground"
           }`}
         >
           {item.title}
@@ -107,7 +107,7 @@ export function EvidenceItemCard({
         {/* Expand/collapse for details */}
         <button
           onClick={() => setExpanded((e) => !e)}
-          className="flex-shrink-0 text-slate-400 hover:text-slate-600"
+          className="flex-shrink-0 text-app-muted-foreground hover:text-slate-600"
         >
           {expanded ? (
             <ChevronDown className="h-3.5 w-3.5" />
@@ -119,7 +119,7 @@ export function EvidenceItemCard({
 
       {/* Description — always visible */}
       {item.description && (
-        <p className="px-3 pb-2 text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+        <p className="px-3 pb-2 text-xs text-slate-500 dark:text-app-muted-foreground leading-relaxed">
           {item.description}
         </p>
       )}
@@ -192,7 +192,7 @@ function ScreenshotEvidence({
     <div className="flex gap-2">
       {beforeCapturePath && (
         <div className="flex-1">
-          <div className="mb-1 text-xs font-medium text-slate-400">Before</div>
+          <div className="mb-1 text-xs font-medium text-app-muted-foreground">Before</div>
           <img
             src={buildApiUrl(
               API_ENDPOINTS.reviewCapture(backlogKind, backlogName, beforeCapturePath),
@@ -205,7 +205,7 @@ function ScreenshotEvidence({
       )}
       <div className="flex-1">
         {beforeCapturePath && (
-          <div className="mb-1 text-xs font-medium text-slate-400">After</div>
+          <div className="mb-1 text-xs font-medium text-app-muted-foreground">After</div>
         )}
         <img
           src={afterUrl}
@@ -238,7 +238,7 @@ function TestResultsEvidence({
           <div>
             <div className="text-slate-700 dark:text-slate-200">{r.name}</div>
             {r.output_summary && (
-              <div className="text-slate-400 dark:text-slate-500">
+              <div className="text-app-muted-foreground dark:text-slate-500">
                 {r.output_summary}
               </div>
             )}
@@ -307,7 +307,7 @@ function ConfigDiffEvidence({
 
 function diffLineClass(line: string): string {
   if (line.startsWith("@@")) return "text-cyan-400";
-  if (line.startsWith("+++") || line.startsWith("---")) return "text-slate-400";
+  if (line.startsWith("+++") || line.startsWith("---")) return "text-app-muted-foreground";
   if (line.startsWith("+")) return "bg-emerald-900/30 text-emerald-300";
   if (line.startsWith("-")) return "bg-red-900/30 text-red-300";
   return "text-slate-300";

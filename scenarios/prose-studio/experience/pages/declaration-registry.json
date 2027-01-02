@@ -1,0 +1,88 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "declaration-registry",
+    "title": "Declaration Registry",
+    "purpose": "Check consumer declaration files and retry a failed validation.",
+    "prd_refs": [
+      "OT-P0-025",
+      "OT-P0-027"
+    ],
+    "routes": [
+      "/declarations"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "Inspect who owns the declaration files."
+    },
+    {
+      "statement": "Validation is in progress."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "description": "Inspect who owns the declaration files."
+    },
+    {
+      "id": "loading",
+      "description": "Validation is in progress."
+    },
+    {
+      "id": "request-error",
+      "description": "Review the failure message and retry validation."
+    }
+  ],
+  "elements": [
+    {
+      "id": "surface",
+      "role": "region",
+      "description": "Open the Declaration Registry workspace."
+    },
+    {
+      "id": "retry",
+      "role": "button",
+      "description": "Retry declaration validation."
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "surface": {
+        "testid": "page-declarations"
+      },
+      "retry": {
+        "selector": "[role=\"alert\"] button"
+      }
+    }
+  },
+  "claims": [
+    {
+      "id": "show-surface",
+      "type": "element-present",
+      "tier": "machine",
+      "statement": "Open the Declaration Registry workspace.",
+      "elements": [
+        "surface"
+      ],
+      "states": [
+        "default"
+      ]
+    },
+    {
+      "id": "show-retry",
+      "type": "element-present",
+      "tier": "manual",
+      "statement": "Retry declaration validation.",
+      "elements": [
+        "retry"
+      ],
+      "states": [
+        "request-error"
+      ],
+      "rationale": "Requires a failed validation request; exercised by scripts/check_experience.py::verify_declaration_retry in a disposable browser."
+    }
+  ]
+}

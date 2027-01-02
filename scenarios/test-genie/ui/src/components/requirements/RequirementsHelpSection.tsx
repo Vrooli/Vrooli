@@ -2,6 +2,7 @@ import { useState } from "react";
 import { HelpCircle, ChevronUp, ChevronDown, Check, X, Circle } from "lucide-react";
 import { selectors } from "../../consts/selectors";
 
+import { Button } from "@vrooli/react-component-library/Button/2";
 export function RequirementsHelpSection() {
   const [isOpen, setIsOpen] = useState(false);
 
@@ -10,7 +11,7 @@ export function RequirementsHelpSection() {
       className="rounded-xl border border-white/10 bg-white/[0.02] px-4 py-3"
       data-testid={selectors.requirements.helpSection}
     >
-      <button
+      <Button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
         className="flex w-full items-center gap-2 text-sm text-slate-400 transition hover:text-white"
@@ -23,7 +24,7 @@ export function RequirementsHelpSection() {
         ) : (
           <ChevronDown className="ml-auto h-4 w-4" />
         )}
-      </button>
+      </Button>
 
       {isOpen && (
         <div className="mt-4 space-y-3 text-sm text-slate-300">

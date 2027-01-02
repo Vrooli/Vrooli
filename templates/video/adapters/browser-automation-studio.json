@@ -1,0 +1,37 @@
+{
+  "schema": "vrooli.video.adapter/v1",
+  "id": "browser-automation-studio",
+  "name": "Browser Automation Studio",
+  "kind": "capture",
+  "owner_type": "scenario",
+  "owner": "vrooli",
+  "description": "Real product/UI screen recording and web capture through the browser automation scenario.",
+  "capabilities": [
+    "screen-capture",
+    "browser",
+    "product-proof",
+    "interaction"
+  ],
+  "inputs": [
+    "capture-spec",
+    "url",
+    "steps"
+  ],
+  "outputs": [
+    "mp4",
+    "webm",
+    "frames",
+    "receipt"
+  ],
+  "aspect_ratios": [
+    "16:9",
+    "9:16",
+    "4:5"
+  ],
+  "deterministic_seed": true,
+  "source_project_export": true,
+  "render_receipts": true,
+  "cost": "local",
+  "status": "available",
+  "notes": "scenarios/browser-automation-studio owns browser capture; Video Studio registers resulting locations."
+}

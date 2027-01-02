@@ -1,0 +1,177 @@
+{
+  "generated_from": "presets.json",
+  "schema_version": 1,
+  "owner": "packages/asset-3d/presets.json",
+  "note": "Starter asset batches. Each batch is a plain list of briefs; edit or add a batch JSON file and pass it to tools/asset-3d/asset3d.py. Briefs in Dust style use short blocks: purpose, name, shape, style. Add new assets here (or in your own batch file) without touching pipeline code.",
+  "batches": [
+    {
+      "id": "video-props",
+      "title": "Video props and set pieces",
+      "description": "A cross-technology starter set for product films, explainers, story vignettes and game-world scenes.",
+      "default_style": "toy-painted-prop",
+      "default_targets": [
+        "blender",
+        "threejs",
+        "cpp",
+        "minecraft",
+        "roblox"
+      ],
+      "assets": [
+        {
+          "id": "ceramic-teapot",
+          "title": "Ceramic Teapot",
+          "kind": "prop",
+          "suit": "ceramic",
+          "style": "ceramic-studio-hero",
+          "brief": "A teapot for brewing tea\n\nTeapot\n\nA round bellied body with a domed lid and knob, a long curved spout on one side and a looped handle on the other.\n\nChunky rounded forms, simplified proportions and a soft cream glaze with a thin cobalt band.",
+          "largest_dimension_mm": 220
+        },
+        {
+          "id": "brass-mailbox",
+          "title": "Brass Mailbox",
+          "kind": "prop",
+          "suit": "story",
+          "style": "weathered-story-prop",
+          "brief": "A small roadside mailbox for a story scene\n\nBrass Mailbox\n\nA rounded-top metal mailbox on a short wooden post with a hinged front door, a small latch and a raised flag on the side.\n\nWeathered brass body, dark walnut post, slightly patched paint and simplified storybook proportions.",
+          "largest_dimension_mm": 380
+        },
+        {
+          "id": "midcentury-lamp",
+          "title": "Mid-century Table Lamp",
+          "kind": "prop",
+          "suit": "home",
+          "style": "industrial-hard-surface",
+          "brief": "A table lamp for a warm interior scene\n\nMid-century Table Lamp\n\nA mushroom-shaped shade with a gently domed top, a slim brass stem and a weighted round base.\n\nWarm cream enamel shade, brushed brass stem, simple mid-century proportions and clean functional joints.",
+          "largest_dimension_mm": 360
+        },
+        {
+          "id": "toy-rocket",
+          "title": "Toy Rocket",
+          "kind": "prop",
+          "suit": "toy",
+          "style": "toy-painted-prop",
+          "brief": "A desk toy rocket for a playful launch film\n\nToy Rocket\n\nA rounded capsule body with a pointed nose, three swept fins at the base and a shallow circular engine bell.\n\nChunky lacquered tin-toy forms, bright red nose, cream body and teal fins.",
+          "largest_dimension_mm": 190
+        },
+        {
+          "id": "wooden-crate",
+          "title": "Wooden Crate",
+          "kind": "prop",
+          "suit": "game-world",
+          "style": "weathered-story-prop",
+          "brief": "A stackable crate for a game-world set\n\nWooden Crate\n\nA cube crate made of five horizontal planks per side with corner posts, two diagonal braces and a slightly recessed top panel.\n\nWeathered oak planks, dark iron corner brackets and bold readable proportions.",
+          "largest_dimension_mm": 300
+        },
+        {
+          "id": "fantasy-chest",
+          "title": "Fantasy Treasure Chest",
+          "kind": "prop",
+          "suit": "game-world",
+          "style": "weathered-story-prop",
+          "brief": "A treasure chest for a game-world short\n\nFantasy Treasure Chest\n\nA rounded-lid chest with three iron bands, a heavy front lock plate, side carry handles and short feet.\n\nWeathered oak body, dark brass fittings, chunky stylised proportions.",
+          "largest_dimension_mm": 320
+        },
+        {
+          "id": "potted-fern",
+          "title": "Potted Fern",
+          "kind": "prop",
+          "suit": "plant",
+          "style": "botanical-organic",
+          "brief": "A potted fern for a calm interior tabletop\n\nPotted Fern\n\nA tapered ceramic planter with a rim, dark soil and a full cluster of arching fern fronds with paired leaflets.\n\nGlazed sage planter, deep green fronds with lighter tips, layered but readable silhouette.",
+          "largest_dimension_mm": 260
+        },
+        {
+          "id": "steel-bracket",
+          "title": "Steel Mounting Bracket",
+          "kind": "part",
+          "suit": "cad",
+          "style": "cad-drawing-sheet",
+          "brief": "A mounting bracket for a mechanical explainer\n\nSteel Mounting Bracket\n\nAn L-shaped bracket with a flat base plate, an upright face, rounded corners, a central gusset and two mounting holes in each face.\n\nBrushed steel, precise functional geometry, even wall thickness.",
+          "largest_dimension_mm": 120
+        }
+      ]
+    },
+    {
+      "id": "product-hero",
+      "title": "Product hero objects",
+      "description": "Clean hero objects for product-launch films and 3D explainers.",
+      "default_style": "ceramic-studio-hero",
+      "default_targets": [
+        "blender",
+        "threejs",
+        "cpp",
+        "obj"
+      ],
+      "assets": [
+        {
+          "id": "desk-speaker",
+          "title": "Desktop Speaker",
+          "kind": "product",
+          "suit": "product",
+          "style": "industrial-hard-surface",
+          "brief": "A compact desktop speaker for a product launch film\n\nDesktop Speaker\n\nA rounded rectangular enclosure with a large circular front grille, a small top dial and a recessed base.\n\nMatte charcoal fabric grille, warm aluminium enclosure and a single brass dial.",
+          "largest_dimension_mm": 180
+        },
+        {
+          "id": "travel-bottle",
+          "title": "Travel Bottle",
+          "kind": "product",
+          "suit": "product",
+          "style": "ceramic-studio-hero",
+          "brief": "A reusable travel bottle for a product hero shot\n\nTravel Bottle\n\nA tall softly tapered cylinder with a rounded shoulder, a screw cap with a small carry loop and a silicone base band.\n\nBrushed stainless body, satin teal cap and a clean minimal silhouette.",
+          "largest_dimension_mm": 240
+        },
+        {
+          "id": "smart-clock",
+          "title": "Smart Desk Clock",
+          "kind": "product",
+          "suit": "product",
+          "style": "industrial-hard-surface",
+          "brief": "A small smart desk clock for a UI-adjacent product film\n\nSmart Desk Clock\n\nA wedge-shaped body with a blank rounded rectangular display face, two subtle rear buttons and a weighted base.\n\nWarm white polymer body, dark glass face and a thin copper accent line; no text or numbers on the display.",
+          "largest_dimension_mm": 150
+        }
+      ]
+    },
+    {
+      "id": "game-world-props",
+      "title": "Game-world set pieces",
+      "description": "Bold, readable props sized for Minecraft and Roblox block conversions and stylised scenes.",
+      "default_style": "toy-painted-prop",
+      "default_targets": [
+        "minecraft",
+        "roblox",
+        "blender",
+        "threejs"
+      ],
+      "assets": [
+        {
+          "id": "stylized-pine-tree",
+          "title": "Stylized Pine Tree",
+          "kind": "prop",
+          "suit": "organic",
+          "style": "botanical-organic",
+          "brief": "A stylised pine tree for a blocky game world\n\nStylized Pine Tree\n\nA tapered brown trunk supporting three stacked tiers of angular cone-shaped foliage tapering toward the top.\n\nDeep evergreen foliage, warm umber bark and chunky simplified forms.",
+          "largest_dimension_mm": 500
+        },
+        {
+          "id": "stone-well",
+          "title": "Stone Well",
+          "kind": "prop",
+          "suit": "game-world",
+          "style": "weathered-story-prop",
+          "brief": "A village well for a game-world scene\n\nStone Well\n\nA circular low stone wall built from chunky blocks with a wooden frame over the top, a crossbeam and a small pitched roof.\n\nWeathered gray stone, dark oak beams and warm terracotta roof tiles.",
+          "largest_dimension_mm": 420
+        },
+        {
+          "id": "village-signpost",
+          "title": "Village Signpost",
+          "kind": "prop",
+          "suit": "game-world",
+          "style": "toy-painted-prop",
+          "brief": "A signpost for a game-world story scene\n\nVillage Signpost\n\nA tall wooden post with two blank directional arrow boards bolted near the top at different angles and a small stone footing.\n\nWarm oak boards, plain boards with no text or symbols, chunky readable shape.",
+          "largest_dimension_mm": 360
+        }
+      ]
+    }
+  ]
+}

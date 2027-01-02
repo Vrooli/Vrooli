@@ -1,0 +1,25 @@
+{
+  "_metadata": {
+    "schema_version": "1.0.0",
+    "module": "measures"
+  },
+  "requirements": [
+    {
+      "id": "IMG-P0-012",
+      "title": "Observability",
+      "status": "complete",
+      "prd_ref": "OT-P0-012",
+      "category": "core",
+      "description": "Record wait and execution separately. Keep content, credentials and personal identifiers out of aggregate measures.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/measures/measures_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ],
+      "criticality": "P0"
+    }
+  ]
+}

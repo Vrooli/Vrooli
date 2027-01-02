@@ -1,0 +1,70 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "classic-settings",
+    "title": "Classic settings",
+    "purpose": "Adjust theme, language and draft review scheduling in the retained controls.",
+    "prd_refs": [
+      "OT-P0-043"
+    ],
+    "routes": [
+      "/classic/settings"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "Choose a theme or language for this browser."
+    },
+    {
+      "statement": "The shared schedule is saving."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "description": "Choose a theme or language for this browser."
+    },
+    {
+      "id": "saving",
+      "description": "The shared schedule is saving."
+    }
+  ],
+  "elements": [
+    {
+      "id": "surface",
+      "role": "region",
+      "description": "Open the Classic settings workspace."
+    },
+    {
+      "id": "theme",
+      "role": "radiogroup",
+      "description": "Choose a display theme."
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "surface": {
+        "testid": "page-settings"
+      },
+      "theme": {
+        "selector": "[data-testid=page-settings] [role=radiogroup]:first-of-type"
+      }
+    }
+  },
+  "claims": [
+    {
+      "id": "show-surface",
+      "type": "element-present",
+      "tier": "machine",
+      "statement": "Open the Classic settings workspace.",
+      "elements": [
+        "surface"
+      ],
+      "states": [
+        "default"
+      ]
+    }
+  ]
+}

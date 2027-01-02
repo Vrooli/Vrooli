@@ -25,7 +25,8 @@
     // ╚══════════════════════════════════════════════════════════════════════════╝
     "strict": true,
     "noUncheckedIndexedAccess": true,
-    "types": ["vite/client", "vitest/globals", "@testing-library/jest-dom"]
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["node", "vite/client", "vitest/globals", "@testing-library/jest-dom"]
   },
   "include": ["src", "vite.config.ts"],
   "exclude": ["dist"]

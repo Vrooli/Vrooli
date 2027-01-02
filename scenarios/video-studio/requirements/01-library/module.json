@@ -1,0 +1,202 @@
+{
+  "_metadata": {
+    "description": "Video library, multi-location registry, exact-version review and format catalogue requirements.",
+    "module": "video-library",
+    "priority": "P0",
+    "schema_version": "1.0.0",
+    "last_validated_at": "2026-12-15T00:00:00Z"
+  },
+  "requirements": [
+    {
+      "id": "VIDEO-001",
+      "title": "Canonical video library",
+      "status": "complete",
+      "prd_ref": "OT-P0-001",
+      "criticality": "P0",
+      "description": "Video Studio shall persist works, exact versions, media and reviews in scenario-owned SQLite storage and expose them through API, CLI and UI.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/server/server_test.go::TestImportCatalogManagedAndQuery",
+          "phase": "unit",
+          "status": "complete",
+          "notes": "Import creates works, versions, media, reviews, managed locations and list/search/stats queries."
+        }
+      ]
+    },
+    {
+      "id": "VIDEO-002",
+      "title": "Multi-location media registry",
+      "status": "complete",
+      "prd_ref": "OT-P0-002",
+      "criticality": "P0",
+      "description": "A media record shall support storage://, file://, asset:// and remote:// locations with availability, verification, rights, retention and promotion state, and stream local bytes with Range support.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/library/resolver_test.go::TestParseURI",
+          "phase": "unit",
+          "status": "complete",
+          "notes": "URI parsing, local storage resolution and content streaming are covered."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/server/server_test.go::TestReviewRegisterVerifyPromoteAndFormats",
+          "phase": "unit",
+          "status": "complete",
+          "notes": "Register, verify, promote and non-local reference handling are covered."
+        }
+      ]
+    },
+    {
+      "id": "VIDEO-003",
+      "title": "Managed storage migration and dedupe",
+      "status": "complete",
+      "prd_ref": "OT-P0-003",
+      "criticality": "P0",
+      "description": "Catalog import shall copy selected project videos into content-addressed scenario data storage, preserve provenance locations, register research partials externally, and be idempotent.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/library/resolver_test.go::TestStoreCopyDedupesAndResolves",
+          "phase": "unit",
+          "status": "complete",
+          "notes": "Content-addressed managed storage avoids duplicate copies and resolves back to local paths."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/server/server_test.go::TestImportCatalogManagedAndQuery",
+          "phase": "unit",
+          "status": "complete",
+          "notes": "Managed import copies files and re-import does not duplicate works or reviews."
+        }
+      ]
+    },
+    {
+      "id": "VIDEO-004",
+      "title": "Data-driven format catalogue",
+      "status": "complete",
+      "prd_ref": "OT-P0-004",
+      "criticality": "P0",
+      "description": "The scenario shall sync format records from templates/video/formats/*.json and query them without hardcoded format code.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/server/server_test.go::TestReviewRegisterVerifyPromoteAndFormats",
+          "phase": "unit",
+          "status": "complete",
+          "notes": "Format sync and listing return the synced record from stored JSON."
+        }
+      ]
+    },
+    {
+      "id": "VIDEO-005",
+      "title": "Exact-version operator reviews",
+      "status": "complete",
+      "prd_ref": "OT-P0-005",
+      "criticality": "P0",
+      "description": "Reviews shall attach to exact version IDs with reviewer, rating, scale, decision and feedback; imported catalog feedback shall not be duplicated on re-import.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/server/server_test.go::TestReviewRegisterVerifyPromoteAndFormats",
+          "phase": "unit",
+          "status": "complete",
+          "notes": "Manual operator review and imported review are both persisted per version."
+        }
+      ]
+    },
+    {
+      "id": "VIDEO-006",
+      "title": "Production stage-gate pipeline",
+      "status": "complete",
+      "prd_ref": "OT-P0-006",
+      "criticality": "P0",
+      "description": "Productions shall track brief fields, a seeded style card, ordered stage statuses and data-driven gate artifacts; passing the current stage advances the next stage and explicit passes with missing required fields fail closed.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/server/productions_test.go::TestProductionPipelineStyleCardDiversityAndGates",
+          "phase": "unit",
+          "status": "complete",
+          "notes": "Stage gates advance/block and reject incomplete explicit passes."
+        }
+      ]
+    },
+    {
+      "id": "VIDEO-007",
+      "title": "Campaign style diversity guard",
+      "status": "complete",
+      "prd_ref": "OT-P0-007",
+      "criticality": "P0",
+      "description": "The style-card picker shall avoid active productions in the same campaign sharing format + primary aesthetic + hook archetype and record diversity attempts/conflict honestly.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/server/productions_test.go::TestProductionPipelineStyleCardDiversityAndGates",
+          "phase": "unit",
+          "status": "complete",
+          "notes": "Same campaign/seed produces different style signatures."
+        }
+      ]
+    },
+    {
+      "id": "VIDEO-008",
+      "title": "Marketing registries and variant factory",
+      "status": "complete",
+      "prd_ref": "OT-P0-008",
+      "criticality": "P0",
+      "description": "Hooks, ad formats, variant axes and pipeline stages shall sync from project JSON; variants validate axis/value and record status/outcome for one axis at a time.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/server/productions_test.go::TestProductionVariantsRegistriesAndKitProof",
+          "phase": "unit",
+          "status": "complete",
+          "notes": "Registry snapshot, ad-format filter, variant validation and outcome update are covered."
+        }
+      ]
+    },
+    {
+      "id": "VIDEO-009",
+      "title": "Generated kit and proof pages",
+      "status": "complete",
+      "prd_ref": "OT-P0-009",
+      "criticality": "P0",
+      "description": "The scenario shall generate kit JSON and an HTML kit page from format records, hooks, variant axes and exact-version operator-rated proof films; unproven formats report pending.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/server/productions_test.go::TestProductionVariantsRegistriesAndKitProof",
+          "phase": "unit",
+          "status": "complete",
+          "notes": "Kit starts pending and becomes proven after a 10/10 publish_as_is review on a format-linked work."
+        }
+      ]
+    },
+    {
+      "id": "VIDEO-010",
+      "title": "Technology adapter registry",
+      "status": "complete",
+      "prd_ref": "OT-P0-010",
+      "criticality": "P0",
+      "description": "Technology adapters shall be data records validated by the video registry tool and synced into Video Studio with capability, input/output, aspect, determinism, source-export, receipt, cost and status metadata.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/server/productions_test.go::TestProductionVariantsRegistriesAndKitProof",
+          "phase": "unit",
+          "status": "complete",
+          "notes": "Adapter sync and kind filter are tested."
+        },
+        {
+          "type": "test",
+          "ref": "../tools/media-production/test_video_registry.py::test_adapters_cover_diverse_technologies_and_validate",
+          "phase": "unit",
+          "status": "complete",
+          "notes": "14 adapters validate and span compositor/renderer/capture/game/script/audio/asset/library kinds."
+        }
+      ]
+    }
+  ]
+}

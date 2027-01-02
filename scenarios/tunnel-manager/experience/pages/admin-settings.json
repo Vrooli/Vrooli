@@ -1,0 +1,146 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "admin-settings",
+    "title": "Advanced settings",
+    "routes": [
+      "/admin/settings"
+    ],
+    "purpose": "Expose mode, credential metadata, capability-scoped readiness, sync preview, and the protected-versus-anonymous public-assets boundary."
+  },
+  "priorities": [
+    {
+      "statement": "Name the exact capability affected by missing credentials or insufficient scopes."
+    },
+    {
+      "statement": "Keep credential values write-only and never render stored secret material."
+    },
+    {
+      "statement": "Explain that only /public/* can bypass Access and the primary application remains protected."
+    }
+  ],
+  "states": [
+    {
+      "id": "loading",
+      "description": "Configuration and credential metadata are loading."
+    },
+    {
+      "id": "ready",
+      "description": "Mode, credential presence, sync controls, and public-asset policy are visible."
+    },
+    {
+      "id": "partial",
+      "description": "Some readiness metadata is unavailable while known values remain visible."
+    },
+    {
+      "id": "credentials-missing",
+      "description": "Absent credentials and affected capabilities are named."
+    },
+    {
+      "id": "insufficient-scope",
+      "description": "Credentials are present but a selected capability lacks a required permission."
+    },
+    {
+      "id": "sync-preview",
+      "description": "Proposed ingress or Access policy changes are shown before apply."
+    },
+    {
+      "id": "success",
+      "description": "A configuration mutation succeeded and reports a redacted result."
+    },
+    {
+      "id": "request-error",
+      "description": "Configuration failed to load or save and provides retry."
+    }
+  ],
+  "regions": [
+    {
+      "id": "settings-readiness",
+      "purpose": "Render credential readiness and public-assets policy through loading, ready, partial, and failed states.",
+      "component": {
+        "library": {
+          "component": "experience-surface",
+          "version": "1.0.3"
+        }
+      },
+      "lifecycle": {
+        "kind": "async",
+        "states": [
+          "loading",
+          "ready",
+          "empty",
+          "partial",
+          "error"
+        ]
+      }
+    }
+  ],
+  "elements": [
+    {
+      "id": "page",
+      "role": "region",
+      "name": "Tunnel settings"
+    },
+    {
+      "id": "readiness",
+      "role": "region",
+      "name": "Credential readiness"
+    },
+    {
+      "id": "credentials",
+      "role": "form",
+      "name": "Cloudflare credentials"
+    },
+    {
+      "id": "publicness",
+      "role": "region",
+      "name": "Public assets policy"
+    }
+  ],
+  "claims": [
+    {
+      "id": "page-present",
+      "type": "element-present",
+      "statement": "The Settings & Readiness page exposes a stable named main region.",
+      "tier": "machine",
+      "elements": [
+        "page"
+      ]
+    },
+    {
+      "id": "secret-values-write-only",
+      "type": "custom",
+      "statement": "Stored secret values are never rendered after save.",
+      "tier": "manual"
+    },
+    {
+      "id": "publicness-boundary",
+      "type": "custom",
+      "statement": "Only /public/* can bypass Access; the primary application remains protected.",
+      "tier": "manual"
+    }
+  ],
+  "bindings": {
+    "regions": {
+      "settings-readiness": {
+        "selector": "[data-experience-surface=\"settings-readiness\"]"
+      }
+    },
+    "elements": {
+      "page": {
+        "testid": "page-settings"
+      },
+      "readiness": {
+        "testid": "settings-config-panel"
+      },
+      "credentials": {
+        "testid": "settings-credentials-form"
+      },
+      "publicness": {
+        "testid": "settings-public-exposure-panel"
+      }
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "state_contract": "vrooli-onboarding-external-operator-settings-and-selection-v1",
+  "paths": [
+    "api/vrooli-onboarding-api",
+    "ui/server.js",
+    "ui/package.json",
+    "ui/dist",
+    "ui/node_modules"
+  ],
+  "interpreters": ["node"]
+}

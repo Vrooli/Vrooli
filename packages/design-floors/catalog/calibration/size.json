@@ -1,0 +1,21 @@
+{
+  "rule": "size",
+  "broken": {
+    "input": {
+      "measurement": {
+        "width": 0,
+        "height": 0
+      }
+    },
+    "expected": "fail"
+  },
+  "clean": {
+    "input": {
+      "measurement": {
+        "width": 1,
+        "height": 1
+      }
+    },
+    "expected": "pass"
+  }
+}

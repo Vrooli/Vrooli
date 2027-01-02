@@ -1,0 +1,115 @@
+{
+  "schema_version": "vrooli.video.format/v1",
+  "id": "product-as-character",
+  "name": "Product as Character",
+  "category": "story",
+  "description": "The product or its AI is a cast member with a voice and point of view, carrying the film through a short personality-driven scene.",
+  "promise": "The viewer remembers what the product would say or do, not just what it contains.",
+  "runtime_seconds": {
+    "min": 10,
+    "max": 40,
+    "default": 20
+  },
+  "aspect_ratios": [
+    "9:16",
+    "1:1",
+    "16:9"
+  ],
+  "channels": [
+    "landing-page",
+    "youtube",
+    "x",
+    "linkedin"
+  ],
+  "hook": {
+    "archetype": "character-wants-something",
+    "first_seconds": 2,
+    "guidance": "Open on the product/character wanting or reacting to something in the first second; no feature intro."
+  },
+  "structure": [
+    {
+      "role": "want",
+      "seconds": [
+        0,
+        5
+      ],
+      "guidance": "The product character reveals one desire, flaw or opinion in a concrete line."
+    },
+    {
+      "role": "complication",
+      "seconds": [
+        5,
+        13
+      ],
+      "guidance": "A small conflict or temptation escalates; the product's personality shows through action."
+    },
+    {
+      "role": "resolution",
+      "seconds": [
+        13,
+        18
+      ],
+      "guidance": "The character chooses or changes state; product utility lands as the payoff."
+    },
+    {
+      "role": "close",
+      "seconds": [
+        18,
+        20
+      ],
+      "guidance": "Name/URL in character; stop."
+    }
+  ],
+  "visual_grammar": "The product or its UI is staged as a protagonist with a consistent face/voice/screen persona; simple original set or platform surface; no generic AI mascot style.",
+  "typography": "One character voice in type: 2-5 word lines; one display face; UI text enlarged when it speaks.",
+  "motion": "Character animation follows anticipation, action, reaction; holds on reactions; 4-8 beats per 10 s; keep voice and mouth/screen state in sync.",
+  "sound": "Character voice is primary with clean foley and one musical sting; no narration explaining the joke.",
+  "design_aesthetics": [
+    "screen-internet-claymorphism",
+    "neighbouring-looks-space-age-synthwave-y2k",
+    "stamp"
+  ],
+  "quality_rules": [
+    "The character has one consistent voice, face and motivation across the film.",
+    "The product utility still lands as a real payoff; not only a mascot joke.",
+    "Do not imitate a protected character, celebrity or existing mascot.",
+    "Disclose synthetic voice/performance where used.",
+    "Lines are <=5 words on screen and paced for reading.",
+    "Reject generic AI mascot gloss; use deliberate original shapes and colours."
+  ],
+  "technologies": [
+    "threejs",
+    "blender",
+    "asset-3d",
+    "remotion",
+    "hyperframes",
+    "audio-tools",
+    "image-tools",
+    "ffmpeg"
+  ],
+  "skills": [
+    "video-production"
+  ],
+  "generate_skill": true,
+  "skill_icon": "video",
+  "skill_description": "The viewer remembers what the product would say or do, not just what it contains.",
+  "workflow": [
+    "Define the character's one want, voice and original visual identity.",
+    "Write a 3-4 beat scene where the product's utility creates the resolution.",
+    "Build/animate the character with consistent rig and expression states.",
+    "Record synthetic or performed voice, sync reactions, and check muted read.",
+    "Export with voice/model disclosure and provenance."
+  ],
+  "failure_modes": [
+    "Feature list in a character costume",
+    "Borrowed or protected mascot",
+    "Inconsistent voice/face between shots",
+    "Generic AI mascot gloss"
+  ],
+  "disclosure": "If any footage, voice or imagery is AI-generated, disclose at birth and apply the destination platform label.",
+  "sources": [
+    "docs/research/video/corpora/marketing-creative/lists/01-video-style-vocabulary.md#product-as-character"
+  ],
+  "evidence_grade": "E1",
+  "status": "active"
+}

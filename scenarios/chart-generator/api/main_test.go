@@ -22,7 +22,7 @@ func TestHealthHandler(t *testing.T) {
 	}
 
 	rr := httptest.NewRecorder()
-	handler := http.HandlerFunc(healthHandler)
+	handler := createHealthHandler(nil)
 	handler.ServeHTTP(rr, req)
 
 	if status := rr.Code; status != http.StatusOK {
@@ -34,8 +34,9 @@ func TestHealthHandler(t *testing.T) {
 		t.Errorf("Failed to parse response: %v", err)
 	}
 
-	if status, ok := response["status"].(string); !ok || status != "healthy" {
-		t.Errorf("Expected status 'healthy', got %v", response["status"])
+	// The database is optional: a nil database is degraded, not unhealthy.
+	if status, ok := response["status"].(string); !ok || status != "degraded" {
+		t.Errorf("Expected status 'degraded' without a database, got %v", response["status"])
 	}
 }
 
@@ -205,6 +206,10 @@ func TestEmptyDataRequest(t *testing.T) {
 }
 
 func TestHealthGenerationHandler(t *testing.T) {
+	t.Setenv("VROOLI_BUILD_IDENTITY", "sha256:test-build-identity")
+	t.Setenv("VROOLI_RUNTIME_RELEASE_ID", "release-test")
+	t.Setenv("VROOLI_RUNTIME_RELEASE_OPERATION_ID", "releaseop-test")
+	t.Setenv("VROOLI_START_OPERATION_ID", "startop-test")
 	req, err := http.NewRequest("GET", "/api/v1/health/generation", nil)
 	if err != nil {
 		t.Fatal(err)
@@ -221,6 +226,22 @@ func TestHealthGenerationHandler(t *testing.T) {
 	response := assertJSONResponse(t, rr, http.StatusOK)
 	assertResponseHasField(t, response, "status")
 	assertResponseHasField(t, response, "capabilities")
+	if readiness, ok := response["readiness"].(bool); !ok || !readiness {
+		t.Errorf("readiness = %v, want true", response["readiness"])
+	}
+	if identity, ok := response["build_identity"].(string); !ok || identity != "sha256:test-build-identity" {
+		t.Errorf("build_identity = %v, want sha256:test-build-identity", response["build_identity"])
+	}
+	for field, want := range map[string]string{
+		"runtime_release_id": "release-test", "runtime_release_operation_id": "releaseop-test", "start_operation_id": "startop-test",
+	} {
+		if response[field] != want {
+			t.Errorf("%s = %v, want %s", field, response[field], want)
+		}
+	}
+	if response["service"] != "chart-generation" || response["test_data_points"] != float64(1) {
+		t.Errorf("generation response fields changed: service=%v test_data_points=%v", response["service"], response["test_data_points"])
+	}
 }
 
 func TestGetTemplatesHandler(t *testing.T) {
@@ -765,7 +786,7 @@ func TestHealthEndpointSchema(t *testing.T) {
 	}
 
 	rr := httptest.NewRecorder()
-	handler := http.HandlerFunc(healthHandler)
+	handler := createHealthHandler(nil)
 	handler.ServeHTTP(rr, req)
 
 	if status := rr.Code; status != http.StatusOK {

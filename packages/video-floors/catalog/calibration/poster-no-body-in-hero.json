@@ -1,0 +1,62 @@
+{
+  "rule": "poster-no-body-in-hero",
+  "broken": {
+    "expected": "fail",
+    "input": {
+      "poster": {
+        "headline_relation": "overprint",
+        "elements": [
+          {
+            "id": "headline",
+            "role": "headline",
+            "text": "Headline",
+            "words": 1,
+            "size_share": 0.12,
+            "typeface": "archivo"
+          },
+          {
+            "id": "body",
+            "role": "body",
+            "text": "This paragraph keeps going and going with far more than twenty five words so that it reads like a landing page section pasted into the middle of the poster frame where nobody will read it",
+            "size_share": 0.02,
+            "typeface": "literata"
+          }
+        ]
+      }
+    }
+  },
+  "clean": {
+    "expected": "pass",
+    "input": {
+      "poster": {
+        "headline_relation": "overprint",
+        "elements": [
+          {
+            "id": "headline",
+            "role": "headline",
+            "text": "One bold promise",
+            "words": 4,
+            "size_share": 0.12,
+            "typeface": "archivo"
+          },
+          {
+            "id": "endline",
+            "role": "endline",
+            "text": "One supporting fact",
+            "words": 3,
+            "size_share": 0.022,
+            "typeface": "literata"
+          },
+          {
+            "id": "logo",
+            "role": "brand",
+            "text": "BRAND",
+            "words": 1,
+            "size_share": 0.02,
+            "typeface": "archivo"
+          }
+        ]
+      }
+    }
+  }
+}

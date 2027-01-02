@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vrooli.local/schemas/asset-3d-route.schema.json",
+  "title": "Vrooli 3D asset generation route",
+  "type": "object",
+  "required": ["id", "name", "produces", "owner", "input", "default_priority", "default_when", "why", "license", "requires", "invocation", "provenance", "quality_gates", "status"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$" },
+    "name": { "type": "string", "minLength": 1 },
+    "produces": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+    "owner": { "type": "string", "minLength": 1 },
+    "input": { "enum": ["image", "text", "program", "mesh"] },
+    "default_priority": { "type": "number" },
+    "default_when": { "type": "string", "minLength": 10 },
+    "why": { "type": "string", "minLength": 10 },
+    "license": {
+      "type": "object",
+      "required": ["model_weights", "commercial_use", "notes"],
+      "properties": {
+        "model_weights": { "type": "string" },
+        "runtime_code": { "type": "string" },
+        "commercial_use": { "enum": ["yes", "restricted", "no"] },
+        "notes": { "type": "string" }
+      }
+    },
+    "model_policy": { "type": ["object", "null"] },
+    "requires": {
+      "type": "object",
+      "required": ["tools", "verify_command"],
+      "properties": {
+        "tools": { "type": "array", "items": { "type": "string" } },
+        "verify_command": { "type": "string" },
+        "assets": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "invocation": {
+      "type": "object",
+      "required": ["backend", "tool", "command"],
+      "properties": {
+        "backend": { "type": "string" },
+        "tool": { "type": "string" },
+        "command": { "type": "string" },
+        "stage_program": { "type": "string" }
+      }
+    },
+    "provenance": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+    "quality_gates": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+    "fallback_route": { "type": ["string", "null"] },
+    "status": { "enum": ["available", "supported", "planned", "retired"] }
+  }
+}

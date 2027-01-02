@@ -1,0 +1,134 @@
+{
+  "schema": "research-desk.topic-model/v1",
+  "topic": "portfolio-income-modeling",
+  "updated": "2026-12-04",
+  "workstreams": [
+    {
+      "id": "PA1",
+      "title": "Evaluate and replay portfolio allocations with shared efforts and capacity displacement",
+      "shape": "reach",
+      "state": "open",
+      "size_hours": [
+        24,
+        60
+      ],
+      "measure": {
+        "name": "Allocation replay checks",
+        "metric": "check",
+        "unit": "checks"
+      },
+      "judge": {
+        "kind": "proof"
+      },
+      "finish": {
+        "checks": [
+          "pa1-shared-effort-once",
+          "pa1-displacement"
+        ]
+      }
+    },
+    {
+      "id": "PA3",
+      "title": "Mature the commercial evidence and search for stronger portfolio routes",
+      "shape": "answer",
+      "state": "open",
+      "size_hours": [
+        30,
+        80
+      ],
+      "measure": {
+        "name": "Monthly income by allocation at the target date",
+        "metric": "range",
+        "unit": "USD per month"
+      },
+      "judge": {
+        "kind": "engine"
+      },
+      "serves": [
+        {
+          "ref": "goal:monthly-income",
+          "why": "financial-independence path"
+        }
+      ]
+    },
+    {
+      "id": "PA4",
+      "title": "Put the comparison in the steward pass and weekly report",
+      "shape": "reach",
+      "state": "open",
+      "size_hours": [
+        24,
+        60
+      ],
+      "measure": {
+        "name": "Report receipt checks",
+        "metric": "check",
+        "unit": "checks"
+      },
+      "judge": {
+        "kind": "checks"
+      },
+      "finish": {
+        "checks": [
+          "pa4-same-receipt"
+        ]
+      }
+    }
+  ],
+  "checks": [
+    {
+      "id": "pa1-shared-effort-once",
+      "name": "O3/O4 shared effort priced once",
+      "workstream": "PA1",
+      "targets": [
+        "published-baseline",
+        "protect-release-test-contract"
+      ]
+    },
+    {
+      "id": "pa1-displacement",
+      "name": "Capacity displacement shown per allocation",
+      "workstream": "PA1",
+      "targets": [
+        "published-baseline"
+      ]
+    },
+    {
+      "id": "pa4-same-receipt",
+      "name": "Same receipt in query and weekly report",
+      "workstream": "PA4",
+      "targets": [
+        "phone",
+        "desktop"
+      ]
+    }
+  ],
+  "options": [
+    {
+      "id": "repeatable-1000",
+      "workstreams": [
+        "PA3"
+      ],
+      "source": "OPTIONS.json",
+      "decision": {
+        "line": 4000,
+        "unit": "USD per month",
+        "better": "higher"
+      },
+      "items": [
+        {
+          "id": "protect-release-test-contract",
+          "name": "Protect release work and reserve two paid contract weeks"
+        },
+        {
+          "id": "defer-checkout-expansion",
+          "name": "Test the expert bridge and defer subscription expansion"
+        },
+        {
+          "id": "book-retail-and-classroom",
+          "name": "Book retail and classroom editions"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "id": "device-capture-moto-keepalive",
+  "name": "Keep device capture tunnel alive",
+  "max_duration_ms": 24000,
+  "steps": [
+    {"id": "tunnel", "kind": "reverse-tcp", "target": "23345", "arguments": {"host_port": 23345}, "required_capabilities": ["reverse-tcp"], "timeout_ms": 15000},
+    {"id": "hold", "kind": "wait", "arguments": {"settle_ms": 16000}, "timeout_ms": 20000}
+  ]
+}

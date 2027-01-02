@@ -1,0 +1,43 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "concepts",
+    "title": "Concepts",
+    "routes": [
+      "/concepts",
+      "/concepts/:key"
+    ],
+    "purpose": "Browse every book concept in proof by its cover, open one, choose the preferred cover, read the whole book, give feedback in the review panel (text, verdict, ratings, marks on the page, files) and mark it complete.",
+    "prd_refs": [
+      "OT-P0-001"
+    ]
+  },
+  "states": [
+    {
+      "id": "default",
+      "description": "The sidebar lists concepts grouped as In proof, On the shelf and Earlier work; the surface shows every cover, or the chosen concept's covers and reader with the review panel (Feedback and Inputs) beside it, or docked under it on a phone. In mark mode a drag on the page draws a box and a press drops a pin, and each mark appears above the text box as a picture of the marked spot."
+    },
+    {
+      "id": "empty",
+      "description": "No proofs are retained yet; the list explains when a concept appears."
+    },
+    {
+      "id": "saving",
+      "description": "A preferred cover, a piece of feedback or a completion is being saved; the pressed control shows a pending state."
+    },
+    {
+      "id": "validation-error",
+      "description": "Nothing can be sent yet: the send control is disabled until the message holds text, a verdict, a rating, a mark or a file, and a file that failed to upload says so and offers a retry."
+    },
+    {
+      "id": "loading",
+      "description": "The list or the selected item is loading; skeletons hold the layout."
+    },
+    {
+      "id": "request-error",
+      "description": "A request failed; the pane says what could not load and offers Try again. A message that could not be sent keeps its text, verdict, ratings, marks and files."
+    }
+  ]
+}

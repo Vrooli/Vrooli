@@ -1,0 +1,107 @@
+/* Every colour, size and curve of the screens. The names on the left of `--color-*`,
+   `--radius-*` and `--text-*` belong to the shared component library, so its controls
+   wear the same clothes. Night and dusk share one card; day has its own. */
+@font-face {
+  font-family: "National Park";
+  src: url("./fonts/national-park.woff2") format("woff2");
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: dark;
+
+  --font-sans: "National Park", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
+
+  /* The card and the words on it */
+  --color-surface: #1f1a3b;
+  --color-surface-raised: #1f1a3b;
+  --color-surface-muted: #2c2650;
+  --color-background: #151331;
+  /* The sky until the picture stands in front of it. */
+  --sky-top: #16193f;
+  --sky: linear-gradient(var(--sky-top), #232d66 50%, #5a5aa0);
+  --color-field: transparent;
+  --color-foreground: #f5f2ff;
+  --color-muted-foreground: #b9b3d6;
+  --color-border: #443c70;
+  --color-border-strong: #8a81b8;
+
+  /* What to press */
+  --color-primary: #ffcf70;
+  --color-primary-hover: #ffdb92;
+  --color-primary-foreground: #2a1f08;
+  --color-on-primary: #2a1f08;
+  --color-focus: #9db8ff;
+  --color-slot: #4b3e2a;
+
+  /* How things are */
+  --color-success: #2e9e78;
+  --color-tick: #8df0dc;
+  --color-danger: #ff9c8f;
+  --color-danger-subtle: #4a2438;
+  --color-warning: #ffcf70;
+  --color-warning-ink: #ffcf70;
+  --glow-primary: #ffcf7033;
+  --color-yours: #8a7fb5;
+  --color-parts: #e8694f;
+  --color-apps: #2e9e78;
+
+  /* Words that stand on the sky, not on the card */
+  --color-sky: #fff;
+  --shadow-sky: 0 1px 10px #0008;
+
+  --color-shell: #0b0634;
+  --color-notice: #fff;
+  --color-notice-foreground: #241d40;
+
+  --radius-control: 14px;
+  --radius-panel: 26px;
+  --radius-sheet: 24px;
+  --elev-panel: 0 24px 70px #0f0a3440;
+  --elev-sheet: 0 -14px 50px #0f0a3440;
+  --elev-floating: 0 26px 80px #0b063488;
+  --elev-modal: 0 26px 80px #0b0634aa;
+  --elev-bar: 0 8px 30px #110b3a30;
+
+  --text-body-size: 17px;
+  --text-body-line: 24px;
+  --text-body-sm-size: 15.5px;
+  --text-body-sm-line: 21px;
+  --text-heading-size: 18px;
+  --control-size-md: 44px;
+  --control-size-lg: 48px;
+  --control-size-xl: 58px;
+  --tap-target-min: 44px;
+
+  --ease-arrive: cubic-bezier(0.22, 0.9, 0.28, 1);
+  --nav-height: 63px;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-top: env(safe-area-inset-top, 0px);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --color-surface: #fafafe;
+  --color-surface-raised: #fafafe;
+  --color-surface-muted: #ecebf7;
+  --color-background: #bcd9ee;
+  --sky-top: #4c93d0;
+  --sky: linear-gradient(var(--sky-top), #a4cbea 50%, #f2f6fa);
+  --color-foreground: #241d40;
+  --color-muted-foreground: #5b5478;
+  --color-border: #d6d3e8;
+  --color-border-strong: #7a729c;
+  --color-primary-hover: #ffc34d;
+  --color-focus: #3b5bdb;
+  --color-slot: #ffe7b0;
+  --color-tick: #1f7a5c;
+  --color-danger: #b3261e;
+  --color-warning-ink: #8a5a06;
+  --color-danger-subtle: #fbe3e0;
+  --color-sky: #241d40;
+  --shadow-sky: none;
+}

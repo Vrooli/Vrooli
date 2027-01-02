@@ -1,0 +1,148 @@
+{
+  "variant": 1,
+  "role": "cover",
+  "title": "The Keeper of Small Rooms",
+  "subject": "a narrow old shopfront at dusk after rain on a quiet street, one warm lamp glowing in its window, wet cobbles reflecting the light, a small solitary figure walking past",
+  "style_id": "literary-landscape-cover",
+  "style_name": "Literary Landscape Cover",
+  "summary": "Contemporary literary fiction cover with an atmospheric landscape, a small human presence and painterly restraint.",
+  "medium": "raster",
+  "aesthetic_refs": [
+    "poster-look-fusions#poster-look-fusions-old-masters-oil-c-1400-1700",
+    "surfaces-materials-finishes#surfaces-materials-finishes-single-hue-landscape",
+    "mood-print-looks#mood-print-looks-cottagecore-named-2018-surged-2020"
+  ],
+  "form": {
+    "palette": {
+      "option": "slate-dusk-ochre",
+      "prompt": "slate blue, dusk rose and faded ochre",
+      "source": "random"
+    },
+    "mood": {
+      "option": "late-summer-memory",
+      "prompt": "late-summer evening warmth with a gentle nostalgic haze",
+      "source": "random"
+    },
+    "surface": {
+      "option": "thin-oil",
+      "prompt": "thin oil glazes with visible linen texture",
+      "source": "random"
+    }
+  },
+  "form_axis_sources": {
+    "palette": "random",
+    "mood": "random",
+    "surface": "random"
+  },
+  "prompt": "Standalone illustration artwork only: one visual scene, never a poster, mockup or typographic layout. Do not draw any writing, lettering, signage, labels, banners or letter-like marks anywhere. Wordless illustration of a narrow old shopfront at dusk after rain on a quiet street, one warm lamp glowing in its window, wet cobbles reflecting the light, a small solitary figure walking past. Atmospheric landscape painting: a wide quiet land or waterscape with one small human presence, painterly light and weather, restrained sophisticated colour, a calm simplified sky or water field for open calm space. slate blue, dusk rose and faded ochre late-summer evening warmth with a gentle nostalgic haze thin oil glazes with visible linen texture No lettering, text, numerals, signage or logo marks. Design for a literary scene: one expansive atmospheric scene, small human scale, generous quiet sky/water for calm open space, strong mood at thumbnail size. Avoid faces, crowds, buildings with signs, fantasy effects or photo stock. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type.",
+  "negative": "busy city street, readable signs, fantasy castle, crowded figures, oversaturated sunset, plastic 3d, stock photo collage, typography, letters, numbers, watermark, signature, border, words, letters, title text, author name, typography",
+  "route": {
+    "id": "image-tools-ai",
+    "name": "Image Tools (local AI image generation)",
+    "why": "One command; hardware-aware selection picks the best installed fitting model; durable recipe generates, upscales and print_preps in one route; provenance and prompt/seed are retained.",
+    "owner": "scenarios/image-tools",
+    "model_policy": {
+      "operation": "text_to_image",
+      "selection": "installed_best_fit",
+      "rationale": "image-tools selector ranks GPU-fit quality-tier models above CPU fallbacks; query the live selector rather than hardcoding a checkpoint. Presets use model:auto so they inherit this choice.",
+      "reference_defaults": [
+        {
+          "when": "16GB NVIDIA GPU + installed quality tier",
+          "expected": "flux-2-klein-4b",
+          "why": "Apache-2.0, installed, recommended verdict, 4-step generation"
+        },
+        {
+          "when": "no GPU / CPU fallback",
+          "expected": "sd-1.5",
+          "why": "CPU-capable seeded default"
+        }
+      ],
+      "verify_command": "image-tools models select text_to_image --json"
+    },
+    "fallback_route": "programmatic-vector"
+  },
+  "post_routes": [
+    "live-type-composition",
+    "deterministic-ops"
+  ],
+  "image_tools": {
+    "preset_id": "book_art_cover",
+    "command": [
+      "image-tools",
+      "ai",
+      "book-art-cover",
+      "--prompt",
+      "Standalone illustration artwork only: one visual scene, never a poster, mockup or typographic layout. Do not draw any writing, lettering, signage, labels, banners or letter-like marks anywhere. Wordless illustration of a narrow old shopfront at dusk after rain on a quiet street, one warm lamp glowing in its window, wet cobbles reflecting the light, a small solitary figure walking past. Atmospheric landscape painting: a wide quiet land or waterscape with one small human presence, painterly light and weather, restrained sophisticated colour, a calm simplified sky or water field for open calm space. slate blue, dusk rose and faded ochre late-summer evening warmth with a gentle nostalgic haze thin oil glazes with visible linen texture No lettering, text, numerals, signage or logo marks. Design for a literary scene: one expansive atmospheric scene, small human scale, generous quiet sky/water for calm open space, strong mood at thumbnail size. Avoid faces, crowds, buildings with signs, fantasy effects or photo stock. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type.",
+      "--negative",
+      "busy city street, readable signs, fantasy castle, crowded figures, oversaturated sunset, plastic 3d, stock photo collage, typography, letters, numbers, watermark, signature, border, words, letters, title text, author name, typography",
+      "--width",
+      "992",
+      "--height",
+      "1536",
+      "--seed",
+      "1684274134",
+      "--width-in",
+      "5.5",
+      "--height-in",
+      "8.5",
+      "--wait",
+      "--out",
+      "out/literary-landscape-cover-v1.png"
+    ],
+    "shell_preview": "image-tools ai book-art-cover --prompt \"Standalone illustration artwork only: one visual scene, never a poster, mockup or typographic layout. Do not draw any writing, lettering, signage, labels, banners or letter-like marks anywhere. Wordless illustration of a narrow old shopfront at dusk after rain on a quiet street, one warm lamp glowing in its window, wet cobbles reflecting the light, a small solitary figure walking past. Atmospheric landscape painting: a wide quiet land or waterscape with one small human presence, painterly light and weather, restrained sophisticated colour, a calm simplified sky or water field for open calm space. slate blue, dusk rose and faded ochre late-summer evening warmth with a gentle nostalgic haze thin oil glazes with visible linen texture No lettering, text, numerals, signage or logo marks. Design for a literary scene: one expansive atmospheric scene, small human scale, generous quiet sky/water for calm open space, strong mood at thumbnail size. Avoid faces, crowds, buildings with signs, fantasy effects or photo stock. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type.\" --negative \"busy city street, readable signs, fantasy castle, crowded figures, oversaturated sunset, plastic 3d, stock photo collage, typography, letters, numbers, watermark, signature, border, words, letters, title text, author name, typography\" --width 992 --height 1536 --seed 1684274134 --width-in 5.5 --height-in 8.5 --wait --out out/literary-landscape-cover-v1.png",
+    "model_selection": "auto (resolved by image-tools models select text_to_image)"
+  },
+  "output": {
+    "width_px": 992,
+    "height_px": 1536,
+    "dpi": 300,
+    "print_box_in": {
+      "width": 5.5,
+      "height": 8.5
+    },
+    "placement": "cover",
+    "live_type": "compose separately with book-studio live-type-composition using packages/design-fonts"
+  },
+  "provenance": {
+    "style_source": "packages/asset-generation/styles",
+    "prompt_sha256": "69f58f7906094ced56eab20696552b4bfb6672e98280afc1d64c294569ca19da",
+    "negative_sha256": "948879d857a6c3d48df4ecd1e6d424c16e84b81ceb291cd25fe867c9ea581062",
+    "seed": 1684274134,
+    "aesthetic_refs": [
+      "poster-look-fusions#poster-look-fusions-old-masters-oil-c-1400-1700",
+      "surfaces-materials-finishes#surfaces-materials-finishes-single-hue-landscape",
+      "mood-print-looks#mood-print-looks-cottagecore-named-2018-surged-2020"
+    ],
+    "retain": [
+      "prompt",
+      "negative",
+      "model",
+      "seed",
+      "width_px",
+      "height_px",
+      "output_sha256",
+      "rights"
+    ]
+  },
+  "checks": [
+    "thumbnail-title-legibility",
+    "single-focal-point",
+    "no-lettering-in-art",
+    "title-contrast-on-art"
+  ],
+  "evidence": [
+    "book-interiors 09/novel-cover",
+    "design-intelligence L12 poster-look-fusions#old-masters",
+    "design-intelligence L14 calm-zone cover design"
+  ],
+  "defaults_why": "Generate multiple complete cover directions by default using distinct styles; art route follows the style medium and tool availability, and live type is always composed separately.",
+  "kind": "cover",
+  "group": "small-rooms",
+  "job_name": "small-rooms-cover-2-literary-landscape-cover",
+  "dest": "assets/covers/small-rooms/literary-landscape-cover.png",
+  "print_box_in": {
+    "width": 5.5,
+    "height": 8.5
+  },
+  "upscale_scale": 3
+}

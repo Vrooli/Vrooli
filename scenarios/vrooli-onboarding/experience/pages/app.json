@@ -1,0 +1,136 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "app",
+    "title": "An app",
+    "routes": [
+      "/app/:id"
+    ],
+    "purpose": "Everything about one app. Before it is here: what it brings, costs and asks. Afterwards: how it runs, what it uses, and opening it.",
+    "prd_refs": [
+      "OT-P0-003",
+      "OT-P0-005",
+      "OT-P0-007"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "Opening the app is the main button."
+    },
+    {
+      "statement": "How it runs is one control with three answers."
+    },
+    {
+      "statement": "Before it is added: where it came from, what comes along, and whether it fits."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "description": "The app is here. Open, how it runs, what it uses, more about it."
+    },
+    {
+      "id": "not-here-yet",
+      "description": "What it brings and costs, with one button to add it."
+    },
+    {
+      "id": "made-here",
+      "description": "Found on this computer and not checked by Vrooli. Who made it and what it may do."
+    },
+    {
+      "id": "too-big",
+      "description": "One part is larger than the computer. The free ways out come first."
+    },
+    {
+      "id": "missing",
+      "description": "There is no such app here."
+    },
+    {
+      "id": "loading",
+      "description": "The answer is on its way. The title says what is being fetched."
+    },
+    {
+      "id": "request-error",
+      "description": "The computer did not answer. The reason is said, with one button to ask again."
+    }
+  ],
+  "elements": [
+    {
+      "id": "title",
+      "role": "heading",
+      "description": "The one sentence that says where you are or what is going on."
+    },
+    {
+      "id": "places",
+      "role": "navigation",
+      "description": "Home, Apps, Keys, Rules, Computers."
+    },
+    {
+      "id": "computer",
+      "role": "link",
+      "description": "The name of the computer this is about."
+    },
+    {
+      "id": "how-it-runs",
+      "role": "group",
+      "description": "Always on, when needed, put away."
+    }
+  ],
+  "claims": [
+    {
+      "id": "says-where-you-are",
+      "type": "element-present",
+      "statement": "One title says in a whole sentence or a name what this screen is about.",
+      "tier": "machine",
+      "elements": [
+        "title"
+      ],
+      "states": [
+        "default"
+      ]
+    },
+    {
+      "id": "the-places-stay",
+      "type": "element-present",
+      "statement": "The five places and the name of the computer are in view on every screen.",
+      "tier": "machine",
+      "elements": [
+        "places",
+        "computer"
+      ],
+      "states": [
+        "default"
+      ]
+    },
+    {
+      "id": "never-a-guess",
+      "type": "custom",
+      "statement": "A fact we do not have, such as memory nobody measured, is left out.",
+      "tier": "manual"
+    },
+    {
+      "id": "checked-or-not",
+      "type": "custom",
+      "statement": "An app nobody checked says so before it can be added.",
+      "tier": "manual"
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "title": {
+        "selector": "main h1"
+      },
+      "places": {
+        "testid": "shell-nav"
+      },
+      "computer": {
+        "testid": "shell-computer"
+      },
+      "how-it-runs": {
+        "selector": "main .segments"
+      }
+    }
+  }
+}

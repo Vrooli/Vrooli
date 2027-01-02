@@ -1,0 +1,12 @@
+{
+  "gate": "rendered",
+  "assetId": "calibration-story-rendered",
+  "kind": "component",
+  "runner": "external",
+  "requiredFailureCode": "catalog.story_rendered",
+  "source": "blank.tsx",
+  "story": "story.json",
+  "catalogAsset": "asset.json",
+  "mutation": "blank-render",
+  "description": "A blank story specimen must fail the rendered population rule."
+}

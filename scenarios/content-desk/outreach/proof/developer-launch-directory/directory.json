@@ -1,0 +1,237 @@
+{
+  "schema": "vrooli.outreach.directory/v1",
+  "title": "Developer Launch Channels — Verified Public Directory",
+  "status": "prepared_proof_not_published",
+  "generated_at": "2026-12-15T14:28:48Z",
+  "source_campaign": "aquila-launch-partners",
+  "disclosure": "Maintained by Vrooli, which also builds Aquila. No one paid for placement; inclusion is not an endorsement. Any future sponsored placement would be labelled and would never reorder organic entries. This is a prepared proof asset, not a published page.",
+  "method": "Alphabetical within category; verified public business/channel pages only; no emails/phones in public view; labels future sponsorship.",
+  "entry_count": 20,
+  "categories": [
+    "Communities",
+    "Launch Directories",
+    "Newsletters & Editorial"
+  ],
+  "entries": [
+    {
+      "lead_id": "AQ-008",
+      "name": "Hacker News Show HN",
+      "url": "https://news.ycombinator.com/show",
+      "category": "Communities",
+      "route_label": "Public community post route (read rules first)",
+      "strategy": "community-post",
+      "note": "Show HN public post; follow community rules; no unsolicited email to individuals.",
+      "last_verified": "2026-12-15",
+      "source_family": "community launch post"
+    },
+    {
+      "lead_id": "AQ-012",
+      "name": "Indie Hackers",
+      "url": "https://www.indiehackers.com/",
+      "category": "Communities",
+      "route_label": "Public community post route (read rules first)",
+      "strategy": "community-post",
+      "note": "Founder community; share build story and practical lessons, not a drive-by promo.",
+      "last_verified": "2026-12-15",
+      "source_family": "founder community"
+    },
+    {
+      "lead_id": "AQ-016",
+      "name": "Lobsters",
+      "url": "https://lobste.rs/",
+      "category": "Communities",
+      "route_label": "Public community post route (read rules first)",
+      "strategy": "community-post",
+      "note": "Technical news community; invite/new-user constraints must be checked before posting.",
+      "last_verified": "2026-12-15",
+      "source_family": "technical community"
+    },
+    {
+      "lead_id": "AQ-013",
+      "name": "r/selfhosted",
+      "url": "https://www.reddit.com/r/selfhosted/",
+      "category": "Communities",
+      "route_label": "Public community post route (read rules first)",
+      "strategy": "community-post",
+      "note": "Self-hosted software community; read subreddit self-promotion rules first; operator posts.",
+      "last_verified": "2026-12-15",
+      "source_family": "community"
+    },
+    {
+      "lead_id": "AQ-014",
+      "name": "r/SideProject",
+      "url": "https://www.reddit.com/r/SideProject/",
+      "category": "Communities",
+      "route_label": "Public community post route (read rules first)",
+      "strategy": "community-post",
+      "note": "Indie project community; public post rules apply.",
+      "last_verified": "2026-12-15",
+      "source_family": "community"
+    },
+    {
+      "lead_id": "AQ-011",
+      "name": "AlternativeTo",
+      "url": "https://alternativeto.net/submit-app/",
+      "category": "Launch Directories",
+      "route_label": "Public submission / launch listing route",
+      "strategy": "directory-launch",
+      "note": "Alternative software listing; browser submission; page 403 to scripted fetch.",
+      "last_verified": "2026-12-15",
+      "source_family": "software directory"
+    },
+    {
+      "lead_id": "AQ-015",
+      "name": "Awesome Selfhosted",
+      "url": "https://github.com/awesome-selfhosted/awesome-selfhosted",
+      "category": "Launch Directories",
+      "route_label": "Public submission / launch listing route",
+      "strategy": "directory-launch",
+      "note": "Community-curated list; contribute via public issue/PR only if project meets inclusion criteria.",
+      "last_verified": "2026-12-15",
+      "source_family": "open-source directory / PR"
+    },
+    {
+      "lead_id": "AQ-007",
+      "name": "BetaList",
+      "url": "https://betalist.com/submissions/new",
+      "category": "Launch Directories",
+      "route_label": "Public submission / launch listing route",
+      "strategy": "directory-launch",
+      "note": "Early-stage startup listing; submission form returns 200.",
+      "last_verified": "2026-12-15",
+      "source_family": "startup directory"
+    },
+    {
+      "lead_id": "AQ-017",
+      "name": "Dev Resources",
+      "url": "https://devresourc.es/",
+      "category": "Launch Directories",
+      "route_label": "Public submission / launch listing route",
+      "strategy": "directory-launch",
+      "note": "Collaborative list of developer resources; submit via site/GitHub route.",
+      "last_verified": "2026-12-15",
+      "source_family": "developer resources directory"
+    },
+    {
+      "lead_id": "AQ-005",
+      "name": "DevHunt",
+      "url": "https://devhunt.org/",
+      "category": "Launch Directories",
+      "route_label": "Public submission / launch listing route",
+      "strategy": "directory-launch",
+      "note": "Launchpad and directory for new developer tools; direct fit.",
+      "last_verified": "2026-12-15",
+      "source_family": "developer-tool launch directory"
+    },
+    {
+      "lead_id": "AQ-018",
+      "name": "DevPages",
+      "url": "https://devpages.io/submit-a-tool",
+      "category": "Launch Directories",
+      "route_label": "Public submission / launch listing route",
+      "strategy": "directory-launch",
+      "note": "Submit your developer tool to the DevPages directory. Help fellow developers discover useful tools for AI, DevOps, APIs, databases, and more. [public contact/submission form on site]",
+      "last_verified": "2026-12-15",
+      "source_family": "public developer channel page + web-search discovery"
+    },
+    {
+      "lead_id": "AQ-019",
+      "name": "IndieNeed",
+      "url": "https://www.indieneed.com/submit",
+      "category": "Launch Directories",
+      "route_label": "Public submission / launch listing route",
+      "strategy": "directory-launch",
+      "note": "List your SaaS, AI tool or app on IndieNeed, the launch platform for indie makers. Submit free for review, or pay once to skip review and pick your launch date. [public business email displayed on site]",
+      "last_verified": "2026-12-15",
+      "source_family": "public developer channel page + web-search discovery"
+    },
+    {
+      "lead_id": "AQ-006",
+      "name": "MicroLaunch",
+      "url": "https://microlaunch.net/",
+      "category": "Launch Directories",
+      "route_label": "Public submission / launch listing route",
+      "strategy": "directory-launch",
+      "note": "Tech product launch platform; public email displayed; submission route.",
+      "last_verified": "2026-12-15",
+      "source_family": "indie launch platform"
+    },
+    {
+      "lead_id": "AQ-010",
+      "name": "Peerlist Launchpad",
+      "url": "https://peerlist.io/launchpad",
+      "category": "Launch Directories",
+      "route_label": "Public submission / launch listing route",
+      "strategy": "directory-launch",
+      "note": "Professional network launchpad; browser submission.",
+      "last_verified": "2026-12-15",
+      "source_family": "launch platform"
+    },
+    {
+      "lead_id": "AQ-009",
+      "name": "Product Hunt",
+      "url": "https://www.producthunt.com/posts/new",
+      "category": "Launch Directories",
+      "route_label": "Public submission / launch listing route",
+      "strategy": "directory-launch",
+      "note": "Public launch platform; automated fetch returned 403, route is public browser submission.",
+      "last_verified": "2026-12-15",
+      "source_family": "product launch platform"
+    },
+    {
+      "lead_id": "AQ-001",
+      "name": "Console.dev",
+      "url": "https://console.dev/",
+      "category": "Newsletters & Editorial",
+      "route_label": "Public editorial / newsletter contact route",
+      "strategy": "partner-email",
+      "note": "Free weekly devtools newsletter; email displayed on homepage; pitch one tool with a concrete demo link.",
+      "last_verified": "2026-12-15",
+      "source_family": "curated newsletter / email pitch"
+    },
+    {
+      "lead_id": "AQ-002",
+      "name": "Cooperpress (JavaScript Weekly / Node Weekly)",
+      "url": "https://cooperpress.com/",
+      "category": "Newsletters & Editorial",
+      "route_label": "Public editorial / newsletter contact route",
+      "strategy": "partner-email",
+      "note": "Developer newsletter group; public editor email; link submission and sponsorship routes.",
+      "last_verified": "2026-12-15",
+      "source_family": "newsletter editor / email pitch"
+    },
+    {
+      "lead_id": "AQ-020",
+      "name": "DB Weekly (devtools.directory)",
+      "url": "https://devtools.directory/newsletters/db-weekly/",
+      "category": "Newsletters & Editorial",
+      "route_label": "Public editorial / newsletter contact route",
+      "strategy": "partner-email",
+      "note": "A weekly summary of database technology news, covering SQL, NoSQL, NewSQL, and data engineering. [public site; contact route needs verification]",
+      "last_verified": "2026-12-15",
+      "source_family": "public developer channel page + web-search discovery"
+    },
+    {
+      "lead_id": "AQ-003",
+      "name": "Hacker Newsletter",
+      "url": "https://hackernewsletter.com/",
+      "category": "Newsletters & Editorial",
+      "route_label": "Public editorial / newsletter contact route",
+      "strategy": "partner-email",
+      "note": "Weekly Hacker News digest; public submission page; send with concise project summary and HN post once live.",
+      "last_verified": "2026-12-15",
+      "source_family": "curated weekly newsletter / submit link"
+    },
+    {
+      "lead_id": "AQ-004",
+      "name": "Web Tools Weekly",
+      "url": "https://webtoolsweekly.com/",
+      "category": "Newsletters & Editorial",
+      "route_label": "Public editorial / newsletter contact route",
+      "strategy": "partner-email",
+      "note": "Web developer tools newsletter; public submission page; fits Aquila terminal/operator tool.",
+      "last_verified": "2026-12-15",
+      "source_family": "newsletter / submission page"
+    }
+  ]
+}

@@ -1,0 +1,110 @@
+{
+  "schema": "cli-primitive-evidence/v1",
+  "do_not_edit": "GENERATED FILE — do not edit by hand. Regenerate it from the scenario's CLI evidence test (UPDATE_CLI_EVIDENCE=1), which rebuilds this artifact from cli/manifest.json and the cli-core primitive handlers.",
+  "source_manifest": "cli/manifest.json",
+  "scenario": "knowledge-observatory",
+  "generator": "v1.0.0",
+  "manifest_hash": "90d56b9f86bfcf82a59126fb91336854da0611b88ebd229ce2e1ed4e3c106f60",
+  "commands": [
+    {
+      "path": "collection-dedupe",
+      "command": "collection-dedupe",
+      "binding": "."
+    },
+    {
+      "path": "collection-diagnostics",
+      "command": "collection-diagnostics",
+      "binding": "."
+    },
+    {
+      "path": "collection-prune-stale",
+      "command": "collection-prune-stale",
+      "binding": "."
+    },
+    {
+      "path": "docs",
+      "command": "docs",
+      "binding": "."
+    },
+    {
+      "path": "graph",
+      "command": "graph",
+      "binding": "."
+    },
+    {
+      "path": "health",
+      "command": "health",
+      "binding": "."
+    },
+    {
+      "path": "inventory",
+      "command": "inventory",
+      "binding": "."
+    },
+    {
+      "path": "knowledge-base health",
+      "group": "knowledge-base",
+      "command": "health",
+      "binding": "KnowledgeObservatoryService.DocHealth",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "knowledge-base inspect",
+      "group": "knowledge-base",
+      "command": "inspect",
+      "binding": "KnowledgeBaseService.InspectDocument",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "knowledge-base review",
+      "group": "knowledge-base",
+      "command": "review",
+      "binding": "KnowledgeBaseService.ReviewDocuments",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "knowledge-base search",
+      "group": "knowledge-base",
+      "command": "search",
+      "binding": "KnowledgeBaseService.SearchDocuments",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "knowledge-base status",
+      "group": "knowledge-base",
+      "command": "status",
+      "binding": "KnowledgeBaseService.KnowledgeStatus",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "metrics",
+      "command": "metrics",
+      "binding": "."
+    },
+    {
+      "path": "proposals",
+      "command": "proposals",
+      "binding": "."
+    },
+    {
+      "path": "reindex",
+      "command": "reindex",
+      "binding": "."
+    },
+    {
+      "path": "route",
+      "command": "route",
+      "binding": "."
+    },
+    {
+      "path": "search",
+      "command": "search",
+      "binding": "."
+    }
+  ]
+}

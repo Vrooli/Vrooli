@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "selectors": {
+    "app.title": {
+      "testId": "app-title",
+      "selector": "[data-testid=\"app-title\"]"
+    },
+    "app.main": {
+      "testId": "manual-page",
+      "selector": "[data-testid=\"manual-page\"]"
+    },
+    "app.message": {
+      "testId": "save-message",
+      "selector": "[data-testid=\"save-message\"]"
+    },
+    "brands.createButton": {
+      "testId": "brands-create-button",
+      "selector": "[data-testid=\"brands-create-button\"]"
+    },
+    "brands.search": {
+      "testId": "library-search",
+      "selector": "[data-testid=\"library-search\"]"
+    },
+    "navigation.desktop": {
+      "testId": "desktop-nav",
+      "selector": "[data-testid=\"desktop-nav\"]"
+    },
+    "navigation.mobile": {
+      "testId": "phone-nav",
+      "selector": "[data-testid=\"phone-nav\"]"
+    },
+    "navigation.settings": {
+      "testId": "settings-button",
+      "selector": "[data-testid=\"settings-button\"]"
+    }
+  },
+  "dynamicSelectors": {},
+  "sources": {
+    "ui/src/consts/selectors.library.ts": "1258ad0ff3249c31ce43ff58639f74d27cde8647b1e607609747716bbd8f45b9",
+    "ui/src/consts/selectors.ts": "99542eeb6d90f7d14899759f113b3355dca646dcd92fd453fedaa29b596411c4"
+  }
+}

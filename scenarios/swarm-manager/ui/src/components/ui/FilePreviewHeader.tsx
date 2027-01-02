@@ -121,7 +121,7 @@ export function FilePreviewHeader({
     <>
       <div
         className={cn(
-          "flex items-center gap-2 border-b border-white/10 bg-slate-800/50",
+          "flex items-center gap-2 border-b border-white/10 bg-app-surface-muted/50",
           compactHeader ? "px-3 py-2 sm:px-4 sm:py-3" : "px-4 py-3",
           stickyHeader && "sticky top-0 z-20 backdrop-blur",
         )}
@@ -208,7 +208,7 @@ export function FilePreviewHeader({
             <button
               type="button"
               onClick={onToggleMobilePath}
-              className="sm:hidden inline-flex h-8 w-8 items-center justify-center rounded-md bg-transparent text-slate-400 transition-colors hover:bg-slate-700/60 hover:text-slate-200"
+              className="sm:hidden inline-flex h-8 w-8 items-center justify-center rounded-md bg-transparent text-app-muted-foreground transition-colors hover:bg-slate-700/60 hover:text-slate-200"
               aria-label="Toggle file path"
               title="Show file path"
             >
@@ -224,12 +224,12 @@ export function FilePreviewHeader({
         </div>
       )}
       {compactHeader && showMobilePath && (
-        <div className="sm:hidden flex items-center justify-between gap-2 border-b border-white/10 bg-slate-900/60 px-3 py-2 text-xs text-slate-400">
+        <div className="sm:hidden flex items-center justify-between gap-2 border-b border-white/10 bg-slate-900/60 px-3 py-2 text-xs text-app-muted-foreground">
           <span className="truncate">{filePath}</span>
           <button
             type="button"
             onClick={onCopyPath}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-md bg-transparent text-slate-300 transition-colors hover:bg-slate-800/70 hover:text-white"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-md bg-transparent text-slate-300 transition-colors hover:bg-app-surface-muted/70 hover:text-white"
             aria-label="Copy file path"
             title={copied ? "Copied" : "Copy file path"}
           >

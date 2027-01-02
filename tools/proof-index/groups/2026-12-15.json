@@ -1,0 +1,610 @@
+{
+  "schema": "vrooli.evidence-groups/v1",
+  "date": "2026-12-15",
+  "since": "2026-12-08",
+  "summary_cards": [
+    {
+      "label": "Books in owned storage",
+      "value": "{book_linked} linked editions",
+      "note": "{book_recent} editions made this window; {book_recent_unlinked} still unlinked and {book_recent} recent proofs in Book Studio owned storage."
+    },
+    {
+      "label": "Video in owned storage",
+      "value": "{video_managed} managed refs",
+      "note": "{video_project_linked} recent-project versions linked; {video_project_unlinked} still unlinked across {video_unlinked_works} works with no deliverable record."
+    },
+    {
+      "label": "UX evidence found",
+      "value": "{ux_count} live comparisons",
+      "note": "System Monitor, Prompt Manager/Worlds, Web Console/Aquila and Git Control Tower now have proposed-vs-live visual evidence collected and registered."
+    },
+    {
+      "label": "Engineering movement",
+      "value": "{commits} commits",
+      "note": "{commits} commits since {since} across Research Desk, System Monitor, creative studios, shared UI, search, runtime and platform."
+    }
+  ],
+  "book_detail_page": "artifacts/book-deliverables-review-2026-12-15.html",
+  "video_titles": [
+    "Proposed V4 Demo (landing-page-business-suite-audit-20261214)",
+    "Proposed V3 Demo (landing-page-business-suite-audit-20261214)",
+    "Proposed V2 Rive Demo (landing-page-business-suite-audit-20261214)",
+    "Current State Walkthrough (landing-page-business-suite-audit-20261214)",
+    "Vrooli storefront buyer walkthrough",
+    "Two scoped freelance offers",
+    "Aquila and Vega buyer presentation drafts",
+    "The Beacon That Forgot the Sea",
+    "Two Chickens, One Board",
+    "One Fix (portfolio-2026-12-08)",
+    "Beacon Boat Reply (portfolio-2026-12-08)",
+    "A Rule With No Driver"
+  ],
+  "ux_groups": [
+    {
+      "id": "system-monitor",
+      "title": "System Monitor · Vega",
+      "status": "In flight · served app + local build 17 evidence",
+      "lines": [
+        "O5"
+      ],
+      "objective": "Makes Vega credible inside the paid Vrooli Business Suite and advances the shared capability that agents can make any scenario’s UX good.",
+      "summary": "The proposed Round 7 instrument design is dark navy with sea-glass accents and a compact top navigation. The served Vega app now implements the route structure, machine context, capacity planner, and incident/recovery flows; the visual comparison still exposes the gap between the target art direction and the live composition.",
+      "proposed": {
+        "asset": "assets/ux/system-monitor-proposed.jpg",
+        "label": "Proposed · Round 7 fleet target",
+        "source": "~/.vrooli/work/vega-rive/mockups/v7/shots/v1390fleet.png",
+        "note": "Target reference: fleet cards, top navigation, pressure-first hierarchy and mint accent."
+      },
+      "inflight": {
+        "asset": "assets/ux/system-monitor-inflight.jpg",
+        "label": "In flight · served Vega app (captured 2026-12-15)",
+        "source": "http://localhost:21232/",
+        "note": "Live served build captured directly from the running scenario; not a mockup."
+      },
+      "extra": {
+        "asset": "assets/ux/system-monitor-inflight-mobile.jpg",
+        "label": "In flight · fleet at phone width",
+        "source": "~/.vrooli/work/vega-rive/evidence/visual-parity/pass4/fleet-390.png"
+      },
+      "proves": [
+        "A real route and implementation pass exists beyond a design mockup: build 17, fleet resilience, incident workflows, saved forecasts, and 33 route visits are recorded in the work tracker.",
+        "The remaining gap is visual acceptance and coherence, which is now easy to show as a side-by-side instead of being buried in a 25KB progress log."
+      ],
+      "links": [
+        {
+          "label": "Live Vega",
+          "path": "http://localhost:21232/"
+        },
+        {
+          "label": "Vega work README",
+          "path": "~/.vrooli/work/vega-rive/README.md"
+        },
+        {
+          "label": "Vega delivery tracker",
+          "path": "~/.vrooli/work/vega-rive/PROGRESS.md"
+        },
+        {
+          "label": "Design adoption contract",
+          "path": "scenarios/system-monitor/docs/internal/DESIGN-ADOPTION.md"
+        },
+        {
+          "label": "Visual comparison gallery",
+          "path": "~/.vrooli/work/vega-rive/evidence/visual-parity/index.html"
+        }
+      ]
+    },
+    {
+      "id": "prompt-manager",
+      "title": "Prompt Manager · Worlds",
+      "status": "In flight · live /world + /graph, Round 7 prototype",
+      "lines": [
+        "O5"
+      ],
+      "objective": "Turns agent work into a visible, reviewable surface for the Business Suite and proves the shared world/attention pattern.",
+      "summary": "Worlds is the working title for the Prompt Manager redesign: a paper-and-navy world map, agent roster, attention cards, and benchmark view. The live scenario now serves the /world and /graph entry points; the proposed world map still shows the fuller art direction and information architecture.",
+      "proposed": {
+        "asset": "assets/ux/prompt-manager-proposed.jpg",
+        "label": "Proposed · Round 7 world map",
+        "source": "~/.vrooli/work/prompt-manager-rive/mockups/v7/shots/map.png",
+        "note": "Paper field, navy borders, yellow highlight, named world locations and agent characters."
+      },
+      "inflight": {
+        "asset": "assets/ux/prompt-manager-inflight.jpg",
+        "label": "In flight · served Worlds surface (captured 2026-12-15)",
+        "source": "http://localhost:21235/",
+        "note": "Live served scenario at /world; /graph is also live."
+      },
+      "proves": [
+        "The redesign is no longer a static concept: the live scenario serves the new world and graph routes.",
+        "The comparison makes the remaining distance visible: layout, art direction, density, and state coverage can be reviewed directly rather than inferred."
+      ],
+      "links": [
+        {
+          "label": "Live Worlds",
+          "path": "http://localhost:21235/"
+        },
+        {
+          "label": "Live Graph view",
+          "path": "http://localhost:21235/graph"
+        },
+        {
+          "label": "Worlds work README",
+          "path": "~/.vrooli/work/prompt-manager-rive/README.md"
+        },
+        {
+          "label": "Round 7 study",
+          "path": "~/.vrooli/work/prompt-manager-rive/STUDY-07.md"
+        },
+        {
+          "label": "Served evidence directory",
+          "path": "~/.vrooli/work/prompt-manager-rive/evidence/README.md"
+        }
+      ]
+    },
+    {
+      "id": "web-console",
+      "title": "Web Console · Aquila UX reset",
+      "status": "Proposed A/B review + archive draft + live build",
+      "lines": [
+        "O5"
+      ],
+      "objective": "Makes the Aquila terminal/session surface trustworthy enough to sell and gives the shared collection/drawer pattern a production path.",
+      "summary": "The Console review compares the current archived-session/list experience with a draft archive reader and decision/attention surfaces. The live Aquila app is running alongside; the proposal makes safe continuation, permanent actions, and long-session browsing explicit rather than hiding them in raw lists.",
+      "proposed": {
+        "asset": "assets/ux/web-console-proposed.jpg",
+        "label": "Proposed · draft archive experience",
+        "source": "artifacts/console-review/draft-archived-1200.png",
+        "note": "Draft archive drawer with conversation grouping and readable details."
+      },
+      "inflight": {
+        "asset": "assets/ux/web-console-inflight.jpg",
+        "label": "Current · archived list from the review",
+        "source": "artifacts/console-review/actual-archived-1200.png",
+        "note": "Actual product state captured for the same review."
+      },
+      "extra": {
+        "asset": "assets/ux/web-console-live.jpg",
+        "label": "Live · Aquila right now",
+        "source": "http://localhost:21233/"
+      },
+      "proves": [
+        "The review turns vague “UX progress” into concrete win conditions: complete subject/source/reason, authorization window, safe continuation, readable archive, visible state.",
+        "The 14 open web-console experience streams can be tied to visible before/after evidence instead of being tracked only as code changes."
+      ],
+      "links": [
+        {
+          "label": "Console review index",
+          "path": "artifacts/console-review/index.html"
+        },
+        {
+          "label": "Review findings and stop conditions",
+          "path": "artifacts/console-review/REVIEW.md"
+        },
+        {
+          "label": "Implementation boundary",
+          "path": "artifacts/console-review/IMPLEMENTATION.md"
+        },
+        {
+          "label": "Live Aquila",
+          "path": "http://localhost:21233/"
+        },
+        {
+          "label": "Web Console experience evidence",
+          "path": "~/.vrooli/research/topics/web-console-experience/knowledge/evidence/README.md"
+        }
+      ]
+    },
+    {
+      "id": "gct",
+      "title": "Git Control Tower · Changes redesign",
+      "status": "Before/after interaction redesign captured",
+      "lines": [
+        "O5"
+      ],
+      "objective": "Shows the design-to-implementation loop on a real internal developer tool and supports the shared UI/experience maturity claim.",
+      "summary": "The Changes view was reworked from a file dump into a grouped staging workflow: group row acts as the stage control, relative paths and line totals are readable, multi-select has a toolbar, and the wide panel is usable. The before/after captures and verification log are retained together.",
+      "proposed": {
+        "asset": "assets/ux/gct-after.jpg",
+        "label": "Proposed / implemented · grouped changes view",
+        "source": "~/.vrooli/portfolio/steward/work/2026-12-12-gct-changes/changes-1280.png",
+        "note": "Grouped staging, status, counts, toolbar and side panel."
+      },
+      "inflight": {
+        "asset": "assets/ux/gct-before.jpg",
+        "label": "Before · file dump",
+        "source": "~/.vrooli/portfolio/steward/work/2026-12-12-gct-changes/before-1280.png",
+        "note": "Prior Changes surface captured for comparison."
+      },
+      "proves": [
+        "This is an example of 'proposed vs in-flight' evidence already existing in a work folder but never being surfaced as portfolio proof.",
+        "The same pattern can be reused for every UI redesign: capture before, capture implemented, record the interaction contract, link tests."
+      ],
+      "links": [
+        {
+          "label": "Changes redesign explainer",
+          "path": "output/gct-changes-redesign.html"
+        },
+        {
+          "label": "Verification log",
+          "path": "~/.vrooli/portfolio/steward/work/2026-12-12-gct-changes/tests.log"
+        }
+      ]
+    }
+  ],
+  "websites": [
+    {
+      "id": "business-suite-landing",
+      "title": "Vrooli Business Suite · landing + app pages v4",
+      "status": "Proposed v4 ready; live storefront still has conversion and fulfillment gaps",
+      "lines": [
+        "O5",
+        "O15"
+      ],
+      "objective": "Directly supports Business Suite monetization: one coherent suite story, app-specific pages, pricing, downloads and checkout narrative.",
+      "summary": "A full art-direction and conversion audit replaced the generic SaaS landing pattern with a Constellation system and dedicated Aquila, Vega and Worlds pages. The audit also records the real blockers: bundle-only checkout, disabled installers, inconsistent branding, and mobile performance.",
+      "images": [
+        {
+          "asset": "assets/ux/landing-suite-proposed.jpg",
+          "label": "Proposed · v4 suite hero",
+          "source": "artifacts/landing-page-business-suite-audit-20261214/screenshots/v4-suite-rive-hero-final.png"
+        },
+        {
+          "asset": "assets/ux/landing-suite-current.jpg",
+          "label": "Current · live landing page",
+          "source": "artifacts/landing-page-business-suite-audit-20261214/screenshots/current-landing-1440.png"
+        }
+      ],
+      "proves": [
+        "The business has a concrete, reviewable monetization presentation instead of an abstract 'improve UX' claim.",
+        "The audit distinguishes presentation progress from production readiness, so it does not overclaim sales capability."
+      ],
+      "links": [
+        {
+          "label": "Audit + proposal README",
+          "path": "artifacts/landing-page-business-suite-audit-20261214/README.md"
+        },
+        {
+          "label": "V4 overview page",
+          "path": "artifacts/landing-page-business-suite-audit-20261214/proposed/index.html"
+        },
+        {
+          "label": "Proposal",
+          "path": "artifacts/landing-page-business-suite-audit-20261214/PROPOSAL.md"
+        },
+        {
+          "label": "Current-state walkthrough video",
+          "path": "artifacts/landing-page-business-suite-audit-20261214/current-state-walkthrough.mp4"
+        }
+      ]
+    },
+    {
+      "id": "account-review",
+      "title": "Account, plans and sign-in · A/B review",
+      "status": "Two design directions rendered across desktop and phone",
+      "lines": [
+        "O5"
+      ],
+      "objective": "Reduces the trust and conversion gap between landing page, sign-in, plan selection and account management.",
+      "summary": "Two complete directions compare sign-in, error, account and plan states in desktop and phone widths. The review keeps the conversion surface honest about payment/plan state instead of only polishing the landing page.",
+      "images": [
+        {
+          "asset": "assets/sites/account-a.jpg",
+          "label": "Design A · account",
+          "source": "artifacts/account-review/A-account1280.png"
+        },
+        {
+          "asset": "assets/sites/account-b.jpg",
+          "label": "Design B · account",
+          "source": "artifacts/account-review/B-account1280.png"
+        }
+      ],
+      "proves": [
+        "Account and plan flows are part of the monetization experience and can be evaluated as finished visual evidence.",
+        "A/B assets are already retained; they were just missing from the portfolio evidence index."
+      ],
+      "links": [
+        {
+          "label": "Account review gallery",
+          "path": "artifacts/account-review/index.html"
+        },
+        {
+          "label": "Design A account",
+          "path": "artifacts/account-review/A-account.html"
+        },
+        {
+          "label": "Design B account",
+          "path": "artifacts/account-review/B-account.html"
+        }
+      ]
+    },
+    {
+      "id": "launch-review",
+      "title": "Web Console new-session + workspace · A/B review",
+      "status": "Two directions with desktop/phone/tablet captures",
+      "lines": [
+        "O5"
+      ],
+      "objective": "Improves first-run clarity and workspace comprehension for the Aquila product surface.",
+      "summary": "The launch and workspace studies compare two composition directions for starting a session, viewing active/recent/archived sessions, and entering the workspace. They are concrete site/product presentation evidence for the Aquila experience.",
+      "images": [
+        {
+          "asset": "assets/sites/launch-a.jpg",
+          "label": "Design A · home",
+          "source": "artifacts/launch-review/A-home-1280.png"
+        },
+        {
+          "asset": "assets/sites/launch-b.jpg",
+          "label": "Design B · home",
+          "source": "artifacts/launch-review/B-home-1280.png"
+        }
+      ],
+      "proves": [
+        "Launch/workspace design is already reviewed visually; it now has a home in the evidence group instead of drifting as loose artifacts.",
+        "The phone, tablet and desktop captures make responsive quality observable."
+      ],
+      "links": [
+        {
+          "label": "Design A",
+          "path": "artifacts/launch-review/A.html"
+        },
+        {
+          "label": "Design B",
+          "path": "artifacts/launch-review/B.html"
+        },
+        {
+          "label": "Workspace study",
+          "path": "artifacts/launch-review/workspace.html"
+        }
+      ]
+    },
+    {
+      "id": "freelance-storefront",
+      "title": "Freelance offers storefront · v2",
+      "status": "Built storefront with buyer walkthrough and evidence",
+      "lines": [
+        "O1",
+        "O14"
+      ],
+      "objective": "Shows the ability to sell scoped freelance offers and gives O1/O14 a concrete buyer-facing artifact.",
+      "summary": "Two scoped offers explain deliverables with a working storefront presentation, desktop/phone captures, and a recorded walkthrough. It is POC/business capability evidence, not a claim of paid demand.",
+      "images": [
+        {
+          "asset": "assets/sites/storefront-v2.jpg",
+          "label": "Storefront v2 · desktop",
+          "source": "output/portfolio-2026-12-08/storefront-v2-desktop.png"
+        }
+      ],
+      "proves": [
+        "Freelance and small-service capability has a real presentation artifact rather than only plans and market notes.",
+        "The same buyer-facing storefront can be reused for O14 pilot offers."
+      ],
+      "links": [
+        {
+          "label": "Storefront v2",
+          "path": "output/portfolio-2026-12-08/storefront-v2.html"
+        },
+        {
+          "label": "Implementation evidence",
+          "path": "output/portfolio-2026-12-08/storefront-v2-implementation-evidence.md"
+        },
+        {
+          "label": "Readiness notes",
+          "path": "output/portfolio-2026-12-08/storefront-readiness.md"
+        },
+        {
+          "label": "Storefront walkthrough",
+          "path": "output/portfolio-2026-12-08/storefront-v2-walkthrough.mp4"
+        }
+      ]
+    },
+    {
+      "id": "aquila-poster",
+      "title": "Aquila deep-blue poster / presentation surface",
+      "status": "One-off visual proof retained",
+      "lines": [
+        "O5",
+        "O15"
+      ],
+      "objective": "Adds a reusable high-craft visual/marketing surface for Aquila and demonstrates presentation capability.",
+      "summary": "A deep-blue Aquila visual poster with local font and attention/dialog studies. This is the kind of one-off POC website/visual asset that should be grouped as evidence of presentation and design capability.",
+      "images": [
+        {
+          "asset": "assets/sites/aquila-poster.jpg",
+          "label": "Aquila deep-blue poster",
+          "source": "output/aquila-deep-blue/poster-preview.png"
+        }
+      ],
+      "proves": [
+        "Visual/marketing experiments are already strong artifacts but were never indexed as proof of capability.",
+        "The output can be reused in launch/marketing materials without another design pass."
+      ],
+      "links": [
+        {
+          "label": "Poster HTML",
+          "path": "output/aquila-deep-blue/poster.html"
+        },
+        {
+          "label": "Attention study",
+          "path": "output/aquila-deep-blue/attention.html"
+        },
+        {
+          "label": "README",
+          "path": "output/aquila-deep-blue/README.md"
+        }
+      ]
+    }
+  ],
+  "themes": [
+    {
+      "id": "research-desk",
+      "title": "Research Desk supervision and evidence contracts",
+      "supports": [
+        "agents reliably execute and review research",
+        "evidence verification"
+      ],
+      "summary": "Added the strongest evidence pipeline in the repo: run hierarchy, child-result receipts, managed launch recovery, model schema and collector checks, archive/install tree tooling, and stronger operator attention/review contracts.",
+      "commits": [
+        "8de9c1b0050"
+      ],
+      "evidence": [
+        "scenarios/research-desk/docs/concepts/MODEL.md",
+        "scenarios/research-desk/skills/research-coordination/references/model.schema.json",
+        "scenarios/research-desk/api/internal/childresult/contract.go"
+      ]
+    },
+    {
+      "id": "system-monitor",
+      "title": "System Monitor · fleet resilience, capacity and incident workflows",
+      "supports": [
+        "Vrooli Business Suite",
+        "UX maturity",
+        "device/host observability"
+      ],
+      "summary": "Three large commits strengthened Vega’s fleet identity and remote-machine journey, incident acknowledgement/recovery, capacity forecast persistence, metric detail routes, alert handling, and the shared navigation/shell behavior.",
+      "commits": [
+        "a87b67881fe",
+        "99a984a7ae4",
+        "e7877aff726"
+      ],
+      "evidence": [
+        "scenarios/system-monitor/ui/src/features/machines/FleetPage.tsx",
+        "scenarios/system-monitor/ui/src/features/capacity/components/SavedForecast.tsx",
+        "scenarios/system-monitor/ui/src/features/agents/AgentHandoff.tsx",
+        "~/.vrooli/work/vega-rive/PROGRESS.md"
+      ]
+    },
+    {
+      "id": "creative-studios",
+      "title": "Creative studios, book interiors and writing workflows",
+      "supports": [
+        "O3 books",
+        "O4 workbook studio",
+        "O7 video channels",
+        "O5 suite"
+      ],
+      "summary": "Expanded book/asset generation packages, book-interior templates and critic checks, Book Studio editable build revisions, writing review workflows, Audio Tools consolidation and creative studio tooling.",
+      "commits": [
+        "c4409ee7aaa",
+        "235998bcad0",
+        "4c06340ecd6"
+      ],
+      "evidence": [
+        "packages/book-interiors/templates/picture-book.json",
+        "packages/book-interiors/catalog/checks.json",
+        "scenarios/book-studio/api/src/book_studio/build_revision.py",
+        "~/.vrooli/data/vrooli/book-studio/editions/catalog.json"
+      ]
+    },
+    {
+      "id": "shared-ui",
+      "title": "Shared UI and component-library consolidation",
+      "supports": [
+        "agents can make any scenario’s UX good",
+        "Vrooli Business Suite",
+        "UX maturity"
+      ],
+      "summary": "Migrated scenarios onto shared UI components, expanded design floors/fonts/API/CLI packages, removed obsolete fixtures, and aligned orchestration and UI workflows. This is the infrastructure behind consistent UX across the suite.",
+      "commits": [
+        "c0eb606016c",
+        "f545a4f0005",
+        "c00dd0709af",
+        "f64dfed149a",
+        "b9dc97e84b7",
+        "123abf9c935",
+        "a83a0fde8e1",
+        "8912d72a141"
+      ],
+      "evidence": [
+        "packages/design-floors",
+        "packages/design-fonts",
+        "scenarios/react-component-library",
+        "~/.vrooli/work/design-capability-maturation/LEDGER.md"
+      ]
+    },
+    {
+      "id": "platform-search",
+      "title": "Search routing, runtime operations and platform contracts",
+      "supports": [
+        "capability maturity",
+        "O5 deployment and hosted product",
+        "reliable operations"
+      ],
+      "summary": "Improved search routing and hosted search, gateway/integration probes, proto and runtime contracts, capacity/resource accounting, deployment/lifecycle behavior and shared package/resource integration.",
+      "commits": [
+        "50e74a16e28",
+        "0c0ea3d6cfe",
+        "f50ad61e2c3",
+        "e42b130d971",
+        "e7345e1a147",
+        "f5ee0c75032",
+        "2499d63d8d5",
+        "0bbbbfd679e"
+      ],
+      "evidence": [
+        "scenarios/search-hub",
+        "packages/proto",
+        "internal/capacity",
+        "internal/lifecycle"
+      ]
+    },
+    {
+      "id": "web-console-daily",
+      "title": "Web Console reliability, Portal and daily-use scenarios",
+      "supports": [
+        "O5 Aquila",
+        "personal planning",
+        "knowledge work"
+      ],
+      "summary": "Hardened Web Console workflows and conversation surfaces, adopted shared components in Portal, and advanced Nutrition/Personal Planner, Knowledge Observatory search and accessibility behavior.",
+      "commits": [
+        "b1455e78bcc",
+        "956e9ac140a",
+        "d72a124a12c",
+        "70f67360c91",
+        "9835500019d",
+        "bc575bd7d94",
+        "d06d80a11ef",
+        "f19371c6071"
+      ],
+      "evidence": [
+        "scenarios/web-console",
+        "scenarios/portal",
+        "scenarios/nutrition-planner",
+        "scenarios/knowledge-observatory",
+        "scenarios/agent-manager"
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "title": "Link stored videos to exact-version deliverable records",
+      "why": "Video Studio already owns 158 managed storage:// locations, but recent project videos like the landing-page audit demos have no deliverable record, so they do not appear in the weekly proof queue or partner-ready workflow. Registering records against the managed bytes makes existing work visible without copying it.",
+      "next": "Create manifests under the Video Studio owner pointing at media/<prefix>/<sha>.mp4, reference them from Video Studio versions.deliverable_id, and add honest summary/weekly_outcome/review_requested fields only where the owner authorizes them."
+    },
+    {
+      "title": "Make evidence groups first-class in the proof index",
+      "why": "Books already have a great custom presentation; videos and UX/website groups do not. A small group registry plus presentation builders lets every evidence type use its best layout while still joining exact hashes, owners, lines, and reviews.",
+      "next": "Keep the registry under tools/proof-index/groups/<date>.json, render book/video/UX/website/engineering groups from it, and later feed approved groups into deliverable-records and the weekly report."
+    },
+    {
+      "title": "Register the missing UX and website-run evidence",
+      "why": "System Monitor, Prompt Manager/Worlds, Web Console, account/plans, launch, storefront and poster artifacts exist but are not represented as exact deliverable versions. Collecting them once makes future weeks easier because the index and review queue can link to them automatically.",
+      "next": "Use the group registry as the review source; register durable evidence sets or per-surface previews under the owning scenario/pages home, with preview pointers and no copied runtime bytes."
+    },
+    {
+      "title": "Put before/after visuals at the center of UX progress",
+      "why": "UX progress is currently hidden in work folders, screenshots, and long logs. Showing proposed vs in-flight is the single highest-leverage way to make the progress legible to a partner and to the operator.",
+      "next": "For each UX stream keep a paired capture and a one-line acceptance gap; show the pair in the weekly Proof view and in the proof queue so the review is about the actual surface."
+    },
+    {
+      "title": "Query and link canonical storage instead of drifting copies",
+      "why": "The index proves the ownership boundary: Book Studio owns editions, Video Studio owns managed video, deliverable records own judgements. Linking by storage:// ref and exact SHA-256 keeps the proof model honest as bytes move into scenario stores.",
+      "next": "Prefer storage:// links and hash-based joins in new presentations; avoid copying book/video bytes into research or portfolio folders. Keep only cross-store indexes and lightweight web presentation assets."
+    },
+    {
+      "title": "Triage proof drift separately from proof backlog",
+      "why": "The index still reports 17 missing/invalid deliverable records, 67 audit issues, and 21 missing Video Studio media files. These are data-integrity tasks, not proof of progress; clearing them makes the queue trustworthy.",
+      "next": "Run targeted repair/relocate/amend/withdraw owner commands on the exact invalid records; treat missing video media as a storage-reconciliation task, not a content review item."
+    }
+  ]
+}

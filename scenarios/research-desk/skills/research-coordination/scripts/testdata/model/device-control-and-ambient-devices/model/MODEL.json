@@ -1,0 +1,44 @@
+{
+  "schema": "research-desk.topic-model/v1",
+  "topic": "device-control-and-ambient-devices",
+  "updated": "2026-12-04",
+  "workstreams": [
+    {
+      "id": "DC1", "title": "Reliable control and debt reduction", "shape": "reach", "state": "open",
+      "size_hours": [100, 180],
+      "measure": {"name": "Common vocabulary conformance", "metric": "check", "unit": "checks"},
+      "judge": {"kind": "checks"},
+      "finish": {"checks": ["dc1-vocabulary", "dc1-recovery"]}
+    },
+    {
+      "id": "DC2", "title": "Observation, speed and closed-loop automation", "shape": "reach", "state": "open",
+      "size_hours": [120, 200],
+      "measure": {"name": "Capture checks", "metric": "check", "unit": "checks"},
+      "judge": {"kind": "checks"},
+      "finish": {"checks": ["dc2-full-frame", "dc2-30fps"]}
+    },
+    {
+      "id": "DC7", "title": "Fast decision-model controller and semantic flows", "shape": "reach", "state": "open",
+      "size_hours": [160, 200],
+      "measure": {"name": "30-task suite at 90% success", "metric": "check", "unit": "checks"},
+      "judge": {"kind": "checks"},
+      "limits": {"cost_per_unit": {"quota_pct": 0.05}, "hours_per_unit": 0.01},
+      "finish": {"checks": ["dc7-suite-90"]}
+    },
+    {
+      "id": "DC5", "title": "Portal TV experience", "shape": "reach", "state": "open",
+      "size_hours": [120, 200],
+      "measure": {"name": "Portal as Home through the soak", "metric": "check", "unit": "checks"},
+      "judge": {"kind": "checks"},
+      "finish": {"checks": ["dc5-soak"]}
+    }
+  ],
+  "checks": [
+    {"id": "dc1-vocabulary", "name": "Wake, sleep, ready, home, launch, install and capture conform", "workstream": "DC1", "targets": ["hisense-tv", "pixel-phone", "emulator"], "command": "test-genie suite device-control conformance"},
+    {"id": "dc1-recovery", "name": "Degraded transport recovers", "workstream": "DC1", "targets": ["hisense-tv", "pixel-phone"]},
+    {"id": "dc2-full-frame", "name": "Black-bar-free full-frame capture", "workstream": "DC2", "targets": ["hisense-tv", "pixel-phone"]},
+    {"id": "dc2-30fps", "name": "Recording at 30 fps or more", "workstream": "DC2", "targets": ["hisense-tv", "pixel-phone"]},
+    {"id": "dc7-suite-90", "name": "Independent 30-task suite at 90% success", "workstream": "DC7", "targets": ["hisense-tv", "pixel-phone", "emulator"]},
+    {"id": "dc5-soak", "name": "Seven-day Home soak with power recovery", "workstream": "DC5", "targets": ["hisense-tv"]}
+  ]
+}

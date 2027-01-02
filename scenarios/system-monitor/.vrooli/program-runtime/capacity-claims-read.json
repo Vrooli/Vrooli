@@ -1,0 +1,29 @@
+{
+  "$schema": "../../../program-runtime/schemas/program-contract.schema.json",
+  "name": "system-monitor.capacity-claims-read",
+  "version": "1",
+  "helpers": {"program": "1"},
+  "purpose": "Read the bounded capacity-claim inventory through System Monitor's typed ledger surface.",
+  "inputs": {
+    "owner_id": {"type": "string", "default": "", "description": "Optional exact owner filter."},
+    "active_only": {"type": "boolean", "default": false}
+  },
+  "assumptions": ["System Monitor's typed capacity read is reachable; it adapts the shared platform capacity ledger."],
+  "invariants": [
+    "Read only; never reconciles or changes capacity policy.",
+    "Expose only claim identity, owner, resource, amount, status and activity metadata; no process details.",
+    "Return at most 40 rows and mark a capped inventory partial."
+  ],
+  "bindings": [{"id": "system-monitor/capacity/claims", "effect": "read"}],
+  "verbs": [],
+  "outputs": {
+    "status": {"enum": ["ok", "partial", "unavailable", "failed"]},
+    "phase": {"enum": ["validate", "collect", "report"]},
+    "signals": {"description": "Bounded claim inventory and total/truncation metadata."},
+    "errors": {"classes": ["invalid_input", "invalid_response", "binding_error", "scenario_unreachable", "deadline_exceeded", "no_grant", "not_run_eligible", "no_governed_binding", "kernel_runtime", "output_limit"]}
+  },
+  "budget": {"wall_ms": 30000, "inference_calls": 0, "delegated_runs": 0, "materialize_limit": 40, "output_bytes": 65536},
+  "fixtures": [{"id": "reject-long-owner", "inputs": {"owner_id": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}, "expect": {"status": ["failed"], "errors": [{"class": "invalid_input"}]}, "requires": []}],
+  "rung": "S3",
+  "owner_skill": "system-monitor"
+}

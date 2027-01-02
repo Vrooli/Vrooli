@@ -9,7 +9,8 @@
 import { useState, useEffect, useCallback } from "react";
 import { Loader2, MessageSquare, Wrench, PenLine, Clock, Zap, DollarSign, FileCode, AlertTriangle } from "lucide-react";
 import { Drawer } from "../ui/drawer";
-import { Button } from "../ui/button";
+import { ProgressFill } from "../ui/progress-fill";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { EvidenceContextSummary } from "./evidence-context-summary";
 import { buildFinalizationContext, cn, hasActionableFinalizationIssues } from "../../lib";
 import { selectors } from "../../consts/selectors";
@@ -28,6 +29,7 @@ export interface FollowUpSheetProps {
   execution: ExecutionRecord;
   reviewRounds: ReviewRound[];
   onSuccess?: (newExecution: ExecutionRecord) => void;
+  initialContext?: string;
 }
 
 function buildDefaultContext(execution: ExecutionRecord, type: FollowUpType): string {
@@ -87,32 +89,32 @@ function RunHealthIndicator({ runState }: { runState: AgentRunState | null }) {
 
   return (
     <div
-      className="rounded-lg border border-white/10 bg-slate-800/30 p-3 space-y-2.5"
+      className="rounded-lg border border-white/10 bg-app-surface-muted/30 p-3 space-y-2.5"
       data-testid={selectors.followUp.runHealth}
     >
-      <p className="text-xs font-medium text-slate-400">Previous Run</p>
+      <p className="text-xs font-medium text-app-muted-foreground">Previous Run</p>
 
       <div className="grid grid-cols-2 gap-x-4 gap-y-1.5">
         {turnsUsed != null && (
-          <div className="flex items-center gap-1.5 text-xs text-slate-400">
+          <div className="flex items-center gap-1.5 text-xs text-app-muted-foreground">
             <MessageSquare className="h-3 w-3 shrink-0 text-slate-500" />
             <span><span className="text-slate-300 font-medium">{turnsUsed}</span> turns</span>
           </div>
         )}
         {durationSeconds != null && (
-          <div className="flex items-center gap-1.5 text-xs text-slate-400">
+          <div className="flex items-center gap-1.5 text-xs text-app-muted-foreground">
             <Clock className="h-3 w-3 shrink-0 text-slate-500" />
             <span className="text-slate-300 font-medium">{formatDuration(durationSeconds)}</span>
           </div>
         )}
         {changedFiles != null && (
-          <div className="flex items-center gap-1.5 text-xs text-slate-400">
+          <div className="flex items-center gap-1.5 text-xs text-app-muted-foreground">
             <FileCode className="h-3 w-3 shrink-0 text-slate-500" />
             <span><span className="text-slate-300 font-medium">{changedFiles}</span> files changed</span>
           </div>
         )}
         {costEstimate != null && (
-          <div className="flex items-center gap-1.5 text-xs text-slate-400">
+          <div className="flex items-center gap-1.5 text-xs text-app-muted-foreground">
             <DollarSign className="h-3 w-3 shrink-0 text-slate-500" />
             <span className="text-slate-300 font-medium">${costEstimate.toFixed(2)}</span>
           </div>
@@ -123,7 +125,7 @@ function RunHealthIndicator({ runState }: { runState: AgentRunState | null }) {
       {contextTokens != null && (
         <div className="space-y-1">
           <div className="flex items-center justify-between text-xs">
-            <div className="flex items-center gap-1.5 text-slate-400">
+            <div className="flex items-center gap-1.5 text-app-muted-foreground">
               <Zap className="h-3 w-3 shrink-0 text-slate-500" />
               <span>Context: <span className="text-slate-300 font-medium">{formatTokens(contextTokens)}</span> tokens</span>
             </div>
@@ -132,13 +134,7 @@ function RunHealthIndicator({ runState }: { runState: AgentRunState | null }) {
             </span>
           </div>
           <div className="h-1.5 w-full rounded-full bg-slate-700">
-            <div
-              className={cn(
-                "h-full rounded-full transition-all",
-                contextPercent > 85 ? "bg-red-500" : isContextHigh ? "bg-amber-500" : "bg-cyan-500",
-              )}
-              style={{ width: `${contextPercent}%` }}
-            />
+            <ProgressFill value={contextPercent} className="rounded-full" fillClassName={contextPercent > 85 ? "text-red-500" : isContextHigh ? "text-amber-500" : "text-cyan-500"} />
           </div>
         </div>
       )}
@@ -154,7 +150,7 @@ function RunHealthIndicator({ runState }: { runState: AgentRunState | null }) {
   );
 }
 
-export function FollowUpSheet({ isOpen, onClose, execution, reviewRounds, onSuccess }: FollowUpSheetProps) {
+export function FollowUpSheet({ isOpen, onClose, execution, reviewRounds, onSuccess, initialContext }: FollowUpSheetProps) {
   const hasReviewIssues = hasActionableFinalizationIssues(execution);
   const canContinue = Boolean(execution.runId);
 
@@ -185,18 +181,18 @@ export function FollowUpSheet({ isOpen, onClose, execution, reviewRounds, onSucc
       const defaultType: FollowUpType = hasReviewIssues ? "fixup" : "followup";
       setFollowUpType(defaultType);
       setRunMode(canContinue ? "continue" : "new");
-      setContext(buildDefaultContext(execution, defaultType));
+      setContext(initialContext ?? buildDefaultContext(execution, defaultType));
       setError(null);
       setIsSubmitting(false);
       // Pre-select all evidence from latest round for fixup; empty otherwise
       if (defaultType === "fixup" && reviewRounds.length > 0) {
         const latest = reviewRounds[reviewRounds.length - 1];
-        setSelectedEvidenceIds(new Set(latest?.evidence.map((e) => e.id) ?? []));
+        setSelectedEvidenceIds(new Set<string>(latest?.evidence.map((e) => e.id) ?? []));
       } else {
-        setSelectedEvidenceIds(new Set());
+        setSelectedEvidenceIds(new Set<string>());
       }
     }
-  }, [isOpen, execution, hasReviewIssues, canContinue, reviewRounds]);
+  }, [isOpen, execution, hasReviewIssues, canContinue, reviewRounds, initialContext]);
 
   const handleTypeChange = useCallback((type: FollowUpType) => {
     setFollowUpType(type);
@@ -250,7 +246,7 @@ export function FollowUpSheet({ isOpen, onClose, execution, reviewRounds, onSucc
       testId={selectors.review.followUpSheet}
       footer={
         <div className="flex justify-end gap-2">
-          <Button variant="outline" size="sm" onClick={onClose} disabled={isSubmitting}>
+          <Button variant="ghost" data-swarm-outline="true" size="sm" onClick={onClose} disabled={isSubmitting}>
             Cancel
           </Button>
           <Button
@@ -274,7 +270,7 @@ export function FollowUpSheet({ isOpen, onClose, execution, reviewRounds, onSucc
             selectedIds={selectedEvidenceIds}
             onToggle={(id) => {
               setSelectedEvidenceIds((prev) => {
-                const next = new Set(prev);
+                const next = new Set<string>(prev);
                 if (next.has(id)) next.delete(id);
                 else next.add(id);
                 return next;
@@ -298,7 +294,7 @@ export function FollowUpSheet({ isOpen, onClose, execution, reviewRounds, onSucc
                     "flex items-start gap-3 rounded-lg border p-3 text-left transition-colors",
                     isSelected
                       ? "border-cyan-500 bg-cyan-500/10"
-                      : "border-white/10 bg-slate-800/50 hover:border-white/20",
+                      : "border-white/10 bg-app-surface-muted/50 hover:border-white/20",
                   )}
                   onClick={() => handleTypeChange(opt.type)}
                   data-testid={selectors.followUp[`type${opt.type.charAt(0).toUpperCase() + opt.type.slice(1)}` as keyof typeof selectors.followUp]}
@@ -329,7 +325,7 @@ export function FollowUpSheet({ isOpen, onClose, execution, reviewRounds, onSucc
                 "rounded-lg border py-2 text-sm font-medium transition-colors",
                 runMode === "continue"
                   ? "border-cyan-500 bg-slate-900 text-cyan-400"
-                  : "border-white/10 bg-slate-800/50 text-slate-400 hover:border-white/20",
+                  : "border-white/10 bg-app-surface-muted/50 text-app-muted-foreground hover:border-white/20",
                 !canContinue && "opacity-50 cursor-not-allowed",
               )}
               onClick={() => canContinue && setRunMode("continue")}
@@ -345,7 +341,7 @@ export function FollowUpSheet({ isOpen, onClose, execution, reviewRounds, onSucc
                 "rounded-lg border py-2 text-sm font-medium transition-colors",
                 runMode === "new"
                   ? "border-cyan-500 bg-slate-900 text-cyan-400"
-                  : "border-white/10 bg-slate-800/50 text-slate-400 hover:border-white/20",
+                  : "border-white/10 bg-app-surface-muted/50 text-app-muted-foreground hover:border-white/20",
               )}
               onClick={() => setRunMode("new")}
               data-testid={selectors.followUp.runModeNew}
@@ -367,7 +363,7 @@ export function FollowUpSheet({ isOpen, onClose, execution, reviewRounds, onSucc
           </label>
           <textarea
             id="follow-up-context"
-            className="w-full rounded-lg border border-white/10 bg-slate-800/50 px-3 py-2 text-sm text-slate-200 placeholder-slate-500 focus:border-cyan-500 focus:outline-none focus:ring-1 focus:ring-cyan-500"
+            className="w-full rounded-lg border border-white/10 bg-app-surface-muted/50 px-3 py-2 text-sm text-slate-200 placeholder-slate-500 focus:border-cyan-500 focus:outline-none focus:ring-1 focus:ring-cyan-500"
             rows={4}
             value={context}
             onChange={(e) => setContext(e.target.value)}

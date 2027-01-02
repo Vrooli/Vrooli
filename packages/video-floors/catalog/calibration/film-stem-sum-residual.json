@@ -1,0 +1,19 @@
+{
+  "rule": "film-stem-sum-residual",
+  "broken": {
+    "expected": "fail",
+    "input": {
+      "film": {
+        "residual_dbfs": -12.0
+      }
+    }
+  },
+  "clean": {
+    "expected": "pass",
+    "input": {
+      "film": {
+        "residual_dbfs": -72.0
+      }
+    }
+  }
+}

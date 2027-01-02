@@ -1,10 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { TooltipProvider } from './ui/tooltip';
 import { HelpButton } from './HelpButton';
 
 const renderWithProvider = (ui: React.ReactElement) => {
-  return render(<TooltipProvider>{ui}</TooltipProvider>);
+  return render(ui);
 };
 
 describe('HelpButton', () => {

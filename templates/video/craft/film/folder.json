@@ -1,0 +1,73 @@
+{
+  "schema": "vrooli.video.film-folder/v1",
+  "source": "docs/research/video/corpora/video-production-craft/lists/08-project-folder-and-naming.md#reference-folder-layout-synthesis",
+  "top_level": [
+    "00_brief",
+    "10_source",
+    "20_audio",
+    "30_text",
+    "40_timeline",
+    "50_picture",
+    "60_deliver",
+    "70_qc",
+    "src"
+  ],
+  "subdirs": [
+    "10_source/video",
+    "10_source/voice",
+    "10_source/music",
+    "10_source/sfx",
+    "10_source/art",
+    "10_source/fonts",
+    "20_audio/voice",
+    "20_audio/music",
+    "20_audio/sfx",
+    "20_audio/stems",
+    "20_audio/mix",
+    "30_text/captions",
+    "30_text/overlays",
+    "30_text/translations",
+    "40_timeline",
+    "50_picture/frames",
+    "50_picture/video",
+    "50_picture/reference",
+    "60_deliver/_archive",
+    "70_qc"
+  ],
+  "naming": {
+    "delimiter": "_",
+    "token_delimiter": "-",
+    "lowercase": true,
+    "legal_charset_regex": "^[a-z0-9._-]+$",
+    "path_charset_regex": "^[A-Za-z0-9._/.-]+$",
+    "max_path_length": 256,
+    "space_replacer": "_",
+    "version_pattern": "v(\\d{3})",
+    "stem_tokens": [
+      "dia",
+      "mx",
+      "fx",
+      "bg",
+      "narr",
+      "opt-a",
+      "opt-b",
+      "opt-c",
+      "me",
+      "pm"
+    ],
+    "audio_file_pattern": "{film_id}_{lang}_{fps}_{stem}_{ch}_{rate}{depth}_{version}.wav",
+    "picture_file_pattern": "{film_id}_{fps}_{resolution}_{kind}_{version}.{ext}",
+    "delivery_file_pattern": "{film_id}_{destination}_{lang}_{version}.mp4"
+  },
+  "contexts": [
+    "00_brief",
+    "10_source",
+    "20_audio",
+    "30_text",
+    "40_timeline",
+    "50_picture",
+    "60_deliver",
+    "70_qc",
+    "src"
+  ]
+}

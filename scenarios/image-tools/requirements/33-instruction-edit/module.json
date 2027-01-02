@@ -1,0 +1,31 @@
+{
+  "_metadata": {
+    "schema_version": "1.0.0",
+    "module": "instruction-edit"
+  },
+  "requirements": [
+    {
+      "id": "IMG-P1-014",
+      "title": "Instructions",
+      "status": "complete",
+      "prd_ref": "OT-P1-014",
+      "category": "feature",
+      "description": "Validate a maker's capabilities before interpreting a description as an edit.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/ai/providers_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/ai/generation_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ],
+      "criticality": "P1"
+    }
+  ]
+}

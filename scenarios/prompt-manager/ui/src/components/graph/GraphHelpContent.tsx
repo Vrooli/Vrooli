@@ -38,14 +38,14 @@ export function GraphHelpContent() {
   return (
     <div className="flex gap-4">
       <nav className="shrink-0 w-32 md:w-36 border-r border-white/10 pr-3">
-        <p className="text-xs uppercase tracking-wide text-slate-500 mb-2">Sections</p>
+        <p className="text-xs uppercase tracking-wide text-app-muted-foreground mb-2">Sections</p>
         <div className="space-y-1">
           {HELP_SECTIONS.map((section) => (
             <button
               key={section.id}
               type="button"
               onClick={() => scrollToSection(section.id)}
-              className="block w-full rounded px-2 py-1 text-left text-xs text-slate-300 hover:text-white hover:bg-white/10 transition-colors"
+              className="block w-full rounded px-2 py-1 text-left text-xs text-app-muted-foreground hover:text-white hover:bg-white/10 transition-colors"
             >
               {section.label}
             </button>
@@ -55,10 +55,10 @@ export function GraphHelpContent() {
 
       <div className="flex-1 space-y-6">
       <section id="graph-help-overview">
-        <h3 className="text-sm font-medium text-indigo-400 mb-2">
+        <h3 className="text-sm font-medium text-app-primary mb-2">
           What is the Graph?
         </h3>
-        <p className="text-sm text-slate-300 leading-relaxed">
+        <p className="text-sm text-app-muted-foreground leading-relaxed">
           The dependency graph visualizes how teams, agents, skills, and CLIs relate to
           each other. Edges represent references, membership, and usage patterns detected
           in your project files.
@@ -66,16 +66,16 @@ export function GraphHelpContent() {
       </section>
 
       <section id="graph-help-legend">
-        <h3 className="text-sm font-medium text-indigo-400 mb-3">
+        <h3 className="text-sm font-medium text-app-primary mb-3">
           Legend
         </h3>
-        <div className="rounded-lg border border-white/10 bg-slate-900/50 p-3 text-xs text-slate-300">
+        <div className="rounded-lg border border-white/10 bg-app-surface/50 p-3 text-xs text-app-muted-foreground">
           <GraphLegendSections />
         </div>
       </section>
 
       <section id="graph-help-queries">
-        <h3 className="text-sm font-medium text-indigo-400 mb-3">
+        <h3 className="text-sm font-medium text-app-primary mb-3">
           Queries
         </h3>
         <div className="space-y-2">
@@ -86,9 +86,9 @@ export function GraphHelpContent() {
           />
           <div className="grid gap-1.5 sm:grid-cols-2">
             {QUERY_HELP_ITEMS.map((query) => (
-              <div key={query.label} className="rounded border border-white/10 bg-slate-900/40 p-2">
+              <div key={query.label} className="rounded border border-white/10 bg-app-surface/40 p-2">
                 <p className="text-xs font-medium text-white">{query.label}</p>
-                <p className="text-[11px] text-slate-400 mt-0.5">{query.description}</p>
+                <p className="text-[11px] text-app-muted-foreground mt-0.5">{query.description}</p>
               </div>
             ))}
           </div>
@@ -96,7 +96,7 @@ export function GraphHelpContent() {
       </section>
 
       <section id="graph-help-interactions">
-        <h3 className="text-sm font-medium text-indigo-400 mb-3">
+        <h3 className="text-sm font-medium text-app-primary mb-3">
           Interactions
         </h3>
         <div className="space-y-3">
@@ -126,12 +126,12 @@ interface HelpItemProps {
 function HelpItem({ icon, title, description }: HelpItemProps) {
   return (
     <div className="flex gap-3">
-      <div className="p-2 rounded-lg bg-slate-800 text-slate-400 shrink-0">
+      <div className="p-2 rounded-lg bg-app-surface text-app-muted-foreground shrink-0">
         {icon}
       </div>
       <div>
         <p className="text-sm font-medium text-white">{title}</p>
-        <p className="text-xs text-slate-400 mt-0.5">{description}</p>
+        <p className="text-xs text-app-muted-foreground mt-0.5">{description}</p>
       </div>
     </div>
   )

@@ -12,80 +12,30 @@ import (
 // Validation Tests (no DB required)
 // =============================================================================
 
-func TestStartAgentMode_InvalidUUID(t *testing.T) {
-	h := &Handlers{}
-	req := httptest.NewRequest("POST", "/api/v1/chats/not-a-uuid/agent-mode/start", nil)
-	req = mux.SetURLVars(req, map[string]string{"id": "not-a-uuid"})
-	w := httptest.NewRecorder()
-
-	h.StartAgentMode(w, req)
-
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("expected 400, got %d: %s", w.Code, w.Body.String())
+func TestAgentModeHandlersRejectInvalidChatUUID(t *testing.T) {
+	tests := []struct {
+		name, method, id, path string
+		call                   func(*Handlers, http.ResponseWriter, *http.Request)
+	}{
+		{"start", http.MethodPost, "not-a-uuid", "/agent-mode/start", (*Handlers).StartAgentMode},
+		{"send_message", http.MethodPost, "bad", "/agent-mode/message", (*Handlers).SendAgentMessage},
+		{"events", http.MethodGet, "xyz", "/agent-mode/events", (*Handlers).GetAgentEvents},
+		{"stop", http.MethodPost, "xyz", "/agent-mode/stop", (*Handlers).StopAgentMode},
+		{"status", http.MethodGet, "xyz", "/agent-mode/status", (*Handlers).GetAgentStatus},
+		{"clear", http.MethodPost, "xyz", "/agent-mode/clear", (*Handlers).ClearAgentMode},
 	}
-}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			h := &Handlers{}
+			req := httptest.NewRequest(tc.method, "/api/v1/chats/"+tc.id+tc.path, nil)
+			req = mux.SetURLVars(req, map[string]string{"id": tc.id})
+			w := httptest.NewRecorder()
 
-func TestSendAgentMessage_InvalidUUID(t *testing.T) {
-	h := &Handlers{}
-	req := httptest.NewRequest("POST", "/api/v1/chats/bad/agent-mode/message", nil)
-	req = mux.SetURLVars(req, map[string]string{"id": "bad"})
-	w := httptest.NewRecorder()
+			tc.call(h, w, req)
 
-	h.SendAgentMessage(w, req)
-
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("expected 400, got %d", w.Code)
-	}
-}
-
-func TestGetAgentEvents_InvalidUUID(t *testing.T) {
-	h := &Handlers{}
-	req := httptest.NewRequest("GET", "/api/v1/chats/xyz/agent-mode/events", nil)
-	req = mux.SetURLVars(req, map[string]string{"id": "xyz"})
-	w := httptest.NewRecorder()
-
-	h.GetAgentEvents(w, req)
-
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("expected 400, got %d", w.Code)
-	}
-}
-
-func TestStopAgentMode_InvalidUUID(t *testing.T) {
-	h := &Handlers{}
-	req := httptest.NewRequest("POST", "/api/v1/chats/xyz/agent-mode/stop", nil)
-	req = mux.SetURLVars(req, map[string]string{"id": "xyz"})
-	w := httptest.NewRecorder()
-
-	h.StopAgentMode(w, req)
-
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("expected 400, got %d", w.Code)
-	}
-}
-
-func TestGetAgentStatus_InvalidUUID(t *testing.T) {
-	h := &Handlers{}
-	req := httptest.NewRequest("GET", "/api/v1/chats/xyz/agent-mode/status", nil)
-	req = mux.SetURLVars(req, map[string]string{"id": "xyz"})
-	w := httptest.NewRecorder()
-
-	h.GetAgentStatus(w, req)
-
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("expected 400, got %d", w.Code)
-	}
-}
-
-func TestClearAgentMode_InvalidUUID(t *testing.T) {
-	h := &Handlers{}
-	req := httptest.NewRequest("POST", "/api/v1/chats/xyz/agent-mode/clear", nil)
-	req = mux.SetURLVars(req, map[string]string{"id": "xyz"})
-	w := httptest.NewRecorder()
-
-	h.ClearAgentMode(w, req)
-
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("expected 400, got %d", w.Code)
+			if w.Code != http.StatusBadRequest {
+				t.Fatalf("invalid chat ID returned %d, want %d: %s", w.Code, http.StatusBadRequest, w.Body.String())
+			}
+		})
 	}
 }

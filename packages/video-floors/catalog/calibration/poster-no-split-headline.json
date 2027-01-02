@@ -1,0 +1,63 @@
+{
+  "rule": "poster-no-split-headline",
+  "broken": {
+    "expected": "fail",
+    "input": {
+      "poster": {
+        "headline_relation": "separate-band",
+        "headline_band_above_picture": true,
+        "elements": [
+          {
+            "id": "headline",
+            "role": "headline",
+            "text": "Band headline",
+            "words": 2,
+            "size_share": 0.12,
+            "typeface": "archivo"
+          },
+          {
+            "id": "endline",
+            "role": "endline",
+            "text": "Endline",
+            "size_share": 0.02,
+            "typeface": "archivo"
+          }
+        ]
+      }
+    }
+  },
+  "clean": {
+    "expected": "pass",
+    "input": {
+      "poster": {
+        "headline_relation": "overprint",
+        "elements": [
+          {
+            "id": "headline",
+            "role": "headline",
+            "text": "One bold promise",
+            "words": 4,
+            "size_share": 0.12,
+            "typeface": "archivo"
+          },
+          {
+            "id": "endline",
+            "role": "endline",
+            "text": "One supporting fact",
+            "words": 3,
+            "size_share": 0.022,
+            "typeface": "literata"
+          },
+          {
+            "id": "logo",
+            "role": "brand",
+            "text": "BRAND",
+            "words": 1,
+            "size_share": 0.02,
+            "typeface": "archivo"
+          }
+        ]
+      }
+    }
+  }
+}

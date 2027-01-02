@@ -9,10 +9,9 @@ import (
 
 const defaultCacheTTL = 30 * time.Second
 
-// cacheKey identifies a unique graph projection by lens and optional focus.
+// cacheKey identifies a unique graph projection by lens.
 type cacheKey struct {
-	Lens        Lens
-	FocusNodeID string
+	Lens Lens
 }
 
 type cacheEntry struct {
@@ -24,6 +23,7 @@ type inflightProjection struct {
 	done     chan struct{}
 	response GraphResponse
 	err      error
+	version  uint64
 }
 
 // ProjectionCache memoizes graph projections per lens+focus and coalesces
@@ -37,6 +37,7 @@ type ProjectionCache struct {
 	mu       sync.Mutex
 	entries  map[cacheKey]cacheEntry
 	inflight map[cacheKey]*inflightProjection
+	versions map[Lens]uint64
 }
 
 // ProjectionCacheConfig configures cache behavior.
@@ -58,68 +59,73 @@ func NewProjectionCache(cfg ProjectionCacheConfig) *ProjectionCache {
 		now:       time.Now,
 		entries:   make(map[cacheKey]cacheEntry),
 		inflight:  make(map[cacheKey]*inflightProjection),
+		versions:  make(map[Lens]uint64),
 	}
 }
 
 // Project returns a cached projection when fresh, otherwise rebuilds it.
 func (c *ProjectionCache) Project(ctx context.Context, params ProjectionParams) (GraphResponse, error) {
 	key := cacheKey(params)
-	now := c.now()
+	for {
+		c.mu.Lock()
+		version := c.versions[key.Lens]
+		if entry, ok := c.entries[key]; ok && c.now().Before(entry.expiresAt) {
+			resp := entry.response
+			c.mu.Unlock()
+			return resp, nil
+		}
 
-	c.mu.Lock()
-	if entry, ok := c.entries[key]; ok && now.Before(entry.expiresAt) {
-		resp := entry.response
-		c.mu.Unlock()
-		return resp, nil
-	}
-
-	if inflight, ok := c.inflight[key]; ok {
-		c.mu.Unlock()
-		select {
-		case <-ctx.Done():
-			return GraphResponse{}, ctx.Err()
-		case <-inflight.done:
-			if inflight.err == nil {
-				return inflight.response, nil
+		if inflight, ok := c.inflight[key]; ok && inflight.version == version {
+			c.mu.Unlock()
+			select {
+			case <-ctx.Done():
+				return GraphResponse{}, ctx.Err()
+			case <-inflight.done:
+				c.mu.Lock()
+				invalidated := c.versions[key.Lens] != version
+				c.mu.Unlock()
+				if invalidated {
+					continue
+				}
+				if inflight.err == nil {
+					return inflight.response, nil
+				}
+				return c.staleOrError(key, inflight.err)
 			}
-			return c.staleOrError(key, inflight.err)
 		}
-	}
 
-	inflight := &inflightProjection{done: make(chan struct{})}
-	c.inflight[key] = inflight
-	c.mu.Unlock()
+		inflight := &inflightProjection{done: make(chan struct{}), version: version}
+		c.inflight[key] = inflight
+		c.mu.Unlock()
 
-	startedAt := c.now()
-	response, err := c.projector.Project(ctx, params)
+		startedAt := c.now()
+		response, err := c.projector.Project(ctx, params)
 
-	c.mu.Lock()
-	if err == nil {
-		c.entries[key] = cacheEntry{
-			response:  response,
-			expiresAt: c.now().Add(c.ttl),
+		c.mu.Lock()
+		if err == nil && c.versions[key.Lens] == version {
+			c.entries[key] = cacheEntry{
+				response:  response,
+				expiresAt: c.now().Add(c.ttl),
+			}
 		}
-	}
-	delete(c.inflight, key)
-	inflight.response = response
-	inflight.err = err
-	close(inflight.done)
-	c.mu.Unlock()
+		if c.inflight[key] == inflight {
+			delete(c.inflight, key)
+		}
+		inflight.response = response
+		inflight.err = err
+		close(inflight.done)
+		c.mu.Unlock()
 
-	if err != nil {
-		return c.staleOrError(key, err)
-	}
+		if err != nil {
+			return c.staleOrError(key, err)
+		}
 
-	if params.FocusNodeID != "" {
-		slog.Info("built graph", "lens", params.Lens, "focus", params.FocusNodeID, "duration", c.now().Sub(startedAt))
-	} else {
 		slog.Info("built graph", "lens", params.Lens, "duration", c.now().Sub(startedAt))
+		return response, nil
 	}
-	return response, nil
 }
 
 // Invalidate clears all cached projections for the requested lenses.
-// For the flow lens this clears ALL focus variants.
 func (c *ProjectionCache) Invalidate(lenses ...Lens) {
 	if len(lenses) == 0 {
 		return
@@ -132,20 +138,15 @@ func (c *ProjectionCache) Invalidate(lenses ...Lens) {
 
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	for lens := range lensSet {
+		c.versions[lens]++
+	}
 
 	for key := range c.entries {
 		if _, match := lensSet[key.Lens]; match {
 			delete(c.entries, key)
 		}
 	}
-}
-
-// InvalidateFocus clears the cached operations projection for a specific focus node.
-func (c *ProjectionCache) InvalidateFocus(focusNodeID string) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-
-	delete(c.entries, cacheKey{Lens: LensOperations, FocusNodeID: focusNodeID})
 }
 
 func (c *ProjectionCache) staleOrError(key cacheKey, buildErr error) (GraphResponse, error) {

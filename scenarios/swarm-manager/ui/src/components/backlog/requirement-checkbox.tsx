@@ -43,7 +43,7 @@ function RequirementCheckboxNode({
       <button
         type="button"
         onClick={() => setExpanded(!expanded)}
-        className="flex w-full items-center gap-1.5 rounded-md px-1 py-1 text-left text-xs font-medium text-slate-300 hover:bg-slate-800/50"
+        className="flex w-full items-center gap-1.5 rounded-md px-1 py-1 text-left text-xs font-medium text-slate-300 hover:bg-app-surface-muted/50"
       >
         {expanded ? <ChevronDown className="h-3 w-3 text-slate-500" /> : <ChevronRight className="h-3 w-3 text-slate-500" />}
         <span>{group.name}</span>
@@ -54,7 +54,7 @@ function RequirementCheckboxNode({
           {group.requirements.map((req) => (
             <label
               key={req.id}
-              className="flex items-start gap-2 rounded-md px-2 py-1 text-xs hover:bg-slate-800/50 cursor-pointer"
+              className="flex items-start gap-2 rounded-md px-2 py-1 text-xs hover:bg-app-surface-muted/50 cursor-pointer"
             >
               <input
                 type="checkbox"

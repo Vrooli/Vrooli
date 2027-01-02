@@ -1,0 +1,11 @@
+{
+  "displayName": "Channel Manager",
+  "icon": "channel-manager",
+  "categories": [
+    {"key":"review","displayName":"Post approvals","description":"A draft is ready for review.","defaultEnabled":true,"defaultMinUrgency":"normal"},
+    {"key":"publishing","displayName":"Publishing issues","description":"A post is on hold or its status is unclear.","defaultEnabled":true,"defaultMinUrgency":"high"},
+    {"key":"account","displayName":"Account access","description":"A channel needs attention.","defaultEnabled":true,"defaultMinUrgency":"high"},
+    {"key":"replies","displayName":"New conversations","description":"A new question arrives in your inbox.","defaultEnabled":false,"defaultMinUrgency":"normal"},
+    {"key":"credits","displayName":"Credit warnings","description":"The account is approaching a credit limit.","defaultEnabled":true,"defaultMinUrgency":"normal"}
+  ]
+}

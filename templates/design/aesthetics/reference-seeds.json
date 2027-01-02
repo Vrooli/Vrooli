@@ -1,0 +1,288 @@
+{
+  "$schema": "../../../.vrooli/schemas/design-aesthetics.schema.json",
+  "id": "reference-seeds",
+  "source": "~/.vrooli/research/work/design-intelligence-20261209/lists/12-aesthetics-isms-and-style-fusion.md",
+  "section": "Reference seeds",
+  "records": [
+    {
+      "id": "reference-seeds-y2k-sony-ads",
+      "name": "Y2K Sony ads",
+      "kind": "reference",
+      "fields": {
+        "seed": "Y2K Sony ads",
+        "what_to_look_at": "cool teal/blue monochrome photography, surreal single subjects, sparse type"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Reference seeds"
+      ]
+    },
+    {
+      "id": "reference-seeds-mexico-68-optical-art",
+      "name": "Mexico '68 optical art",
+      "kind": "reference",
+      "fields": {
+        "seed": "Mexico '68 optical art",
+        "what_to_look_at": "concentric op-art waves in hot orange, pink and purple; pattern on pattern"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Reference seeds"
+      ]
+    },
+    {
+      "id": "reference-seeds-patrick-nagel",
+      "name": "Patrick Nagel",
+      "kind": "reference",
+      "fields": {
+        "seed": "Patrick Nagel",
+        "what_to_look_at": "flat, high-contrast stylised fashion portraits"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Reference seeds"
+      ]
+    },
+    {
+      "id": "reference-seeds-nasa-graphics-standards-manual",
+      "name": "NASA Graphics Standards Manual",
+      "kind": "reference",
+      "fields": {
+        "seed": "NASA Graphics Standards Manual",
+        "what_to_look_at": "the red \"worm\" logotype, colour swatches with spec tables, a strict grid"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Reference seeds"
+      ]
+    },
+    {
+      "id": "reference-seeds-googie-signs",
+      "name": "Googie signs",
+      "kind": "reference",
+      "fields": {
+        "seed": "Googie signs",
+        "what_to_look_at": "1950s–60s space-age roadside signage"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Reference seeds"
+      ]
+    },
+    {
+      "id": "reference-seeds-psychedelic-pop-ads",
+      "name": "Psychedelic pop ads",
+      "kind": "reference",
+      "fields": {
+        "seed": "Psychedelic pop ads",
+        "what_to_look_at": "saturated rainbow bands, swirling shapes"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Reference seeds"
+      ]
+    },
+    {
+      "id": "reference-seeds-dieter-rams-braun",
+      "name": "Dieter Rams' Braun",
+      "kind": "reference",
+      "fields": {
+        "seed": "Dieter Rams' Braun",
+        "what_to_look_at": "grey products on grey seamless, one small coloured control"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Reference seeds"
+      ]
+    },
+    {
+      "id": "reference-seeds-vhs-tape-covers",
+      "name": "VHS tape covers",
+      "kind": "reference",
+      "fields": {
+        "seed": "VHS tape covers",
+        "what_to_look_at": "rainbow stripe bands, prismatic line waves, condensed numerals"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Reference seeds"
+      ]
+    },
+    {
+      "id": "reference-seeds-dark-deco",
+      "name": "Dark Deco",
+      "kind": "reference",
+      "fields": {
+        "seed": "Dark Deco",
+        "what_to_look_at": "black-and-gold Art Deco"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Reference seeds"
+      ]
+    },
+    {
+      "id": "reference-seeds-jet-age-airline-posters",
+      "name": "Jet-age airline posters",
+      "kind": "reference",
+      "fields": {
+        "seed": "Jet-age airline posters",
+        "what_to_look_at": "flat illustrated destinations, wide-tracked sans (Pan Am, Panair do Brasil)"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Reference seeds"
+      ]
+    },
+    {
+      "id": "reference-seeds-koichi-sato-gradients",
+      "name": "Koichi Sato gradients",
+      "kind": "reference",
+      "fields": {
+        "seed": "Koichi Sato gradients",
+        "what_to_look_at": "one glowing gradient object on a flat field"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Reference seeds"
+      ]
+    },
+    {
+      "id": "reference-seeds-y2k-clear-plastic",
+      "name": "Y2K clear plastic",
+      "kind": "reference",
+      "fields": {
+        "seed": "Y2K clear plastic",
+        "what_to_look_at": "translucent tech: iMac G3, clear speakers and players"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Reference seeds"
+      ]
+    },
+    {
+      "id": "reference-seeds-french-open-posters",
+      "name": "French Open posters",
+      "kind": "reference",
+      "fields": {
+        "seed": "French Open posters",
+        "what_to_look_at": "orange clay texture, a hand-drawn court and ball, flat blue"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Reference seeds"
+      ]
+    },
+    {
+      "id": "reference-seeds-vintage-matchbooks",
+      "name": "Vintage matchbooks",
+      "kind": "reference",
+      "fields": {
+        "seed": "Vintage matchbooks",
+        "what_to_look_at": "small-format graphics"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Reference seeds"
+      ]
+    },
+    {
+      "id": "reference-seeds-mission-control-rooms",
+      "name": "Mission control rooms",
+      "kind": "reference",
+      "fields": {
+        "seed": "Mission control rooms",
+        "what_to_look_at": "warm amber monitor walls"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Reference seeds"
+      ]
+    },
+    {
+      "id": "reference-seeds-one-colour-perfume-ads",
+      "name": "One-colour perfume ads",
+      "kind": "reference",
+      "fields": {
+        "seed": "One-colour perfume ads",
+        "what_to_look_at": "the whole ad in one hue"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Reference seeds"
+      ]
+    },
+    {
+      "id": "reference-seeds-italian-futurism-ads",
+      "name": "Italian Futurism ads",
+      "kind": "reference",
+      "fields": {
+        "seed": "Italian Futurism ads",
+        "what_to_look_at": "Campari in flat purple, green and yellow, angular figures"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Reference seeds"
+      ]
+    },
+    {
+      "id": "reference-seeds-1970s-annual-report-covers",
+      "name": "1970s annual report covers",
+      "kind": "reference",
+      "fields": {
+        "seed": "1970s annual report covers",
+        "what_to_look_at": "flat orange map, a bold red cover with a pump-jack logo"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Reference seeds"
+      ]
+    },
+    {
+      "id": "reference-seeds-1950s-fortune-covers",
+      "name": "1950s Fortune covers",
+      "kind": "reference",
+      "fields": {
+        "seed": "1950s Fortune covers",
+        "what_to_look_at": "modernist geometric illustration, red/green circles on navy, serif masthead"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Reference seeds"
+      ]
+    },
+    {
+      "id": "reference-seeds-moody-corporate-futurism",
+      "name": "Moody corporate futurism",
+      "kind": "reference",
+      "fields": {
+        "seed": "Moody corporate futurism",
+        "what_to_look_at": "dim computer rooms, purple-black pyramid architecture"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Reference seeds"
+      ]
+    }
+  ]
+}

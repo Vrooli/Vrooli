@@ -1,0 +1,161 @@
+.v5 .library .intro-tray {
+  max-width: 480px;
+}
+.v5 .library .caption,
+.v5 .outliner .list,
+.v5 .new-cover > div,
+.v5 .outliner .line {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.v5 .library .tools-right select {
+  max-width: 155px;
+  text-overflow: ellipsis;
+}
+.v5 .intake textarea {
+  resize: vertical;
+}
+.v5 .intake fieldset,
+.v5 .outline-space fieldset {
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.v5 .intake input[type="file"] {
+  white-space: normal;
+  max-width: 100%;
+}
+.v5 .intake .draft-body {
+  font-family: Lit, serif;
+}
+.v5 .intake .receipt {
+  border-inline-start: 2px solid var(--red);
+  padding: 0 16px;
+  margin: 16px 0;
+}
+.v5 .intake input[type="checkbox"] {
+  width: 20px;
+  min-height: 20px;
+  margin: 0;
+}
+.v5 .outliner .list {
+  flex: 1;
+}
+.v5 .outliner .line {
+  gap: 4px;
+}
+.v5 .outline-space .row {
+  flex-wrap: wrap;
+}
+.v5 .project-meta {
+  max-height: calc(100dvh - 85px);
+  overflow: auto;
+}
+@media (max-width: 740px) {
+  .v5 .project-meta {
+    max-height: none;
+  }
+  .v5 .library .tools-right select {
+    max-width: 100%;
+  }
+  .v5 .library .lib-top {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 19rem) {
+  .v5 .library .display-grid {
+    display: block;
+  }
+  .v5 .library .scopes {
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .v5 .library .tools-right {
+    display: flex;
+    flex-wrap: wrap;
+  }
+}
+.v5 .outline-piece .list .quiet {
+  padding: 0;
+  font:
+    400 14px/1.45 Arc,
+    sans-serif;
+}
+.v5 .intake .receipt {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.v5 .outliner,
+.v5 .project-meta > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 740px) {
+  .v5 .project-meta {
+    overflow: visible;
+  }
+  .v5 .project-meta .meta-cover {
+    width: 100%;
+  }
+  .v5 .project-meta .row {
+    gap: 4px;
+  }
+}
+.v5 .library .scopes {
+  flex-wrap: wrap;
+}
+@media (min-width: 741px) {
+  .v5 .outline-space {
+    column-gap: 10%;
+    row-gap: 32px;
+  }
+  .v5 .outline-space > .project-file {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+.v5 .outline-space > .project-file {
+  min-width: 0;
+  margin: 0;
+  padding: 4px 0 16px;
+  border-top: 1px solid #8885;
+  border-bottom: 1px solid #8885;
+}
+.v5 .outline-space > .project-file > summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding: 11px 0;
+  color: var(--red);
+  font: 400 16px/1.4 Lit, serif;
+}
+.v5 .outline-space > .project-file > summary:focus-visible {
+  outline: 2px solid var(--red);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.v5 .outline-space .project-file p {
+  max-width: 65ch;
+  margin: 8px 0 12px;
+}
+.v5 .outline-space .project-file button {
+  min-height: 44px;
+}
+@media (max-width: 740px) {
+  .v5 .outline-space > .project-file {
+    grid-column: auto;
+    grid-row: auto;
+    padding: 0 0 8px;
+    border-top: 0;
+  }
+}
+@media (max-width: 1160px) {
+  .v5 .library .lib-tools {
+    display: block;
+  }
+}
+@media (max-width: 420px) {
+  .v5 .library .scopes {
+    gap: 8px;
+    justify-content: space-between;
+  }
+}

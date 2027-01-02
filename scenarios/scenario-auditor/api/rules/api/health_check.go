@@ -585,6 +585,23 @@ func healthHandler(w http.ResponseWriter, r *http.Request) {
 }
   </input>
 </test-case>
+<test-case id="stdlib-method-pattern-with-api-core-health" should-fail="false" path="api/main.go">
+  <description>Go method-qualified health route wired to the shared health builder</description>
+  <input language="go">
+package main
+
+import (
+    "net/http"
+    "github.com/vrooli/api-core/health"
+)
+
+func main() {
+    mux := http.NewServeMux()
+    mux.HandleFunc("GET /health", health.New("example").Handler())
+    http.ListenAndServe(":8080", mux)
+}
+  </input>
+</test-case>
 */
 
 // CheckHealthCheckImplementation validates health check endpoint implementation
@@ -655,9 +672,9 @@ func CheckHealthCheckImplementation(content []byte, filePath string) []Violation
 
 		if !hasHealthHandler {
 			violations = append(violations, Violation{
-				Type:       "health_check",
-				Severity:   "low",
-				Title:      "Health Check Handler Not Found",
+				Type:     "health_check",
+				Severity: "low",
+				Title:    "Health Check Handler Not Found",
 				Description: "The /health endpoint is registered but no handler implementation was detected. " +
 					"This may be a false positive if you're using an inline handler function.",
 				FilePath:       filePath,
@@ -682,10 +699,11 @@ type HealthRegistration struct {
 // Returns map[routerVarName]prefix (e.g., {"api": "/api", "v1": "/api/v1"})
 //
 // Detects patterns like:
-//   api := router.PathPrefix("/api").Subrouter()
-//   v1 := router.PathPrefix("/api/v1").Subrouter()
-//   apiGroup := router.Group("/api")
-//   v1Group := router.Group("/api/v1")
+//
+//	api := router.PathPrefix("/api").Subrouter()
+//	v1 := router.PathPrefix("/api/v1").Subrouter()
+//	apiGroup := router.Group("/api")
+//	v1Group := router.Group("/api/v1")
 func findPrefixedRouters(content string) map[string]string {
 	prefixed := make(map[string]string)
 
@@ -732,10 +750,11 @@ func findPrefixedRouters(content string) map[string]string {
 //   - HTTP client calls: client.Get("http://localhost/health")
 //
 // Matches patterns like:
-//   router.HandleFunc("/health", handler)
-//   r.Get("/health", handler)
-//   app.GET("/health", handler)
-//   http.HandleFunc("/health", handler)
+//
+//	router.HandleFunc("/health", handler)
+//	r.Get("/health", handler)
+//	app.GET("/health", handler)
+//	http.HandleFunc("/health", handler)
 func findHealthRegistrations(content string) []HealthRegistration {
 	var registrations []HealthRegistration
 
@@ -750,10 +769,10 @@ func findHealthRegistrations(content string) []HealthRegistration {
 	//                                   - Route registration method (non-capturing)
 	//   \s*\(\s*                        - Opening paren with optional whitespace
 	//   ["']                            - Opening quote (double or single)
-	//   /health                         - Literal "/health" path
+	//   (?:GET )?/health                - Literal health route, optionally with a GET method
 	//   ["']                            - Closing quote
 	//   \s*,                            - Comma with optional whitespace
-	pattern := regexp.MustCompile(`(\w+)\.(HandleFunc|Handle|GET|Get|POST|Put|DELETE|Delete|PATCH|Patch|HEAD|Head|OPTIONS|Options)\s*\(\s*["']/health["']\s*,`)
+	pattern := regexp.MustCompile(`(\w+)\.(?:(?:HandleFunc|Handle)\s*\(\s*["'](?:GET )?/health|(?:GET|Get|POST|Put|DELETE|Delete|PATCH|Patch|HEAD|Head|OPTIONS|Options)\s*\(\s*["']/health)["']\s*,`)
 
 	matches := pattern.FindAllStringSubmatch(content, -1)
 	for _, match := range matches {
@@ -769,19 +788,6 @@ func findHealthRegistrations(content string) []HealthRegistration {
 				Line:      lineNum,
 			})
 		}
-	}
-
-	// Special case: stdlib http.HandleFunc (no router variable)
-	// Example: http.HandleFunc("/health", handler)
-	stdlibPattern := regexp.MustCompile(`http\.(HandleFunc|Handle)\s*\(\s*["']/health["']\s*,`)
-	if stdlibPattern.MatchString(content) {
-		matchIndex := strings.Index(content, stdlibPattern.FindString(content))
-		lineNum := 1 + strings.Count(content[:matchIndex], "\n")
-
-		registrations = append(registrations, HealthRegistration{
-			RouterVar: "http", // Use "http" as the "router var" for stdlib
-			Line:      lineNum,
-		})
 	}
 
 	// Special case: Inline chained subrouter
@@ -820,15 +826,16 @@ func isPrefixedRouter(routerVar string, prefixed map[string]string) bool {
 func containsHealthHandlerImplementation(content string) bool {
 	// Common handler naming patterns
 	patterns := []string{
-		`func\s+healthHandler`,   // func healthHandler(...)
-		`func\s+HealthHandler`,   // func HealthHandler(...)
-		`func\s+healthCheck`,     // func healthCheck(...)
-		`func\s+HealthCheck`,     // func HealthCheck(...)
-		`func\s+handleHealth`,    // func handleHealth(...)
-		`func\s+HandleHealth`,    // func HandleHealth(...)
-		`func\s*\(\s*[^)]+\)\s*healthHandler`,  // Method: func (s *Server) healthHandler
-		`func\s*\(\s*[^)]+\)\s*HealthHandler`,  // Method: func (s *Server) HealthHandler
+		`func\s+healthHandler`,                    // func healthHandler(...)
+		`func\s+HealthHandler`,                    // func HealthHandler(...)
+		`func\s+healthCheck`,                      // func healthCheck(...)
+		`func\s+HealthCheck`,                      // func HealthCheck(...)
+		`func\s+handleHealth`,                     // func handleHealth(...)
+		`func\s+HandleHealth`,                     // func HandleHealth(...)
+		`func\s*\(\s*[^)]+\)\s*healthHandler`,     // Method: func (s *Server) healthHandler
+		`func\s*\(\s*[^)]+\)\s*HealthHandler`,     // Method: func (s *Server) HealthHandler
 		`func\s*\([^)]*\)\s*\{[^}]*status[^}]*\}`, // Inline handler with "status"
+		`\bhealth\.New\([^\n]+\.Handler\(\)`,      // api-core shared health handler
 	}
 
 	for _, pattern := range patterns {
@@ -843,49 +850,6 @@ func containsHealthHandlerImplementation(content string) bool {
 	inlinePattern := `(?:HandleFunc|Handle|GET|Get)\s*\([^,]*\/health[^,]*,\s*func\s*\(`
 	if matched, err := regexp.MatchString(inlinePattern, content); err == nil && matched {
 		return true
-	}
-
-	return false
-}
-
-// containsHealthTimeoutHandling checks if health check handlers implement proper timeout handling
-// This prevents health checks from hanging indefinitely when dependencies are unresponsive
-func containsHealthTimeoutHandling(content string) bool {
-	// Common timeout patterns in health check handlers
-	timeoutPatterns := []string{
-		// Context-based timeouts
-		`context\.WithTimeout`,           // context.WithTimeout(r.Context(), duration)
-		`ctx\s*,\s*cancel\s*:=\s*context\.WithTimeout`, // ctx, cancel := context.WithTimeout(...)
-
-		// HTTP client timeouts
-		`Client\s*:\s*&\w+\{[^}]*Timeout\s*:`, // Client: &http.Client{Timeout: ...}
-		`Timeout\s*:\s*\d+`,               // Timeout: 5 * time.Second
-
-		// HTTP timeout handler
-		`http\.TimeoutHandler`,           // http.TimeoutHandler(handler, duration)
-
-		// Time-based timeouts
-		`time\.After\s*\(`,               // time.After(duration)
-		`select\s*\{[^}]*case\s*<-\s*time\.After`, // select { case <-time.After(...) }
-
-		// Channel-based timeouts
-		`timeout\s*:=\s*time\.After`,      // timeout := time.After(duration)
-		`case\s*<-\s*timeout\s*:`,         // case <-timeout:
-
-		// Context deadline
-		`ctx\.Deadline\(\)`,              // ctx.Deadline()
-		`context\.WithDeadline`,          // context.WithDeadline(...)
-
-		// Timeout in function parameters or variables
-		`timeout\s+time\.Duration`,        // timeout time.Duration
-		`timeout\s*:=\s*\d+`,             // timeout := 5
-	}
-
-	for _, pattern := range timeoutPatterns {
-		matched, err := regexp.MatchString(pattern, content)
-		if err == nil && matched {
-			return true
-		}
 	}
 
 	return false

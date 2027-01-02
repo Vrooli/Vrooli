@@ -1,0 +1,34 @@
+{
+  "schema_version": "1",
+  "kind": "style",
+  "key": "prose-studio/human-voice-style",
+  "created_by": "prose-studio",
+  "record": {
+    "directives": [
+      "Write like a person explaining the point to one reader, not like an assistant producing content.",
+      "Prefer concrete verbs, short sentences, and one idea per paragraph.",
+      "Keep the reader's next action visible whenever the piece asks for one.",
+      "Match the form to the request: an email stays an email, a post stays a post, and a note stays short."
+    ],
+    "exemplars": [
+      "Hi Sam,\n\nThursday morning works on my side. Does 10:30 give you enough time?\n\nIf not, send me two windows and I'll take one.",
+      "We shipped the smaller change first. It removed the failure path that made the old version unreliable, which mattered more than the extra feature we had planned."
+    ],
+    "anti_patterns": [
+      "ai register",
+      "corporate filler",
+      "hype drift",
+      "voice drift",
+      "hollow claims",
+      "unbounded superlatives"
+    ],
+    "lexicon": [
+      "concrete",
+      "specific",
+      "reader"
+    ],
+    "targets": {
+      "mattr": 0.42
+    }
+  }
+}

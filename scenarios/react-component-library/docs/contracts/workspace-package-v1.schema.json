@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vrooli.local/schemas/rcl/workspace-package-v1.schema.json",
+  "title": "RCL Workspace Package v1 manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "rightsNotice",
+    "workspaceId",
+    "workspaceRevision",
+    "sourceWorkspaceSha256",
+    "portableWorkspaceSha256",
+    "workspacePath",
+    "assets"
+  ],
+  "properties": {
+    "schema": { "const": "rcl.workspace-package/v1" },
+    "rightsNotice": {
+      "const": "Rights are recorded declarations, not automated legal review."
+    },
+    "workspaceId": { "type": "string", "minLength": 1 },
+    "workspaceRevision": { "type": "integer", "minimum": 1 },
+    "sourceWorkspaceSha256": { "$ref": "#/$defs/sha256" },
+    "portableWorkspaceSha256": { "$ref": "#/$defs/sha256" },
+    "workspacePath": { "const": "workspace.json" },
+    "designPacketPath": { "const": "design_packet.json" },
+    "designPacketSha256": { "$ref": "#/$defs/sha256" },
+    "assets": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/asset" },
+      "uniqueItems": true
+    }
+  },
+  "dependentRequired": {
+    "designPacketPath": ["designPacketSha256"],
+    "designPacketSha256": ["designPacketPath"]
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "asset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "path", "mime", "fidelity", "bytes", "sha256", "rightsRevision", "rights"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "path": {
+          "type": "string",
+          "pattern": "^media/[a-f0-9]{64}\\.(png|jpg|webp|gif|svg)$"
+        },
+        "mime": {
+          "enum": ["image/png", "image/jpeg", "image/webp", "image/gif", "image/svg+xml"]
+        },
+        "fidelity": { "enum": ["reference", "captured"] },
+        "bytes": { "type": "integer", "minimum": 1, "maximum": 8388608 },
+        "sha256": { "$ref": "#/$defs/sha256" },
+        "rightsRevision": { "type": "integer", "minimum": 1 },
+        "rights": { "$ref": "#/$defs/scenarioRuntimeRights" }
+      }
+    },
+    "scenarioRuntimeRights": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "sourceLocator",
+        "allowedUses",
+        "recordedBy",
+        "recordedAt",
+        "schemaVersion"
+      ],
+      "properties": {
+        "status": { "const": "WORKSPACE_ASSET_RIGHTS_STATUS_CLEARED_FOR_SCENARIO" },
+        "sourceLocator": { "type": "string", "minLength": 1 },
+        "sourceRevision": { "type": "string" },
+        "licenseId": { "type": "string" },
+        "licenseUrl": { "type": "string" },
+        "attribution": { "type": "string" },
+        "allowedUses": {
+          "type": "array",
+          "contains": { "const": "scenario_runtime" },
+          "items": { "enum": ["workspace_preview", "scenario_source", "scenario_runtime", "benchmark_reference"] }
+        },
+        "recordedBy": { "type": "string", "minLength": 1 },
+        "recordedAt": { "type": "string", "minLength": 1 },
+        "schemaVersion": { "const": "rcl.workspace-asset-rights/v1" }
+      },
+      "anyOf": [
+        { "required": ["licenseId"], "properties": { "licenseId": { "minLength": 1 } } },
+        { "required": ["licenseUrl"], "properties": { "licenseUrl": { "minLength": 1 } } },
+        { "required": ["attribution"], "properties": { "attribution": { "minLength": 1 } } }
+      ]
+    }
+  }
+}

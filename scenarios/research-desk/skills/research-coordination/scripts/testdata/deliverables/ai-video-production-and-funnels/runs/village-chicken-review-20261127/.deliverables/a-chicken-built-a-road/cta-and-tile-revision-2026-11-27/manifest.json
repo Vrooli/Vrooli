@@ -1,0 +1,32 @@
+{
+  "at": "2026-11-27",
+  "bytes": 49657624,
+  "deliverable_id": "a-chicken-built-a-road",
+  "evidence": {
+    "bytes": 11839,
+    "path": "episode.json",
+    "sha256": "9bfb1b9180953d221f3fcd102f88503a2253b76e551bc8769ee577577c303cca"
+  },
+  "kind": "video",
+  "note": "68 seconds. Watch the tiles at about 0:20 and 0:35, then the closing line at 1:06.",
+  "parts": [
+    {
+      "bytes": 2138,
+      "path": "captions.srt",
+      "role": "captions",
+      "sha256": "c4a7b5d870f34b7892be3d497f74edd29df48de47e4a01f65828727690899e6d"
+    }
+  ],
+  "path": "chicken-road-reviewed.mp4",
+  "provenance": {
+    "ref": "episode.json",
+    "source": "owner-evidence"
+  },
+  "recorded_at": "2026-11-30T15:16:37.629751Z",
+  "review_prompt": "How well do the tile changes and new ending work in this revised cut?",
+  "review_requested": true,
+  "schema_version": 1,
+  "sha256": "8a14798933be82bf54417ac1a2d6de65359953649e2140001a038c6b4438b5ae",
+  "title": "I Hired a Chicken to Build a Road · Revised cut",
+  "version": "cta-and-tile-revision-2026-11-27"
+}

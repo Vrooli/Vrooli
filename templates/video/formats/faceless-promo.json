@@ -1,0 +1,117 @@
+{
+  "id": "faceless-promo",
+  "name": "Faceless Channel Promo / Affiliate Short",
+  "category": "direct-response",
+  "description": "A faceless short or series episode that leads a specific audience to a digital product, affiliate offer, CPA action or sponsor, with a clear value loop.",
+  "promise": "A viewer in a niche gets one useful outcome and a next action that matches the content.",
+  "runtime_seconds": {
+    "min": 15,
+    "max": 60,
+    "default": 30
+  },
+  "aspect_ratios": [
+    "9:16",
+    "16:9"
+  ],
+  "channels": [
+    "youtube-shorts",
+    "tiktok",
+    "reels",
+    "youtube"
+  ],
+  "hook": {
+    "archetype": "niche-pain-or-result",
+    "first_seconds": 2,
+    "guidance": "Open with one specific pain/result for a named niche; no generic motivation or channel branding."
+  },
+  "structure": [
+    {
+      "role": "hook",
+      "seconds": [
+        0,
+        3
+      ],
+      "guidance": "Name the audience and benefit/conflict in <= 12 words; visual proves it."
+    },
+    {
+      "role": "useful-payoff",
+      "seconds": [
+        3,
+        18
+      ],
+      "guidance": "Teach one usable step/check/example; no withheld tease."
+    },
+    {
+      "role": "bridge",
+      "seconds": [
+        18,
+        25
+      ],
+      "guidance": "Explain the gap the offer/product closes; optional tool or template demo."
+    },
+    {
+      "role": "next-step",
+      "seconds": [
+        25,
+        30
+      ],
+      "guidance": "One destination/action; disclose affiliate/sponsor and AI where required."
+    }
+  ],
+  "visual_grammar": "Faceless: screens, documents, diagrams, hands or generated/captured b-roll; one consistent palette/type system per channel; screen inserts large enough to read; no stock-photo collage; keep a series visual signature.",
+  "typography": "One strong headline per beat; captions 4-8 words; numbers/metrics large; channel-consistent font and accent; safe zones checked; avoid text over busy footage.",
+  "motion": "Brisk but readable; a visible change every 2-4 s; motion comes from screen action, highlight reveals or diagram build; repeated visual signature for series.",
+  "sound": "Consistent narrator or synthetic voice per channel; light bed; no stolen audio; one clear sound cue for the payoff; 2.5-3.2 words/s depending lane.",
+  "design_aesthetics": [
+    "japanese-swiss",
+    "reference-seeds-y2k-sony-ads",
+    "surfaces-materials-finishes-thermal-gradient"
+  ],
+  "quality_rules": [
+    "First frame is never black or a bare logo; show a face, the result, or one legible claim by 1.0 s.",
+    "One idea per beat; every claim is traceable to supplied evidence or marked as a hypothesis.",
+    "Text set for phone width: headline <= 6 words, body labels >= 2.6% of the short side, safe inside platform masks.",
+    "Use at least three distinct entry/motion devices over a 30 s film; never animate every layer with the same fade.",
+    "Vary caption/overlay family by section (hook lockup, calm explanation, proof callout); keep words translatable as sidecar data.",
+    "Never bake demo, sample, draft, mock, status or production labels into an audience frame; keep provenance in the manifest.",
+    "Audio is present on every film over 15 s; mix to the destination target (-14 LUFS online default, -1.5 dBTP ceiling) with voice separate from music/SFX stems.",
+    "Record a style card (format, aesthetic ids, typography, motion, palette, seed), exact source/prompt/provenance, and export hashes.",
+    "Every offer claim and affiliate relationship is accurate and disclosed; no fabricated income or results.",
+    "One useful payoff is delivered inside the film; it is not a pure teaser."
+  ],
+  "technologies": [
+    "prose-studio",
+    "hyperframes",
+    "image-tools",
+    "audio-tools",
+    "ffmpeg"
+  ],
+  "skills": [
+    "video-production",
+    "video-marketing-ads"
+  ],
+  "generate_skill": true,
+  "skill_icon": "megaphone",
+  "skill_description": "Build a faceless YouTube/TikTok promo or affiliate short for a niche: useful payoff, consistent channel kit, honest offer bridge and discovery-to-product loop.",
+  "workflow": [
+    "Pick one niche, audience need, offer and one measurable next action.",
+    "Choose a repeatable channel kit (format, voice, palette, type, intro/outro signature).",
+    "Script one useful payoff + bridge; verify offer claims, disclosure and destination link.",
+    "Produce asset-light visuals (screens/diagrams/hands), cut vertical-first, check muted comprehension and export variants."
+  ],
+  "failure_modes": [
+    "Generic hype with no niche",
+    "Withheld payoff / clickbait mismatch",
+    "Fake income or result",
+    "No disclosure of affiliate/AI"
+  ],
+  "disclosure": "Disclose affiliate/paid relationships, synthetic voice/imagery and any AI-generated content per platform rules; never fabricate results or endorsements.",
+  "sources": [
+    "https://x.com/tryahdd/status/2130053187436519435",
+    "library/video-story-and-formats/lists/02-viral-formats-by-lane.md",
+    "library/marketing-creative/lists/05-ad-formats-and-hit-rates.md"
+  ],
+  "evidence_grade": "A",
+  "status": "active",
+  "schema_version": "vrooli.video.format/v1"
+}

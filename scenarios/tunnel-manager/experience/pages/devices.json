@@ -1,0 +1,98 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "devices",
+    "title": "Devices",
+    "routes": [
+      "/devices"
+    ],
+    "purpose": "Understand how to open an app on another device."
+  },
+  "priorities": [
+    {
+      "statement": "Explain what a link can tell us about the device that opens it."
+    }
+  ],
+  "states": [
+    {
+      "id": "loading",
+      "description": "Waiting for the first response."
+    },
+    {
+      "id": "ready",
+      "description": "Understand how to open an app on another device."
+    },
+    {
+      "id": "partial",
+      "description": "Some checks are unavailable. Keep the remaining evidence visible."
+    },
+    {
+      "id": "request-error",
+      "description": "The request failed. Explain what could not be read."
+    },
+    {
+      "id": "empty",
+      "description": "There are no matching records."
+    }
+  ],
+  "regions": [
+    {
+      "id": "devices-results",
+      "purpose": "Understand how to open an app on another device.",
+      "component": {
+        "library": {
+          "component": "experience-surface",
+          "version": "1.0.3"
+        }
+      },
+      "lifecycle": {
+        "kind": "async",
+        "states": [
+          "loading",
+          "ready",
+          "partial",
+          "error",
+          "empty"
+        ]
+      }
+    }
+  ],
+  "elements": [
+    {
+      "id": "page",
+      "role": "region",
+      "name": "Devices"
+    }
+  ],
+  "claims": [
+    {
+      "id": "page-present",
+      "type": "element-present",
+      "statement": "Devices has a dedicated page region.",
+      "tier": "machine",
+      "elements": [
+        "page"
+      ]
+    },
+    {
+      "id": "evidence",
+      "type": "custom",
+      "statement": "Only observed connections can be described as verified devices.",
+      "tier": "manual"
+    }
+  ],
+  "bindings": {
+    "regions": {
+      "devices-results": {
+        "selector": "[data-experience-surface=\"devices-results\"]"
+      }
+    },
+    "elements": {
+      "page": {
+        "testid": "page-devices"
+      }
+    }
+  }
+}

@@ -1,0 +1,23 @@
+.footprint-evidence { min-inline-size: 0; }
+.footprint-evidence__empty { margin: 0; color: var(--color-text-secondary); font-size: .8rem; line-height: 1.5; }
+
+/* Cards, never a wide table: each row reads top to bottom at 360 px. */
+.footprint-evidence__list { display: grid; gap: .75rem; margin: 0; padding: 0; list-style: none; }
+.footprint-evidence__item {
+  display: grid;
+  gap: .4rem;
+  min-inline-size: 0;
+}
+/* A seed is not evidence: the card steps back rather than relying on colour alone (its badge says so). */
+.footprint-evidence__item[data-marker="seed"] { border-style: dashed; }
+
+.footprint-evidence__head { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .5rem; min-inline-size: 0; }
+.footprint-evidence__resource {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  color: var(--color-text-heading);
+  font-size: .86rem;
+  font-weight: 650;
+  overflow-wrap: break-word;
+}
+.footprint-evidence__detail { margin: 0; color: var(--color-text-secondary); font-size: .76rem; line-height: 1.45; }

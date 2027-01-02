@@ -1,0 +1,2910 @@
+{
+  "$schema": "../../../.vrooli/schemas/cli-manifest.schema.json",
+  "name": "deployment-manager",
+  "description": "Deployment Manager CLI for release governance and Nashira operations.",
+  "groups": [
+    {
+      "name": "evidence",
+      "description": "Evidence contract operations",
+      "commands": [
+        {
+          "name": "list",
+          "description": "List target verdicts for a profile and commit",
+          "positionals": [
+            {
+              "name": "profile_id",
+              "required": true,
+              "description": "Deployment profile identifier"
+            },
+            {
+              "name": "git_commit_hash",
+              "required": true,
+              "description": "Release commit hash"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "EvidenceService",
+            "method": "ListTargetVerdicts"
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "measure": {
+            "domain": "deployment_evidence_verdicts",
+            "intent": "How many producer evidence verdicts are recorded in the requested page for an exact profile and commit.",
+            "questions": [
+              "how many evidence verdicts exist for this release",
+              "show evidence verdict count"
+            ],
+            "params": {
+              "profile_id": {},
+              "git_commit_hash": {}
+            },
+            "result": {
+              "kind": "scalar",
+              "value_field": "count",
+              "unit": "verdicts",
+              "summary_template": "{count} evidence verdicts"
+            }
+          }
+        },
+        {
+          "name": "publish-report-fact",
+          "description": "Publish deployment-report freshness to Offer Desk [--report-path PATH --stale-after-days N]",
+          "flags": [
+            {
+              "name": "report-path",
+              "bind_waiver": "Local producer input: the command reads the deployment-manager report before constructing the AddFact request."
+            },
+            {
+              "name": "stale-after-days",
+              "default": "30",
+              "bind_waiver": "Local producer input: the command uses this value to classify report freshness before constructing the AddFact request."
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "releases",
+      "description": "Governed release operations",
+      "commands": [
+        {
+          "name": "recover",
+          "description": "Recover one exact release through its owner",
+          "positionals": [
+            {
+              "name": "release_id",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "review-key",
+              "required": true
+            },
+            {
+              "name": "candidate-id",
+              "required": true
+            },
+            {
+              "name": "destination-revision-id",
+              "required": true
+            },
+            {
+              "name": "action",
+              "default": "halt"
+            },
+            {
+              "name": "expected-predecessor-revision"
+            },
+            {
+              "name": "data-compatibility"
+            },
+            {
+              "name": "repair-artifacts",
+              "bind": {
+                "field": "repair_artifact_ids"
+              },
+              "bind_waiver": "The CLI parses platform=id pairs into the request map."
+            },
+            {
+              "name": "repair-bundle-sha256"
+            },
+            {
+              "name": "preview-ref",
+              "description": "Cloud owner reference returned by the matching dry run"
+            },
+            {
+              "name": "idempotency-key"
+            },
+            {
+              "name": "confirmation"
+            },
+            {
+              "name": "dry-run",
+              "type": "bool"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReleasesService",
+            "method": "Recover"
+          },
+          "governance": {
+            "effect": "destructive",
+            "run_eligible": true,
+            "requires_confirmation": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        },
+        {
+          "name": "operations",
+          "description": "List release operation IDs for one profile",
+          "positionals": [
+            {
+              "name": "profile_id",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "page-size"
+            },
+            {
+              "name": "page-token"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReleasesService",
+            "method": "ListOperationsByProfile"
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "qualify",
+          "description": "Start validation of a candidate against its approved intent",
+          "positionals": [
+            {
+              "name": "candidate_id",
+              "required": true
+            },
+            {
+              "name": "candidate_intent_id",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReleasesService",
+            "method": "StartCandidateQualification"
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "qualification",
+          "description": "Inspect a validation receipt",
+          "positionals": [
+            {
+              "name": "receipt_id",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReleasesService",
+            "method": "GetCandidateQualification"
+          },
+          "architecture": {
+            "primitive": "operational"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "wait-qualification",
+          "description": "Wait for a validation receipt update",
+          "positionals": [
+            {
+              "name": "receipt_id",
+              "required": true
+            },
+            {
+              "name": "wait_id",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "timeout",
+              "description": "Maximum wait, for example 30s"
+            },
+            {
+              "name": "after-revision"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReleasesService",
+            "method": "WaitCandidateQualification"
+          },
+          "architecture": {
+            "primitive": "operational"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "resume-cloud",
+          "description": "Resume a cloud operation",
+          "positionals": [
+            {
+              "name": "operation_id",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReleasesService",
+            "method": "ResumeCloudOperation"
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "check-staging-order",
+          "description": "Check the exact staging order and save the result without ordering a server or starting deployment",
+          "positionals": [
+            {
+              "name": "operation_id",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReleasesService",
+            "method": "CheckStagingOrder"
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "observe-cloud-health",
+          "description": "Read current service health for a completed or failed cloud operation",
+          "positionals": [
+            {
+              "name": "operation_id",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReleasesService",
+            "method": "ObserveCloudHealth"
+          },
+          "architecture": {
+            "primitive": "operational"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "resume-cloud-verification",
+          "description": "Continue cloud verification",
+          "positionals": [
+            {
+              "name": "operation_id",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReleasesService",
+            "method": "ResumeCloudVerification"
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "reconcile-cloud-recovery",
+          "description": "Reconcile a cloud recovery operation",
+          "positionals": [
+            {
+              "name": "operation_id",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReleasesService",
+            "method": "ReconcileCloudRecoveryOperation"
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "request-cloud-lease-renewal",
+          "description": "Request renewal of a cloud lease",
+          "positionals": [
+            {
+              "name": "operation_id",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReleasesService",
+            "method": "RequestCloudLeaseRenewal"
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "close-unapproved-cloud-release",
+          "description": "Close without promotion after an approval change, an inconclusive journey or a verified stop before that journey started",
+          "positionals": [
+            {
+              "name": "operation_id",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "confirm",
+              "required": true,
+              "local_only": true,
+              "description": "Repeat the operation ID to confirm closure without promotion"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReleasesService",
+            "method": "CloseUnapprovedCloudRelease"
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          },
+          "governance": {
+            "effect": "destructive",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ],
+            "requires_confirmation": true
+          }
+        },
+        {
+          "name": "request-cloud-teardown",
+          "description": "Request teardown of cloud resources",
+          "positionals": [
+            {
+              "name": "operation_id",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "intent",
+              "description": "Use check to read a receipt or import-retirement to verify a server already retired in Compute Manager. Use cancel-reservation to retire an unused reservation or retry to authorize another attempt on the same server and key if no receipt exists. Omit to retire a completed deployment."
+            },
+            {
+              "name": "confirm",
+              "required": true,
+              "local_only": true,
+              "description": "Repeat the operation ID to confirm teardown"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReleasesService",
+            "method": "RequestCloudTeardown"
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          },
+          "governance": {
+            "effect": "destructive",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ],
+            "requires_confirmation": true
+          }
+        },
+        {
+          "name": "list",
+          "description": "List releases",
+          "positionals": [
+            {
+              "name": "profile_id",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "limit"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReleasesService",
+            "method": "List"
+          },
+          "architecture": {
+            "primitive": "action"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "get",
+          "description": "Show a release",
+          "positionals": [
+            {
+              "name": "release_id",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReleasesService",
+            "method": "Get"
+          },
+          "architecture": {
+            "primitive": "action"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "operation",
+          "description": "Inspect one release operation",
+          "positionals": [
+            {
+              "name": "operation_id",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReleasesService",
+            "method": "GetOperation"
+          },
+          "architecture": {
+            "primitive": "action"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "dossier",
+          "description": "Inspect the release dossier",
+          "positionals": [
+            {
+              "name": "release_id",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReleasesService",
+            "method": "Dossier"
+          },
+          "architecture": {
+            "primitive": "action"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "health",
+          "description": "Check publication and updates",
+          "positionals": [
+            {
+              "name": "release_id",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "architecture": {
+            "primitive": "action"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "start",
+          "description": "Start an approved release",
+          "positionals": [
+            {
+              "name": "profile_id",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "commit",
+              "required": true,
+              "bind": {
+                "field": "git_commit_hash"
+              }
+            },
+            {
+              "name": "version",
+              "required": true,
+              "bind": {
+                "field": "release_version"
+              }
+            },
+            {
+              "name": "artifact-digest",
+              "required": true
+            },
+            {
+              "name": "candidate-id",
+              "required": true
+            },
+            {
+              "name": "destination-revision-id",
+              "required": true
+            },
+            {
+              "name": "readiness-review-key",
+              "required": true
+            },
+            {
+              "name": "authorization-epoch",
+              "required": true
+            },
+            {
+              "name": "channel"
+            },
+            {
+              "name": "idempotency-key"
+            },
+            {
+              "name": "notes",
+              "bind": {
+                "field": "release_notes"
+              }
+            },
+            {
+              "name": "platforms",
+              "description": "Comma-separated target platform IDs"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReleasesService",
+            "method": "Start"
+          },
+          "architecture": {
+            "primitive": "action"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "verify",
+          "description": "Verify a release",
+          "positionals": [
+            {
+              "name": "release_id",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "deep",
+              "type": "bool"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReleasesService",
+            "method": "Reverify"
+          },
+          "architecture": {
+            "primitive": "action"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "reconcile",
+          "description": "Reconcile a release",
+          "positionals": [
+            {
+              "name": "release_id",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "deep",
+              "type": "bool"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReleasesService",
+            "method": "Reconcile"
+          },
+          "architecture": {
+            "primitive": "action"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "register-candidate",
+          "description": "Register a candidate document",
+          "flags": [
+            {
+              "name": "file",
+              "required": true,
+              "bind": {
+                "field": "candidate",
+                "kind": "json_file"
+              },
+              "description": "Path to a protojson document"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReleasesService",
+            "method": "RegisterCandidate"
+          },
+          "architecture": {
+            "primitive": "action"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "prepare-cloud-destination",
+          "description": "Register a cloud target or approved staging policy without deploying",
+          "positionals": [
+            {
+              "name": "profile_id",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "expected-profile-version",
+              "required": true
+            },
+            {
+              "name": "environment",
+              "required": true
+            },
+            {
+              "name": "deployment-id"
+            },
+            {
+              "name": "target-id"
+            },
+            {
+              "name": "acquire-region"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReleasesService",
+            "method": "PrepareCloudDestination"
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "register-destination",
+          "description": "Register a destination document",
+          "flags": [
+            {
+              "name": "file",
+              "required": true,
+              "bind": {
+                "field": "revision",
+                "kind": "json_file"
+              },
+              "description": "Path to a protojson document"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReleasesService",
+            "method": "RegisterDestinationRevision"
+          },
+          "architecture": {
+            "primitive": "action"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "readiness-reviews",
+      "description": "Immutable evidence-bound readiness review operations",
+      "commands": [
+        {
+          "name": "report-evidence",
+          "description": "Report a producer observation for one exact readiness identity",
+          "positionals": [
+            {
+              "name": "scenario",
+              "required": true
+            },
+            {
+              "name": "profile_id",
+              "required": true
+            },
+            {
+              "name": "candidate_commit",
+              "required": true
+            },
+            {
+              "name": "artifact_digest",
+              "required": true
+            },
+            {
+              "name": "criterion_id",
+              "required": true
+            },
+            {
+              "name": "producer_binding",
+              "required": true
+            },
+            {
+              "name": "status",
+              "required": true
+            },
+            {
+              "name": "channel",
+              "required": true
+            },
+            {
+              "name": "targets",
+              "required": true,
+              "repeated": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "producer-version"
+            },
+            {
+              "name": "observed-at",
+              "required": true
+            },
+            {
+              "name": "evidence-reference",
+              "required": true
+            },
+            {
+              "name": "detail"
+            },
+            {
+              "name": "candidate-id"
+            },
+            {
+              "name": "destination-revision-id"
+            },
+            {
+              "name": "authorization-epoch"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReadinessService",
+            "method": "ReportEvidence"
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "scope",
+          "description": "Show facts and previous declarations for this exact release before review",
+          "positionals": [
+            {
+              "name": "scenario",
+              "required": true
+            },
+            {
+              "name": "profile_id",
+              "required": true
+            },
+            {
+              "name": "candidate_commit",
+              "required": true
+            },
+            {
+              "name": "artifact_digest",
+              "required": true
+            },
+            {
+              "name": "channel",
+              "required": true
+            },
+            {
+              "name": "targets",
+              "required": true,
+              "repeated": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "candidate-id"
+            },
+            {
+              "name": "destination-revision-id"
+            },
+            {
+              "name": "authorization-epoch"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReadinessService",
+            "method": "GetReviewScope"
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "prepare",
+          "description": "Prepare or resume one exact readiness review",
+          "positionals": [
+            {
+              "name": "scenario",
+              "required": true
+            },
+            {
+              "name": "profile_id",
+              "required": true
+            },
+            {
+              "name": "candidate_commit",
+              "required": true
+            },
+            {
+              "name": "artifact_digest",
+              "required": true
+            },
+            {
+              "name": "channel",
+              "required": true
+            },
+            {
+              "name": "targets",
+              "required": true,
+              "repeated": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "deliverable"
+            },
+            {
+              "name": "trigger"
+            },
+            {
+              "name": "fact",
+              "description": "Applicability fact as key=value; repeat for each declared release-shape fact",
+              "repeated": true,
+              "bind": {
+                "field": "facts"
+              },
+              "bind_waiver": "The CLI parses each repeated fact key=value argument into the PrepareReviewRequest.facts map before the Connect RPC call."
+            },
+            {
+              "name": "candidate-id"
+            },
+            {
+              "name": "destination-revision-id"
+            },
+            {
+              "name": "authorization-epoch"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReadinessService",
+            "method": "PrepareReview"
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "get",
+          "description": "Get one readiness review and its bounded evidence projection",
+          "positionals": [
+            {
+              "name": "review_key",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReadinessService",
+            "method": "GetReview"
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "list",
+          "description": "List bounded readiness review outcomes",
+          "flags": [
+            {
+              "name": "scenario"
+            },
+            {
+              "name": "profile-id"
+            },
+            {
+              "name": "page-token"
+            },
+            {
+              "name": "summary-only",
+              "type": "bool"
+            },
+            {
+              "name": "status"
+            },
+            {
+              "name": "page-size",
+              "default": "100"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReadinessService",
+            "method": "ListReviews"
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "measure": {
+            "intent": "How many durable readiness reviews match an optional lifecycle status in the requested bounded page.",
+            "questions": [
+              "how many readiness reviews exist",
+              "how many readiness reviews are approved"
+            ],
+            "params": {
+              "status": {},
+              "page_size": {
+                "default": "100"
+              }
+            },
+            "result": {
+              "kind": "scalar",
+              "value_field": "count",
+              "unit": "reviews",
+              "summary_template": "{count} readiness reviews"
+            }
+          }
+        },
+        {
+          "name": "sync",
+          "description": "Synchronize independently verified Swarm goal closure",
+          "positionals": [
+            {
+              "name": "review_key",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReadinessService",
+            "method": "SynchronizeGoalClosure"
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "approve",
+          "description": "Approve one exact readiness identity after synchronized goal closure",
+          "positionals": [
+            {
+              "name": "review_key",
+              "required": true
+            },
+            {
+              "name": "scenario",
+              "required": true
+            },
+            {
+              "name": "profile_id",
+              "required": true
+            },
+            {
+              "name": "candidate_commit",
+              "required": true
+            },
+            {
+              "name": "artifact_digest",
+              "required": true
+            },
+            {
+              "name": "channel",
+              "required": true
+            },
+            {
+              "name": "actor",
+              "required": true
+            },
+            {
+              "name": "targets",
+              "required": true,
+              "repeated": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "candidate-id"
+            },
+            {
+              "name": "destination-revision-id"
+            },
+            {
+              "name": "authorization-epoch"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReadinessService",
+            "method": "ApproveReview"
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "human-check",
+          "description": "Record an attributable independent human criterion verdict",
+          "positionals": [
+            {
+              "name": "review_key",
+              "required": true
+            },
+            {
+              "name": "criterion_id",
+              "required": true
+            },
+            {
+              "name": "verdict",
+              "required": true
+            },
+            {
+              "name": "actor",
+              "required": true
+            },
+            {
+              "name": "evidence_reference",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "reviewed-at",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReadinessService",
+            "method": "RecordHumanCheck"
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "policy-check",
+          "description": "Prove the embedded policy projection matches its canonical source",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReadinessService",
+            "method": "CheckPolicyProjection"
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "readiness-review-waivers",
+      "description": "Review-scoped waiver evidence",
+      "commands": [
+        {
+          "name": "list",
+          "description": "List bounded actor-, criterion-, review-, and expiry-scoped waivers",
+          "flags": [
+            {
+              "name": "review-key"
+            },
+            {
+              "name": "page-size",
+              "default": "100"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReadinessService",
+            "method": "ListReviewWaivers"
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "measure": {
+            "intent": "How many explicit review-scoped readiness waivers are recorded in the requested bounded page.",
+            "questions": [
+              "how many readiness waivers exist",
+              "show waiver count for a readiness review"
+            ],
+            "params": {
+              "review_key": {},
+              "page_size": {
+                "default": "100"
+              }
+            },
+            "result": {
+              "kind": "scalar",
+              "value_field": "count",
+              "unit": "waivers",
+              "summary_template": "{count} readiness review waivers"
+            }
+          }
+        },
+        {
+          "name": "create",
+          "description": "Create a bounded review- and criterion-scoped waiver",
+          "positionals": [
+            {
+              "name": "review_key",
+              "required": true
+            },
+            {
+              "name": "criterion_id",
+              "required": true
+            },
+            {
+              "name": "actor",
+              "required": true
+            },
+            {
+              "name": "reason",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "expires-at",
+              "required": true
+            },
+            {
+              "name": "invalidation-trigger"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ReadinessService",
+            "method": "CreateWaiver"
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "profiles",
+      "description": "Generated Connect profile operations",
+      "commands": [
+        {
+          "name": "list",
+          "description": "List deployment profiles",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ProfilesService",
+            "method": "ListProfiles"
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "create",
+          "description": "Create a deployment profile",
+          "positionals": [
+            {
+              "name": "name",
+              "required": true,
+              "description": "Profile name"
+            },
+            {
+              "name": "scenario",
+              "required": true,
+              "description": "Scenario identifier"
+            }
+          ],
+          "flags": [
+            {
+              "name": "tier",
+              "description": "Initial deployment tier",
+              "default": "2",
+              "bind": {
+                "field": "tiers"
+              }
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ProfilesService",
+            "method": "CreateProfile"
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "show",
+          "description": "Get a deployment profile",
+          "positionals": [
+            {
+              "name": "profile_id",
+              "required": true,
+              "description": "Profile identifier"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ProfilesService",
+            "method": "GetProfile"
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "update",
+          "description": "Update a deployment profile",
+          "positionals": [
+            {
+              "name": "profile_id",
+              "required": true,
+              "description": "Profile identifier"
+            }
+          ],
+          "flags": [
+            {
+              "name": "name",
+              "description": "Replacement profile name"
+            },
+            {
+              "name": "scenario",
+              "description": "Replacement scenario identifier"
+            },
+            {
+              "name": "tier",
+              "description": "Replacement deployment tier",
+              "bind": {
+                "field": "tiers"
+              }
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ProfilesService",
+            "method": "UpdateProfile"
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "delete",
+          "description": "Delete a deployment profile",
+          "positionals": [
+            {
+              "name": "profile_id",
+              "required": true,
+              "description": "Profile identifier"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ProfilesService",
+            "method": "DeleteProfile"
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "versions",
+          "description": "List profile versions",
+          "positionals": [
+            {
+              "name": "profile_id",
+              "required": true,
+              "description": "Profile identifier"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ProfilesService",
+            "method": "ListProfileVersions"
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "legacy",
+      "flat": true,
+      "description": "Existing operator commands retained while their domain transports are migrated to Connect-RPC.",
+      "commands": [
+        {
+          "name": "approvals",
+          "description": "Manage deployment approval gates",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "bundle",
+          "description": "Export bundle manifests through the owner compatibility route",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "deploy-desktop",
+          "description": "Run bundled desktop deployment",
+          "flags": [
+            {
+              "name": "profile",
+              "description": "Deployment profile identifier",
+              "required": true
+            },
+            {
+              "name": "commit",
+              "description": "Source Git commit hash, including for previews",
+              "required": true
+            },
+            {
+              "name": "output",
+              "description": "Bundle output directory"
+            },
+            {
+              "name": "platforms",
+              "description": "Comma-separated target platforms"
+            },
+            {
+              "name": "skip-build",
+              "description": "Skip binary compilation",
+              "bool": true
+            },
+            {
+              "name": "skip-validation",
+              "description": "Skip profile validation",
+              "bool": true
+            },
+            {
+              "name": "skip-packaging",
+              "description": "Skip Electron wrapper generation",
+              "bool": true
+            },
+            {
+              "name": "skip-installers",
+              "description": "Skip platform installer builds",
+              "bool": true
+            },
+            {
+              "name": "mode",
+              "description": "Deployment mode",
+              "default": "bundled"
+            },
+            {
+              "name": "signing-config",
+              "description": "Signing configuration JSON path"
+            },
+            {
+              "name": "timeout",
+              "description": "Deployment timeout",
+              "default": "10m"
+            },
+            {
+              "name": "dry-run",
+              "description": "Preview without executing",
+              "bool": true
+            },
+            {
+              "name": "distribution",
+              "description": "Delivery channel",
+              "default": "direct"
+            },
+            {
+              "name": "bundle-tunnel-manager",
+              "bool": true,
+              "description": "Require embedded phone access services"
+            },
+            {
+              "name": "format",
+              "description": "Output format (json)"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "android-validate",
+          "description": "Validate an immutable Android artifact on a physical target and record its verdict",
+          "flags": [
+            {
+              "name": "profile",
+              "description": "Deployment profile identifier",
+              "required": true
+            },
+            {
+              "name": "commit",
+              "description": "Full source git commit hash",
+              "required": true
+            },
+            {
+              "name": "artifact-ref",
+              "description": "scenario-to-android immutable artifact reference",
+              "required": true
+            },
+            {
+              "name": "target",
+              "description": "Exact Android target ID when automatic selection is ambiguous"
+            },
+            {
+              "name": "format",
+              "description": "Output format (json)"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "profile",
+          "description": "Manage deployment profiles",
+          "positionals": [
+            {
+              "name": "action",
+              "required": true,
+              "description": "Profile operation, such as create"
+            },
+            {
+              "name": "name",
+              "required": true,
+              "description": "Profile name"
+            },
+            {
+              "name": "scenario",
+              "required": true,
+              "description": "Scenario id"
+            }
+          ],
+          "flags": [
+            {
+              "name": "tier",
+              "description": "Deployment tier"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "releases",
+          "description": "Manage desktop releases",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "business",
+      "description": "Business receipts",
+      "commands": [
+        {
+          "name": "money",
+          "description": "Inspect receipts for YYYY-MM (default current UTC month)",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "month",
+              "required": false
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "requires_confirmation": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        }
+      ],
+      "flat": true
+    },
+    {
+      "name": "people",
+      "description": "Customer messages and answers",
+      "commands": [
+        {
+          "name": "list",
+          "description": "Read messages, optionally filtered by app",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "app",
+              "required": false
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "requires_confirmation": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "pending",
+          "description": "Read unanswered counts and deadlines by app without correspondence",
+          "needs_api": true,
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "requires_confirmation": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "planner",
+          "description": "Resolve the Plan Manager authoring page without starting a session",
+          "needs_api": true,
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "requires_confirmation": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "repairs",
+          "description": "List failed shopper checks for an app and shop with their latest results",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "app",
+              "required": true
+            },
+            {
+              "name": "shop",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "requires_confirmation": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "refusals",
+          "description": "Read unanswered store refusals for an app and shop name",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "app",
+              "required": true
+            },
+            {
+              "name": "shop",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "requires_confirmation": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "add",
+          "description": "Record a question from a JSON file",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "message",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "requires_confirmation": true,
+            "permissions": [
+              "network:internal",
+              "filesystem:read"
+            ]
+          }
+        },
+        {
+          "name": "save",
+          "description": "Save a revisioned answer from a JSON file",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "answer",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "requires_confirmation": true,
+            "permissions": [
+              "network:internal",
+              "filesystem:read"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "office",
+      "description": "Shared seller records and permissions",
+      "commands": [
+        {
+          "name": "get",
+          "description": "Read seller details, papers, rules and diary",
+          "needs_api": true,
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "requires_confirmation": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "calendar",
+          "description": "Show shop opening estimates and changes",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "app",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "requires_confirmation": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "edit",
+          "description": "Apply one operator change from a JSON file",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "change",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "requires_confirmation": true,
+            "permissions": [
+              "network:internal",
+              "filesystem:read"
+            ]
+          }
+        },
+        {
+          "name": "propose",
+          "description": "Propose an Office change for operator approval",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "change",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "requires_confirmation": true,
+            "permissions": [
+              "network:internal",
+              "filesystem:read"
+            ]
+          }
+        },
+        {
+          "name": "proposals",
+          "description": "List proposed Office changes and their decision",
+          "needs_api": true,
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "requires_confirmation": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "approve",
+          "description": "Approve one proposed Office change",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "id",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "requires_confirmation": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "reject",
+          "description": "Reject one proposed Office change",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "id",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "requires_confirmation": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "listing",
+      "description": "App listings and public pages",
+      "commands": [
+        {
+          "name": "get",
+          "description": "Read the revisioned listing draft",
+          "needs_api": true,
+          "flags": [
+            {
+              "name": "editor",
+              "bool": true,
+              "description": "Include private artwork, capture and contact observations alongside the draft"
+            }
+          ],
+          "positionals": [
+            {
+              "name": "app",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "requires_confirmation": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "pages",
+          "description": "Inspect public pages",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "app",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "requires_confirmation": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "save",
+          "description": "Save a revisioned listing from a JSON file",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "draft",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "requires_confirmation": true,
+            "permissions": [
+              "network:internal",
+              "filesystem:read"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "shops",
+      "description": "Shop requirements, trials and actions",
+      "commands": [
+        {
+          "name": "list",
+          "description": "Inspect shop requirements",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "app",
+              "required": false
+            },
+            {
+              "name": "profile",
+              "required": false
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "requires_confirmation": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "installer",
+          "description": "Follow the profile’s latest private Linux installer build",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "app",
+              "required": true
+            },
+            {
+              "name": "profile",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "requires_confirmation": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "download-installer",
+          "description": "Save an exact private Linux installer to a new file after verifying its digest",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "app",
+              "required": true
+            },
+            {
+              "name": "profile",
+              "required": true
+            },
+            {
+              "name": "build",
+              "required": true
+            },
+            {
+              "name": "sha256",
+              "required": true
+            },
+            {
+              "name": "output",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "requires_confirmation": true,
+            "permissions": [
+              "network:internal",
+              "filesystem:write"
+            ]
+          }
+        },
+        {
+          "name": "plugin",
+          "description": "Read plugin requirements and the last private package checks",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "app",
+              "required": true
+            },
+            {
+              "name": "profile",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "requires_confirmation": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "download-plugin",
+          "description": "Save an exact rehearsed private plugin archive to a new file after verifying its digest",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "app",
+              "required": true
+            },
+            {
+              "name": "profile",
+              "required": true
+            },
+            {
+              "name": "build",
+              "required": true
+            },
+            {
+              "name": "sha256",
+              "required": true
+            },
+            {
+              "name": "output",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "requires_confirmation": true,
+            "permissions": [
+              "network:internal",
+              "filesystem:write"
+            ]
+          }
+        },
+        {
+          "name": "prepare-plugin",
+          "description": "Compose, check or qualify an exact plugin package without publishing",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "app",
+              "required": true
+            },
+            {
+              "name": "profile",
+              "required": true
+            },
+            {
+              "name": "request",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "requires_confirmation": true,
+            "permissions": [
+              "network:internal",
+              "filesystem:read"
+            ]
+          }
+        },
+        {
+          "name": "submissions",
+          "description": "Read manual store review history for an app, profile and store",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "app",
+              "required": true
+            },
+            {
+              "name": "profile",
+              "required": true
+            },
+            {
+              "name": "shop",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "requires_confirmation": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "record-submission",
+          "description": "Record a dashboard status locally from a JSON file. Does not contact the store.",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "update",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "requires_confirmation": true,
+            "permissions": [
+              "network:internal",
+              "filesystem:read"
+            ]
+          }
+        },
+        {
+          "name": "device-checks",
+          "description": "Read named device observations for an app, profile and shop",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "app",
+              "required": true
+            },
+            {
+              "name": "profile",
+              "required": true
+            },
+            {
+              "name": "shop",
+              "required": true
+            },
+            {
+              "name": "id",
+              "required": false
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "requires_confirmation": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "walk",
+          "description": "Inspect a shopper journey for one artifact",
+          "needs_api": true,
+          "flags": [
+            {
+              "name": "pictures",
+              "bool": true,
+              "description": "Include retained app frames from this exact walk"
+            }
+          ],
+          "positionals": [
+            {
+              "name": "shop",
+              "required": true
+            },
+            {
+              "name": "app",
+              "required": true
+            },
+            {
+              "name": "platform",
+              "required": true
+            },
+            {
+              "name": "version",
+              "required": true
+            },
+            {
+              "name": "digest",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "requires_confirmation": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "repair",
+          "description": "Prepare an Agent Manager task for the latest failed walk without starting a run",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "walk_id",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "requires_confirmation": true,
+            "permissions": [
+              "network:internal",
+              "filesystem:read"
+            ]
+          }
+        },
+        {
+          "name": "trial",
+          "description": "Read a trial and optionally check the next version against the website channel",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "shop",
+              "required": true
+            },
+            {
+              "name": "app",
+              "required": true
+            },
+            {
+              "name": "profile",
+              "required": true
+            },
+            {
+              "name": "candidate_version",
+              "required": false
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "requires_confirmation": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "package-status",
+          "description": "Read package status for win or mac",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "shop",
+              "required": true
+            },
+            {
+              "name": "app",
+              "required": true
+            },
+            {
+              "name": "version",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "requires_confirmation": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "packages",
+          "description": "Inspect packages or submit a JSON receipt for win or mac",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "shop",
+              "required": true
+            },
+            {
+              "name": "app",
+              "required": true
+            },
+            {
+              "name": "version",
+              "required": true
+            },
+            {
+              "name": "receipt",
+              "required": false
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "requires_confirmation": true,
+            "permissions": [
+              "network:internal",
+              "filesystem:read"
+            ]
+          }
+        },
+        {
+          "name": "call",
+          "description": "Run a receipt-backed shop action from a JSON file",
+          "needs_api": true,
+          "positionals": [
+            {
+              "name": "shop",
+              "required": true
+            },
+            {
+              "name": "action",
+              "required": true
+            },
+            {
+              "name": "request",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "destructive",
+            "run_eligible": false,
+            "requires_confirmation": true,
+            "permissions": [
+              "network:internal",
+              "filesystem:read"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "secrets",
+      "description": "Deployment secret declarations",
+      "commands": [
+        {
+          "name": "plan",
+          "description": "Read the deployment plan",
+          "needs_api": true,
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "requires_confirmation": false,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "flags": [
+            {
+              "name": "scenario",
+              "required": true,
+              "description": "Scenario name"
+            },
+            {
+              "name": "tier",
+              "default": "tier-2-desktop",
+              "description": "Deployment tier"
+            },
+            {
+              "name": "resources",
+              "description": "Additional resources, comma separated"
+            },
+            {
+              "name": "include-optional",
+              "bool": true,
+              "description": "Include optional keys"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "omitted": [
+    {
+      "service": "ReleasesService",
+      "method": "ResolveStagingTarget",
+      "reason": "Scenario to Cloud verifies the bound server during an active deployment. Operators inspect the saved order with releases check-staging-order."
+    },
+    {
+      "service": "EvidenceService",
+      "method": "ReportTargetVerdict",
+      "reason": "Evidence is reported by scenario producers after a run; operators review it through the evidence surface."
+    },
+    {
+      "service": "EvidenceService",
+      "method": "GetEvidenceReview",
+      "reason": "Review is consumed by the operator UI and is not duplicated as a CLI command."
+    },
+    {
+      "service": "DeploymentsService",
+      "method": "DeployDesktop",
+      "reason": "The current operator command remains local while the generated client migration is completed."
+    },
+    {
+      "service": "MigrationService",
+      "method": "Report",
+      "reason": "The current operator command remains local while the generated client migration is completed."
+    },
+    {
+      "service": "MigrationService",
+      "method": "Status",
+      "reason": "The current operator command remains local while the generated client migration is completed."
+    },
+    {
+      "service": "ApprovalsService",
+      "method": "List",
+      "reason": "The current operator command remains local while the generated client migration is completed."
+    },
+    {
+      "service": "ApprovalsService",
+      "method": "Get",
+      "reason": "The current operator command remains local while the generated client migration is completed."
+    },
+    {
+      "service": "ApprovalsService",
+      "method": "Create",
+      "reason": "The current operator command remains local while the generated client migration is completed."
+    },
+    {
+      "service": "ApprovalsService",
+      "method": "Decide",
+      "reason": "The current operator command remains local while the generated client migration is completed."
+    },
+    {
+      "service": "ApprovalsService",
+      "method": "CheckReleaseGate",
+      "reason": "The current operator command remains local while the generated client migration is completed."
+    },
+    {
+      "service": "ApprovalsService",
+      "method": "SetRequiredPlatforms",
+      "reason": "The current operator command remains local while the generated client migration is completed."
+    },
+    {
+      "service": "ApprovalsService",
+      "method": "GetRequiredPlatforms",
+      "reason": "The current operator command remains local while the generated client migration is completed."
+    },
+    {
+      "service": "LPBSService",
+      "method": "GetConfig",
+      "reason": "The current operator command remains local while the generated client migration is completed."
+    },
+    {
+      "service": "LPBSService",
+      "method": "SaveConfig",
+      "reason": "The current operator command remains local while the generated client migration is completed."
+    },
+    {
+      "service": "ReleasesService",
+      "method": "RecordClientUpdateReceipt",
+      "reason": "Installed owners report client update receipts through the API; this producer operation is not an operator CLI command."
+    },
+    {
+      "service": "ReleasesService",
+      "method": "ReserveCandidateIntent",
+      "reason": "The interactive preparation flow checkpoints validated signing inputs through Connect. The releases CLI consumes the resulting prepared candidate via register-candidate."
+    },
+    {
+      "service": "ReleasesService",
+      "method": "CreateCandidateIntent",
+      "reason": "Candidate preparation clients use this operation through Connect. The releases CLI accepts a prepared candidate document via register-candidate."
+    },
+    {
+      "service": "ReleasesService",
+      "method": "GetCandidateIntent",
+      "reason": "Candidate preparation clients use this operation through Connect. The releases CLI accepts a prepared candidate document via register-candidate."
+    },
+    {
+      "service": "ReleasesService",
+      "method": "GetCandidatePreparationContext",
+      "reason": "Candidate preparation clients use this operation through Connect. The releases CLI accepts a prepared candidate document via register-candidate."
+    }
+  ],
+  "measures": {
+    "omitted": [
+      {
+        "domain": "deployment_approvals",
+        "reason": "Approval rows are release-gate workflow state; the supported analytical surface is the gate decision itself, not a historical count measure."
+      },
+      {
+        "domain": "deployment_evidence_refs",
+        "reason": "Artifact references are child evidence metadata returned with their owning verdict; the supported analytical measure counts verdicts and does not double-count child artifacts."
+      },
+      {
+        "domain": "profile_lpbs_release_config",
+        "reason": "LPBS release configuration is singleton operational configuration and has no independent historical measure."
+      },
+      {
+        "domain": "profile_versions",
+        "reason": "Profile versions are retrieved as deployment artifacts; version history is evidence for a profile rather than an independent analytical measure."
+      },
+      {
+        "domain": "profiles",
+        "reason": "Profiles are deployment configuration records; their operational lifecycle is exposed through profile and release operations rather than a standalone historical measure."
+      },
+      {
+        "domain": "releases",
+        "reason": "Release rows are the deployment workflow record consumed through release status and evidence review; no separate count measure is exposed."
+      }
+    ]
+  }
+}

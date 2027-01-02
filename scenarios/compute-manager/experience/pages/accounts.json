@@ -1,0 +1,142 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "accounts",
+    "title": "Accounts",
+    "routes": [
+      "/accounts"
+    ],
+    "purpose": "Connect providers, set the monthly limit, choose who keeps watch, and decide what agents may spend.",
+    "prd_refs": [
+      "OT-P1-004",
+      "OT-P0-004",
+      "OT-P0-005",
+      "OT-P0-008",
+      "OT-P2-005"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "What Compute Manager may do at each provider, in plain words."
+    },
+    {
+      "statement": "Who ends the rentals while this computer is off."
+    },
+    {
+      "statement": "The limit, and how close the month is to it."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "description": "Providers, the watcher, the limit, agents and language.",
+      "setup": {
+        "route": "/accounts"
+      }
+    },
+    {
+      "id": "loading",
+      "description": "Each part arrives on its own."
+    },
+    {
+      "id": "stale",
+      "description": "Each account says when its key was last tried."
+    },
+    {
+      "id": "empty",
+      "description": "No provider is connected yet."
+    },
+    {
+      "id": "partial",
+      "description": "One part can't be read. The others still work."
+    },
+    {
+      "id": "request-error",
+      "description": "The accounts can't be read right now."
+    }
+  ],
+  "elements": [
+    {
+      "id": "providers",
+      "name": "Providers",
+      "role": "list",
+      "description": "Each with what is allowed there and this month's cost."
+    },
+    {
+      "id": "watcher",
+      "name": "Who keeps watch",
+      "role": "region",
+      "description": "The computer that ends rentals on time, or that nothing does."
+    },
+    {
+      "id": "limit",
+      "name": "Monthly limit",
+      "role": "region",
+      "description": "A slider that is saved when the person lets go."
+    },
+    {
+      "id": "agents",
+      "name": "Agents",
+      "role": "region",
+      "description": "Which agents may rent, and above what they ask."
+    },
+    {
+      "id": "language",
+      "name": "Language",
+      "role": "region",
+      "description": "English, Japanese or Arabic."
+    },
+    {
+      "id": "main",
+      "name": "The page",
+      "role": "main",
+      "description": "The page's own part of the screen."
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "providers": {
+        "testid": "accounts-providers"
+      },
+      "watcher": {
+        "testid": "accounts-watcher"
+      },
+      "limit": {
+        "testid": "accounts-limit"
+      },
+      "agents": {
+        "testid": "accounts-agents"
+      },
+      "language": {
+        "testid": "accounts-language"
+      },
+      "main": {
+        "testid": "layout-main"
+      }
+    }
+  },
+  "claims": [
+    {
+      "id": "page-visible",
+      "type": "element-present",
+      "tier": "machine",
+      "statement": "The page opens directly at its address.",
+      "elements": [
+        "main"
+      ],
+      "states": [
+        "default"
+      ],
+      "rationale": "A refused key or a limit leads here."
+    },
+    {
+      "id": "no-key-on-screen",
+      "type": "custom",
+      "tier": "manual",
+      "statement": "Connect a provider. The key is entered on Vrooli Onboarding's page. This app never shows it or asks for it, not even in part.",
+      "rationale": "A hidden key in a picture is still a key in a picture."
+    }
+  ]
+}

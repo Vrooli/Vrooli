@@ -1,15 +1,18 @@
+import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { Code, FormInput, AlertCircle, Check, AlertTriangle, Search, RefreshCw, Undo2, Redo2, RotateCcw, ChevronDown } from "lucide-react";
-import { Button } from "../ui/button";
-import { Input } from "../ui/input";
-import { Alert } from "../ui/alert";
-import { HelpTooltip } from "../ui/tooltip";
-import { SSHKeySetup } from "./SSHKeySetup";
-import { ValidationSummary } from "./ValidationSummary";
+import { Button } from "../ui/button-adapter";
+import { DeploymentInput } from "../deployment/FieldControls";
+import { Alert } from "@vrooli/react-component-library/Alert/1";
+import { HelpTooltip } from "./HelpTooltip";
+import { ManifestValidationStatus } from "./ManifestValidationStatus";
 import { AutoFixPanel } from "./AutoFixPanel";
 import { AnnotatedCodeBlock, type LineAnnotation } from "../ui/annotated-code-block";
 import { mapJsonPathsToLines } from "../../lib/jsonPathToLine";
 import { selectors } from "../../consts/selectors";
+import { useManifestKeyboardShortcuts } from "../../hooks/useManifestKeyboardShortcuts";
 import type { useDeployment } from "../../hooks/useDeployment";
 import {
   listScenarios,
@@ -31,7 +34,8 @@ function getPortFromConfig(config: PortConfig): number | null {
   if (config.port) return config.port;
   if (config.range) {
     const match = config.range.match(/^(\d+)/);
-    if (match) return parseInt(match[1], 10);
+    const portText = match?.[1];
+    if (portText) return parseInt(portText, 10);
   }
   return null;
 }
@@ -76,35 +80,7 @@ export function StepManifest({ deployment }: StepManifestProps) {
   const [showResetMenu, setShowResetMenu] = useState(false);
   const resetMenuRef = useRef<HTMLDivElement>(null);
 
-  // Keyboard shortcuts for undo/redo
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      // Only handle when not typing in an input/textarea (except our JSON editor)
-      const target = e.target as HTMLElement;
-      const isEditorTextarea = target.getAttribute("data-testid") === selectors.manifest.input;
-      const isInputElement = target.tagName === "INPUT" || (target.tagName === "TEXTAREA" && !isEditorTextarea);
-
-      if (isInputElement) return;
-
-      if ((e.ctrlKey || e.metaKey) && e.key === "z") {
-        if (e.shiftKey) {
-          e.preventDefault();
-          redo();
-        } else {
-          e.preventDefault();
-          undo();
-        }
-      }
-      // Also support Ctrl+Y for redo
-      if ((e.ctrlKey || e.metaKey) && e.key === "y") {
-        e.preventDefault();
-        redo();
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [undo, redo]);
+  useManifestKeyboardShortcuts(undo, redo);
 
   // Close reset menu when clicking outside
   useEffect(() => {
@@ -507,7 +483,7 @@ export function StepManifest({ deployment }: StepManifestProps) {
             size="sm"
             onClick={undo}
             disabled={!canUndo}
-            className="text-slate-400 hover:text-slate-200 px-2"
+            className="text-[color:var(--color-neutral-slate-400)] hover:text-[color:var(--color-neutral-slate-200)] px-2"
             title="Undo (Ctrl+Z)"
           >
             <Undo2 className="h-4 w-4" />
@@ -517,13 +493,13 @@ export function StepManifest({ deployment }: StepManifestProps) {
             size="sm"
             onClick={redo}
             disabled={!canRedo}
-            className="text-slate-400 hover:text-slate-200 px-2"
+            className="text-[color:var(--color-neutral-slate-400)] hover:text-[color:var(--color-neutral-slate-200)] px-2"
             title="Redo (Ctrl+Shift+Z)"
           >
             <Redo2 className="h-4 w-4" />
           </Button>
 
-          <div className="w-px h-5 bg-slate-700 mx-1" />
+          <div className="w-px h-5 bg-[color:var(--color-neutral-slate-700)] mx-1" />
 
           {/* Reset dropdown */}
           <div className="relative" ref={resetMenuRef}>
@@ -531,7 +507,7 @@ export function StepManifest({ deployment }: StepManifestProps) {
               variant="ghost"
               size="sm"
               onClick={() => setShowResetMenu(!showResetMenu)}
-              className="text-slate-400 hover:text-slate-200"
+              className="text-[color:var(--color-neutral-slate-400)] hover:text-[color:var(--color-neutral-slate-200)]"
             >
               <RotateCcw className="h-4 w-4 mr-1.5" />
               Reset
@@ -539,10 +515,10 @@ export function StepManifest({ deployment }: StepManifestProps) {
             </Button>
 
             {showResetMenu && (
-              <div className="absolute right-0 mt-1 w-56 rounded-lg border border-white/10 bg-slate-900 shadow-lg z-20">
+              <div className="absolute right-0 mt-1 w-56 rounded-lg border border-[color:var(--color-contrast-light)]/10 bg-[color:var(--color-neutral-slate-900)] shadow-lg z-20">
                 <div className="p-1">
                   {selectedScenario && (
-                    <button
+                    <RclButton
                       type="button"
                       onClick={() => {
                         const ports: Record<string, number> = {};
@@ -558,33 +534,33 @@ export function StepManifest({ deployment }: StepManifestProps) {
                         resetManifestWithScenario(selectedScenario.id, ports);
                         setShowResetMenu(false);
                       }}
-                      className="w-full text-left px-3 py-2 text-sm rounded hover:bg-slate-800 text-slate-200"
+                      className="w-full text-left px-3 py-2 text-sm rounded hover:bg-[color:var(--color-neutral-slate-800)] text-[color:var(--color-neutral-slate-200)]"
                     >
                       <div className="font-medium">Reset with current scenario</div>
-                      <div className="text-xs text-slate-500 mt-0.5">
+                      <div className="text-xs text-[color:var(--color-neutral-slate-500)] mt-0.5">
                         Keep "{selectedScenario.id}" selected, reset other fields
                       </div>
-                    </button>
+                    </RclButton>
                   )}
-                  <button
+                  <RclButton
                     type="button"
                     onClick={() => {
                       resetManifestToDefaults();
                       setShowResetMenu(false);
                     }}
-                    className="w-full text-left px-3 py-2 text-sm rounded hover:bg-slate-800 text-slate-200"
+                    className="w-full text-left px-3 py-2 text-sm rounded hover:bg-[color:var(--color-neutral-slate-800)] text-[color:var(--color-neutral-slate-200)]"
                   >
                     <div className="font-medium">Reset to defaults</div>
-                    <div className="text-xs text-slate-500 mt-0.5">
+                    <div className="text-xs text-[color:var(--color-neutral-slate-500)] mt-0.5">
                       Clear all fields and start fresh
                     </div>
-                  </button>
+                  </RclButton>
                 </div>
               </div>
             )}
           </div>
 
-          <div className="w-px h-5 bg-slate-700 mx-1" />
+          <div className="w-px h-5 bg-[color:var(--color-neutral-slate-700)] mx-1" />
 
           <Button
             variant="ghost"
@@ -594,7 +570,7 @@ export function StepManifest({ deployment }: StepManifestProps) {
               validate();
             }}
             disabled={isValidating || !parsedManifest.ok}
-            className="text-slate-400 hover:text-slate-200"
+            className="text-[color:var(--color-neutral-slate-400)] hover:text-[color:var(--color-neutral-slate-200)]"
           >
             <RefreshCw className={`h-4 w-4 mr-1.5 ${isValidating ? "animate-spin" : ""}`} />
             Revalidate
@@ -604,14 +580,14 @@ export function StepManifest({ deployment }: StepManifestProps) {
 
       {/* JSON Parse Error */}
       {!parsedManifest.ok && (
-        <Alert variant="error" title="Invalid JSON">
+        <Alert tone="danger" title="Invalid JSON" descriptionAs="div" description={<>
           {parsedManifest.error}
-        </Alert>
+        </>} />
       )}
 
       {/* Validation Summary (shown in Form mode) */}
       {mode === "form" && (
-        <ValidationSummary
+        <ManifestValidationStatus
           issues={validationIssues}
           error={validationError}
           isValidating={isValidating}
@@ -624,14 +600,14 @@ export function StepManifest({ deployment }: StepManifestProps) {
         <div className="grid gap-6 md:grid-cols-2">
           {/* Scenario Section - Moved to top for logical flow */}
           <div className="space-y-4 md:col-span-2">
-            <h3 className="text-sm font-medium text-slate-300 flex items-center gap-2">
+            <h3 className="text-sm font-medium text-[color:var(--color-neutral-slate-300)] flex items-center gap-2">
               Scenario
               <HelpTooltip content="The scenario to deploy. Must exist in your Vrooli installation." />
             </h3>
             <div className="relative">
               <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
-                <input
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[color:var(--color-neutral-slate-500)]" />
+                <RclInput
                   type="text"
                   placeholder="Search scenarios..."
                   value={showScenarioDropdown ? scenarioSearch : formValues.scenarioId}
@@ -649,48 +625,48 @@ export function StepManifest({ deployment }: StepManifestProps) {
                     // Delay to allow click on dropdown item
                     setTimeout(() => setShowScenarioDropdown(false), 200);
                   }}
-                  className={`w-full rounded-lg border bg-black/30 pl-9 pr-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-500 ${
-                    scenarioIdError ? "border-red-500/50" : "border-white/10"
+                  className={`w-full rounded-lg border bg-[color:var(--color-contrast-dark)]/30 pl-9 pr-3 py-2 text-sm text-[color:var(--color-neutral-slate-100)] placeholder:text-[color:var(--color-neutral-slate-500)] focus:outline-none focus:ring-2 focus:ring-[color:var(--color-neutral-slate-500)] ${
+                    scenarioIdError ? "border-[color:var(--color-danger-red-500)]/50" : "border-[color:var(--color-contrast-light)]/10"
                   }`}
                 />
                 {scenariosLoading && (
                   <div className="absolute right-3 top-1/2 -translate-y-1/2">
-                    <div className="h-4 w-4 animate-spin rounded-full border-2 border-slate-500 border-t-transparent" />
+                    <div className="h-4 w-4 animate-spin rounded-full border-2 border-[color:var(--color-neutral-slate-500)] border-t-transparent" />
                   </div>
                 )}
               </div>
 
               {/* Scenario Dropdown */}
               {showScenarioDropdown && !scenariosLoading && (
-                <div className="absolute z-10 mt-1 w-full max-h-60 overflow-auto rounded-lg border border-white/10 bg-slate-900 shadow-lg">
+                <div className="absolute z-10 mt-1 w-full max-h-60 overflow-auto rounded-lg border border-[color:var(--color-contrast-light)]/10 bg-[color:var(--color-neutral-slate-900)] shadow-lg">
                   {scenariosError ? (
-                    <div className="px-3 py-2 text-sm text-red-400">{scenariosError}</div>
+                    <div className="px-3 py-2 text-sm text-[color:var(--color-danger-red-400)]">{scenariosError}</div>
                   ) : filteredScenarios.length === 0 ? (
-                    <div className="px-3 py-2 text-sm text-slate-500">No scenarios found</div>
+                    <div className="px-3 py-2 text-sm text-[color:var(--color-neutral-slate-500)]">No scenarios found</div>
                   ) : (
                     filteredScenarios.map((scenario) => (
-                      <button
+                      <RclButton
                         key={scenario.id}
                         type="button"
                         onClick={() => selectScenario(scenario.id)}
-                        className={`w-full text-left px-3 py-2 hover:bg-slate-800 flex items-center gap-2 ${
-                          scenario.id === formValues.scenarioId ? "bg-slate-800" : ""
+                        className={`w-full text-left px-3 py-2 hover:bg-[color:var(--color-neutral-slate-800)] flex items-center gap-2 ${
+                          scenario.id === formValues.scenarioId ? "bg-[color:var(--color-neutral-slate-800)]" : ""
                         }`}
                       >
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2">
-                            <span className="text-sm text-slate-100 font-medium truncate">
+                            <span className="text-sm text-[color:var(--color-neutral-slate-100)] font-medium truncate">
                               {scenario.id}
                             </span>
                             {scenario.id === formValues.scenarioId && (
-                              <Check className="h-4 w-4 text-green-400 flex-shrink-0" />
+                              <Check className="h-4 w-4 text-[color:var(--color-success-green-400)] flex-shrink-0" />
                             )}
                           </div>
                           {scenario.displayName && scenario.displayName !== scenario.id && (
-                            <div className="text-xs text-slate-400 truncate">{scenario.displayName}</div>
+                            <div className="text-xs text-[color:var(--color-neutral-slate-400)] truncate">{scenario.displayName}</div>
                           )}
                         </div>
-                      </button>
+                      </RclButton>
                     ))
                   )}
                 </div>
@@ -699,40 +675,40 @@ export function StepManifest({ deployment }: StepManifestProps) {
               {/* Selected scenario info */}
               {selectedScenario && !showScenarioDropdown && (
                 <div className="mt-1.5 space-y-1">
-                  <p className="text-xs text-green-400 flex items-center gap-1">
+                  <p className="text-xs text-[color:var(--color-success-green-400)] flex items-center gap-1">
                     <Check className="h-3 w-3" />
                     {selectedScenario.displayName ?? selectedScenario.id}
                     {selectedScenario.ports && Object.keys(selectedScenario.ports).length > 0 && (
-                      <span className="text-slate-500 ml-1">
+                      <span className="text-[color:var(--color-neutral-slate-500)] ml-1">
                         · {Object.keys(selectedScenario.ports).length} port(s) defined
                       </span>
                     )}
                   </p>
                   {/* Dependencies info */}
                   {isFetchingDependencies && (
-                    <p className="text-xs text-slate-400 flex items-center gap-1">
-                      <div className="h-3 w-3 animate-spin rounded-full border border-slate-500 border-t-transparent" />
+                    <p className="text-xs text-[color:var(--color-neutral-slate-400)] flex items-center gap-1">
+                      <span className="inline-block h-3 w-3 animate-spin rounded-full border border-[color:var(--color-neutral-slate-500)] border-t-transparent" />
                       Fetching dependencies...
                     </p>
                   )}
                   {!isFetchingDependencies && fetchedResources.length > 0 && (
-                    <p className="text-xs text-blue-400 flex items-center gap-1">
+                    <p className="text-xs text-[color:var(--color-primary-blue-400)] flex items-center gap-1">
                       <Check className="h-3 w-3" />
                       Resources: {fetchedResources.join(", ")}
-                      <span className="text-slate-500 ml-1">
+                      <span className="text-[color:var(--color-neutral-slate-500)] ml-1">
                         (from {dependencySource === "analyzer" ? "dependency analyzer" : "service.json"})
                       </span>
                     </p>
                   )}
                   {!isFetchingDependencies && fetchedResources.length === 0 && dependencySource && (
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-[color:var(--color-neutral-slate-500)]">
                       No resource dependencies detected
                     </p>
                   )}
                 </div>
               )}
               {scenarioIdError && (
-                <p className="mt-1.5 text-xs text-red-400 flex items-center gap-1">
+                <p className="mt-1.5 text-xs text-[color:var(--color-danger-red-400)] flex items-center gap-1">
                   <AlertCircle className="h-3 w-3" />
                   {scenarioIdError}
                 </p>
@@ -743,19 +719,19 @@ export function StepManifest({ deployment }: StepManifestProps) {
           {/* Target Section */}
           <div className="space-y-4 md:col-span-2">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-medium text-slate-300 flex items-center gap-2">
+              <h3 className="text-sm font-medium text-[color:var(--color-neutral-slate-300)] flex items-center gap-2">
                 Target Server
                 <HelpTooltip content="The VPS where your scenario will be deployed. Must have SSH access." />
               </h3>
               <a
                 href="#docs/guides/vps-setup"
-                className="text-xs text-blue-400 hover:text-blue-300 hover:underline transition-colors"
+                className="text-xs text-[color:var(--color-primary-blue-400)] hover:text-[color:var(--color-primary-blue-300)] hover:underline transition-colors"
               >
                 Need help setting up a VPS?
               </a>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Input
+              <DeploymentInput
                 label="Host IP or Hostname"
                 placeholder="203.0.113.10"
                 value={formValues.host}
@@ -764,7 +740,7 @@ export function StepManifest({ deployment }: StepManifestProps) {
                 warning={hostWarning}
                 isLoading={isCheckingHost}
               />
-              <Input
+              <DeploymentInput
                 label="Domain"
                 placeholder="example.com"
                 value={formValues.domain}
@@ -776,38 +752,23 @@ export function StepManifest({ deployment }: StepManifestProps) {
             </div>
           </div>
 
-          {/* SSH Configuration Section - shown when host is entered */}
+          {/* Target access: keys never travel through the manifest. */}
           {formValues.host && formValues.host !== "203.0.113.10" && (
-            <div className="md:col-span-2">
-              <SSHKeySetup
-                host={formValues.host}
-                port={parsedManifest.ok ? parsedManifest.value.target?.vps?.port ?? 22 : 22}
-                user={parsedManifest.ok ? parsedManifest.value.target?.vps?.user ?? "root" : "root"}
-                selectedKeyPath={deployment.sshKeyPath}
-                onKeyPathChange={(keyPath) => {
-                  deployment.setSSHKeyPath(keyPath);
-                  // Also update the manifest's key_path field
-                  if (keyPath && parsedManifest.ok) {
-                    const manifest = { ...parsedManifest.value };
-                    manifest.target = {
-                      ...manifest.target,
-                      vps: { ...manifest.target.vps, key_path: keyPath }
-                    };
-                    deployment.setManifestJson(JSON.stringify(manifest, null, 2));
-                  }
-                }}
-                onConnectionStatusChange={deployment.setSSHConnectionStatus}
-              />
+            <div className="md:col-span-2 rounded-lg border border-[color:var(--color-neutral-slate-800)] bg-[color:var(--color-neutral-slate-900)]/40 p-3 text-xs text-[color:var(--color-neutral-slate-400)]">
+              Target access is bound outside the manifest: enroll the host with{" "}
+              <code className="text-[color:var(--color-neutral-slate-300)]">vrooli-bridge onboard</code>, or let the cloud reach it over SSH with
+              your agent or default key. A deployment converted from an older manifest keeps its key through the
+              credential binding <code className="text-[color:var(--color-neutral-slate-300)]">vrooli/scenario-to-cloud:ssh-key</code>.
             </div>
           )}
 
           {/* Ports Section */}
           <div className="space-y-4 md:col-span-2">
-            <h3 className="text-sm font-medium text-slate-300 flex items-center gap-2">
+            <h3 className="text-sm font-medium text-[color:var(--color-neutral-slate-300)] flex items-center gap-2">
               Ports
               <HelpTooltip content="Ports for the deployed services, loaded from the scenario's service.json." />
               {selectedScenario?.ports && Object.keys(selectedScenario.ports).length > 0 && (
-                <span className="text-xs text-slate-500 font-normal">
+                <span className="text-xs text-[color:var(--color-neutral-slate-500)] font-normal">
                   (from {selectedScenario.id})
                 </span>
               )}
@@ -819,7 +780,7 @@ export function StepManifest({ deployment }: StepManifestProps) {
                   const portKey = key === "websocket" ? "ws" : key;
                   const currentValue = formValues.ports[portKey] ?? getPortFromConfig(config) ?? 0;
                   return (
-                    <Input
+                    <DeploymentInput
                       key={key}
                       label={portKeyToLabel(key)}
                       type="number"
@@ -831,7 +792,7 @@ export function StepManifest({ deployment }: StepManifestProps) {
                 })}
               </div>
             ) : (
-              <div className="text-sm text-slate-500 italic">
+              <div className="text-sm text-[color:var(--color-neutral-slate-500)] italic">
                 {formValues.scenarioId
                   ? "No ports defined in this scenario's service.json"
                   : "Select a scenario to configure ports"}
@@ -841,36 +802,33 @@ export function StepManifest({ deployment }: StepManifestProps) {
 
           {/* Options Section */}
           <div className="space-y-4 md:col-span-2">
-            <h3 className="text-sm font-medium text-slate-300">Bundle Options</h3>
+            <h3 className="text-sm font-medium text-[color:var(--color-neutral-slate-300)]">Bundle Options</h3>
             <div className="flex flex-wrap gap-4">
               <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
+                <RclCheckbox
                   checked={formValues.includePackages}
                   onChange={(e) => updateFormField("includePackages", e.target.checked)}
-                  className="rounded border-slate-600 bg-slate-800 text-blue-500 focus:ring-blue-500"
+                  className="rounded border-[color:var(--color-neutral-slate-600)] bg-[color:var(--color-neutral-slate-800)] text-[color:var(--color-primary-blue-500)] focus:ring-[color:var(--color-primary-blue-500)]"
                 />
-                <span className="text-sm text-slate-300">Include packages</span>
+                <span className="text-sm text-[color:var(--color-neutral-slate-300)]">Include packages</span>
                 <HelpTooltip content="Include the packages/ directory in the bundle" />
               </label>
               <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
+                <RclCheckbox
                   checked={formValues.includeAutoheal}
                   onChange={(e) => updateFormField("includeAutoheal", e.target.checked)}
-                  className="rounded border-slate-600 bg-slate-800 text-blue-500 focus:ring-blue-500"
+                  className="rounded border-[color:var(--color-neutral-slate-600)] bg-[color:var(--color-neutral-slate-800)] text-[color:var(--color-primary-blue-500)] focus:ring-[color:var(--color-primary-blue-500)]"
                 />
-                <span className="text-sm text-slate-300">Include autoheal</span>
+                <span className="text-sm text-[color:var(--color-neutral-slate-300)]">Include autoheal</span>
                 <HelpTooltip content="Include vrooli-autoheal for automatic recovery" />
               </label>
               <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
+                <RclCheckbox
                   checked={formValues.caddyEnabled}
                   onChange={(e) => updateFormField("caddyEnabled", e.target.checked)}
-                  className="rounded border-slate-600 bg-slate-800 text-blue-500 focus:ring-blue-500"
+                  className="rounded border-[color:var(--color-neutral-slate-600)] bg-[color:var(--color-neutral-slate-800)] text-[color:var(--color-primary-blue-500)] focus:ring-[color:var(--color-primary-blue-500)]"
                 />
-                <span className="text-sm text-slate-300">Enable Caddy</span>
+                <span className="text-sm text-[color:var(--color-neutral-slate-300)]">Enable Caddy</span>
                 <HelpTooltip content="Use Caddy for automatic HTTPS with Let's Encrypt" />
               </label>
             </div>
@@ -878,7 +836,7 @@ export function StepManifest({ deployment }: StepManifestProps) {
             {/* Caddy Email - shown when Caddy is enabled */}
             {formValues.caddyEnabled && (
               <div className="mt-4">
-                <Input
+                <DeploymentInput
                   label="Let's Encrypt Email"
                   placeholder="admin@example.com"
                   value={formValues.caddyEmail}
@@ -893,12 +851,12 @@ export function StepManifest({ deployment }: StepManifestProps) {
 
       {/* Form mode with parse error */}
       {mode === "form" && !formValues && (
-        <Alert variant="warning" title="Cannot edit in form mode">
+        <Alert tone="warning" title="Cannot edit in form mode" descriptionAs="div" description={<>
           <div className="flex items-center gap-2">
             <AlertCircle className="h-4 w-4" />
             Fix the JSON syntax errors to use form editing, or switch to JSON mode.
           </div>
-        </Alert>
+        </>} />
       )}
 
       {/* JSON Mode */}
@@ -906,12 +864,12 @@ export function StepManifest({ deployment }: StepManifestProps) {
         <div className="space-y-4">
           {/* API validation error (e.g., unknown field, schema error) */}
           {validationError && (
-            <Alert variant="error" title="Validation Error">
+            <Alert tone="danger" title="Validation Error" descriptionAs="div" description={<>
               <div className="flex items-start gap-2">
                 <AlertCircle className="h-4 w-4 flex-shrink-0 mt-0.5" />
                 <span>{validationError}</span>
               </div>
-            </Alert>
+            </>} />
           )}
 
           {/* Single editable code block with syntax highlighting and annotations */}
@@ -930,23 +888,23 @@ export function StepManifest({ deployment }: StepManifestProps) {
 
           {/* Validation issues list */}
           {validationIssues && validationIssues.length > 0 && (
-            <div className="space-y-2 rounded-lg border border-slate-700 p-3 bg-slate-900/50">
-              <div className="text-sm font-medium text-slate-300 mb-2">Validation Issues</div>
+            <div className="space-y-2 rounded-lg border border-[color:var(--color-neutral-slate-700)] p-3 bg-[color:var(--color-neutral-slate-900)]/50">
+              <div className="text-sm font-medium text-[color:var(--color-neutral-slate-300)] mb-2">Validation Issues</div>
               {validationIssues.map((issue, index) => (
                 <div
                   key={`${issue.severity}-${issue.path}-${index}`}
-                  className="flex items-start gap-2 text-sm p-2 rounded bg-slate-800/50"
+                  className="flex items-start gap-2 text-sm p-2 rounded bg-[color:var(--color-neutral-slate-800)]/50"
                 >
                   {issue.severity === "error" ? (
-                    <AlertCircle className="h-3.5 w-3.5 text-red-400 flex-shrink-0 mt-0.5" />
+                    <AlertCircle className="h-3.5 w-3.5 text-[color:var(--color-danger-red-400)] flex-shrink-0 mt-0.5" />
                   ) : (
-                    <AlertTriangle className="h-3.5 w-3.5 text-amber-400 flex-shrink-0 mt-0.5" />
+                    <AlertTriangle className="h-3.5 w-3.5 text-[color:var(--color-warning-amber-400)] flex-shrink-0 mt-0.5" />
                   )}
                   <div className="min-w-0 flex-1">
-                    <code className="text-xs text-slate-500 font-mono">{issue.path}</code>
-                    <p className="text-slate-300">{issue.message}</p>
+                    <code className="text-xs text-[color:var(--color-neutral-slate-500)] font-mono">{issue.path}</code>
+                    <p className="text-[color:var(--color-neutral-slate-300)]">{issue.message}</p>
                     {issue.hint && (
-                      <p className="text-xs text-slate-500 mt-0.5">{issue.hint}</p>
+                      <p className="text-xs text-[color:var(--color-neutral-slate-500)] mt-0.5">{issue.hint}</p>
                     )}
                   </div>
                 </div>

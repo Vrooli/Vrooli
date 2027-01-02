@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 6,
+  "kind": "temporal",
+  "flowId": "gct.baseline.identity.lifecycle.api",
+  "domain": "baseline",
+  "description": "GCT owns a generation-scoped baseline identity: a new capture run advances generation, same-run attachment resumes in place, retry runs stay within that generation, and deletion leaves a tombstone that only a new generation can reopen.",
+  "model": {"module":"BaselineIdentityLifecycle","seed":"2026121001","maxSteps":6,"traceCount":6,"verify":{"invariants":["TypeOK","IllegalTransitionsPreserveState"]}},
+  "states": [
+    {"id":"absent","quint":"Absent","initial":true},
+    {"id":"capturing","quint":"Capturing"},
+    {"id":"ready","quint":"Ready"},
+    {"id":"failed","quint":"Failed"},
+    {"id":"deleted","quint":"Deleted"}
+  ],
+  "events": [
+    {"id":"begin_capture","quint":"BeginCapture"},
+    {"id":"replace_run","quint":"ReplaceRun"},
+    {"id":"mark_ready","quint":"MarkReady"},
+    {"id":"mark_failed","quint":"MarkFailed"},
+    {"id":"mark_deleted","quint":"MarkDeleted"}
+  ],
+  "transitionDefaults": {"invalid":{"to":"self","wantError":true}},
+  "transitions": [
+    {"from":"absent","event":"begin_capture","to":"capturing"},
+    {"from":"absent","event":"mark_deleted","to":"deleted"},
+    {"from":"capturing","event":"begin_capture","to":"capturing"},
+    {"from":"capturing","event":"replace_run","to":"capturing"},
+    {"from":"capturing","event":"mark_ready","to":"ready"},
+    {"from":"capturing","event":"mark_failed","to":"failed"},
+    {"from":"capturing","event":"mark_deleted","to":"deleted"},
+    {"from":"ready","event":"begin_capture","to":"capturing"},
+    {"from":"ready","event":"mark_ready","to":"ready"},
+    {"from":"ready","event":"mark_deleted","to":"deleted"},
+    {"from":"failed","event":"begin_capture","to":"capturing"},
+    {"from":"failed","event":"mark_failed","to":"failed"},
+    {"from":"deleted","event":"begin_capture","to":"capturing"},
+    {"from":"deleted","event":"mark_deleted","to":"deleted"}
+  ],
+  "invariants": [
+    {"id":"type_ok","quint":"TypeOK","description":"The identity lifecycle remains within its declared state and event domain."},
+    {"id":"illegal_transitions_preserve_state","quint":"IllegalTransitionsPreserveState","description":"A status write rejected by the production transition owner leaves the persisted record unchanged."}
+  ],
+  "traces": [
+    {"name":"capture_retry_ready_then_delete","initial":"absent","steps":[
+      {"event":"begin_capture","want":"capturing","wantError":false},
+      {"event":"begin_capture","want":"capturing","wantError":false},
+      {"event":"replace_run","want":"capturing","wantError":false},
+      {"event":"mark_ready","want":"ready","wantError":false},
+      {"event":"mark_deleted","want":"deleted","wantError":false}
+    ]},
+    {"name":"failed_generation_restarts_at_next_generation","initial":"absent","steps":[
+      {"event":"begin_capture","want":"capturing","wantError":false},
+      {"event":"mark_failed","want":"failed","wantError":false},
+      {"event":"begin_capture","want":"capturing","wantError":false}
+    ]},
+    {"name":"deleted_tombstone_reopens_only_with_new_capture","initial":"absent","steps":[
+      {"event":"mark_deleted","want":"deleted","wantError":false},
+      {"event":"mark_ready","want":"deleted","wantError":true},
+      {"event":"begin_capture","want":"capturing","wantError":false}
+    ]},
+    {"name":"all_states_and_events_have_bounded_examples","initial":"absent","steps":[
+      {"event":"begin_capture","want":"capturing","wantError":false},
+      {"event":"mark_ready","want":"ready","wantError":false},
+      {"event":"mark_ready","want":"ready","wantError":false},
+      {"event":"begin_capture","want":"capturing","wantError":false},
+      {"event":"mark_failed","want":"failed","wantError":false}
+    ]}
+  ],
+  "runtime": {"go":{"package":"flow","statusType":"Status","eventType":"Event","constantPrefix":"BaselineIdentityLifecycle"}},
+  "replay": {"transition":{"function":"TransitionBaselineIdentityLifecycle","stateType":"State","statusField":"Status"}}
+}

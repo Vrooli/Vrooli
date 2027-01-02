@@ -3,14 +3,16 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { Users, ArrowUpDown, RefreshCw } from "lucide-react";
-import { Button } from "../components/ui/button";
-import { EmptyState } from "../components/EmptyState";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
 import { ErrorAlert } from "../components/ErrorAlert";
-import { PageHeader } from "../components/PageHeader";
+import { PageHeader } from "@vrooli/react-component-library/PageHeader/2";
 import { Panel } from "../components/Panel";
-import { Spinner } from "../components/Spinner";
+import { EventLoadingIndicator } from "../components/EventLoadingIndicator";
 import { fetchEvents, type EventEnvelope } from "../lib/api";
 import { HEALTH_POLL_INTERVAL_MS } from "../lib/constants";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Table } from "@vrooli/react-component-library/Table/1";
 
 interface ScenarioStats {
   scenario: string;
@@ -109,35 +111,35 @@ export function ScenarioMetricsPage() {
   return (
     <div className="space-y-4" data-testid="scenario-metrics-page">
       <PageHeader
-        icon={Users}
+        leading={<Users className="h-5 w-5 text-[var(--color-primary)]" />} level={2}
         title="Per-Scenario Metrics"
         actions={
-          <Button size="sm" variant="outline" onClick={() => refetch()}>
+          <Button size="sm" variant="outline" onClick={() => refetch()} shape="pill">
             <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
             Refresh
           </Button>
         }
       />
 
-      {isLoading && <Spinner label="Loading scenario metrics..." />}
+      {isLoading && <EventLoadingIndicator label="Loading scenario metrics..." />}
       {error && <ErrorAlert error={error} onRetry={() => refetch()} compact />}
 
       {stats.length > 0 && (
         <Panel>
           <div className="overflow-x-auto">
-            <table className="w-full text-sm" data-testid="scenario-metrics-table">
+            <Table mode="semantic" className="w-full text-sm" data-testid="scenario-metrics-table">
               <thead>
-                <tr className="border-b border-[var(--border-subtle)] text-left text-xs text-[var(--text-faint)]">
+                <tr className="border-b border-[var(--color-border)] text-left text-xs text-[var(--color-muted-foreground)]">
                   {columns.map((col) => (
                     <th key={col.key} className="px-3 py-2">
-                      <button
-                        className="inline-flex items-center gap-1 hover:text-[var(--text-secondary)]"
+                      <RclButton type="submit"
+                        className="inline-flex items-center gap-1 hover:text-[var(--color-muted-foreground)]"
                         onClick={() => toggleSort(col.key)}
                         data-testid={`sort-${col.key}`}
                       >
                         {col.label}
                         <ArrowUpDown className="h-3 w-3" />
-                      </button>
+                      </RclButton>
                     </th>
                   ))}
                 </tr>
@@ -146,36 +148,36 @@ export function ScenarioMetricsPage() {
                 {stats.map((row) => (
                   <tr
                     key={row.scenario}
-                    className="border-b border-[var(--border-subtle)] hover:bg-white/5"
+                    className="border-b border-[var(--color-border)] hover:bg-white/5"
                     data-testid={`scenario-row-${row.scenario}`}
                   >
                     <td className="px-3 py-2 font-mono">
-                      <button
+                      <RclButton type="submit"
                         onClick={() => navigate(`/events?source=${encodeURIComponent(row.scenario)}`)}
-                        className="text-[var(--text-accent)] hover:underline"
+                        className="text-[var(--color-primary)] hover:underline"
                         title="View events from this scenario"
                       >
                         {row.scenario}
-                      </button>
+                      </RclButton>
                     </td>
-                    <td className="px-3 py-2 text-[var(--text-secondary)]">{row.outbound}</td>
-                    <td className="px-3 py-2 text-[var(--text-secondary)]">{row.inbound}</td>
+                    <td className="px-3 py-2 text-[var(--color-muted-foreground)]">{row.outbound}</td>
+                    <td className="px-3 py-2 text-[var(--color-muted-foreground)]">{row.inbound}</td>
                     <td className="px-3 py-2">
-                      <span className={row.errorRate > 0.1 ? "text-[var(--status-unhealthy)]" : "text-[var(--text-secondary)]"}>
+                      <span className={row.errorRate > 0.1 ? "text-[var(--color-danger)]" : "text-[var(--color-muted-foreground)]"}>
                         {(row.errorRate * 100).toFixed(1)}%
                       </span>
                     </td>
-                    <td className="px-3 py-2 text-[var(--text-secondary)]">{row.uniqueTypes}</td>
+                    <td className="px-3 py-2 text-[var(--color-muted-foreground)]">{row.uniqueTypes}</td>
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
           </div>
         </Panel>
       )}
 
       {data && stats.length === 0 && (
-        <EmptyState icon={Users} title="No scenario data yet" description="Scenario metrics will appear once events start flowing between scenarios." />
+        <EmptyState density="compact" icon={<Users aria-hidden className="h-5 w-5" />} title="No scenario data yet" description="Scenario metrics will appear once events start flowing between scenarios." />
       )}
     </div>
   );

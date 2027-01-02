@@ -1,0 +1,23 @@
+/*
+ * The shared file viewer (@vrooli/file-viewer) is themed with RGB channel
+ * triplets so Tailwind can compose an alpha, which hex tokens cannot supply.
+ * This file is the Hub's mapping from its own palette (theme/tokens.css and
+ * design-tokens.css) into those triplets, one block per theme in the same
+ * selectors as tokens.css. viewerTokens.test.ts fails when a triplet drifts
+ * from the palette color it stands for.
+ *
+ * Dark is the default field; the light blocks are the daylight variant. The
+ * accent is the one cyan signal, with dark ink for text on it.
+ */
+
+:root {
+}
+
+:root[data-resolved-theme="light"],
+:root[data-theme="light"] {
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-resolved-theme="dark"]):not([data-theme="dark"]) {
+  }
+}

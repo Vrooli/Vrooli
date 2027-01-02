@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	catalog "test-genie/internal/orchestrator/phases"
 )
 
 // Descriptor describes a test phase from the server catalog.
@@ -16,20 +18,10 @@ type Descriptor struct {
 	DefaultTimeoutSeconds int    `json:"defaultTimeoutSeconds"`
 }
 
-// AllowedPhases enumerates the standard phase set the planner understands.
-var AllowedPhases = []string{
-	"structure",
-	"standards",
-	"dependencies",
-	"lint",
-	"docs",
-	"smoke",
-	"unit",
-	"integration",
-	"playbooks",
-	"e2e", // alias for playbooks
-	"business",
-	"performance",
+// allowedPhaseNames returns the canonical phase set the planner understands,
+// derived from the test-genie catalog (the single source of truth).
+func allowedPhaseNames() []string {
+	return catalog.ValidPhaseNames()
 }
 
 // NormalizeSelection validates and deduplicates a phase selection.
@@ -46,8 +38,9 @@ func NormalizeSelection(phases []string) ([]string, error) {
 		}
 	}
 
-	allowed := make(map[string]struct{}, len(AllowedPhases))
-	for _, phase := range AllowedPhases {
+	allowedNames := allowedPhaseNames()
+	allowed := make(map[string]struct{}, len(allowedNames))
+	for _, phase := range allowedNames {
 		allowed[phase] = struct{}{}
 	}
 
@@ -58,9 +51,11 @@ func NormalizeSelection(phases []string) ([]string, error) {
 		if normalizedName == "" {
 			continue
 		}
-		normalizedName = NormalizeAlias(normalizedName)
 		if _, exists := allowed[normalizedName]; !exists {
-			return nil, fmt.Errorf("unknown phase '%s' (allowed: %s)", phase, strings.Join(AllowedPhases, ","))
+			if replacement := retiredPhaseReplacement(normalizedName); replacement != "" {
+				return nil, fmt.Errorf("unknown phase '%s'; use '%s' instead", phase, replacement)
+			}
+			return nil, fmt.Errorf("unknown phase '%s' (allowed: %s)", phase, strings.Join(allowedNames, ","))
 		}
 		if _, dup := seen[normalizedName]; dup {
 			continue
@@ -71,13 +66,28 @@ func NormalizeSelection(phases []string) ([]string, error) {
 	return normalized, nil
 }
 
+func retiredPhaseReplacement(name string) string {
+	switch name {
+	case "playbooks", "playbook", "e2e":
+		return "workflow"
+	case "ui-health":
+		return "experience"
+	default:
+		return ""
+	}
+}
+
+// DeprecatedAliasWarnings remains for the execute argument shape; retired
+// phase names now fail validation and cannot reach warning output.
+func DeprecatedAliasWarnings([]string) []string { return nil }
+
 // NamesFromDescriptors returns the ordered, normalized list of phase names
 // provided by the server catalog.
 func NamesFromDescriptors(descriptors []Descriptor) []string {
 	var names []string
 	seen := make(map[string]struct{}, len(descriptors))
 	for _, desc := range descriptors {
-		name := NormalizeAlias(NormalizeName(desc.Name))
+		name := NormalizeName(desc.Name)
 		if name == "" {
 			continue
 		}
@@ -90,7 +100,7 @@ func NamesFromDescriptors(descriptors []Descriptor) []string {
 	return names
 }
 
-// ApplySkip removes any phases present in the skip list, honoring aliases.
+// ApplySkip removes phases present in the skip list.
 func ApplySkip(phases, skip []string) []string {
 	if len(phases) == 0 || len(skip) == 0 {
 		// Still de-duplicate aliases to avoid repeated entries.
@@ -98,7 +108,7 @@ func ApplySkip(phases, skip []string) []string {
 	}
 	skipSet := make(map[string]struct{}, len(skip))
 	for _, s := range skip {
-		name := NormalizeAlias(NormalizeName(s))
+		name := NormalizeName(s)
 		if name == "" {
 			continue
 		}
@@ -108,7 +118,7 @@ func ApplySkip(phases, skip []string) []string {
 	seen := make(map[string]struct{}, len(phases))
 	var filtered []string
 	for _, phase := range phases {
-		name := NormalizeAlias(NormalizeName(phase))
+		name := NormalizeName(phase)
 		if name == "" {
 			continue
 		}
@@ -131,7 +141,7 @@ func dedupeNormalized(phases []string) []string {
 	seen := make(map[string]struct{}, len(phases))
 	var result []string
 	for _, phase := range phases {
-		name := NormalizeAlias(NormalizeName(phase))
+		name := NormalizeName(phase)
 		if name == "" {
 			continue
 		}
@@ -146,17 +156,7 @@ func dedupeNormalized(phases []string) []string {
 
 // NormalizeName lowercases and trims a phase name.
 func NormalizeName(name string) string {
-	return strings.ToLower(strings.TrimSpace(name))
-}
-
-// NormalizeAlias maps phase aliases to canonical names.
-func NormalizeAlias(name string) string {
-	switch name {
-	case "e2e":
-		return "playbooks"
-	default:
-		return name
-	}
+	return catalog.NormalizeKey(name)
 }
 
 // MakeDescriptorMaps builds lookup maps from phase descriptors.
@@ -164,7 +164,7 @@ func MakeDescriptorMaps(descriptors []Descriptor) (map[string]Descriptor, map[st
 	descMap := make(map[string]Descriptor, len(descriptors))
 	targets := make(map[string]time.Duration, len(descriptors))
 	for _, desc := range descriptors {
-		key := strings.ToLower(strings.TrimSpace(desc.Name))
+		key := NormalizeName(desc.Name)
 		if key == "" {
 			continue
 		}

@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Keeper of Small Lights</title>
+<style>
+  @font-face { font-family: "Archivo"; src: url("../../../../../packages/design-fonts/fonts/Archivo-variable.ttf") format("truetype"); font-weight: 100 900; }
+  @font-face { font-family: "Literata"; src: url("../../../../../packages/design-fonts/fonts/Literata-variable.ttf") format("truetype"); font-weight: 200 900; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #0b1d27; }
+  #stage { position: fixed; inset: 0; overflow: hidden; background: radial-gradient(120% 80% at 74% 46%, #163a44 0%, #0c222d 58%, #07151d 100%); }
+  #scene { position: absolute; inset: -40px; transform-origin: 58% 52%; will-change: transform; }
+  svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .grain { position: absolute; inset: 0; opacity: .24; mix-blend-mode: soft-light; pointer-events: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E"); }
+  .vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 55% 48%, transparent 48%, rgba(0, 8, 12, .55) 100%); }
+  .line { position: absolute; left: 88px; top: 410px; width: 720px; margin: 0; color: #f6eedb; font-family: "Literata", Georgia, serif; font-weight: 430; font-size: 68px; line-height: 1.12; letter-spacing: -0.015em; white-space: pre-line; text-shadow: 0 5px 22px rgba(0, 12, 18, .55); opacity: 0; will-change: opacity, transform; }
+  #line2 { top: 396px; width: 760px; }
+  #title { position: absolute; left: 88px; top: 1210px; width: 720px; margin: 0; color: #fff3d6; font-family: "Literata", Georgia, serif; font-weight: 520; font-size: 92px; line-height: 1.02; letter-spacing: -0.025em; white-space: pre-line; text-shadow: 0 8px 34px rgba(0, 9, 13, .62), 0 0 60px rgba(255, 197, 110, .18); opacity: 0; will-change: opacity, transform; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="scene">
+    <svg id="world" viewBox="0 0 1080 1920" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <radialGradient id="skyGlow" cx="72%" cy="42%" r="62%">
+          <stop offset="0%" stop-color="#2d6d72" stop-opacity=".75"/>
+          <stop offset="46%" stop-color="#143944" stop-opacity=".42"/>
+          <stop offset="100%" stop-color="#07151d" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="lampGlow" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#fff0be" stop-opacity=".95"/>
+          <stop offset="32%" stop-color="#ffc56e" stop-opacity=".55"/>
+          <stop offset="100%" stop-color="#ffc56e" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="beamGrad" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#ffe9b0" stop-opacity=".55"/>
+          <stop offset="55%" stop-color="#ffd58a" stop-opacity=".2"/>
+          <stop offset="100%" stop-color="#ffc56e" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="seaGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#123847"/>
+          <stop offset="100%" stop-color="#0a2430"/>
+        </linearGradient>
+        <linearGradient id="farGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#1b4c53"/>
+          <stop offset="100%" stop-color="#102f3b"/>
+        </linearGradient>
+        <linearGradient id="towerGrad" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#13323b"/>
+          <stop offset="52%" stop-color="#f0dcae"/>
+          <stop offset="60%" stop-color="#fff0c3"/>
+          <stop offset="100%" stop-color="#1c3a42"/>
+        </linearGradient>
+        <filter id="paperShadow" x="-30%" y="-30%" width="160%" height="160%">
+          <feDropShadow dx="0" dy="16" stdDeviation="18" flood-color="#010609" flood-opacity=".55"/>
+        </filter>
+        <filter id="softShadow" x="-30%" y="-30%" width="160%" height="160%">
+          <feDropShadow dx="0" dy="8" stdDeviation="9" flood-color="#010609" flood-opacity=".45"/>
+        </filter>
+        <filter id="paperGrainFilter">
+          <feTurbulence type="fractalNoise" baseFrequency=".75" numOctaves="2" seed="11" result="n"/>
+          <feColorMatrix type="saturate" values="0"/>
+          <feComponentTransfer><feFuncA type="linear" slope=".18"/></feComponentTransfer>
+          <feComposite in2="SourceGraphic" operator="in"/>
+        </filter>
+        <filter id="blurGlow" x="-80%" y="-80%" width="260%" height="260%">
+          <feGaussianBlur stdDeviation="22"/>
+        </filter>
+      </defs>
+
+      <rect x="0" y="0" width="1080" height="1920" fill="#0b1d27"/>
+      <rect x="0" y="0" width="1080" height="1920" fill="url(#skyGlow)"/>
+
+      <!-- stars -->
+      <g id="stars"></g>
+
+      <!-- moon -->
+      <g id="moon">
+        <circle cx="214" cy="350" r="128" fill="#ffe6ae" opacity=".11" filter="url(#blurGlow)"/>
+        <circle cx="214" cy="350" r="88" fill="#fff1cb"/>
+        <circle cx="248" cy="320" r="88" fill="#0e2530" opacity=".92"/>
+        <circle cx="214" cy="350" r="88" fill="#ffe9b9" opacity=".18"/>
+      </g>
+
+      <!-- distant cut-paper layer -->
+      <g id="farLayer" filter="url(#softShadow)">
+        <path d="M-80 1330 C 140 1180, 300 1240, 450 1290 C 620 1345, 760 1240, 920 1210 C 1020 1190, 1110 1220, 1180 1260 L 1180 1500 L -80 1500 Z" fill="url(#farGrad)"/>
+        <path d="M-80 1370 C 120 1280, 280 1310, 430 1350 C 620 1400, 790 1315, 960 1300 C 1050 1292, 1120 1315, 1180 1340 L 1180 1560 L -80 1560 Z" fill="#0e2b37"/>
+      </g>
+
+      <!-- mid cut-paper layer with lighthouse island -->
+      <g id="midLayer" filter="url(#paperShadow)">
+        <path d="M-80 1480 C 120 1400, 290 1432, 470 1472 C 600 1502, 715 1478, 790 1425 C 900 1348, 1030 1378, 1180 1441 L 1180 1720 L -80 1720 Z" fill="#123541"/>
+        <path d="M-80 1540 C 170 1470, 350 1510, 540 1540 C 720 1568, 870 1520, 1020 1518 C 1090 1517, 1140 1530, 1180 1545 L 1180 1800 L -80 1800 Z" fill="#0c2733"/>
+      </g>
+
+      <!-- lighthouse island + tower -->
+      <g id="lighthouse" filter="url(#paperShadow)">
+        <path d="M700 1535 C 740 1460, 840 1448, 916 1468 C 980 1484, 1030 1518, 1068 1578 L 1068 1680 L 678 1680 Z" fill="#1a4048"/>
+        <!-- tower body -->
+        <path d="M828 766 L 884 766 L 916 1502 L 790 1502 Z" fill="url(#towerGrad)"/>
+        <!-- tower side shadow layers -->
+        <path d="M828 766 L 850 766 L 826 1502 L 790 1502 Z" fill="#173740" opacity=".82"/>
+        <path d="M884 766 L 906 792 L 926 1502 L 916 1502 Z" fill="#c99d5b" opacity=".35"/>
+        <!-- tower bands -->
+        <path d="M804 1170 L 908 1170 L 912 1228 L 800 1228 Z" fill="#173640" opacity=".82"/>
+        <path d="M798 1344 L 914 1344 L 917 1396 L 795 1396 Z" fill="#173640" opacity=".78"/>
+        <!-- gallery / lantern room -->
+        <rect x="800" y="712" width="112" height="20" rx="6" fill="#0d2730"/>
+        <path d="M816 712 L 896 712 L 886 618 L 826 618 Z" fill="#f4dfae"/>
+        <path d="M816 712 L 838 712 L 836 618 L 826 618 Z" fill="#173640" opacity=".78"/>
+        <rect x="834" y="632" width="44" height="62" rx="6" fill="#ffe2a0"/>
+        <path d="M822 618 L 890 618 L 856 566 L 822 566 Z" fill="#11303a"/>
+        <rect x="850" y="542" width="12" height="30" rx="4" fill="#0f2932"/>
+        <!-- light inside lantern -->
+        <circle id="lampCore" cx="856" cy="660" r="74" fill="url(#lampGlow)"/>
+      </g>
+
+      <!-- rotating beam -->
+      <g id="beamGroup" transform="translate(856 660)">
+        <path id="beam" d="M 0 -24 L -760 -190 L -760 130 L 0 24 Z" fill="url(#beamGrad)" filter="url(#blurGlow)" opacity=".72"/>
+        <path id="beamCore" d="M 0 -12 L -760 -88 L -760 62 L 0 12 Z" fill="#ffe6a6" opacity=".14" filter="url(#blurGlow)"/>
+      </g>
+
+      <!-- drifting paper clouds -->
+      <g id="clouds" filter="url(#softShadow)">
+        <g id="cloudA" transform="translate(260 610)">
+          <path d="M0 42 C 10 18, 40 8, 66 18 C 80 -4, 118 -8, 138 12 C 164 4, 190 20, 194 44 C 150 58, 52 62, 0 42 Z" fill="#16404a"/>
+          <path d="M6 46 C 46 36, 70 40, 108 34 C 142 29, 176 34, 194 44 C 150 62, 54 64, 6 46 Z" fill="#0e2d37"/>
+        </g>
+        <g id="cloudB" transform="translate(620 440) scale(.72)">
+          <path d="M0 42 C 10 18, 40 8, 66 18 C 80 -4, 118 -8, 138 12 C 164 4, 190 20, 194 44 C 150 58, 52 62, 0 42 Z" fill="#123843"/>
+        </g>
+      </g>
+
+      <!-- water / foreground cut paper waves -->
+      <g id="water" filter="url(#paperShadow)">
+        <path d="M-80 1608 C 120 1552, 300 1620, 500 1596 C 710 1570, 880 1618, 1180 1562 L 1180 1960 L -80 1960 Z" fill="url(#seaGrad)"/>
+        <path d="M-80 1676 C 160 1624, 360 1690, 590 1662 C 790 1638, 980 1690, 1180 1640 L 1180 1980 L -80 1980 Z" fill="#09212c"/>
+        <!-- wave highlight strips -->
+        <path d="M110 1668 C 210 1640, 316 1652, 410 1670 C 312 1678, 210 1680, 110 1668 Z" fill="#2c6b70" opacity=".55"/>
+        <path d="M590 1728 C 690 1698, 800 1712, 892 1734 C 790 1742, 688 1746, 590 1728 Z" fill="#235a62" opacity=".5"/>
+        <path d="M180 1812 C 280 1782, 392 1796, 486 1816 C 384 1824, 282 1828, 180 1812 Z" fill="#1d4c55" opacity=".5"/>
+      </g>
+
+      <!-- little paper boat -->
+      <g id="boat" transform="translate(320 1578)">
+        <path d="M-86 18 L 86 18 L 58 62 L -58 62 Z" fill="#f4ecd8"/>
+        <path d="M-86 18 L 0 18 L -16 62 L -58 62 Z" fill="#d7c7a8"/>
+        <path d="M0 18 L 0 -98 L 68 18 Z" fill="#fff6df"/>
+        <path d="M0 18 L 0 -98 L -36 18 Z" fill="#e9dcc0"/>
+        <path d="M-86 18 L 86 18 L 82 28 L -82 28 Z" fill="#b99c6d" opacity=".7"/>
+      </g>
+
+      <!-- foreground reeds -->
+      <g id="reeds" filter="url(#paperShadow)">
+        <path d="M-40 1960 C 30 1820, 80 1710, 126 1604 C 112 1720, 112 1810, 148 1950 L 210 1960 C 178 1840, 178 1752, 214 1648 C 238 1760, 262 1860, 294 1960 Z" fill="#06171f"/>
+        <path d="M920 1960 C 934 1826, 962 1722, 1004 1646 C 996 1756, 1014 1840, 1062 1960 Z" fill="#05151c"/>
+        <path d="M860 1960 C 852 1800, 880 1732, 908 1682 C 900 1792, 928 1872, 954 1960 Z" fill="#071b24" opacity=".92"/>
+      </g>
+
+      <!-- grain overlay -->
+      <rect x="0" y="0" width="1080" height="1920" filter="url(#paperGrainFilter)" opacity=".28"/>
+    </svg>
+    <div class="grain"></div>
+    <div class="vignette"></div>
+    <p class="line" id="line1">Some lights
+are small.</p>
+    <p class="line" id="line2">They still
+find you.</p>
+    <p id="title">The Keeper
+of Small Lights</p>
+  </div>
+</div>
+<script>
+(() => {
+  const params = new URLSearchParams(location.search);
+  const DURATION = Number(params.get("duration") || 14);
+  const W = window.innerWidth || 1080;
+  const H = window.innerHeight || 1920;
+  const stage = document.getElementById("stage");
+  const scene = document.getElementById("scene");
+  stage.style.width = W + "px";
+  stage.style.height = H + "px";
+  const svg = document.getElementById("world");
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  // Reposition the SVG layout authored on a 1080x1920 grid to the actual viewport.
+  const baseW = 1080, baseH = 1920;
+  svg.setAttribute("viewBox", `0 0 ${baseW} ${baseH}`);
+  svg.setAttribute("preserveAspectRatio", "xMidYMid slice");
+
+  const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+  const span = (t, a, b) => clamp((t - a) / (b - a));
+  const easeOut = (x) => 1 - Math.pow(1 - clamp(x), 3);
+  const easeInOut = (x) => {
+    x = clamp(x);
+    return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  };
+  const eased = (t, a, b) => easeOut(span(t, a, b));
+  const seeded = (seed) => () => {
+    seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const rand = seeded(1107);
+
+  // deterministic star field
+  const starsGroup = document.getElementById("stars");
+  const stars = [];
+  for (let i = 0; i < 92; i++) {
+    const x = rand() * baseW;
+    const y = 60 + rand() * 1160;
+    const r = 1.4 + rand() * 3.6;
+    const phase = rand() * Math.PI * 2;
+    const speed = 0.5 + rand() * 1.8;
+    const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    c.setAttribute("cx", x.toFixed(1));
+    c.setAttribute("cy", y.toFixed(1));
+    c.setAttribute("r", r.toFixed(2));
+    c.setAttribute("fill", i % 7 === 0 ? "#ffe6ae" : "#d8efe9");
+    starsGroup.appendChild(c);
+    stars.push({ el: c, phase, speed, base: r });
+  }
+
+  const el = {
+    line1: document.getElementById("line1"),
+    line2: document.getElementById("line2"),
+    title: document.getElementById("title"),
+    beamGroup: document.getElementById("beamGroup"),
+    beam: document.getElementById("beam"),
+    beamCore: document.getElementById("beamCore"),
+    lampCore: document.getElementById("lampCore"),
+    boat: document.getElementById("boat"),
+    farLayer: document.getElementById("farLayer"),
+    midLayer: document.getElementById("midLayer"),
+    water: document.getElementById("water"),
+    reeds: document.getElementById("reeds"),
+    cloudA: document.getElementById("cloudA"),
+    cloudB: document.getElementById("cloudB"),
+    lighthouse: document.getElementById("lighthouse"),
+    moon: document.getElementById("moon"),
+  };
+
+  function placeText(node, y, opacity, dx, scale, blur) {
+    node.style.opacity = opacity.toFixed(4);
+    node.style.transform = `translate(${dx.toFixed(2)}px, ${y.toFixed(2)}px) scale(${scale.toFixed(4)})`;
+    node.style.filter = blur > 0.01 ? `blur(${blur.toFixed(2)}px)` : "none";
+  }
+
+  window.__renderAt = (t) => {
+    t = Math.max(0, Math.min(DURATION, Number(t) || 0));
+    const p = t / DURATION;
+
+    // gentle camera breath + drift
+    const camScale = 1.035 + 0.025 * easeInOut(p) + 0.01 * Math.sin(t * 0.24);
+    const camX = -10 + 14 * easeInOut(p);
+    const camY = 6 - 12 * easeInOut(p);
+    scene.style.transform = `translate(${camX.toFixed(2)}px, ${camY.toFixed(2)}px) scale(${camScale.toFixed(4)})`;
+
+    // parallax layers
+    const drift = (t / DURATION) - 0.5;
+    el.farLayer.setAttribute("transform", `translate(${(-8 * drift).toFixed(2)} ${(4 * drift).toFixed(2)})`);
+    el.midLayer.setAttribute("transform", `translate(${(12 * drift).toFixed(2)} ${(-3 * drift).toFixed(2)})`);
+    el.water.setAttribute("transform", `translate(${(22 * drift).toFixed(2)} ${(8 * Math.sin(t * 0.7)).toFixed(2)})`);
+    el.reeds.setAttribute("transform", `translate(${(38 * drift).toFixed(2)} 0)`);
+    el.lighthouse.setAttribute("transform", `translate(${(8 * drift).toFixed(2)} 0)`);
+    el.moon.setAttribute("transform", `translate(${(-12 - 14 * drift).toFixed(2)} ${(-92 - 6 * Math.sin(t * 0.3)).toFixed(2)})`);
+
+    // star twinkle
+    for (const star of stars) {
+      const tw = 0.62 + 0.38 * Math.sin(t * star.speed + star.phase);
+      star.el.setAttribute("opacity", (0.25 + 0.62 * tw).toFixed(3));
+      star.el.setAttribute("r", (star.base * (0.86 + 0.18 * tw)).toFixed(2));
+    }
+
+    // clouds drift
+    el.cloudA.setAttribute("transform", `translate(${(180 + t * 10).toFixed(2)} 610)`);
+    el.cloudB.setAttribute("transform", `translate(${(660 - t * 6).toFixed(2)} 438) scale(.72)`);
+
+    // rotating lighthouse beam
+    const beamAngle = Math.sin(t * 0.55 + 0.2) * 9 + 2;
+    el.beamGroup.setAttribute("transform", `translate(856 660) rotate(${beamAngle.toFixed(2)})`);
+    const pulse = 0.72 + 0.28 * Math.pow(0.5 + 0.5 * Math.sin(t * 1.15 - 0.6), 2);
+    const titlePulse = span(t, 9.8, 11.2) * (1 - span(t, 13.2, 14));
+    el.beam.setAttribute("opacity", (0.48 + 0.34 * pulse + 0.12 * titlePulse).toFixed(3));
+    el.beamCore.setAttribute("opacity", (0.12 + 0.12 * pulse).toFixed(3));
+    el.lampCore.setAttribute("r", (70 + 12 * pulse + 16 * titlePulse).toFixed(2));
+
+    // boat glides across the low foreground water
+    const boatProgress = easeInOut(span(t, 0.8, DURATION - 0.3));
+    const boatX = 118 + boatProgress * 790;
+    const boatY = 1594 + Math.sin(t * 1.8) * 8;
+    const boatRot = Math.sin(t * 1.45 + 0.6) * 2.6;
+    el.boat.setAttribute("transform", `translate(${boatX.toFixed(2)} ${boatY.toFixed(2)}) rotate(${boatRot.toFixed(2)}) scale(.86)`);
+
+    // title and copy beats (only one text element visible at a time)
+    const l1In = eased(t, 0.55, 1.35);
+    const l1Out = 1 - eased(t, 4.05, 4.55);
+    const l1 = l1In * l1Out;
+    placeText(el.line1, (1 - l1In) * 26, l1, 0, 0.985 + 0.015 * l1In, (1 - l1In) * 8 + (1 - l1Out) * 6);
+
+    const l2In = eased(t, 5.05, 5.85);
+    const l2Out = 1 - eased(t, 9.0, 9.5);
+    const l2 = l2In * l2Out;
+    placeText(el.line2, (1 - l2In) * 26, l2, 0, 0.985 + 0.015 * l2In, (1 - l2In) * 8 + (1 - l2Out) * 6);
+
+    const tIn = eased(t, 10.0, 11.05);
+    placeText(el.title, (1 - tIn) * 30, tIn, 0, 1.045 - 0.045 * tIn, (1 - tIn) * 10);
+    el.title.style.textShadow = `0 8px 34px rgba(0,9,13,.62), 0 0 ${(38 + 46 * tIn).toFixed(1)}px rgba(255,197,110,${(0.14 + 0.16 * tIn).toFixed(3)})`;
+  };
+
+  window.__renderAt(0);
+})();
+</script>
+</body>
+</html>

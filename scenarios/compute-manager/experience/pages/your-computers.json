@@ -1,0 +1,158 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "your-computers",
+    "title": "Your computers",
+    "routes": [
+      "/"
+    ],
+    "purpose": "See every computer once, owned or rented, what it is doing, how full it is and what it costs, and what needs a person now.",
+    "prd_refs": [
+      "OT-P1-001",
+      "OT-P0-005",
+      "OT-P0-007",
+      "OT-P1-008"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "What needs the person comes before everything else, with what to press."
+    },
+    {
+      "statement": "Money and end times stand on the card, never one page away."
+    },
+    {
+      "statement": "A computer that went quiet says since when. Its old readings are not shown."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "description": "Cards on a wide screen, rows when there are many.",
+      "setup": {
+        "route": "/"
+      }
+    },
+    {
+      "id": "loading",
+      "description": "Shapes with the size of the cards, until the first answer."
+    },
+    {
+      "id": "empty",
+      "description": "Only this computer is known. Three ways to begin."
+    },
+    {
+      "id": "ended",
+      "description": "Rentals that ended, each with its receipt.",
+      "setup": {
+        "route": "/",
+        "query": {
+          "show": "ended"
+        }
+      }
+    },
+    {
+      "id": "stale",
+      "description": "The server stopped answering. What it last said stays, with the time it was said."
+    },
+    {
+      "id": "partial",
+      "description": "System Monitor or a provider can't be read. The computers still show, and the part that is missing says so."
+    },
+    {
+      "id": "request-error",
+      "description": "Nothing was ever read. The page says so and keeps trying."
+    }
+  ],
+  "elements": [
+    {
+      "id": "computers",
+      "name": "Computers",
+      "role": "list",
+      "description": "One link for each computer, leading to its page."
+    },
+    {
+      "id": "attention",
+      "name": "Needs you",
+      "role": "region",
+      "description": "What can't wait first, then what is worth a look. Absent when there is nothing."
+    },
+    {
+      "id": "idle",
+      "name": "Computers with nothing planned",
+      "role": "button",
+      "description": "With many computers, the idle ones fold into one line. One that is paid for and unused stays out."
+    },
+    {
+      "id": "search",
+      "name": "Find a computer",
+      "role": "searchbox",
+      "description": "By name, provider or task."
+    },
+    {
+      "id": "begin",
+      "name": "Ways to begin",
+      "role": "region",
+      "description": "See what is already paid for, add a computer, or check if something fits."
+    },
+    {
+      "id": "main",
+      "name": "The page",
+      "role": "main",
+      "description": "The page's own part of the screen."
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "computers": {
+        "testid": "home-computers"
+      },
+      "attention": {
+        "testid": "home-attention"
+      },
+      "idle": {
+        "testid": "home-idle"
+      },
+      "search": {
+        "testid": "home-search"
+      },
+      "begin": {
+        "testid": "home-begin"
+      },
+      "main": {
+        "testid": "layout-main"
+      }
+    }
+  },
+  "claims": [
+    {
+      "id": "computers-visible",
+      "type": "element-present",
+      "tier": "machine",
+      "statement": "The computers are on the first page.",
+      "elements": [
+        "computers"
+      ],
+      "states": [
+        "default"
+      ],
+      "rationale": "It is what a person comes for."
+    },
+    {
+      "id": "one-call",
+      "type": "custom",
+      "tier": "manual",
+      "statement": "With thirty computers the first page reads them in one ListComputers call and opens none of them.",
+      "rationale": "A call for each computer is slow exactly when there are many."
+    },
+    {
+      "id": "quiet-is-not-zero",
+      "type": "custom",
+      "tier": "manual",
+      "statement": "Turn a computer off. Its card says since when it isn't answering and shows no percentage.",
+      "rationale": "An old reading shown as new is worse than none."
+    }
+  ]
+}

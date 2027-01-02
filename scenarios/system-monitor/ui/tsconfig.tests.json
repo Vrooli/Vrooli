@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.app.json",
+  "compilerOptions": {
+    "composite": true,
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.tests.tsbuildinfo",
+    "types": ["node", "vitest/globals", "@types/react-syntax-highlighter"]
+  },
+  "include": ["src"],
+  "exclude": []
+}

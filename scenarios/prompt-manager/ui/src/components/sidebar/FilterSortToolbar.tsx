@@ -2,7 +2,7 @@
  * FilterSortToolbar — Unified horizontal bar composing Filter, Sort, and View controls.
  */
 
-import { useState, useRef } from 'react'
+import { useState } from 'react'
 import { Filter } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { ViewModeToggle } from './ViewModeToggle'
@@ -39,46 +39,43 @@ export function FilterSortToolbar({
   className,
 }: FilterSortToolbarProps) {
   const [isFilterOpen, setIsFilterOpen] = useState(false)
-  const filterButtonRef = useRef<HTMLButtonElement>(null)
 
   const activeCount = countActiveFilters(filterState)
+  const filterTrigger = (
+    <button
+      type="button"
+      className={cn(
+        'flex items-center gap-1 px-1.5 py-1 text-[10px] rounded border transition-colors',
+        isFilterOpen || activeCount > 0
+          ? 'bg-primary/10 text-primary border-primary/40'
+          : 'text-muted-foreground border-border hover:text-foreground hover:bg-muted/50'
+      )}
+      aria-label="Filter skills"
+      data-testid="filter-trigger"
+    >
+      <Filter className="h-3 w-3" />
+      <span>Filter</span>
+      {activeCount > 0 && (
+        <span className="px-1 py-0.5 text-[9px] font-semibold bg-primary text-primary-foreground rounded-full leading-none min-w-[14px] text-center">
+          {activeCount}
+        </span>
+      )}
+    </button>
+  )
 
   return (
     <div className={cn('flex items-center justify-between gap-2', className)}>
       {/* Left: Filter + Sort + Combine */}
       <div className="flex items-center gap-1.5">
-        {/* Filter button */}
-        <button
-          ref={filterButtonRef}
-          type="button"
-          onClick={() => setIsFilterOpen(!isFilterOpen)}
-          className={cn(
-            'flex items-center gap-1 px-1.5 py-1 text-[10px] rounded border transition-colors',
-            isFilterOpen || activeCount > 0
-              ? 'bg-primary/10 text-primary border-primary/40'
-              : 'text-muted-foreground border-border hover:text-foreground hover:bg-muted/50'
-          )}
-          aria-label="Filter skills"
-          aria-expanded={isFilterOpen}
-          data-testid="filter-trigger"
-        >
-          <Filter className="h-3 w-3" />
-          <span>Filter</span>
-          {activeCount > 0 && (
-            <span className="px-1 py-0.5 text-[9px] font-semibold bg-primary text-primary-foreground rounded-full leading-none min-w-[14px] text-center">
-              {activeCount}
-            </span>
-          )}
-        </button>
-
         <FilterPopover
           isOpen={isFilterOpen}
           onClose={() => setIsFilterOpen(false)}
+          onOpenChange={setIsFilterOpen}
           onApply={onFilterStateChange}
           filterState={filterState}
           availableTags={availableTags}
           availableFolders={availableFolders}
-          anchorRef={filterButtonRef}
+          trigger={filterTrigger}
         />
 
         {/* Sort dropdown — hidden in tree view */}

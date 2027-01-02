@@ -26,6 +26,8 @@ import {
 - [Server Template](#server-template)
   - [createScenarioServer](#createscenarioserver)
   - [startScenarioServer](#startscenarioserver)
+- [Browser Origin Policy](#browser-origin-policy)
+  - [createOriginPolicy](#createoriginpolicy)
 - [Scenario Proxy Host](#scenario-proxy-host)
   - [createScenarioProxyHost](#createscenarioproxyhost)
 - [Metadata Injection](#metadata-injection)
@@ -68,24 +70,29 @@ function createScenarioServer(options: ServerTemplateOptions): Express.Applicati
 | `distDir` | `string` | ❌ | Static files directory (default: `./dist`) |
 | `serviceName` | `string` | ❌ | Service name for logging |
 | `version` | `string` | ❌ | Service version |
-| `corsOrigins` | `string \| string[]` | ❌ | Allowed CORS origins. Use `'*'` for all origins, or specify patterns like `['https://*.example.com']`. Default: localhost + auto-detected tunnels |
+| `allowedOrigins` | `readonly string[]` | ❌ | Exact origins (`scheme://host[:port]`) that may call the server cross-origin with credentials. Default: none (same-origin only). Wildcards, `null`, paths and comma-joined strings are refused at startup. See [SECURITY.md](../../SECURITY.md) |
+| `framedBy` | `readonly string[]` | ❌ | Scenario names or exact origins whose pages may show this scenario's pages in a frame. Its own pages and Portal need no entry. Patterns are refused at startup. See [Framing](../../SECURITY.md#framing) |
+| `publicPaths` | `ReadonlyArray<string \| RegExp>` | ❌ | Path prefixes or patterns whose GET/HEAD responses any origin may read without credentials (`Access-Control-Allow-Origin: *`), e.g. runtime modules imported by opaque-origin sandbox frames |
+| `corsOrigins` | — | — | **Removed and refused.** It accepted `'*'`, which let any visited page read and change scenario data. Delete it, or move exact origins to `allowedOrigins` |
 | `verbose` | `boolean` | ❌ | Enable verbose logging (default: `false`) |
 | `configBuilder` | `(env: NodeJS.ProcessEnv) => ScenarioConfig` | ❌ | Custom config builder |
-| `setupRoutes` | `(app: Express.Application) => void` | ❌ | Custom route setup |
+| `setupBeforeProxy` | `(app: Express.Application) => void` | ❌ | Register ingress checks and raw relays after browser policy, before Connect, `/api` and the UI body parser |
+| `setupRoutes` | `(app: Express.Application) => void` | ❌ | Register UI routes after the built-in API proxies and UI body parser |
 | `proxyMetadata` | `ProxyInfo` | ❌ | Proxy metadata to inject |
 | `scenarioConfig` | `ScenarioConfig` | ❌ | Scenario config to inject |
+| `experienceTelemetry` | `boolean \| ExperienceTelemetryOptions` | ❌ | Local-only interaction telemetry. Defaults to on for loopback requests outside tests/CI. See [Local Experience Telemetry](../guides/experience-telemetry.md) |
 
 **Returns:** `Express.Application` - Configured Express app
 
 **Features:**
-- ✅ JSON body parsing (10MB limit)
-- ✅ CORS middleware
+- ✅ JSON body parsing for UI-owned routes (10 MB limit by default)
+- ✅ Browser origin policy: Fetch Metadata + CORS, same-origin by default ([Browser Origin Policy](#browser-origin-policy))
 - ✅ API request proxying (`/api/*` → API server)
 - ✅ `/config` endpoint (runtime configuration)
 - ✅ `/health` endpoint (with API connectivity check)
 - ✅ Static file serving from `distDir`
 - ✅ SPA fallback routing (serves `index.html`)
-- ✅ HTML metadata injection (proxy info, config)
+- ✅ HTML metadata injection (proxy info, config, experience agent on loopback)
 - ✅ Graceful error handling
 
 **Examples:**
@@ -123,9 +130,10 @@ const app = createScenarioServer({
   // Static files
   distDir: path.join(__dirname, '../dist'),
 
-  // CORS - allow all origins (recommended for scenarios accessible via tunnels)
-  corsOrigins: '*',
-  // Or specify patterns: ['http://localhost:*', 'https://*.example.com']
+  // Browser access. Same-origin (including the tunnel and Web Console) needs
+  // nothing; list exact cross-origin callers and uncredentialed public paths.
+  allowedOrigins: ['chrome-extension://abcdefghijklmnopabcdefghijklmnop'],
+  publicPaths: ['/preview/runtime/'],
 
   // Debugging
   verbose: process.env.NODE_ENV === 'development',
@@ -250,6 +258,61 @@ startScenarioServer({
 
 ---
 
+## Browser Origin Policy
+
+`createScenarioServer` refuses cross-origin browser requests before any route,
+proxy, static file or SPA fallback runs. The full rule table, threat model and
+relay semantics are in [SECURITY.md](../../SECURITY.md).
+
+| Request | Result |
+|---------|--------|
+| `Sec-Fetch-Site: same-origin` or `none`; or no Fetch Metadata and `Origin` equal to `Host` | Served |
+| No `Sec-Fetch-Site` and no `Origin` (CLI, service, relay) | Served |
+| `Origin` in `allowedOrigins` | Served, credentialed CORS (exact echo, `Vary: Origin`) |
+| GET/HEAD to a `publicPaths` match | Served, `Access-Control-Allow-Origin: *` |
+| GET/HEAD navigation (link or frame; not `object`/`embed`) | Served |
+| Anything else | `403 {"error":"Cross-origin request refused","detail","remedy"}` |
+
+WebSocket handshakes follow the same rules, without the navigation and
+public-path exemptions. Upstream `Access-Control-*` response headers are dropped
+by every API Base proxy, so an API's own wildcard cannot widen the policy.
+
+### createOriginPolicy
+
+Builds the policy `createScenarioServer` uses, for servers that terminate
+WebSockets or route requests themselves.
+
+```typescript
+function createOriginPolicy(options?: OriginPolicyOptions): OriginPolicy
+
+interface OriginPolicy {
+  readonly allowedOrigins: ReadonlySet<string>
+  evaluate(request: { method: string; path: string; headers: IncomingHttpHeaders }): OriginDecision
+  evaluateUpgrade(request: { headers: IncomingHttpHeaders }): OriginDecision
+  middleware(options?: { verbose?: boolean }): RequestHandler
+}
+
+type OriginVerdict = 'same-origin' | 'no-browser-context' | 'navigation' | 'allowed-origin' | 'public-path' | 'refused'
+```
+
+`SAME_ORIGIN_POLICY` is the policy with no declarations. Related exports:
+`withoutBrowserContext(headers)` (drop `Origin`, `Referer` and `Sec-Fetch-*` for
+a relay to another origin), `refuseUpgrade(socket, reason)`,
+`isCorsResponseHeader(name)`, `canonicalOrigin(value)` and
+`normalizeAllowedOrigins(value)`.
+
+```typescript
+import { SAME_ORIGIN_POLICY, refuseUpgrade } from '@vrooli/api-base/server'
+
+server.on('upgrade', (req, socket, head) => {
+  const decision = SAME_ORIGIN_POLICY.evaluateUpgrade(req)
+  if (decision.verdict === 'refused') return refuseUpgrade(socket, decision.reason)
+  wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req))
+})
+```
+
+---
+
 ## Scenario Proxy Host
 
 ### createScenarioProxyHost
@@ -273,9 +336,11 @@ function createScenarioProxyHost(options: ScenarioProxyHostOptions): ScenarioPro
 | `proxyPathSegment` | `string` | No | Proxy marker segment (default: `'proxy'`) |
 | `portsPathSegment` | `string` | No | Named port segment (default: `'ports'`) |
 | `loopbackHosts` | `string[]` | No | Hosts for metadata injection (default: loopback addresses) |
-| `cacheTtlMs` | `number` | No | Metadata cache TTL in ms (default: `30000`) |
+| `cacheTtlMs` | `number` | No | Metadata cache TTL in ms (default: `300000`) |
+| `metadataStaleIfErrorMs` | `number` | No | Optional additional metadata age allowed after transient lookup failure; disabled by default |
+| `metadataFailureRetryIntervalMs` | `number` | No | Minimum retry interval during stale recovery (default: `1000`) |
 | `upstreamHost` | `string` | No | Host running scenarios (default: `'127.0.0.1'`) |
-| `timeoutMs` | `number` | No | Upstream request timeout (default: `30000`) |
+| `timeoutMs` | `number` | No | Upstream request timeout (default: `15000`) |
 | `verbose` | `boolean` | No | Enable logging (default: `false`) |
 | `patchFetch` | `boolean` | No | Patch fetch/XHR in injected scripts (default: `false`) |
 | `childBaseTagAttribute` | `string` | No | Data attribute on injected `<base>` tag (default: `'data-proxy-host'`) |
@@ -289,6 +354,20 @@ function createScenarioProxyHost(options: ScenarioProxyHostOptions): ScenarioPro
 | `enableServerTiming` | `boolean` | No | Emit `Server-Timing` header (default: `true`) |
 | `enableMetrics` | `boolean` | No | Collect aggregate metrics at `/__perf` (default: `false`) |
 | `metricsSampleSize` | `number` | No | Ring-buffer size for percentile samples (default: `1000`) |
+
+`metadataStaleIfErrorMs` is an opt-in bounded recovery window. It applies only
+when `fetchAppMetadata` throws `ProxyMetadataUnavailableError`, a previously
+resolved app context remains within `cacheTtlMs + metadataStaleIfErrorMs`, and
+the cached UI port is healthy. Metadata retries during fallback are throttled
+by `metadataFailureRetryIntervalMs`, which limits repeated failed lookups for
+asset-heavy pages. `null` metadata, ordinary errors, a missing or stopped app,
+unhealthy upstream ports, and an expired window never reuse the old target.
+Metadata providers must use the typed error only for temporary source outages;
+they must preserve not-found/stopped responses as ordinary errors. With the
+default stale window of `0`, existing callers keep fail-closed behavior.
+
+Import `ProxyMetadataUnavailableError` from `@vrooli/api-base/server` to mark
+transient metadata-provider failures.
 
 **Returns:** `ScenarioProxyHostController`
 
@@ -332,6 +411,9 @@ const proxyHost = createScenarioProxyHost({
 const app = createScenarioServer({
   uiPort: PORT,
   apiPort: API_PORT,
+  setupBeforeProxy: (expressApp) => {
+    expressApp.use(proxyHost.router)
+  },
   setupRoutes: (expressApp) => {
     // Cache invalidation endpoint (called by Go API)
     expressApp.post('/__cache/invalidate', (req, res) => {
@@ -339,9 +421,6 @@ const app = createScenarioServer({
       appId ? proxyHost.invalidate(appId) : proxyHost.clearCache()
       res.status(204).end()
     })
-
-    // Mount proxy router last
-    expressApp.use(proxyHost.router)
   },
 })
 
@@ -641,7 +720,7 @@ function createProxyMiddleware(options: ProxyOptions): RequestHandler
 |------|------|----------|-------------|
 | `apiPort` | `number` | ✅ | API server port |
 | `apiHost` | `string` | ❌ | API server host (default: `127.0.0.1`) |
-| `timeout` | `number` | ❌ | Request timeout in ms (default: `30000`) |
+| `timeout` | `number` | ❌ | Upstream idle timeout in ms (default: `15000`) |
 | `verbose` | `boolean` | ❌ | Enable verbose logging (default: `false`) |
 
 **Returns:** `RequestHandler` - Express middleware function
@@ -663,20 +742,21 @@ app.use('/api', createProxyMiddleware({
 }))
 
 // Client request:   GET /api/v1/health
-// Proxied to:       GET http://127.0.0.1:8080/v1/health
+// Proxied to:       GET http://127.0.0.1:8080/api/v1/health
 ```
 
 **Features:**
 - ✅ Streams request/response bodies (no buffering)
 - ✅ Preserves headers (except hop-by-hop)
 - ✅ Handles timeouts gracefully
-- ✅ Proper error responses (502/504)
+- ✅ Error responses for unavailable request bodies (400), upstream failures (502) and timeouts (504)
 - ✅ Optional verbose logging
 
 **Error Responses:**
 
 | Status | Condition |
 |--------|-----------|
+| `400` | A parser consumed the request without retaining a supported body |
 | `502` | API connection failed |
 | `504` | API request timeout |
 
@@ -716,11 +796,57 @@ async function proxyToApi(
 |-------|------|---------|-------------|
 | `apiPort` | `number \| string` | **Required** | Target API server port |
 | `apiHost` | `string` | `'127.0.0.1'` | Target API server host |
-| `timeout` | `number` | `30000` | Request timeout in ms |
+| `timeout` | `number` | `15000` | Longest the upstream may stay silent, in ms. Streams ignore it (see below) |
 | `headers` | `Record<string, string> \| (req) => Record<string, string>` | `{}` | Additional headers (static or per-request function) |
-| `verbose` | `boolean` | `false` | Enable logging |
+| `verbose` | `boolean` | `false` | Log successful proxy requests (failures are always logged) |
 | `keepAlive` | `boolean` | `true` | Reuse HTTP connections |
 | `agent` | `http.Agent` | - | Custom HTTP agent |
+| `crossOriginRelay` | `boolean` | `false` | The upstream is a different browser origin (another scenario UI, a loopback service). Drops `Origin`, `Referer` and `Sec-Fetch-*` after this server's own policy admitted the request. Leave `false` for the scenario's own API, which may run its own Fetch Metadata checks |
+
+**Uploads and request bodies**
+
+Register relays in `setupBeforeProxy` to preserve every byte, including JSON
+whitespace, compressed data and multipart boundaries. The built-in Connect and
+`/api` routes already run before the UI parser. A readable request streams
+directly to the owner even if Express initialized `req.body` to an empty object.
+Only the owner should parse an upload or verify a signature over the original bytes.
+
+When called after a parser, the HTTP and embedded proxies can send a retained
+Buffer, text or JSON value. They measure the outgoing bytes, mark converted
+text and JSON as UTF-8 and remove the previous compression and transfer
+framing. A request with zero length stays empty. A consumed body without a
+usable representation gets a 400 before the upstream receives a request.
+See [the HTTP tests](../../src/__tests__/server/proxy-body.test.ts) and
+[embedded tests](../../src/__tests__/server/embedded.test.ts).
+
+**Streams**
+
+A stream can stay quiet between frames. The proxy removes the idle timeout
+for requests that accept `text/event-stream` or carry a streaming media type.
+It also removes the timeout when the response declares a stream. Streaming
+types include `text/event-stream`, `application/connect+*`, `application/grpc*`,
+`application/x-ndjson` and `application/jsonl`. Unary calls keep `timeout`.
+If the upstream fails after the response starts, the proxy closes the client
+stream. A client disconnect stops the upstream request. See the
+[streaming tests](../../src/__tests__/server/proxy-streaming.test.ts).
+
+Every proxy failure is logged as one `api_failure` record with the request ID,
+stable error code/category, transport, and HTTP outcome. Successful requests are
+logged only when `verbose` is enabled. The proxy preserves a valid incoming
+`X-Request-ID` or creates one, forwards it to the API, and returns it to the
+caller. Before response headers are sent, proxy failures use the structured
+`{ message, code, category, recovery, retry }` envelope; after headers are sent,
+the response is closed and the failure record carries the outcome. Ordinary
+client disconnects do not create proxy failure records. The retry signal stays
+false because a proxy cannot know whether an action is safe to repeat.
+
+`X-Forwarded-For` states the caller's address: the socket's for a connection from
+another device, or the address a relay on this computer supplied. The same holds for
+`proxyWebSocketUpgrade`. An `x-forwarded-for` in `headers` wins. `X-Forwarded-Host` states the name the browser
+used; `headers` cannot set it. See [Who is asking](../../SECURITY.md#who-is-asking).
+
+Upstream `Access-Control-*` response headers are always dropped: the browser-facing
+server's origin policy owns CORS. Upstream `Vary` is merged with the policy's.
 
 **Example:**
 
@@ -778,6 +904,8 @@ function proxyWebSocketUpgrade(
 | `options.apiPort` | `number \| string` | Yes | Target port for the WebSocket server |
 | `options.apiHost` | `string` | No | Target host (default: `'127.0.0.1'`) |
 | `options.verbose` | `boolean` | No | Enable logging (default: `false`) |
+| `options.originPolicy` | `OriginPolicy` | No | Policy applied to the browser handshake before upstream is contacted (default: `SAME_ORIGIN_POLICY`). Browsers do not apply CORS to WebSockets |
+| `options.crossOriginRelay` | `boolean` | No | Drop `Origin`, `Referer` and `Sec-Fetch-*` before forwarding to a different origin (default: `false`) |
 
 **How it works:**
 
@@ -786,10 +914,11 @@ Client socket  <--> net.connect(port, host) <--> Upstream socket
                     (bidirectional pipe)
 ```
 
-1. Opens TCP connection to upstream via `net.connect()`
-2. Forwards the HTTP upgrade request with **all** headers preserved (including `Sec-WebSocket-*`)
-3. Pipes data bidirectionally between client and upstream sockets
-4. Tears down both sockets on error or close
+1. Refuses a cross-origin browser handshake with `403 Forbidden` (see `originPolicy`)
+2. Opens TCP connection to upstream via `net.connect()`
+3. Forwards the HTTP upgrade request with its headers preserved (including `Sec-WebSocket-*`; browser context dropped when `crossOriginRelay`)
+4. Pipes data bidirectionally between client and upstream sockets
+5. Tears down both sockets on error or close
 
 **Example:**
 
@@ -813,6 +942,7 @@ server.on('upgrade', (req, socket, head) => {
 
 | Condition | Response |
 |-----------|----------|
+| Cross-origin browser handshake | HTTP 403 written to socket, then closed; upstream never contacted |
 | Invalid port | HTTP 502 written to socket, then destroyed |
 | Upstream connect error | Both sockets torn down, error logged |
 | Client disconnect | Upstream socket ended gracefully |
@@ -1094,9 +1224,6 @@ const app = createScenarioServer({
   // Service info
   serviceName: 'my-scenario-ui',
   version: process.env.npm_package_version || '1.0.0',
-
-  // CORS - allow all origins for simplicity
-  corsOrigins: '*',
 
   // Verbose logging in development
   verbose: process.env.NODE_ENV === 'development',

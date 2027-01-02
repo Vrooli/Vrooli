@@ -1,0 +1,127 @@
+.dx,
+.dx-render {
+  font-size: 13px;
+}
+.dx small,
+.dx-render small {
+  display: block;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.dx-shapes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+}
+.dx-shapes button {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 12px 0;
+  font-size: 12px;
+}
+.dx-shapes i {
+  height: 22px;
+  border: 1.6px solid;
+  border-radius: 3px;
+  max-width: 58px;
+}
+.dx button[aria-pressed="true"] {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+.dx-settings,
+.dx-files {
+  border-block: 1px solid var(--line);
+}
+.dx-settings > .row {
+  padding: 9px 0;
+}
+.dx-settings > .row button {
+  font-size: 12px;
+  padding: 5px 9px;
+}
+.dx [role="switch"],
+.dx .dx-file {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  border: 0;
+  background: none;
+  border-radius: 0;
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+  text-align: left;
+}
+.dx [role="switch"]:hover,
+.dx .dx-file:hover {
+  color: var(--accent);
+}
+.dx [role="switch"] i {
+  border-radius: 20px;
+  background: var(--line);
+  width: 32px;
+  padding: 3px;
+}
+.dx [role="switch"] i:before {
+  content: "";
+  display: block;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.dx [aria-checked="true"] i {
+  background: var(--accent);
+  color: var(--bg);
+}
+.dx [aria-checked="true"] i:before {
+  margin-left: auto;
+}
+.dx .dx-file {
+  gap: 13px;
+}
+.dx-file img {
+  width: 22px;
+  height: 26px;
+  object-fit: cover;
+  border-radius: 3px;
+}
+.dx-file span {
+  flex: 1;
+}
+.dx .dx-file:first-child {
+  border: 0;
+}
+.dx .primary {
+  justify-content: center;
+  padding: 12px;
+}
+dialog.dx-render {
+  padding: 22px;
+  width: min(400px, 92vw);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  color: var(--text);
+  border-radius: 15px;
+  margin: auto;
+}
+.dx-render::backdrop {
+  background: #060807bb;
+  backdrop-filter: blur(5px);
+}
+.dx-render canvas,
+.dx-render video {
+  max-height: 46vh;
+  width: 100%;
+  object-fit: contain;
+  background: black;
+  border-radius: 7px;
+}
+.dx-render progress {
+  width: 100%;
+  accent-color: var(--accent);
+}

@@ -2,27 +2,44 @@ package shared
 
 import (
 	"context"
+	"fmt"
+	"net/url"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/vrooli/api-core/discovery"
 )
+
+// ValidateServiceURL accepts only an absolute HTTP(S) service URL without
+// embedded credentials. Scenario-to-scenario calls use discovery or an
+// operator-provided endpoint, so every override must pass this boundary before
+// it can become an outbound request target.
+func ValidateServiceURL(raw string) (string, error) {
+	value := strings.TrimRight(strings.TrimSpace(raw), "/")
+	u, err := url.Parse(value)
+	if err != nil || u.Scheme == "" || u.Host == "" {
+		return "", fmt.Errorf("service URL must be an absolute HTTP(S) URL")
+	}
+	if u.Scheme != "http" && u.Scheme != "https" {
+		return "", fmt.Errorf("service URL scheme %q is not allowed", u.Scheme)
+	}
+	if u.User != nil {
+		return "", fmt.Errorf("service URL must not contain embedded credentials")
+	}
+	return value, nil
+}
 
 // ConfigResolver defines the interface for resolving configuration values.
 // This seam allows tests to substitute configuration resolution with mocks.
 type ConfigResolver interface {
 	// ResolveAnalyzerURL returns the URL for the scenario-dependency-analyzer service.
 	ResolveAnalyzerURL() (string, error)
-	// ResolveSecretsManagerURL returns the URL for the secrets-manager service.
-	ResolveSecretsManagerURL() (string, error)
 	// ResolveDesktopPackagerURL returns the URL for the scenario-to-desktop service.
 	ResolveDesktopPackagerURL() (string, error)
-	// ResolveTelemetryDir returns the directory for storing telemetry files.
-	ResolveTelemetryDir() string
 }
 
-// EnvConfigResolver resolves configuration from environment variables.
+// EnvConfigResolver resolves scenario services through discovery and local
+// operator settings through their owning mechanisms.
 type EnvConfigResolver struct{}
 
 // NewEnvConfigResolver creates a new environment-based configuration resolver.
@@ -31,42 +48,20 @@ func NewEnvConfigResolver() *EnvConfigResolver {
 }
 
 // ResolveAnalyzerURL returns the URL for the scenario-dependency-analyzer service.
-// It checks SCENARIO_DEPENDENCY_ANALYZER_URL first for testing, then uses discovery.
 func (r *EnvConfigResolver) ResolveAnalyzerURL() (string, error) {
 	if url := strings.TrimSpace(os.Getenv("SCENARIO_DEPENDENCY_ANALYZER_URL")); url != "" {
-		return strings.TrimRight(url, "/"), nil
+		return ValidateServiceURL(url)
 	}
 	return discovery.ResolveScenarioURLDefault(context.Background(), "scenario-dependency-analyzer")
-}
-
-// ResolveSecretsManagerURL returns the URL for the secrets-manager service.
-// It checks SECRETS_MANAGER_URL first for testing, then uses discovery.
-func (r *EnvConfigResolver) ResolveSecretsManagerURL() (string, error) {
-	if url := strings.TrimSpace(os.Getenv("SECRETS_MANAGER_URL")); url != "" {
-		return strings.TrimRight(url, "/"), nil
-	}
-	return discovery.ResolveScenarioURLDefault(context.Background(), "secrets-manager")
 }
 
 // ResolveDesktopPackagerURL returns the URL for the scenario-to-desktop service.
 // It checks SCENARIO_TO_DESKTOP_URL first for testing, then uses discovery.
 func (r *EnvConfigResolver) ResolveDesktopPackagerURL() (string, error) {
 	if url := strings.TrimSpace(os.Getenv("SCENARIO_TO_DESKTOP_URL")); url != "" {
-		return strings.TrimRight(url, "/"), nil
+		return ValidateServiceURL(url)
 	}
 	return discovery.ResolveScenarioURLDefault(context.Background(), "scenario-to-desktop")
-}
-
-// ResolveTelemetryDir returns the directory for storing telemetry files.
-func (r *EnvConfigResolver) ResolveTelemetryDir() string {
-	if override := strings.TrimSpace(os.Getenv("DEPLOYMENT_MANAGER_TELEMETRY_DIR")); override != "" {
-		return override
-	}
-	home, err := os.UserHomeDir()
-	if err != nil || home == "" {
-		return filepath.Join(".", ".vrooli", "deployment", "telemetry")
-	}
-	return filepath.Join(home, ".vrooli", "deployment", "telemetry")
 }
 
 // DefaultConfigResolver is the default environment-based config resolver.

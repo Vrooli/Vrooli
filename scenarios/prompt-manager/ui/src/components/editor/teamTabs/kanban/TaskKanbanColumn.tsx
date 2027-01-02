@@ -14,24 +14,24 @@ type TaskStatus = 'todo' | 'in-progress' | 'blocked' | 'done'
 
 const STATUS_COLORS: Record<TaskStatus, { bg: string; border: string; header: string }> = {
   todo: {
-    bg: 'bg-slate-50 dark:bg-slate-900/30',
-    border: 'border-slate-200 dark:border-slate-700/50',
-    header: 'bg-slate-100 text-slate-700 dark:bg-slate-800/50 dark:text-slate-300',
+    bg: 'bg-app-surface-muted dark:bg-app-surface/30',
+    border: 'border-app-border dark:border-app-border/50',
+    header: 'bg-app-surface-muted text-app-muted-foreground dark:bg-app-surface/50 dark:text-app-muted-foreground',
   },
   'in-progress': {
-    bg: 'bg-blue-50 dark:bg-blue-900/20',
-    border: 'border-blue-200 dark:border-blue-700/50',
-    header: 'bg-blue-100 text-blue-800 dark:bg-blue-800/30 dark:text-blue-200',
+    bg: 'bg-app-primary dark:bg-app-primary/20',
+    border: 'border-app-primary dark:border-app-primary/50',
+    header: 'bg-app-primary text-app-primary dark:bg-app-primary/30 dark:text-app-primary',
   },
   blocked: {
-    bg: 'bg-orange-50 dark:bg-orange-900/20',
-    border: 'border-orange-200 dark:border-orange-700/50',
-    header: 'bg-orange-100 text-orange-800 dark:bg-orange-800/30 dark:text-orange-200',
+    bg: 'bg-app-warning dark:bg-app-warning/20',
+    border: 'border-app-warning dark:border-app-warning/50',
+    header: 'bg-app-warning text-app-warning dark:bg-app-warning/30 dark:text-app-warning',
   },
   done: {
-    bg: 'bg-green-50 dark:bg-green-900/20',
-    border: 'border-green-200 dark:border-green-700/50',
-    header: 'bg-green-100 text-green-800 dark:bg-green-800/30 dark:text-green-200',
+    bg: 'bg-app-success dark:bg-app-success/20',
+    border: 'border-app-success dark:border-app-success/50',
+    header: 'bg-app-success text-app-success dark:bg-app-success/30 dark:text-app-success',
   },
 }
 
@@ -86,7 +86,7 @@ export function TaskKanbanColumn({
           'kanban-column-body flex-1 min-h-0 overflow-y-auto',
           'px-3 py-3 border-x border-b',
           colors.bg, colors.border,
-          isOver && 'ring-2 ring-blue-500/50 bg-blue-500/10 dark:bg-blue-500/10',
+          isOver && 'ring-2 ring-app-focus/50 bg-app-primary/10 dark:bg-app-primary/10',
           'transition-all',
         )}
       >

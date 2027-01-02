@@ -8,6 +8,8 @@ interface ModalsContainerProps {
   onCloseScriptResults: () => void;
   onExecuteScript: (scriptId: string, content: string) => Promise<void>;
   onSaveScript?: (script: InvestigationScript, content: string) => Promise<void>;
+  executionOutcomeUnknown: boolean;
+  onAcknowledgeExecutionOutcome: () => void;
 }
 
 export const ModalsContainer = ({ 
@@ -15,7 +17,9 @@ export const ModalsContainer = ({
   onCloseScriptEditor, 
   onCloseScriptResults, 
   onExecuteScript,
-  onSaveScript 
+  onSaveScript,
+  executionOutcomeUnknown,
+  onAcknowledgeExecutionOutcome,
 }: ModalsContainerProps) => {
   return (
     <>
@@ -33,6 +37,8 @@ export const ModalsContainer = ({
         isOpen={modalState.scriptResults.isOpen}
         execution={modalState.scriptResults.execution}
         onClose={onCloseScriptResults}
+        outcomeUnknown={executionOutcomeUnknown}
+        onAcknowledgeOutcome={onAcknowledgeExecutionOutcome}
       />
     </>
   );

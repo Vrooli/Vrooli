@@ -10,17 +10,10 @@ Run these commands first to identify the problem area:
 # Check deployment-manager health
 deployment-manager status
 
-# Check scenario fitness for target tier
-deployment-manager fitness <scenario> --tier <tier-number>
-
-# Validate deployment profile
-deployment-manager validate <profile-id> --verbose
-
-# Check scenario dependencies
-deployment-manager analyze <scenario>
+deployment-manager profiles list
+deployment-manager profiles show "$PROFILE_ID"
+deployment-manager evidence list "$PROFILE_ID" "$COMMIT"
 ```
-
----
 
 ## deployment-manager Issues
 
@@ -37,6 +30,7 @@ deployment-manager analyze <scenario>
    vrooli scenario status deployment-manager
    # If stopped:
    vrooli scenario start deployment-manager
+   vrooli scenario wait deployment-manager
    ```
 
 2. **Wrong API port**
@@ -56,18 +50,20 @@ deployment-manager analyze <scenario>
    # Restart scenario to get new port
    vrooli scenario stop deployment-manager
    vrooli scenario start deployment-manager
+   vrooli scenario wait deployment-manager
    ```
 
 ### "Scenario dependency analyzer not healthy"
 
 **Symptoms:**
-- `deployment-manager analyze` fails
+- The desktop exporter cannot load the scenario graph
 - Status shows `scenario-dependency-analyzer: unhealthy`
 
 **Solution:**
 ```bash
 # Start the dependency analyzer
 vrooli scenario start scenario-dependency-analyzer
+vrooli scenario wait scenario-dependency-analyzer
 
 # Verify it's healthy
 vrooli scenario status scenario-dependency-analyzer
@@ -82,57 +78,14 @@ vrooli scenario status scenario-dependency-analyzer
 **Solution:**
 ```bash
 vrooli scenario start secrets-manager
+vrooli scenario wait secrets-manager
 ```
 
 ---
 
-## Fitness Scoring Issues
+## Missing target evidence
 
-### "Fitness score is 0"
-
-**Symptoms:**
-- `deployment-manager fitness <scenario> --tier 2` returns 0
-- Blockers list contains critical issues
-
-**Causes & Solutions:**
-
-1. **Unsupported dependencies**
-   ```bash
-   # Check blockers
-   deployment-manager fitness <scenario> --tier 2
-
-   # View available swaps
-   deployment-manager swaps list <scenario>
-
-   # Apply recommended swaps
-   deployment-manager profile swap <profile-id> add postgres sqlite
-   ```
-
-2. **Circular dependencies**
-   ```bash
-   deployment-manager analyze <scenario>
-   # If circular_dependencies: true, refactor scenario dependencies
-   ```
-
-3. **Missing platform binaries**
-   - Ensure API can be cross-compiled for target platforms
-   - Check `go build` works with `GOOS=windows/darwin/linux`
-
-### "Fitness score not improving after swaps"
-
-**Symptoms:**
-- Applied swaps but score unchanged
-
-**Solution:**
-```bash
-# Verify swap was applied
-deployment-manager profile show <profile-id>
-
-# Recalculate fitness with swaps
-deployment-manager swaps apply <profile-id> <from> <to> --show-fitness
-```
-
----
+Check the profile and commit, then inspect the target verdict and artifact reference. When no matching verdict exists, rerun the target check before release.
 
 ## Profile Management Issues
 
@@ -146,10 +99,10 @@ deployment-manager swaps apply <profile-id> <from> <to> --show-fitness
 1. **Wrong profile ID**
    ```bash
    # List all profiles
-   deployment-manager profiles
+   deployment-manager profiles list
 
    # Use correct ID
-   deployment-manager profile show <correct-id>
+   deployment-manager profiles show "$PROFILE_ID"
    ```
 
 2. **Database not initialized**
@@ -157,88 +110,12 @@ deployment-manager swaps apply <profile-id> <from> <to> --show-fitness
    # Restart deployment-manager to reinitialize
    vrooli scenario stop deployment-manager
    vrooli scenario start deployment-manager
+   vrooli scenario wait deployment-manager
    ```
 
-### "Profile swap failed"
+## Bundle validation failures
 
-**Symptoms:**
-- `profile swap add` command fails
-
-**Solution:**
-```bash
-# Verify swap is valid
-deployment-manager swaps analyze <from> <to>
-
-# Check if swap is applicable to tier
-deployment-manager swaps list <scenario>
-```
-
----
-
-## Bundle Manifest Issues
-
-### "Bundle manifest validation failed"
-
-**Symptoms:**
-- `/api/v1/bundles/validate` returns errors
-- Export fails with schema errors
-
-**Common causes:**
-
-1. **Missing required fields**
-   ```json
-   {
-     "schema_version": "v0.1",  // Required
-     "target": "desktop",        // Required
-     "app": {
-       "name": "...",           // Required
-       "version": "..."         // Required
-     }
-   }
-   ```
-
-2. **Invalid secret class**
-   - Valid classes: `per_install_generated`, `user_prompt`, `remote_fetch`, `infrastructure`
-
-3. **No services defined**
-   - At least one service must be in the `services` array
-
-4. **Invalid IPC mode**
-   - Must be `loopback-http` for desktop
-
-**Debug approach:**
-```bash
-# Validate against schema
-API_PORT=$(vrooli scenario port deployment-manager API_PORT)
-curl -X POST "http://localhost:${API_PORT}/api/v1/bundles/validate" \
-  -H "Content-Type: application/json" \
-  -d @bundle.json
-```
-
-### "Failed to assemble bundle"
-
-**Symptoms:**
-- `/api/v1/bundles/assemble` returns error
-
-**Causes:**
-
-1. **scenario-dependency-analyzer unavailable**
-   ```bash
-   vrooli scenario start scenario-dependency-analyzer
-   ```
-
-2. **secrets-manager unavailable**
-   ```bash
-   vrooli scenario start secrets-manager
-   ```
-
-3. **Scenario doesn't exist**
-   ```bash
-   # Verify scenario name
-   vrooli scenario list | grep <scenario-name>
-   ```
-
----
+Inspect the [export response](../api/bundles.md). Check the scenario graph, secret plan, manifest schema and required binaries. Export performs validation before returning a checksum.
 
 ## Desktop Build Issues
 
@@ -460,38 +337,9 @@ curl https://your-server.example.com/api/v1/health
 
 ---
 
-## Telemetry Issues
+## Missing client reports
 
-### "Telemetry not uploading"
-
-**Symptoms:**
-- No data in deployment-manager telemetry view
-- Local telemetry file exists but isn't syncing
-
-**Solutions:**
-
-1. **Check upload URL**
-   ```json
-   // In manifest
-   {
-     "telemetry": {
-       "upload_to": "https://your-server/api/v1/telemetry/upload"
-     }
-   }
-   ```
-
-2. **Manual upload for debugging**
-   ```bash
-   curl -X POST "http://localhost:<port>/api/v1/telemetry/upload" \
-     -H "Content-Type: application/json" \
-     -d @~/.config/<app-name>/telemetry/deployment-telemetry.jsonl
-   ```
-
-3. **Network connectivity**
-   - Verify app can reach telemetry endpoint
-   - Check firewall rules
-
----
+Use release receipts for client update outcomes. Keep local diagnostics on the device and remove sensitive fields before sharing logs.
 
 ## Getting Help
 
@@ -502,12 +350,12 @@ If these solutions don't resolve your issue:
 
 2. **Review deployment-manager logs**
    ```bash
-   deployment-manager logs <profile-id> --level error
+   vrooli scenario logs deployment-manager --tail 100
    ```
 
 3. **Check progress and known issues**
    - `scenarios/deployment-manager/docs/PROGRESS.md`
-   - `scenarios/deployment-manager/docs/PROBLEMS.md`
+   - `scenarios/deployment-manager/docs/internal/PROBLEMS.md`
 
 4. **File an issue**
    - Report issues at https://github.com/anthropics/claude-code/issues

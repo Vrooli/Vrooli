@@ -57,7 +57,7 @@ export function UserAccounts() {
   // Load sessions when user is selected
   useEffect(() => {
     if (selectedUser) {
-      loadUserSessions(selectedUser.id);
+      void loadUserSessions(selectedUser.id);
     }
   }, [selectedUser, loadUserSessions]);
 
@@ -65,18 +65,17 @@ export function UserAccounts() {
     <AdminLayout maxWidth="wide">
       <div className={LAYOUT.pageSpacing}>
         <PageHeader
-          variant="icon-title"
           title="User Accounts"
           description="View and manage user accounts, subscriptions, and sessions"
           icon={Users}
-          iconBgClass="bg-emerald-500/10"
-          iconColorClass="text-emerald-400"
+          iconBgClass="bg-app-success/10"
+          iconColorClass="text-app-success"
           testId="user-accounts-header"
           actions={
             <Button
               variant="ghost"
               size="sm"
-              onClick={loadUsers}
+              onClick={() => { void loadUsers(); }}
               className="gap-2"
               disabled={loading}
             >
@@ -87,9 +86,9 @@ export function UserAccounts() {
         />
 
         {error && (
-          <div className="flex items-center justify-between rounded-lg border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-rose-200">
+          <div className="flex items-center justify-between rounded-lg border border-app-danger/30 bg-app-danger/10 px-4 py-3 text-app-danger">
             <span>{error}</span>
-            <button onClick={clearError} className="text-rose-400 hover:text-rose-300">
+            <button onClick={clearError} className="text-app-danger hover:text-app-danger">
               <X className="h-4 w-4" />
             </button>
           </div>
@@ -108,25 +107,25 @@ export function UserAccounts() {
                     </CardDescription>
                   </div>
                   <div className="relative">
-                    <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+                    <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-app-muted-foreground" />
                     <input
                       type="text"
                       value={search}
-                      onChange={(e) => setSearch(e.target.value)}
+                      onChange={(e) => { setSearch(e.target.value); }}
                       placeholder="Search by email..."
-                      className="w-64 rounded-lg border border-white/10 bg-slate-900/70 py-2 pl-10 pr-4 text-sm text-white placeholder:text-slate-500"
+                      className="w-64 rounded-lg border border-app-foreground/10 bg-app-surface/70 py-2 pl-10 pr-4 text-sm text-app-foreground placeholder:text-app-muted-foreground"
                     />
                   </div>
                 </div>
               </CardHeader>
               <CardContent>
                 {loading && users.length === 0 ? (
-                  <div className="flex items-center justify-center py-12 text-slate-400">
+                  <div className="flex items-center justify-center py-12 text-app-muted-foreground">
                     <RefreshCw className="h-5 w-5 animate-spin mr-2" />
                     Loading users...
                   </div>
                 ) : users.length === 0 ? (
-                  <div className="flex flex-col items-center justify-center py-12 text-slate-400">
+                  <div className="flex flex-col items-center justify-center py-12 text-app-muted-foreground">
                     <Users className="h-12 w-12 mb-4 opacity-50" />
                     <p>No users found</p>
                     {search && (
@@ -137,31 +136,31 @@ export function UserAccounts() {
                   </div>
                 ) : (
                   <>
-                    <div className="overflow-hidden rounded-lg border border-white/10">
+                    <div className="overflow-hidden rounded-lg border border-app-foreground/10">
                       <table className="w-full">
-                        <thead className="bg-slate-800/50">
+                        <thead className="bg-app-surface/50">
                           <tr>
-                            <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-400">
+                            <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-app-muted-foreground">
                               Email
                             </th>
-                            <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-400">
+                            <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-app-muted-foreground">
                               Plan
                             </th>
-                            <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-400">
+                            <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-app-muted-foreground">
                               Credits
                             </th>
-                            <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-400">
+                            <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-app-muted-foreground">
                               Sessions
                             </th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-white/5">
+                        <tbody className="divide-y divide-app-foreground/5">
                           {users.map((user) => (
                             <UserRow
                               key={user.id}
                               user={user}
                               selected={selectedUser?.id === user.id}
-                              onSelect={() => selectUser(user)}
+                              onSelect={() => { selectUser(user); }}
                             />
                           ))}
                         </tbody>
@@ -171,7 +170,7 @@ export function UserAccounts() {
                     {/* Pagination */}
                     {totalPages > 1 && (
                       <div className="mt-4 flex items-center justify-between">
-                        <p className="text-sm text-slate-400">
+                        <p className="text-sm text-app-muted-foreground">
                           Showing {(page - 1) * perPage + 1} to{' '}
                           {Math.min(page * perPage, total)} of {total}
                         </p>
@@ -179,18 +178,18 @@ export function UserAccounts() {
                           <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => setPage(page - 1)}
+                            onClick={() => { setPage(page - 1); }}
                             disabled={page <= 1}
                           >
                             <ChevronLeft className="h-4 w-4" />
                           </Button>
-                          <span className="text-sm text-slate-400">
+                          <span className="text-sm text-app-muted-foreground">
                             Page {page} of {totalPages}
                           </span>
                           <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => setPage(page + 1)}
+                            onClick={() => { setPage(page + 1); }}
                             disabled={page >= totalPages}
                           >
                             <ChevronRight className="h-4 w-4" />
@@ -213,13 +212,13 @@ export function UserAccounts() {
                 loading={detailsLoading}
                 sessionsLoading={sessionsLoading}
                 actionLoading={actionLoading}
-                onClose={() => selectUser(null)}
+                onClose={() => { selectUser(null); }}
                 onRevokeSession={handleRevokeSession}
                 onRevokeAllSessions={handleRevokeAllSessions}
               />
             ) : (
               <Card className={LAYOUT.card.base}>
-                <CardContent className="flex flex-col items-center justify-center py-12 text-slate-400">
+                <CardContent className="flex flex-col items-center justify-center py-12 text-app-muted-foreground">
                   <Users className="h-12 w-12 mb-4 opacity-50" />
                   <p>Select a user to view details</p>
                 </CardContent>
@@ -241,35 +240,35 @@ interface UserRowProps {
 function UserRow({ user, selected, onSelect }: UserRowProps) {
   return (
     <tr
-      className={`cursor-pointer transition-colors hover:bg-white/5 ${
-        selected ? 'bg-emerald-500/10' : ''
+      className={`cursor-pointer transition-colors hover:bg-app-foreground/5 ${
+        selected ? 'bg-app-success/10' : ''
       }`}
       onClick={onSelect}
     >
       <td className="px-4 py-3">
         <div className="flex items-center gap-2">
-          <span className="text-sm text-white">{user.email}</span>
+          <span className="text-sm text-app-foreground">{user.email}</span>
           <span title={user.email_verified ? 'Email verified' : 'Email not verified'}>
             {user.email_verified ? (
-              <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+              <CheckCircle2 className="h-4 w-4 text-app-success" />
             ) : (
-              <XCircle className="h-4 w-4 text-slate-500" />
+              <XCircle className="h-4 w-4 text-app-muted-foreground" />
             )}
           </span>
         </div>
         {user.last_login_at && (
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-app-muted-foreground">
             Last login: {new Date(user.last_login_at).toLocaleDateString()}
           </p>
         )}
       </td>
-      <td className="px-4 py-3 text-sm text-slate-300">
+      <td className="px-4 py-3 text-sm text-app-muted-foreground">
         {formatSubscriptionStatus(user.subscription)}
       </td>
-      <td className="px-4 py-3 text-sm text-slate-300">
+      <td className="px-4 py-3 text-sm text-app-muted-foreground">
         {formatCredits(user.credits)}
       </td>
-      <td className="px-4 py-3 text-sm text-slate-300">
+      <td className="px-4 py-3 text-sm text-app-muted-foreground">
         {user.session_count} active
       </td>
     </tr>
@@ -311,7 +310,7 @@ function UserDetailsPanel({
           <CardTitle className="text-lg">User Details</CardTitle>
           <button
             onClick={onClose}
-            className="text-slate-400 hover:text-white"
+            className="text-app-muted-foreground hover:text-app-foreground"
           >
             <X className="h-5 w-5" />
           </button>
@@ -319,7 +318,7 @@ function UserDetailsPanel({
       </CardHeader>
       <CardContent className={LAYOUT.contentSpacing}>
         {loading ? (
-          <div className="flex items-center justify-center py-8 text-slate-400">
+          <div className="flex items-center justify-center py-8 text-app-muted-foreground">
             <RefreshCw className="h-5 w-5 animate-spin mr-2" />
             Loading...
           </div>
@@ -332,11 +331,11 @@ function UserDetailsPanel({
                 label="Verified"
                 value={
                   user.email_verified ? (
-                    <span className="flex items-center gap-1 text-emerald-400">
+                    <span className="flex items-center gap-1 text-app-success">
                       <CheckCircle2 className="h-4 w-4" /> Yes
                     </span>
                   ) : (
-                    <span className="flex items-center gap-1 text-slate-500">
+                    <span className="flex items-center gap-1 text-app-muted-foreground">
                       <XCircle className="h-4 w-4" /> No
                     </span>
                   )
@@ -355,13 +354,13 @@ function UserDetailsPanel({
             </div>
 
             {/* Subscription */}
-            <div className="mt-6 rounded-lg border border-white/10 bg-slate-800/30 p-4">
-              <h4 className="text-sm font-semibold text-white mb-3">Subscription</h4>
+            <div className="mt-6 rounded-lg border border-app-foreground/10 bg-app-surface/30 p-4">
+              <h4 className="text-sm font-semibold text-app-foreground mb-3">Subscription</h4>
               {user.subscription ? (
                 <div className="space-y-2">
                   <DetailRow
                     label="Plan"
-                    value={user.subscription.plan_tier?.charAt(0).toUpperCase() + user.subscription.plan_tier?.slice(1)}
+                    value={user.subscription.plan_tier.charAt(0).toUpperCase() + user.subscription.plan_tier.slice(1)}
                   />
                   <DetailRow
                     label="Status"
@@ -369,8 +368,8 @@ function UserDetailsPanel({
                       <span
                         className={
                           user.subscription.status === 'active'
-                            ? 'text-emerald-400'
-                            : 'text-amber-400'
+                            ? 'text-app-success'
+                            : 'text-app-warning'
                         }
                       >
                         {user.subscription.status}
@@ -379,13 +378,13 @@ function UserDetailsPanel({
                   />
                 </div>
               ) : (
-                <p className="text-sm text-slate-500">No active subscription</p>
+                <p className="text-sm text-app-muted-foreground">No active subscription</p>
               )}
             </div>
 
             {/* Credits */}
-            <div className="mt-4 rounded-lg border border-white/10 bg-slate-800/30 p-4">
-              <h4 className="text-sm font-semibold text-white mb-3">Credits</h4>
+            <div className="mt-4 rounded-lg border border-app-foreground/10 bg-app-surface/30 p-4">
+              <h4 className="text-sm font-semibold text-app-foreground mb-3">Credits</h4>
               {user.credits ? (
                 <div className="space-y-2">
                   <DetailRow
@@ -402,23 +401,23 @@ function UserDetailsPanel({
                   />
                 </div>
               ) : (
-                <p className="text-sm text-slate-500">No credit wallet</p>
+                <p className="text-sm text-app-muted-foreground">No credit wallet</p>
               )}
             </div>
 
             {/* Sessions */}
             <div className="mt-6">
               <div className="flex items-center justify-between mb-3">
-                <h4 className="text-sm font-semibold text-white">
+                <h4 className="text-sm font-semibold text-app-foreground">
                   Sessions ({activeSessions.length} active)
                 </h4>
                 {activeSessions.length > 0 && (
                   <Button
                     variant="ghost"
                     size="sm"
-                    onClick={() => onRevokeAllSessions(user.id)}
+                    onClick={() => { void onRevokeAllSessions(user.id); }}
                     disabled={actionLoading === 'all'}
-                    className="text-rose-400 hover:text-rose-300 hover:bg-rose-500/10"
+                    className="text-app-danger hover:text-app-danger hover:bg-app-danger/10"
                   >
                     {actionLoading === 'all' ? (
                       <RefreshCw className="h-4 w-4 animate-spin mr-1" />
@@ -431,12 +430,12 @@ function UserDetailsPanel({
               </div>
 
               {sessionsLoading ? (
-                <div className="flex items-center justify-center py-4 text-slate-400">
+                <div className="flex items-center justify-center py-4 text-app-muted-foreground">
                   <RefreshCw className="h-4 w-4 animate-spin mr-2" />
                   Loading sessions...
                 </div>
               ) : sessions.length === 0 ? (
-                <p className="text-sm text-slate-500">No sessions found</p>
+                <p className="text-sm text-app-muted-foreground">No sessions found</p>
               ) : (
                 <div className="space-y-2">
                   {sessions.map((session) => (
@@ -466,8 +465,8 @@ interface DetailRowProps {
 function DetailRow({ label, value }: DetailRowProps) {
   return (
     <div className="flex justify-between items-center">
-      <span className="text-xs text-slate-500 uppercase tracking-wide">{label}</span>
-      <span className="text-sm text-slate-300">{value}</span>
+      <span className="text-xs text-app-muted-foreground uppercase tracking-wide">{label}</span>
+      <span className="text-sm text-app-muted-foreground">{value}</span>
     </div>
   );
 }
@@ -490,15 +489,15 @@ function SessionItem({ session, userId, loading, onRevoke }: SessionItemProps) {
     <div
       className={`flex items-center justify-between rounded-lg border px-3 py-2 ${
         isActive
-          ? 'border-white/10 bg-slate-800/30'
-          : 'border-white/5 bg-slate-800/10 opacity-60'
+          ? 'border-app-foreground/10 bg-app-surface/30'
+          : 'border-app-foreground/5 bg-app-surface/10 opacity-60'
       }`}
     >
       <div className="flex items-center gap-3">
-        <Monitor className="h-4 w-4 text-slate-500" />
+        <Monitor className="h-4 w-4 text-app-muted-foreground" />
         <div>
-          <p className="text-sm text-white">{parseUserAgent(session.user_agent)}</p>
-          <div className="flex items-center gap-2 text-xs text-slate-500">
+          <p className="text-sm text-app-foreground">{parseUserAgent(session.user_agent)}</p>
+          <div className="flex items-center gap-2 text-xs text-app-muted-foreground">
             {session.ip_address && <span>{session.ip_address}</span>}
             <span className="flex items-center gap-1">
               <Clock className="h-3 w-3" />
@@ -509,9 +508,9 @@ function SessionItem({ session, userId, loading, onRevoke }: SessionItemProps) {
       </div>
       {isActive ? (
         <button
-          onClick={() => onRevoke(userId, session.id)}
+          onClick={() => { void onRevoke(userId, session.id); }}
           disabled={loading}
-          className="text-slate-400 hover:text-rose-400"
+          className="text-app-muted-foreground hover:text-app-danger"
           title="Revoke session"
         >
           {loading ? (
@@ -521,7 +520,7 @@ function SessionItem({ session, userId, loading, onRevoke }: SessionItemProps) {
           )}
         </button>
       ) : (
-        <span className="text-xs text-slate-500">
+        <span className="text-xs text-app-muted-foreground">
           {session.revoked ? 'Revoked' : 'Expired'}
         </span>
       )}

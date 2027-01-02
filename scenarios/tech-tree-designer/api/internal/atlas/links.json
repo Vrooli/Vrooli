@@ -1,0 +1,38 @@
+[
+  {
+    "id": "1-seat-agent-manager",
+    "order": 0,
+    "target": "seat-handoff",
+    "system": "agent-manager",
+    "relation": "compose",
+    "status": "proposed",
+    "role": "Decide who may control the device",
+    "risk": "Will both readers accept a changed authorization reply?",
+    "rationale": "Test the authority decision for a shared turn and verify it again when the learner attaches.",
+    "evidence": ["scenarios/agent-manager/api/internal/handlers/device_target_authority_test.go"]
+  },
+  {
+    "id": "2-seat-web-console",
+    "order": 1,
+    "target": "seat-handoff",
+    "system": "web-console",
+    "relation": "compose",
+    "status": "proposed",
+    "role": "Relay the teacher’s request",
+    "risk": "Does the share proxy preserve every field the next reader needs?",
+    "rationale": "Trace which fields reach the share handler before the teacher sees confirmation.",
+    "evidence": ["scenarios/web-console/api/browser_target_handoff.go", "scenarios/web-console/api/device_targets_proxy.go"]
+  },
+  {
+    "id": "3-seat-device-control",
+    "order": 2,
+    "target": "seat-handoff",
+    "system": "device-control",
+    "relation": "compose",
+    "status": "proposed",
+    "role": "Verify and attach the learner",
+    "risk": "Could a shared turn succeed while attachment fails?",
+    "rationale": "Check the attach reader separately from the share handler, including a wrong-device refusal.",
+    "evidence": ["scenarios/device-control/api/handlers/deviceworkspace/agent_authority.go", "scenarios/device-control/api/handlers/deviceworkspace/handoff.go"]
+  }
+]

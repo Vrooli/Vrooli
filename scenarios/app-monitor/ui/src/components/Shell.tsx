@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Outlet, useLocation } from 'react-router-dom';
 import { Layers, MoreHorizontal, Settings } from 'lucide-react';
-import ErrorBoundary, { SectionErrorFallback } from '@/components/ErrorBoundary';
+import ErrorBoundary, { SectionErrorFallback } from '@/components/AppErrorBoundary';
 import clsx from 'clsx';
 import TabSwitcherDialog from '@/components/tabSwitcher/TabSwitcherDialog';
 import ActionsDialog from '@/components/actions/ActionsDialog';

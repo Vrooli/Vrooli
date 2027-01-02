@@ -1,0 +1,582 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "args": {
+    "fields": [
+      {
+        "default": "Close panel",
+        "format": "plain-text",
+        "kind": "text",
+        "label": "Accessible name",
+        "minLength": 1,
+        "path": "label",
+        "required": true
+      },
+      {
+        "default": "ghost",
+        "kind": "enum",
+        "label": "Surface",
+        "options": [
+          "ghost",
+          "soft",
+          "solid",
+          "danger"
+        ],
+        "path": "surface"
+      },
+      {
+        "default": "circle",
+        "kind": "enum",
+        "label": "Shape",
+        "options": [
+          "circle",
+          "rounded",
+          "square"
+        ],
+        "path": "shape"
+      },
+      {
+        "default": "md",
+        "kind": "enum",
+        "label": "Size",
+        "options": [
+          "xs",
+          "sm",
+          "md",
+          "lg"
+        ],
+        "path": "size"
+      },
+      {
+        "kind": "boolean",
+        "label": "Selected",
+        "path": "selected"
+      },
+      {
+        "kind": "boolean",
+        "label": "Pending",
+        "path": "pending"
+      },
+      {
+        "format": "plain-text",
+        "kind": "text",
+        "label": "Pending label",
+        "path": "pendingLabel"
+      },
+      {
+        "kind": "boolean",
+        "label": "Disabled",
+        "path": "disabled"
+      }
+    ]
+  },
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "notApplicable": {
+    "empty": "The icon is the control's whole visible content and its accessible name is mandatory, so a button with no icon is not a supported state.",
+    "overflow": "The control is a fixed square that shows only an icon; its label is exposed as accessible name and tooltip, never as visible text that could overflow."
+  },
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "label": "Close panel",
+        "shape": "circle",
+        "size": "md",
+        "surface": "ghost"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Icon",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "The default an icon button should have had: no chrome at rest, circular, and named.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Close panel",
+          "role": "button"
+        },
+        {
+          "attribute": "data-rcl-surface",
+          "kind": "attribute",
+          "selector": "[data-testid='controls.icon-button']",
+          "value": "ghost"
+        },
+        {
+          "attribute": "data-rcl-shape",
+          "kind": "attribute",
+          "selector": "[data-testid='controls.icon-button']",
+          "value": "circle"
+        },
+        {
+          "attribute": "title",
+          "kind": "attribute",
+          "selector": "[data-testid='controls.icon-button']",
+          "value": "Close panel"
+        },
+        {
+          "attribute": "data-rcl-tap-target",
+          "kind": "attribute",
+          "selector": "[data-testid='controls.icon-button']",
+          "value": "comfortable"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='controls.icon-button'][aria-pressed]",
+          "value": "0"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Ghost, circular",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "label": "Show messages",
+        "surface": "soft"
+      },
+      "axis": "surface",
+      "composition": {
+        "specimen": {
+          "export": "Icon",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "surface": [
+          "soft"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Show messages",
+          "role": "button"
+        },
+        {
+          "attribute": "data-rcl-surface",
+          "kind": "attribute",
+          "selector": "[data-testid='controls.icon-button']",
+          "value": "soft"
+        }
+      ],
+      "id": "surface-soft",
+      "name": "Soft standing surface",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "label": "Send",
+        "surface": "solid"
+      },
+      "axis": "surface",
+      "composition": {
+        "specimen": {
+          "export": "Icon",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "surface": [
+          "solid"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Send",
+          "role": "button"
+        },
+        {
+          "attribute": "data-rcl-surface",
+          "kind": "attribute",
+          "selector": "[data-testid='controls.icon-button']",
+          "value": "solid"
+        }
+      ],
+      "id": "surface-solid",
+      "name": "Solid",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "label": "Delete",
+        "surface": "danger"
+      },
+      "axis": "surface",
+      "composition": {
+        "specimen": {
+          "export": "Icon",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "surface": [
+          "danger"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Delete",
+          "role": "button"
+        },
+        {
+          "attribute": "data-rcl-surface",
+          "kind": "attribute",
+          "selector": "[data-testid='controls.icon-button']",
+          "value": "danger"
+        }
+      ],
+      "id": "surface-danger",
+      "name": "Danger",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "label": "Rounded",
+        "shape": "rounded"
+      },
+      "axis": "shape",
+      "composition": {
+        "specimen": {
+          "export": "Icon",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "shape": [
+          "rounded"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Rounded",
+          "role": "button"
+        },
+        {
+          "attribute": "data-rcl-shape",
+          "kind": "attribute",
+          "selector": "[data-testid='controls.icon-button']",
+          "value": "rounded"
+        }
+      ],
+      "id": "shape-rounded",
+      "name": "Rounded",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "label": "Square",
+        "shape": "square"
+      },
+      "axis": "shape",
+      "composition": {
+        "specimen": {
+          "export": "Icon",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "shape": [
+          "square"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Square",
+          "role": "button"
+        },
+        {
+          "attribute": "data-rcl-shape",
+          "kind": "attribute",
+          "selector": "[data-testid='controls.icon-button']",
+          "value": "square"
+        }
+      ],
+      "id": "shape-square",
+      "name": "Square",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "label": "Extra small",
+        "size": "xs"
+      },
+      "axis": "size",
+      "composition": {
+        "specimen": {
+          "export": "Icon",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "size": [
+          "xs"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Extra small",
+          "role": "button"
+        },
+        {
+          "attribute": "data-rcl-size",
+          "kind": "attribute",
+          "selector": "[data-testid='controls.icon-button']",
+          "value": "xs"
+        }
+      ],
+      "id": "size-xs",
+      "name": "Extra small",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "label": "Small",
+        "size": "sm"
+      },
+      "axis": "size",
+      "composition": {
+        "specimen": {
+          "export": "Icon",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "size": [
+          "sm"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Small",
+          "role": "button"
+        },
+        {
+          "attribute": "data-rcl-size",
+          "kind": "attribute",
+          "selector": "[data-testid='controls.icon-button']",
+          "value": "sm"
+        }
+      ],
+      "id": "size-sm",
+      "name": "Small",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "label": "Large",
+        "size": "lg"
+      },
+      "axis": "size",
+      "composition": {
+        "specimen": {
+          "export": "Icon",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "size": [
+          "lg"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Large",
+          "role": "button"
+        },
+        {
+          "attribute": "data-rcl-size",
+          "kind": "attribute",
+          "selector": "[data-testid='controls.icon-button']",
+          "value": "lg"
+        }
+      ],
+      "id": "size-lg",
+      "name": "Large",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "label": "Show messages",
+        "selected": true,
+        "surface": "soft"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Icon",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A toggle announces itself. A coloured background alone is invisible to assistive technology.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Show messages",
+          "role": "button"
+        },
+        {
+          "attribute": "aria-pressed",
+          "kind": "attribute",
+          "selector": "[data-testid='controls.icon-button']",
+          "value": "true"
+        }
+      ],
+      "id": "selected",
+      "name": "Selected toggle",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "label": "Saving",
+        "pending": true,
+        "pendingLabel": "Saving…"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Icon",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "attribute": "aria-busy",
+          "kind": "attribute",
+          "selector": "[data-testid='controls.icon-button']",
+          "value": "true"
+        },
+        {
+          "attribute": "disabled",
+          "kind": "attribute",
+          "selector": "[data-testid='controls.icon-button']"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-icon-button-spinner]",
+          "value": "1"
+        }
+      ],
+      "id": "pending",
+      "name": "Pending",
+      "role": "boundary",
+      "states": [
+        "loading"
+      ]
+    },
+    {
+      "args": {
+        "disabled": true,
+        "label": "Unavailable"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Icon",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Unavailable",
+          "role": "button"
+        },
+        {
+          "attribute": "disabled",
+          "kind": "attribute",
+          "selector": "[data-testid='controls.icon-button']"
+        }
+      ],
+      "id": "disabled",
+      "name": "Disabled",
+      "role": "boundary",
+      "states": [
+        "disabled"
+      ]
+    },
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "LegacyVariant",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "An unmodified 2.x call site lands on the surface it was reaching for.",
+      "expect": [
+        {
+          "attribute": "data-rcl-surface",
+          "kind": "attribute",
+          "selector": "[data-testid='controls.icon-button']",
+          "value": "soft"
+        }
+      ],
+      "id": "legacy-variant",
+      "name": "2.x variant still maps",
+      "role": "boundary"
+    },
+    {
+      "args": {},
+      "axis": "morph",
+      "composition": {
+        "specimen": {
+          "export": "IconSwap",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "morph": [
+          "auto"
+        ]
+      },
+      "description": "No call-site motion code: the child icon changes and the control animates the change.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Show messages",
+          "role": "button"
+        },
+        {
+          "attribute": "data-rcl-transition-mode",
+          "kind": "attribute",
+          "selector": "[data-rcl-morphing-icon]",
+          "value": "auto"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-morphing-icon-current] rect",
+          "value": "1"
+        }
+      ],
+      "id": "icon-swap",
+      "interactions": [
+        {
+          "kind": "click",
+          "target": {
+            "name": "Show terminal",
+            "role": "button"
+          }
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Changing the icon animates it",
+      "role": "axis"
+    }
+  ],
+  "title": "IconButton"
+}

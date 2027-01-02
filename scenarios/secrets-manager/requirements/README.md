@@ -1,19 +1,18 @@
-# Secrets Manager Requirements Registry
+# Requirements and evidence
 
-This folder tracks the canonical requirements that back the minimal PRD. Keep the list focused, organized, and easy to audit.
+The [registry](index.json) imports [operational checks](01-operational-targets/module.json) and [vault and agent workflows](02-vault-and-agents/module.json). Each requirement links a [product outcome](../PRD.md) to behavioral tests in the scenario. Use the stable ID when adding test evidence.
 
-## Layout
-- `index.json` – single registry file (no submodules yet). Each entry maps to an Operational Target from `PRD.md` via `prd_ref`.
-- `README.md` – this guide. Add additional docs here if we later split into modules.
+## Updating a requirement
 
-## Editing Workflow
-1. Open `requirements/index.json` and add/update requirement objects.
-2. Use stable IDs (`SEC-<DOMAIN>-###`). Update the `prd_ref` to match the relevant OT line.
-3. For P0/P1 requirements, add placeholder validation entries with `"status": "planned"` and a reference to the expected test file. Empty `validation` arrays fail schema validation for critical requirements. For P2 requirements, empty arrays are allowed.
-4. When adding tests, annotate assertions with `[REQ:SEC-XXX-###]` so coverage reporting can tie results back.
-5. Keep the count to a few dozen focused requirements—combine smaller behaviours when possible to avoid noise.
+1. Identify what a person or worker should observe. Define at least one failure the test must catch.
+2. Update the operational target and the imported module together. Use a focused test reference relative to the scenario root. Put a tag such as `// [REQ:SEC-CUSTODY-001]` immediately above each test that checks the claim. Remove the tag and update the reference when a check moves.
+3. Run the test with a synthetic fixture. Where the result crosses boundaries, verify the full sequence including refusal or revocation.
+4. Run `make test`. Test Genie owns execution and evidence refresh. Preserve the run ID and distinguish automated checks from the operating-system, browser and real-device trials in [outstanding validation](../docs/internal/PROBLEMS.md).
 
-## Validation & Reporting
-- Run `make test` (or `vrooli scenario test secrets-manager`) after modifying requirements so phased tests remain in sync.
-- Scenario-wide reports live under `test/` artifacts; add new reporting hooks there if you introduce additional requirement modules.
-- The lifecycle setup already enforces schema + seed scripts. If you introduce new requirement types (e.g., latency, load), describe the expected test phase here before implementing.
+Test Genie auto-sync uses full-coverage runs to refresh requirement status and PRD checkboxes. A focused run checks only the selected phases.
+
+A linked test means that a check exists. A passing run applies only to its environment and inputs. Never mark an external field trial complete from a mocked dependency or simulated viewport.
+
+## Checkup regression coverage
+
+`TestCheckupPasswordAgeSurvivesEditsAndMigration` verifies that an old password remains flagged after renaming the login and editing notes. Replacing the password clears the finding. The database cases exercise upgrades and reopen the manager between changes. PostgreSQL uses an isolated schema when `TEST_DATABASE_URL` is available. See [password age on upgrade](../docs/concepts/DATA.md#migrations-and-compatibility) for how existing vaults are handled.

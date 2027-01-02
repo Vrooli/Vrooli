@@ -1,0 +1,68 @@
+{
+  "previous_id": "a624eb21-1cf0-4e62-b013-b2de426d3779",
+  "current_id": "d7eb1093-1911-4bfc-922b-9b15e88975d9",
+  "regressions": 0,
+  "fixes": 1,
+  "unchanged": 13,
+  "changes": [
+    {
+      "before": {
+        "viewport": "mobile",
+        "name": "layout",
+        "status": "failed",
+        "detail": "390×844 viewport, 516×1117 document, 126px horizontal overflow"
+      },
+      "after": {
+        "viewport": "mobile",
+        "name": "layout",
+        "status": "passed",
+        "detail": "390×844 viewport, 390×844 document, 0px horizontal overflow"
+      },
+      "action": "Confirm the fix in the current screenshot."
+    }
+  ],
+  "evidence": [
+    {
+      "before": {
+        "viewport": "desktop",
+        "path": "evidence/desktop.jpg",
+        "sha256": "970d4e9ea28ff79031a77f50a916fe4c28381cd4078e3156ff77062cc8945e4e",
+        "bytes": 61297,
+        "media_type": "image/jpeg",
+        "width": 1440,
+        "height": 900
+      },
+      "after": {
+        "viewport": "desktop",
+        "path": "evidence/desktop.jpg",
+        "sha256": "970d4e9ea28ff79031a77f50a916fe4c28381cd4078e3156ff77062cc8945e4e",
+        "bytes": 61297,
+        "media_type": "image/jpeg",
+        "width": 1440,
+        "height": 900
+      },
+      "changed": false
+    },
+    {
+      "before": {
+        "viewport": "mobile",
+        "path": "evidence/mobile.jpg",
+        "sha256": "fa764d19f8baa42bddfb9748b76415422215b9bfb00884a83b21b1c2baf1f8a8",
+        "bytes": 29628,
+        "media_type": "image/jpeg",
+        "width": 390,
+        "height": 844
+      },
+      "after": {
+        "viewport": "mobile",
+        "path": "evidence/mobile.jpg",
+        "sha256": "05eb020782d91929696cff323fba92f739f57413ce86f1c7a5805646f608cfb8",
+        "bytes": 31299,
+        "media_type": "image/jpeg",
+        "width": 390,
+        "height": 844
+      },
+      "changed": true
+    }
+  ]
+}

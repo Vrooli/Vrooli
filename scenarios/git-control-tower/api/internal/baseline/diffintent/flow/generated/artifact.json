@@ -1,0 +1,431 @@
+{
+  "schemaVersion": 6,
+  "flowId": "gct.baseline.diff-intent.lifecycle.api",
+  "source": {
+    "contractPath": "api/internal/baseline/diffintent/flow/flow.json",
+    "contractSha256": "eed36a6fbd89e290d4d4eacf2941dc751edb550a06bf1871186cd2b34e8d612f",
+    "generatorPath": "flow-verifier",
+    "generatorSha256": "1737e2a389135a2c6b6ee2dcfa653680a67b7d237f2d701cc60af362864e3090",
+    "generatorVersion": 7,
+    "modelPath": "api/internal/baseline/diffintent/flow/generated/model.qnt",
+    "modelSha256": "1a9807d961b0690a9cdc47099402209f789aad18d56b1a2d0eeccd921ce06d28",
+    "quintVersion": "0.32.0",
+    "verificationBackend": "apalache"
+  },
+  "commands": {
+    "run": [
+      "quint",
+      "run",
+      "api/internal/baseline/diffintent/flow/generated/model.qnt",
+      "--mbt",
+      "--seed",
+      "2026121001",
+      "--max-samples",
+      "4",
+      "--n-traces",
+      "4",
+      "--max-steps",
+      "4",
+      "--out-itf",
+      "<temp-itf-pattern>"
+    ],
+    "test": [
+      "quint",
+      "test",
+      "api/internal/baseline/diffintent/flow/generated/model.qnt",
+      "--seed",
+      "2026121001"
+    ],
+    "typecheck": [
+      "quint",
+      "typecheck",
+      "api/internal/baseline/diffintent/flow/generated/model.qnt"
+    ],
+    "verify": [
+      "quint",
+      "verify",
+      "api/internal/baseline/diffintent/flow/generated/model.qnt",
+      "--invariants",
+      "TypeOK",
+      "TerminalClosure",
+      "IllegalTransitionsPreserveState",
+      "--max-steps",
+      "4"
+    ]
+  },
+  "states": [
+    "absent",
+    "pending",
+    "ready",
+    "failed"
+  ],
+  "events": [
+    "begin",
+    "settle_ready",
+    "settle_failed",
+    "restore_ready",
+    "restore_failed"
+  ],
+  "transitions": [
+    {
+      "from": "absent",
+      "event": "begin",
+      "to": "pending",
+      "wantError": false
+    },
+    {
+      "from": "absent",
+      "event": "settle_ready",
+      "to": "absent",
+      "wantError": true
+    },
+    {
+      "from": "absent",
+      "event": "settle_failed",
+      "to": "absent",
+      "wantError": true
+    },
+    {
+      "from": "absent",
+      "event": "restore_ready",
+      "to": "ready",
+      "wantError": false
+    },
+    {
+      "from": "absent",
+      "event": "restore_failed",
+      "to": "failed",
+      "wantError": false
+    },
+    {
+      "from": "pending",
+      "event": "begin",
+      "to": "pending",
+      "wantError": false
+    },
+    {
+      "from": "pending",
+      "event": "settle_ready",
+      "to": "ready",
+      "wantError": false
+    },
+    {
+      "from": "pending",
+      "event": "settle_failed",
+      "to": "failed",
+      "wantError": false
+    },
+    {
+      "from": "pending",
+      "event": "restore_ready",
+      "to": "pending",
+      "wantError": true
+    },
+    {
+      "from": "pending",
+      "event": "restore_failed",
+      "to": "pending",
+      "wantError": true
+    },
+    {
+      "from": "ready",
+      "event": "begin",
+      "to": "ready",
+      "wantError": true
+    },
+    {
+      "from": "ready",
+      "event": "settle_ready",
+      "to": "ready",
+      "wantError": false
+    },
+    {
+      "from": "ready",
+      "event": "settle_failed",
+      "to": "ready",
+      "wantError": true
+    },
+    {
+      "from": "ready",
+      "event": "restore_ready",
+      "to": "ready",
+      "wantError": true
+    },
+    {
+      "from": "ready",
+      "event": "restore_failed",
+      "to": "ready",
+      "wantError": true
+    },
+    {
+      "from": "failed",
+      "event": "begin",
+      "to": "failed",
+      "wantError": true
+    },
+    {
+      "from": "failed",
+      "event": "settle_ready",
+      "to": "failed",
+      "wantError": true
+    },
+    {
+      "from": "failed",
+      "event": "settle_failed",
+      "to": "failed",
+      "wantError": false
+    },
+    {
+      "from": "failed",
+      "event": "restore_ready",
+      "to": "failed",
+      "wantError": true
+    },
+    {
+      "from": "failed",
+      "event": "restore_failed",
+      "to": "failed",
+      "wantError": true
+    }
+  ],
+  "namedTraces": [
+    {
+      "name": "diff_settles_ready",
+      "initial": "absent",
+      "steps": [
+        {
+          "event": "begin",
+          "want": "pending",
+          "wantError": false
+        },
+        {
+          "event": "settle_ready",
+          "want": "ready",
+          "wantError": false
+        },
+        {
+          "event": "settle_ready",
+          "want": "ready",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "diff_failure_is_terminal",
+      "initial": "absent",
+      "steps": [
+        {
+          "event": "begin",
+          "want": "pending",
+          "wantError": false
+        },
+        {
+          "event": "settle_failed",
+          "want": "failed",
+          "wantError": false
+        },
+        {
+          "event": "settle_ready",
+          "want": "failed",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "legacy_ready_intent_restores",
+      "initial": "absent",
+      "steps": [
+        {
+          "event": "restore_ready",
+          "want": "ready",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "legacy_failed_intent_restores",
+      "initial": "absent",
+      "steps": [
+        {
+          "event": "restore_failed",
+          "want": "failed",
+          "wantError": false
+        }
+      ]
+    }
+  ],
+  "generatedTraces": [
+    {
+      "name": "generated_model_001",
+      "initial": "absent",
+      "steps": [
+        {
+          "event": "restore_ready",
+          "want": "ready",
+          "wantError": false
+        },
+        {
+          "event": "begin",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "settle_failed",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "settle_ready",
+          "want": "ready",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "generated_model_002",
+      "initial": "absent",
+      "steps": [
+        {
+          "event": "settle_failed",
+          "want": "absent",
+          "wantError": true
+        },
+        {
+          "event": "settle_ready",
+          "want": "absent",
+          "wantError": true
+        },
+        {
+          "event": "begin",
+          "want": "pending",
+          "wantError": false
+        },
+        {
+          "event": "settle_ready",
+          "want": "ready",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "generated_model_003",
+      "initial": "absent",
+      "steps": [
+        {
+          "event": "restore_failed",
+          "want": "failed",
+          "wantError": false
+        },
+        {
+          "event": "settle_ready",
+          "want": "failed",
+          "wantError": true
+        },
+        {
+          "event": "begin",
+          "want": "failed",
+          "wantError": true
+        },
+        {
+          "event": "restore_failed",
+          "want": "failed",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_004",
+      "initial": "absent",
+      "steps": [
+        {
+          "event": "restore_ready",
+          "want": "ready",
+          "wantError": false
+        },
+        {
+          "event": "settle_ready",
+          "want": "ready",
+          "wantError": false
+        },
+        {
+          "event": "settle_ready",
+          "want": "ready",
+          "wantError": false
+        },
+        {
+          "event": "settle_ready",
+          "want": "ready",
+          "wantError": false
+        }
+      ]
+    }
+  ],
+  "invariants": [
+    "TypeOK",
+    "TerminalClosure",
+    "IllegalTransitionsPreserveState"
+  ],
+  "generatedChecks": [
+    "transitionTable"
+  ],
+  "coverage": {
+    "transitionMatrixComplete": true,
+    "terminalTransitionsChecked": true,
+    "namedTraces": {
+      "allStatesCovered": true,
+      "allEventsCovered": true,
+      "coveredStates": [
+        "absent",
+        "pending",
+        "ready",
+        "failed"
+      ],
+      "coveredEvents": [
+        "begin",
+        "settle_ready",
+        "settle_failed",
+        "restore_ready",
+        "restore_failed"
+      ]
+    },
+    "generatedTraces": {
+      "allStatesCovered": true,
+      "allEventsCovered": true,
+      "coveredStates": [
+        "absent",
+        "pending",
+        "ready",
+        "failed"
+      ],
+      "coveredEvents": [
+        "begin",
+        "settle_ready",
+        "settle_failed",
+        "restore_ready",
+        "restore_failed"
+      ],
+      "coveredPairs": [
+        "absent/begin",
+        "absent/settle_ready",
+        "absent/settle_failed",
+        "absent/restore_ready",
+        "absent/restore_failed",
+        "pending/settle_ready",
+        "ready/begin",
+        "ready/settle_ready",
+        "ready/settle_failed",
+        "failed/begin",
+        "failed/settle_ready",
+        "failed/restore_failed"
+      ],
+      "allPairsCovered": false
+    }
+  },
+  "checks": {
+    "typechecked": true,
+    "tested": true,
+    "verified": true,
+    "generatedFromContract": true,
+    "generatedFromModel": true
+  }
+}

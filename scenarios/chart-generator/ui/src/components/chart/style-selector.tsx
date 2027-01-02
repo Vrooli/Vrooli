@@ -1,35 +1,14 @@
 import { Palette } from 'lucide-react';
 import * as React from 'react';
 
-import type { ChartStyleId } from '../../lib/chart-engine';
+import { defaultStyles, type ChartStyleId } from '../../lib/chart-engine';
 import { cn } from '../../lib/utils';
-import { Card } from '../ui/card';
+import { Card } from '@vrooli/react-component-library/Card/1';
 
-const stylePresets: Array<{
-  id: ChartStyleId;
-  title: string;
-  description: string;
-  palette: string[];
-}> = [
-  {
-    id: 'professional',
-    title: 'Professional',
-    description: 'Executive-ready styling with clean lines and sharp contrast.',
-    palette: ['#2563eb', '#64748b', '#f59e0b'],
-  },
-  {
-    id: 'minimal',
-    title: 'Minimal',
-    description: 'Muted neutrals designed for research reports and documentation.',
-    palette: ['#6b7280', '#d1d5db', '#111827'],
-  },
-  {
-    id: 'vibrant',
-    title: 'Vibrant',
-    description: 'High-energy palette that shines in marketing and presentations.',
-    palette: ['#f59e0b', '#8b5cf6', '#10b981'],
-  },
-];
+const stylePresets = (Object.keys(defaultStyles) as ChartStyleId[]).map(id => ({
+  id,
+  ...defaultStyles[id],
+}));
 
 interface StyleSelectorProps {
   value: ChartStyleId;
@@ -43,6 +22,7 @@ export const StyleSelector: React.FC<StyleSelectorProps> = ({ value, onChange })
         <Card
           key={preset.id}
           role="button"
+          aria-pressed={value === preset.id}
           tabIndex={0}
           onClick={() => onChange(preset.id)}
           onKeyDown={(event) => {
@@ -71,7 +51,7 @@ export const StyleSelector: React.FC<StyleSelectorProps> = ({ value, onChange })
               <p className="text-xs text-muted-foreground leading-snug">{preset.description}</p>
             </div>
             <div className="flex items-center gap-2">
-              {preset.palette.map((color) => (
+              {preset.colors.slice(0, 3).map((color) => (
                 <span
                   key={color}
                   className="h-2 flex-1 rounded-full"

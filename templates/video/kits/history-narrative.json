@@ -1,0 +1,63 @@
+{
+  "schema": "vrooli.video.production-kit/v1",
+  "id": "history-narrative",
+  "name": "Animated History Kit",
+  "kind": "educational",
+  "description": "The environment for a funny, fast but rigorous animated history story with a cast of motives and a live map.",
+  "promise": "Produce an animated history narrative that is entertaining and factually honest.",
+  "audience": "An entertainment-first audience who will learn history if the story is good.",
+  "objective": "A 8-25 minute animated history film with cited sources and a clear turn.",
+  "runtime": {
+    "min": 480,
+    "max": 1500,
+    "default": 780
+  },
+  "adapters": [
+    "html-film",
+    "ffmpeg",
+    "image-tools",
+    "clip-harvest"
+  ],
+  "formats": [
+    "history-narrative-documentary"
+  ],
+  "styles": [
+    "halftone-dossier"
+  ],
+  "capabilities": [
+    "research",
+    "prose",
+    "approaches",
+    "voice",
+    "edit",
+    "sourcing",
+    "styles",
+    "review",
+    "delivery"
+  ],
+  "tools": [
+    "python3 tools/media-production/editorial.py brief.json --script-record --out script.json",
+    "python3 tools/media-production/html_film.py render --audit"
+  ],
+  "prerequisites": [
+    "A cited source map for the event; a map/animation toolchain; a dry narration voice."
+  ],
+  "research": [
+    "templates/video/channels/oversimplified.json",
+    "docs/research/video/corpora/video-story-and-formats/lists/02-viral-formats-by-lane.md"
+  ],
+  "evidence": [
+    "A cited source map checked against every claim",
+    "An animated map that stays consistent between chapters",
+    "An operator rating >= 9.5 publishable for the first master"
+  ],
+  "failure_modes": [
+    "A date-by-date timeline with no story",
+    "Comedy that mangles the facts",
+    "Uncited contested interpretation as settled"
+  ],
+  "status": "active",
+  "sources": [
+    "templates/video/formats/history-narrative-documentary.json"
+  ]
+}

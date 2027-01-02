@@ -1,0 +1,31 @@
+.atlas-search .modal-inner{padding:14px}
+.atlas-search .query-field{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding-inline:16px;color:var(--muted);gap:0}
+.atlas-search .query-field:focus-within{border-color:var(--accent)}
+.atlas-search .query-field input[type=search]{border:none;outline:none;flex:1;color:var(--ink)}
+.search-list{max-height:48dvh;overflow:auto;padding:16px 0}
+.search-list .eyebrow{margin:2px 10px 10px}
+.palette-hit{width:100%;display:flex;gap:12px;align-items:center;justify-content:start;text-align:start;padding:9px 12px;min-height:44px;color:var(--ink);font-size:13px;border-radius:9px}
+.palette-hit svg,.palette-hit small{flex-shrink:0;color:var(--muted)}
+.palette-hit.active,.palette-hit:hover,.palette-hit[aria-pressed=true]{background:var(--hover)}
+.palette-hit small{display:block;margin-top:2px;font-size:12px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.palette-hit span{min-width:0}
+.palette-hit b{font-weight:590;overflow-wrap:anywhere}
+.palette-hit em{font-style:normal;color:var(--muted);font-size:12px;text-transform:capitalize}
+.capture-action{color:var(--accent);border-top:1px solid var(--line)}
+.world-actions{flex-wrap:wrap}
+.world-library{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px;margin-block:20px}
+.world-option{display:flex;flex-direction:column;gap:6px;align-items:stretch;text-align:start;border-radius:15px;background:var(--bg);border:1px solid var(--line);padding:18px;min-width:0;font-weight:400}
+.world-option p{margin:0 0 14px;font-size:13px}
+.world-option h3{font-size:19px}
+.world-option small{color:var(--muted);margin-top:auto;font-size:12px}
+.world-option .row{margin-bottom:10px;align-items:flex-start;color:var(--muted)}
+.world-option[aria-pressed=true],.world-option:hover{border-color:var(--accent)}
+.world-option[aria-pressed=true] .row{color:var(--accent)}
+.globe-art{width:96px}
+.world-explainer svg{color:var(--accent);flex-shrink:0}
+.world-explainer{margin-bottom:12px}
+.past-grid{display:grid;grid-template-columns:1fr 1.25fr;gap:16px;margin-top:16px}
+.past-grid>*{min-width:0;max-height:58dvh;overflow:auto}
+.past-grid section{background:var(--bg);border-radius:14px;padding:18px}
+.past-grid pre{margin-top:8px;padding:10px;background:var(--soft);font-size:12px;border-radius:8px}
+@media(max-width:640px){.past-grid{grid-template-columns:1fr}.past-grid>div{max-height:27dvh}.globe-art{width:66px}.world-option .row{margin:0}.world-option p{margin-bottom:6px}}

@@ -1,0 +1,89 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+dist-electron/
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS generated files
+.DS_Store
+Thumbs.db
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Electron builder
+app-update.yml
+dev-app-update.yml
+
+# Environment variables
+.env
+.env.local
+
+# Temporary files
+*.tmp
+*.temp
+
+# Rebuilt deployment payload: copied control-plane catalog/resources and UI.
+# Keep the Electron/native-host source outside this directory visible to Git.
+/bundle/
+
+# Canonical scenario-to-desktop files recreated by npm run build.
+/.generated-template-receipt.lock
+/src/bundle/index.ts
+/src/bundle/types.ts
+/src/bundle/validator.ts
+/src/runtime/bundled-environment.ts
+/src/runtime/bundled-startup.ts
+/src/runtime/control-client.ts
+/src/runtime/diagnostics-dialog.ts
+/src/runtime/exit-tracker.ts
+/src/runtime/index.ts
+/src/runtime/launch-helpers.ts
+/src/runtime/local-vrooli-bootstrap.ts
+/src/runtime/process-lifetime.ts
+/src/runtime/required-secrets.ts
+/src/runtime/secure-custom-scheme.ts
+/src/runtime/secret-prompt.ts
+/src/runtime/service-ports.ts
+/src/runtime/smoke-probe.ts
+/src/runtime/types.ts
+/src/runtime/v8-cache-options.ts
+/src/runtime/validation-context.ts
+/src/splash/index.ts
+/src/splash/manager.ts
+/src/splash/server-readiness.ts
+/src/splash/types.ts
+/src/storage/app-storage.ts
+/src/storage/appimage-install.ts
+/src/storage/artifact-ref.ts
+/src/storage/desktop-updater.ts
+/src/storage/update-apply.ts
+/src/storage/index.ts
+/src/storage/types.ts
+/src/storage/update-recovery.ts
+/src/storage/update-receipt.ts
+/src/telemetry/index.ts
+/src/telemetry/packaged-launch.ts
+/src/telemetry/profiling.ts
+/src/telemetry/recorder.ts
+/src/telemetry/types.ts
+/src/telemetry/uploader.ts
+/src/window-state/display.ts
+/src/window-state/index.ts
+/src/window-state/manager.ts
+/src/window-state/storage.test.ts
+/src/window-state/storage.ts
+/src/window-state/types.ts
+/src/window-state/validator.ts
+/src/splash.html
+/scripts/post-build-windows.js
+/scripts/setup-dmg-license.js
+/tsconfig.json

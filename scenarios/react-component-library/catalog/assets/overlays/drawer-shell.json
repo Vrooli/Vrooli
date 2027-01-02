@@ -1,0 +1,34 @@
+{
+  "$schema": "../../../../../.vrooli/schemas/catalog-asset.schema.json",
+  "kind": "catalog-asset",
+  "schemaVersion": "1.0.0",
+  "asset": {
+    "id": "overlays.drawer-shell",
+    "name": "DrawerShell",
+    "kind": "component",
+    "surface": "raised",
+    "domain": "overlays",
+    "description": "The drawer shell that presents one title, body and action list as a full-page drawer or, at the compact size, as a bottom sheet.",
+    "targets": [
+      "react-vite"
+    ],
+    "slot": "ui-primitive",
+    "delivery": "adopted",
+    "target": {
+      "priority": "P2",
+      "maturity": "implemented"
+    }
+  },
+  "dependencies": {
+    "requires": [
+      {
+        "asset": "overlays.bottom-sheet",
+        "reason": "Presents the shell at the compact size."
+      },
+      {
+        "asset": "overlays.full-page-drawer",
+        "reason": "Presents the shell at the full size."
+      }
+    ]
+  }
+}

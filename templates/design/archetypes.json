@@ -1,0 +1,35 @@
+{
+  "$schema": "../../.vrooli/schemas/design-archetypes.schema.json",
+  "archetypes": [
+    {
+      "id": "dashboard",
+      "signal": "Several panels side by side",
+      "dominantRisk": "Worst desktop→mobile mismatch",
+      "mobileComposition": "Bespoke mobile tree: fold-first content, thumb-zone action bar, overflow into sheets"
+    },
+    {
+      "id": "list",
+      "signal": "Repeating rows",
+      "dominantRisk": "Low — already mobile-native",
+      "mobileComposition": "CSS reflow to one column plus a FAB; do not over-build"
+    },
+    {
+      "id": "form",
+      "signal": "Many fields",
+      "dominantRisk": "A long-scroll wall of inputs",
+      "mobileComposition": "Guided sequence, or summary rows that drill into sub-screens"
+    },
+    {
+      "id": "immersive",
+      "signal": "One focal action",
+      "dominantRisk": "Desktop wastes space",
+      "mobileComposition": "Mobile may exceed desktop: full-screen, chrome removed"
+    },
+    {
+      "id": "table",
+      "signal": "Columns",
+      "dominantRisk": "Horizontal-scroll trap",
+      "mobileComposition": "Card list; surface the one key metric per row"
+    }
+  ]
+}

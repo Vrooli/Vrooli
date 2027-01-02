@@ -1,0 +1,60 @@
+{
+  "id": "mono-label-costume",
+  "order": 25,
+  "detector": "pageRuleCheck",
+  "severity": "warning",
+  "threshold": {
+    "maxViolations": 0,
+    "maxViolationsBySurfaceProfile": {
+      "operational": 999,
+      "marketing": 0,
+      "editorial": 0
+    }
+  },
+  "fixTemplate": "Reserve monospace for code and data; use the kit's text face for ordinary labels.",
+  "pastFailure": "Ordinary labels used monospace outside an operational surface, making the interface feel like a terminal costume.",
+  "source": "L08://table",
+  "calibration": "mono-label-costume.json",
+  "reportProfiles": [
+    "page-detector/v1"
+  ],
+  "surfaceProfiles": [
+    "operational",
+    "marketing",
+    "editorial"
+  ],
+  "copy": {
+    "labelKey": "workbench.component.fitLabelMonoLabelCostume",
+    "label": "Monospace labels fit the surface",
+    "detailKey": "workbench.component.fitDetailMonoLabelCostumeFail",
+    "detail": "Monospace is reserved for code and data on this surface.",
+    "report": {
+      "probes": [
+        "{\"violations\":1,\"sample\":\"Account\"}"
+      ]
+    },
+    "details": [
+      {
+        "verdict": "fail",
+        "key": "workbench.component.fitDetailMonoLabelCostumeFail",
+        "fallback": "An ordinary label uses monospace on a non-operational surface."
+      },
+      {
+        "verdict": "pass",
+        "key": "workbench.component.fitDetailMonoLabelCostumePass",
+        "fallback": "Ordinary labels use the surface's text face."
+      },
+      {
+        "verdict": "unmeasured",
+        "key": "workbench.component.fitDetailNoStage",
+        "fallback": "Nothing was rendered to measure.",
+        "reason": "no-stage"
+      },
+      {
+        "verdict": "unmeasured",
+        "key": "workbench.component.fitDetailUnreported",
+        "fallback": "The preview harness did not report this check."
+      }
+    ]
+  }
+}

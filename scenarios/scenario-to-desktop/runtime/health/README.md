@@ -12,7 +12,7 @@ Services need time to start up and may become unhealthy during operation. This p
 |------|---------|
 | `Checker` | Interface for health monitoring |
 | `Monitor` | Production implementation of `Checker` |
-| `Status` | Service status with ready flag and message |
+| `Status` | Service status with ready flag, bounded message, and optional startup `failure` evidence |
 | `MonitorConfig` | Configuration for creating a Monitor |
 
 ## Checker Interface

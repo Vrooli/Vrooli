@@ -1,115 +1,64 @@
 # Product Requirements Document (PRD)
 
-> **Template Version**: 2.0
-> **Canonical Reference**: `/scenarios/prd-control-tower/docs/CANONICAL_PRD_TEMPLATE.md`
-> **Validation**: Enforced by `prd-control-tower` + `scenario-auditor`
-> **Policy**: Generated once and treated as read-only (checkboxes may auto-update)
-
 ## 🎯 Overview
 
-- **Purpose**: Central management, monitoring, and self-healing for the Cloudflare secure tunnel that provides remote access to all Vrooli scenarios. Maintains a route manifest as the single source of truth, enforces fixed-port contracts on published scenarios, and auto-recovers from tunnel failures.
-- **Primary users/verticals**: Vrooli operators, automated infrastructure agents, DevOps engineers
-- **Deployment surfaces**: CLI (`tunnel-manager status/routes/probe/audit/recover`), API (route management, health metrics, configuration), UI (real-time route status dashboard)
-- **Value promise**: Guarantees that published Vrooli scenarios remain accessible remotely through Cloudflare Tunnel, even after outages, config drift, or scenario port changes. Eliminates the need for manual tunnel babysitting.
+**Purpose** · An operator wants to use an app away from the computer that runs it. Tunnel Manager lets them choose the app, check who can open its address, set a duration and withdraw access. Web Console embeds the single-app path. The standalone manager covers all saved apps on the host.
 
-### Why It Matters
-
-1. **Remote access is mission-critical**: Without the tunnel, Vrooli is inaccessible outside the local network. Every minute of tunnel downtime means lost productivity and unreachable scenarios.
-2. **Port drift prevention**: AI agents building scenarios can inadvertently change fixed ports. Tunnel Manager catches this before it breaks published routes.
-3. **Intelligent failure diagnosis**: Distinguishes between "tunnel is down," "scenario is down," and "Cloudflare is having an outage" — enabling targeted recovery instead of blind restarts.
-4. **Hands-off recovery**: Auto-recovers from common tunnel failures (process crash, stale connections, Cloudflare edge rotation) without requiring physical access to the server.
-5. **Foundation for multi-server future**: When Vrooli scales to multiple servers, centralized tunnel management becomes the networking control plane.
+Operators need to distinguish a saved address from an active grant, an available tunnel from a working app, and an accessible link from a protected one. Other scenarios need the same distinctions in typed responses. Each decision must survive a browser refresh, including failed or incomplete withdrawal.
 
 ## 🎯 Operational Targets
 
 ### 🔴 P0 – Must ship for viability
-
-- [ ] OT-P0-001 | Route manifest | Declarative route manifest (`routes.json`) mapping subdomains to scenarios and expected UI ports, serving as the single source of truth for published routes
-- [ ] OT-P0-002 | Port compliance auditor | Scan scenario `service.json` files to verify published scenarios have fixed `port` fields matching the route manifest; report violations
-- [ ] OT-P0-003 | Tunnel health monitor | Monitor cloudflared process health via systemd status, Prometheus metrics endpoint (`/metrics`), and `/ready` endpoint
-- [ ] OT-P0-004 | Internal liveness probes | HTTP probe each published route's local port to verify the scenario is listening
-- [ ] OT-P0-005 | External liveness probes | HTTP probe each published route via its public URL (e.g., `https://agent-manager.itsagitime.com`) to verify end-to-end connectivity
-- [ ] OT-P0-006 | Auto-recovery engine | Automatically restart cloudflared when `/ready` returns non-200 or HA connections drop to 0, with exponential backoff and circuit breaker
-- [ ] OT-P0-007 | CLI status command | `tunnel-manager status` showing tunnel health, HA connections, error rate, management mode
-- [ ] OT-P0-008 | CLI routes command | `tunnel-manager routes` displaying the route manifest with live per-route status (up/down/degraded)
-- [ ] OT-P0-009 | CLI probe command | `tunnel-manager probe` running all internal + external probes and reporting results
-- [ ] OT-P0-010 | CLI audit command | `tunnel-manager audit` checking port compliance and reporting violations
+- [x] OT-P0-001 | Exposure manifest (SSOT) | SQLite-backed manifest of routes: subdomain, scenario, domain (a field, not a constant), local UI port, tier (core/leased), lease expiry, enabled flag, health path — the single source of truth for what is publicly exposed
+- [x] OT-P0-002 | Programmatic Cloudflare ingress management | Add/remove/sync a scenario's public hostname → `localhost:<fixed UI port>` via the Cloudflare API (remote mode), with hot-reload and no manual dashboard step
+- [x] OT-P0-003 | Permanent exposure by choice | A person can publish a scenario for good (tier core); it never expires, and no scenario is published only because it is kept running
+- [x] OT-P0-004 | Leased-tier on-demand exposure | Choose a relative duration, an explicit deadline or access until stopped. Allow a change or revocation. Reap only elapsed deadlines and preserve the disabled address.
+- [x] OT-P0-005 | Exposure-request API | Other scenarios (and the operator) can request exposure of a scenario via API ("expose me, I'll be used soon")
+- [x] OT-P0-006 | Ensure-running delegation | When exposing a scenario, ensure it is running through Vrooli lifecycle operations
+- [x] OT-P0-007 | Port-compliance auditor | Verify each exposed scenario declares a fixed UI port in `service.json` matching the manifest; report violations
+- [x] OT-P0-008 | Tunnel health monitor | Monitor the managed cloudflared resource, Prometheus metrics endpoint, and `/ready`
+- [x] OT-P0-009 | Internal liveness probes | HTTP-probe each exposed route's local port to verify the scenario is listening
+- [x] OT-P0-010 | External liveness probes | HTTP-probe each exposed route via its public URL to verify end-to-end connectivity
+- [x] OT-P0-011 | Auto-recovery engine (live) | Automatically restart cloudflared / re-push config on `/ready` failure or HA-connections=0, with exponential backoff + circuit breaker; Tunnel Manager is the single authoritative owner of cloudflared restart
+- [x] OT-P0-013 | Every published address asks for the sign-in | Check the Access setup and a stranger's request for every address; repair or take off what is proven open to everyone; publish a new address only once its sign-in is proven; everything that can open an address needs a person
+- [x] OT-P0-012 | CLI surface | `tunnel`, `routes`, `exposure`, `probes`, `audit`, `recovery`, `config`, `access` and `drift` command groups — all with proto-typed `--json`
 
 ### 🟠 P1 – Should have post-launch
-
-- [ ] OT-P1-001 | Cloudflare API integration (remote mode) | Read/write tunnel configuration via Cloudflare API for hot-reload route management without cloudflared restart
-- [ ] OT-P1-002 | Local config management (local mode) | Generate and maintain `~/.cloudflared/config.yml` from the route manifest, with restart on config change
-- [ ] OT-P1-003 | Management mode switching | CLI command to switch between remote and local management modes with configuration migration
-- [ ] OT-P1-004 | Prometheus metrics scraping | Scrape cloudflared's Prometheus endpoint for HA connections, request errors, RTT, active streams; store time-series data
-- [ ] OT-P1-005 | Web UI dashboard | React dashboard showing: tunnel status, per-route health, metrics charts, recent recovery events, management mode
-- [ ] OT-P1-006 | Route config sync | `tunnel-manager config sync` to push the route manifest to cloudflared config (local mode) or Cloudflare API (remote mode)
-- [ ] OT-P1-007 | Recovery event log | Persist recovery attempts with timestamps, actions taken, and outcomes for post-incident review
-- [ ] OT-P1-008 | Failure classification | Categorize failures as: tunnel-down, scenario-down, cloudflare-outage, dns-failure, config-drift — enabling targeted alerts and recovery
-- [ ] OT-P1-009 | Degraded mode detection | Detect when HA connections < 4 or RTT spikes, reporting degraded status before full failure
+- [ ] OT-P1-001 | Failure classification | Categorize failures as tunnel-down / scenario-down / cloudflare-outage / dns-failure / config-drift to drive targeted recovery and alerts. Current implementation produces healthy / tunnel-down / scenario-down / config-drift from internal/external probe pairs; Cloudflare-outage and DNS-failure need additional resolver/upstream signals.
+- [x] OT-P1-002 | Local config mode + switching | Generate/maintain `~/.cloudflared/config.yml` from the manifest as a fallback, with remote↔local mode switching and migration
+- [x] OT-P1-003 | Prometheus metrics scraping | Scrape cloudflared's metrics endpoint for HA connections, request errors, RTT, active streams; persist time-series in SQLite
+- [x] OT-P1-004 | Remote access by app | Browse and manage apps, hand off a link, investigate connection and activity evidence, and configure defaults.
+- [x] OT-P1-005 | Recovery event log | Persist recovery attempts with timestamps, actions, and outcomes for post-incident review
+- [x] OT-P1-006 | Degraded-mode detection | Detect HA connections < 4 or RTT spikes and report degraded status before full failure
+- [x] OT-P1-007 | Exposure-query API for app-monitor | `is-<scenario>-exposed?` + create-lease-and-return-tunnel-URL, consumed by app-monitor's "open in new tab" feature (the app-monitor-side change is a separate task)
+- [x] OT-P1-008 | Public-asset Access bypass (`/public/*` convention) | A guard-railed Cloudflare Access **Bypass-Everyone** reconciler scoped to `<host>/public` per active exposed host, so branding/PWA/OG assets are fetchable by anonymous system fetchers (iOS A2HS, OG crawlers) without weakening Access elsewhere. Default-off global switch × per-route `inherit/enabled/disabled` override; ownership ledger; dry-run; hard scope ceiling (only `/public`, only Bypass, the primary app is `access`'s concern). Compound-value seam for the fleet (see [`docs/concepts/PUBLIC_ASSETS.md`](../../docs/concepts/PUBLIC_ASSETS.md))
 
 ### 🟢 P2 – Future / expansion
-
-- [ ] OT-P2-001 | Multi-tunnel support | Manage multiple tunnels for different domains or server roles
-- [ ] OT-P2-002 | Automatic route registration | When a new scenario with a fixed port is started, auto-add a route entry and sync config
-- [ ] OT-P2-003 | Webhook/notification alerts | Send alerts to Slack/Discord/email on tunnel failures, route outages, or port compliance violations
-- [ ] OT-P2-004 | Cloudflare dashboard link integration | Deep-link to the Cloudflare Zero Trust dashboard for the managed tunnel
-- [ ] OT-P2-005 | SSL certificate monitoring | Monitor tunnel certificate expiration and warn before renewal is needed
-- [ ] OT-P2-006 | Bandwidth and request analytics | Track per-route request volumes and bandwidth using cloudflared metrics
-- [ ] OT-P2-007 | Grafana dashboard export | Generate Grafana dashboard JSON for cloudflared metrics visualization
-- [ ] OT-P2-008 | Mobile status view | Lightweight mobile-friendly view of tunnel and route status
-
-## 🎨 UX & Branding
-
-- **Visual style**: Clean infrastructure dashboard. Status-oriented with color-coded health indicators (green/yellow/red). Minimal UI — operators need quick status glances, not complex interactions.
-- **Key interaction patterns**: Route table with live status, tunnel health overview panel, one-click manual recovery, CLI-first with UI as optional dashboard.
-- **Accessibility**: CLI output must be parseable (supports `--json` flag). UI follows standard Vrooli React component patterns.
+- [ ] OT-P2-001 | Hostname-budget management | Track exposed-hostname count vs the Cloudflare cap; warn near cap; evict LRU expired/idle leased routes to make room
+- [ ] OT-P2-002 | Multi-tunnel / multi-domain support | Manage multiple tunnels/domains for different server roles (networking control plane for multi-server)
+- [ ] OT-P2-003 | Usage-based idle spin-down | Spin down idle leased scenarios before TTL based on observed usage
+- [ ] OT-P2-004 | Webhook / notification alerts | Alert to Slack/Discord/email on tunnel failures, route outages, or port-compliance violations
+- [ ] OT-P2-005 | Cloudflare dashboard deep-link | Deep-link to the Zero Trust dashboard for the managed tunnel
+- [ ] OT-P2-006 | Certificate monitoring | Monitor tunnel/SSL certificate expiration and warn before renewal
+- [ ] OT-P2-007 | Per-route analytics | Track per-route request volumes and bandwidth from cloudflared metrics
+- [ ] OT-P2-008 | Grafana dashboard export | Generate Grafana dashboard JSON for cloudflared metrics visualization
 
 ## 🧱 Tech Direction Snapshot
 
-- **Preferred stacks/frameworks**: Go API (lightweight, matches cloudflared ecosystem), React + Vite UI (TypeScript), Go CLI binary
-- **Data + storage expectations**: SQLite for route manifest, recovery event log, and metrics history (no external database dependency — this is foundational infrastructure that must work even when other resources are down)
-- **Integration strategy**:
-  - Scrapes cloudflared Prometheus metrics endpoint (configurable, default `127.0.0.1:20241`)
-  - Reads scenario `service.json` files directly from filesystem for port auditing
-  - Uses Cloudflare API v4 for remote tunnel configuration (`/accounts/{id}/cfd_tunnel/{tunnel_id}/configurations`)
-  - Uses `systemctl` for cloudflared service management (Linux)
-- **Non-goals / guardrails**:
-  - Will NOT replace vrooli-autoheal's basic cloudflared check (defense-in-depth)
-  - Will NOT manage cloudflared installation (handled by setup scripts)
-  - Will NOT manage scenario lifecycle (starting/stopping scenarios is out of scope — only monitors their ports)
-  - Will NOT implement a full Cloudflare Zero Trust dashboard replacement
+**Preferred stack** · Go domains own the SQLite manifest, leases, probe samples, recovery events and sign-in evidence. Connect services expose typed operations to the Go CLI, React UI and host apps. The UI combines those results by app. A local preference or a displayed QR code cannot establish authorization.
 
 ## 🤝 Dependencies & Launch Plan
 
-- **Required resources**: None (self-contained with SQLite)
-- **Optional resources**:
-  - `redis` — Pub/sub for real-time UI updates (fallback: HTTP polling)
-- **External dependencies**:
-  - `cloudflared` daemon (must be installed and running as systemd service)
-  - Cloudflare API token (remote mode only, stored securely)
-- **Scenario dependencies**: None (foundational infrastructure — other scenarios benefit from it, not the reverse)
-- **Launch prerequisites**:
-  1. cloudflared installed and running with at least one tunnel configured
-  2. At least one published route to validate against
-  3. Fixed Prometheus metrics port configured on cloudflared (`--metrics 127.0.0.1:20241`)
+Vrooli manages scenario lifecycle and cloudflared. Structure Health assigns fixed ports where needed. The credential authority supplies Cloudflare credentials. Remote publishing depends on DNS, ingress and a verified sign-in policy. Keep local inspection available during setup and report partial failures, including a failed withdrawal.
 
-## 🎯 Capability Definition
+Before release, exercise a stopped app, a new grant, a changed deadline, a failed policy check and a revoked grant. Verify that the host app and the manager report the same address and outcome. Test live operations only on an authorized installation.
 
-### Core Capability
-**What permanent capability does this scenario add to Vrooli?**
-Reliable, self-healing external access management. Vrooli gains the ability to guarantee that its published scenarios remain reachable remotely, detect and diagnose connectivity issues automatically, and recover without human intervention.
+## 🎨 UX & Branding
 
-### Intelligence Amplification
-**How does this capability make future agents smarter?**
-- Agents can verify their deployed scenarios are publicly accessible without manual testing
-- Infrastructure agents gain a reliable signal for "is remote access working?" to inform recovery decisions
-- The route manifest provides a machine-readable inventory of all publicly available Vrooli services
-- Failure classification data trains future agents to diagnose network issues
+[Atlas 3](DESIGN.md) keeps navigation independent of app count. The overview emphasizes current access and exceptions. The full list owns search and management. Pocket 3 keeps the host app selected inside Web Console settings. Both use plain language for deadlines, sign-in requirements and uncertainty.
 
-### Recursive Value
-**What new scenarios become possible after this exists?**
-1. **Deployment Manager**: Can verify deployments are reachable post-deploy using tunnel probes
-2. **SLA Monitor**: Track uptime percentages per route using probe history
-3. **Multi-Server Networking**: Extend tunnel management across multiple Vrooli instances
-4. **Customer-Facing Status Page**: Expose route status for external users
-5. **Automated DNS Manager**: Coordinate tunnel routes with DNS records programmatically
+**Accessibility** · Make every decision reachable by keyboard, identify status in words and provide a readable link beside the QR code.
+
+## 📎 Appendix
+
+See the [requirement registry](requirements/index.json), [experience index](experience/index.json) and [domain map](docs/concepts/DOMAINS.md).

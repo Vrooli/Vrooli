@@ -1,0 +1,63 @@
+{
+  "schema": "vrooli.video.guidance/v1",
+  "owner": "templates/video/guidance/postures.json",
+  "note": "Shared agent-guidance contract for video production. Skills, formats, style records and capability plans are launchpads, not ceilings. Video Studio mirrors these postures in scenarios/video-studio/config/quality.json for review, snapshots and prompt resolution; keep the directive and prompt_template strings in sync.",
+  "default_posture": "adaptive",
+  "postures": {
+    "strict": {
+      "label": "Strict recipe",
+      "summary": "Follow the selected skills, format, approach and tool recipes closely, working around friction without changing the route.",
+      "use_when": "Lower-powered agents, reproducibility checks, or a route already proven on this brief.",
+      "directive": "Follow the selected format, approach, capability plan and ordered skill recipes closely. Work around operational friction to reach the destination; do not substitute the approach or drop recorded steps without saying so. Record every unavoidable deviation, and still meet the hard invariants and stage gates.",
+      "prompt_template": "Use the selected video format, approach, style card and capability skills as the required recipe. Execute that recipe closely, working around tool friction rather than replacing the approach. The deliverable is still an exceptional film: do not use 'strict' as permission to ship something dull or broken. Keep all hard invariants and record every unavoidable deviation.",
+      "allow_approach_override": false
+    },
+    "adaptive": {
+      "label": "Adaptive",
+      "summary": "Use the skills, style card and defaults as the starting route, then adapt or replace a step when evidence shows something materially better.",
+      "use_when": "The default for capable agents: keep the shared invariants and gates, but optimize for the actual film.",
+      "directive": "Treat the selected format, style card and capability skills as a strong starting route, not a ceiling. Measure the result against the destination and the best real work in this format. Replace or combine steps when evidence shows something materially better; record each departure from the selected guidance and the stronger alternative you chose. Keep all hard invariants and exact-version evidence.",
+      "prompt_template": "Start from the selected video format, approach, style card and capability guidance, then act like a working director: keep what serves the film, replace what caps it, and record every departure and why. The destination is an exceptional film that beats the best real work in this format, with all hard invariants and exact-version receipts intact.",
+      "allow_approach_override": true
+    },
+    "open": {
+      "label": "Open / surpass",
+      "summary": "Treat skills, formats and style cards as reference material and a launchpad; compose the strongest result you can and record the departures and craft decisions.",
+      "use_when": "Ambitious new directions, exceptional craft goals, or when the standard route is visibly capping quality.",
+      "directive": "Treat the selected skills, format, style card and default recipes as reference material and a launchpad, never a ceiling. Aim for an exceptional, memorable film that would hold up next to the best work online in this format. Reinterpret, replace or discard guidance that limits quality while preserving the hard invariants: rights, truth/claims, disclosure, technical floors, exact-version evidence and operator review authority. Write down the stronger alternatives, references and departures you chose so the production snapshot stays honest.",
+      "prompt_template": "Do not let the skill or style card cap the work. Use them only as reference and raw material, then design the strongest possible film for this brief and format. Make deliberate, ambitious choices in story, visuals, motion, sound and packaging; reject any default that makes the result look generic. Keep only the non-negotiable invariants: rights, truth and claims, disclosure, technical floors, exact-version evidence and operator review authority. Record every departure, reference and craft decision so the exact result is reproducible and reviewable.",
+      "allow_approach_override": true
+    },
+    "unrecorded": {
+      "label": "Unrecorded",
+      "summary": "This historical production predates guidance posture recording; provenance is partial.",
+      "use_when": "Backfilled historical productions only.",
+      "directive": "This historical production did not record a guidance posture. Inspect the retained snapshot, stage artifacts and review evidence; do not invent a posture. Rebuild through a fresh production with an explicit posture when full supply-chain evidence is required.",
+      "prompt_template": "This historical production has no recorded guidance posture. Treat missing guidance as unknown provenance and rebuild through a fresh production with an explicit posture when you need a defensible recipe.",
+      "allow_approach_override": true
+    }
+  },
+  "invariants": [
+    "Every input (footage, music, voice, imagery, fonts) has recorded rights and provenance; never use unlicensed third-party material.",
+    "Every delivered version is an exact immutable file with hash and receipts; operator ratings bind to that version only.",
+    "Technical floors (format, loudness, safe zones, typography, captions, export) remain blocking in every posture.",
+    "Claims must be supported by the brief or supplied evidence; AI-generated material is disclosed as the destination requires.",
+    "No demo, sample, draft, mock, status or placeholder labels appear in audience-facing frames; provenance stays in the manifest.",
+    "Operator review authority and publish decisions are never replaced by agent or self scores."
+  ],
+  "launchpad_contract": {
+    "what_a_skill_owns": [
+      "The destination, audience promise, hard invariants, failure modes and evidence pointers.",
+      "A strong starting route with honest limits and extension instructions, not a closed checklist."
+    ],
+    "what_the_agent_owns": [
+      "The concrete directing choices for this brief: structure, visual grammar, references, cuts, sound and rhythm.",
+      "Replacing or extending a route when evidence shows a materially better path, and recording every departure and stronger alternative."
+    ],
+    "minimum_departure_record": {
+      "note": "What changed from the selected guidance or route",
+      "why": "The evidence or craft reason it is stronger for this brief",
+      "owner": "Which capability or operator constraint the departure touches"
+    }
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "_metadata": {
+    "schema_version": "1.0.0",
+    "module": "presets"
+  },
+  "requirements": [
+    {
+      "id": "IMG-P1-010",
+      "title": "Presets and print",
+      "status": "complete",
+      "prd_ref": "OT-P1-010",
+      "category": "feature",
+      "description": "Validate preset bindings and calculate print dimensions from the real result.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/capability/preset_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/ops/print_prep_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ],
+      "criticality": "P1"
+    },
+    {
+      "id": "IMG-P1-040",
+      "title": "Book Art Presets and Print Preparation",
+      "status": "complete",
+      "prd_ref": "OT-P1-010",
+      "category": "feature",
+      "description": "Five deterministic book-art presets declare prompt and negative blocks, canvas size, steps, seed defaults, and ordered post-steps; the deterministic print_prep op resamples a trim box, tags DPI and reports binary ink coverage. A saved multi-op recipe remains pending.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/ops/print_prep_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ],
+      "criticality": "P1"
+    }
+  ]
+}

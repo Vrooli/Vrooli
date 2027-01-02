@@ -4,8 +4,8 @@
  * Name / Title / Kind fields extracted from BacklogFormDialog.
  */
 
-import { Input } from "../ui/input";
-import { Select } from "../ui/select";
+import { Input } from "@vrooli/react-component-library/Input/1";
+import { Select } from "@vrooli/react-component-library/Select/2";
 import { selectors } from "../../consts/selectors";
 import type { BacklogKind } from "../../types";
 
@@ -61,12 +61,13 @@ export function BacklogFormIdentitySection({
         </label>
         <div className="mt-2">
           {isEditMode ? (
-            <div className="rounded-lg border border-white/10 bg-slate-800/50 px-4 py-2 text-sm text-slate-200">
+            <div className="rounded-lg border border-white/10 bg-app-surface-muted/50 px-4 py-2 text-sm text-slate-200">
               {kindLabel}
             </div>
           ) : (
             <Select
               id="backlog-form-kind"
+              options={KIND_OPTIONS.map(({ value, label }) => ({ value, label }))}
               value={kind}
               onChange={(e) => {
                 onKindChange(e.target.value as BacklogKind);
@@ -74,13 +75,7 @@ export function BacklogFormIdentitySection({
               }}
               data-testid={selectors.backlogForm.kindSelect}
               disabled={isSubmitting}
-            >
-              {KIND_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </Select>
+            />
           )}
           {!isEditMode && (
             <p className="mt-1 text-xs text-slate-500">

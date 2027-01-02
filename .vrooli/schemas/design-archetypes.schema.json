@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "design-archetypes/v1",
+  "title": "Design surface archetypes",
+  "type": "object",
+  "required": ["archetypes"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "archetypes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "signal", "dominantRisk", "mobileComposition"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+          "signal": { "type": "string", "minLength": 1 },
+          "dominantRisk": { "type": "string", "minLength": 1 },
+          "mobileComposition": { "type": "string", "minLength": 1 }
+        },
+        "additionalProperties": false
+      },
+      "uniqueItems": true,
+      "minItems": 1
+    }
+  },
+  "additionalProperties": false
+}

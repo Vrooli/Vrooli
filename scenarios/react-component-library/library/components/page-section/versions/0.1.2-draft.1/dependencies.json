@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 2,
+  "libraryId": "react-component-library:page-section",
+  "version": "0.1.2-draft.1",
+  "resolvedAt": "2026-12-12T06:01:00Z",
+  "dependencies": [
+    {
+      "libraryId": "react-component-library:PageHeader",
+      "major": 2,
+      "observed": "2.0.4",
+      "rank": 4
+    }
+  ]
+}

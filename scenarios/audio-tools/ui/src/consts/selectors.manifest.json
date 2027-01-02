@@ -1,0 +1,352 @@
+{
+  "schemaVersion": 1,
+  "selectors": {
+    "app.title": {
+      "testId": "app-title",
+      "selector": "[data-testid=\"app-title\"]"
+    },
+    "app.eyebrow": {
+      "testId": "app-eyebrow",
+      "selector": "[data-testid=\"app-eyebrow\"]"
+    },
+    "app.description": {
+      "testId": "app-description",
+      "selector": "[data-testid=\"app-description\"]"
+    },
+    "locale.switcher": {
+      "testId": "locale-switcher",
+      "selector": "[data-testid=\"locale-switcher\"]"
+    },
+    "errorBoundary.root": {
+      "testId": "error-boundary-root",
+      "selector": "[data-testid=\"error-boundary-root\"]"
+    },
+    "errorBoundary.retryButton": {
+      "testId": "error-boundary-retry",
+      "selector": "[data-testid=\"error-boundary-retry\"]"
+    },
+    "diagnostics.suiteRun": {
+      "testId": "suite-run",
+      "selector": "[data-testid=\"suite-run\"]"
+    },
+    "diagnostics.suiteLastRun": {
+      "testId": "suite-last-run",
+      "selector": "[data-testid=\"suite-last-run\"]"
+    },
+    "streamConfig.enginePicker": {
+      "testId": "stream-config-engine-picker",
+      "selector": "[data-testid=\"stream-config-engine-picker\"]"
+    },
+    "streamConfig.switchPrompt": {
+      "testId": "stream-config-switch-prompt",
+      "selector": "[data-testid=\"stream-config-switch-prompt\"]"
+    },
+    "streamConfig.confirmSwitch": {
+      "testId": "stream-config-confirm-switch",
+      "selector": "[data-testid=\"stream-config-confirm-switch\"]"
+    },
+    "streamConfig.cancelSwitch": {
+      "testId": "stream-config-cancel-switch",
+      "selector": "[data-testid=\"stream-config-cancel-switch\"]"
+    },
+    "streamConfig.stallRejectsInput": {
+      "testId": "stream-config-stall-rejects-input",
+      "selector": "[data-testid=\"stream-config-stall-rejects-input\"]"
+    },
+    "streamConfig.saveOverlap": {
+      "testId": "stream-config-save-overlap",
+      "selector": "[data-testid=\"stream-config-save-overlap\"]"
+    },
+    "streamConfig.denoiseEnabled": {
+      "testId": "stream-config-denoise-enabled",
+      "selector": "[data-testid=\"stream-config-denoise-enabled\"]"
+    },
+    "streamConfig.saveDenoise": {
+      "testId": "stream-config-save-denoise",
+      "selector": "[data-testid=\"stream-config-save-denoise\"]"
+    },
+    "dictationStudio.reviewAudio": {
+      "testId": "dictation-review-audio",
+      "selector": "[data-testid=\"dictation-review-audio\"]"
+    },
+    "dictationStudio.modeFree": {
+      "testId": "dictation-mode-free",
+      "selector": "[data-testid=\"dictation-mode-free\"]"
+    },
+    "dictationStudio.modeScripted": {
+      "testId": "dictation-mode-scripted",
+      "selector": "[data-testid=\"dictation-mode-scripted\"]"
+    },
+    "dictationStudio.recordStart": {
+      "testId": "dictation-record-start",
+      "selector": "[data-testid=\"dictation-record-start\"]"
+    },
+    "dictationStudio.recordCancel": {
+      "testId": "dictation-record-cancel",
+      "selector": "[data-testid=\"dictation-record-cancel\"]"
+    },
+    "dictationStudio.recordState": {
+      "testId": "dictation-record-state",
+      "selector": "[data-testid=\"dictation-record-state\"]"
+    },
+    "dictationStudio.streamStatus": {
+      "testId": "dictation-stream-status",
+      "selector": "[data-testid=\"dictation-stream-status\"]"
+    },
+    "dictationStudio.recordError": {
+      "testId": "dictation-record-error",
+      "selector": "[data-testid=\"dictation-record-error\"]"
+    },
+    "dictationStudio.audioMeter": {
+      "testId": "dictation-audio-meter",
+      "selector": "[data-testid=\"dictation-audio-meter\"]"
+    },
+    "dictationStudio.turnDetails": {
+      "testId": "dictation-turn-details",
+      "selector": "[data-testid=\"dictation-turn-details\"]"
+    },
+    "dictationStudio.turnCaptureStatus": {
+      "testId": "dictation-turn-capture-status",
+      "selector": "[data-testid=\"dictation-turn-capture-status\"]"
+    },
+    "dictationStudio.turnSentStatus": {
+      "testId": "dictation-turn-sent-status",
+      "selector": "[data-testid=\"dictation-turn-sent-status\"]"
+    },
+    "dictationStudio.turnDoneStatus": {
+      "testId": "dictation-turn-done-status",
+      "selector": "[data-testid=\"dictation-turn-done-status\"]"
+    },
+    "dictationStudio.turnDoneReady": {
+      "testId": "dictation-turn-done-ready",
+      "selector": "[data-testid=\"dictation-turn-done-ready\"]"
+    },
+    "dictationStudio.turnProcessedStatus": {
+      "testId": "dictation-turn-processed-status",
+      "selector": "[data-testid=\"dictation-turn-processed-status\"]"
+    },
+    "dictationStudio.turnProcessedReady": {
+      "testId": "dictation-turn-processed-ready",
+      "selector": "[data-testid=\"dictation-turn-processed-ready\"]"
+    },
+    "dictationStudio.exportDiagnostic": {
+      "testId": "dictation-export-diagnostic",
+      "selector": "[data-testid=\"dictation-export-diagnostic\"]"
+    },
+    "dictationStudio.interimTranscript": {
+      "testId": "dictation-interim-transcript",
+      "selector": "[data-testid=\"dictation-interim-transcript\"]"
+    },
+    "dictationStudio.finalTranscript": {
+      "testId": "dictation-final-transcript",
+      "selector": "[data-testid=\"dictation-final-transcript\"]"
+    },
+    "dictationStudio.transcriptEditor": {
+      "testId": "dictation-transcript-editor",
+      "selector": "[data-testid=\"dictation-transcript-editor\"]"
+    },
+    "dictationStudio.tagInput": {
+      "testId": "dictation-tag-input",
+      "selector": "[data-testid=\"dictation-tag-input\"]"
+    },
+    "dictationStudio.saveClip": {
+      "testId": "dictation-save-clip",
+      "selector": "[data-testid=\"dictation-save-clip\"]"
+    },
+    "dictationStudio.corpusList": {
+      "testId": "dictation-corpus-list",
+      "selector": "[data-testid=\"dictation-corpus-list\"]"
+    },
+    "dictationStudio.routeEvidence": {
+      "testId": "dictation-route-evidence",
+      "selector": "[data-testid=\"dictation-route-evidence\"]"
+    },
+    "dictationStudio.promptInput": {
+      "testId": "dictation-prompt-input",
+      "selector": "[data-testid=\"dictation-prompt-input\"]"
+    },
+    "dictationStudio.scriptPicker": {
+      "testId": "dictation-script-picker",
+      "selector": "[data-testid=\"dictation-script-picker\"]"
+    },
+    "dictationStudio.scriptDetails": {
+      "testId": "dictation-script-details",
+      "selector": "[data-testid=\"dictation-script-details\"]"
+    },
+    "dictationStudio.startExperiment": {
+      "testId": "dictation-start-experiment",
+      "selector": "[data-testid=\"dictation-start-experiment\"]"
+    },
+    "dictationStudio.compareResults": {
+      "testId": "dictation-compare-results",
+      "selector": "[data-testid=\"dictation-compare-results\"]"
+    },
+    "wakeWord.label": {
+      "testId": "wake-word-label",
+      "selector": "[data-testid=\"wake-word-label\"]"
+    },
+    "wakeWord.threshold": {
+      "testId": "wake-word-threshold",
+      "selector": "[data-testid=\"wake-word-threshold\"]"
+    },
+    "wakeWord.record": {
+      "testId": "wake-word-record",
+      "selector": "[data-testid=\"wake-word-record\"]"
+    },
+    "wakeWord.save": {
+      "testId": "wake-word-save",
+      "selector": "[data-testid=\"wake-word-save\"]"
+    },
+    "wakeWord.delete": {
+      "testId": "wake-word-delete",
+      "selector": "[data-testid=\"wake-word-delete\"]"
+    },
+    "wakeWord.sampleCount": {
+      "testId": "wake-word-sample-count",
+      "selector": "[data-testid=\"wake-word-sample-count\"]"
+    },
+    "wakeWord.test": {
+      "testId": "wake-word-test",
+      "selector": "[data-testid=\"wake-word-test\"]"
+    },
+    "wakeWord.testSimilar": {
+      "testId": "wake-word-test-similar",
+      "selector": "[data-testid=\"wake-word-test-similar\"]"
+    },
+    "wakeWord.testStatus": {
+      "testId": "wake-word-test-status",
+      "selector": "[data-testid=\"wake-word-test-status\"]"
+    },
+    "library.usevoiceinput.root": {
+      "testId": "usevoiceinput",
+      "selector": "[data-testid=\"usevoiceinput\"]"
+    },
+    "library.voiceinputbutton.root": {
+      "testId": "voiceinputbutton",
+      "selector": "[data-testid=\"voiceinputbutton\"]"
+    },
+    "library.voiceinputbutton.voiceInputErrorDismiss": {
+      "testId": "voiceinputbutton.voice-input-error-dismiss",
+      "selector": "[data-testid=\"voiceinputbutton.voice-input-error-dismiss\"]"
+    },
+    "library.controls.icon-button.root": {
+      "testId": "controls.icon-button",
+      "selector": "[data-testid=\"controls.icon-button\"]"
+    },
+    "library.controlbase.root": {
+      "testId": "controlbase",
+      "selector": "[data-testid=\"controlbase\"]"
+    }
+  },
+  "dynamicSelectors": {
+    "locale.toggle": {
+      "description": "Locale toggle button by language code",
+      "selectorPattern": "[data-testid=\"locale-toggle-${code}\"]",
+      "testIdPattern": "locale-toggle-${code}",
+      "params": [
+        {
+          "name": "code",
+          "type": "enum",
+          "values": [
+            "en",
+            "ja",
+            "ar"
+          ]
+        }
+      ]
+    },
+    "speakerAdmin.profileName": {
+      "description": "Speaker profile display-name cell by profile id",
+      "selectorPattern": "[data-testid=\"speaker-profile-name-${id}\"]",
+      "testIdPattern": "speaker-profile-name-${id}",
+      "params": [
+        {
+          "name": "id",
+          "type": "string"
+        }
+      ]
+    },
+    "speakerAdmin.profileModel": {
+      "description": "Speaker profile model cell by profile id",
+      "selectorPattern": "[data-testid=\"speaker-profile-model-${id}\"]",
+      "testIdPattern": "speaker-profile-model-${id}",
+      "params": [
+        {
+          "name": "id",
+          "type": "string"
+        }
+      ]
+    },
+    "speakerAdmin.clipRow": {
+      "description": "Enrollment clip row by clip id",
+      "selectorPattern": "[data-testid=\"speaker-clip-row-${id}\"]",
+      "testIdPattern": "speaker-clip-row-${id}",
+      "params": [
+        {
+          "name": "id",
+          "type": "string"
+        }
+      ]
+    },
+    "streamConfig.engineRow": {
+      "description": "Selectable STT engine row by engine id",
+      "selectorPattern": "[data-testid=\"engine-row-${id}\"]",
+      "testIdPattern": "engine-row-${id}",
+      "params": [
+        {
+          "name": "id",
+          "type": "string"
+        }
+      ]
+    },
+    "streamConfig.engineSelect": {
+      "description": "Select-engine button by engine id",
+      "selectorPattern": "[data-testid=\"engine-select-${id}\"]",
+      "testIdPattern": "engine-select-${id}",
+      "params": [
+        {
+          "name": "id",
+          "type": "string"
+        }
+      ]
+    },
+    "wakeWord.sampleRow": {
+      "description": "Recorded wake-word sample row by index",
+      "selectorPattern": "[data-testid=\"wake-word-sample-${index}\"]",
+      "testIdPattern": "wake-word-sample-${index}",
+      "params": [
+        {
+          "name": "index",
+          "type": "string"
+        }
+      ]
+    },
+    "dictationStudio.clipRow": {
+      "description": "Corpus clip row by clip id",
+      "selectorPattern": "[data-testid=\"dictation-clip-row-${id}\"]",
+      "testIdPattern": "dictation-clip-row-${id}",
+      "params": [
+        {
+          "name": "id",
+          "type": "string"
+        }
+      ]
+    },
+    "dictationStudio.clipDelete": {
+      "description": "Delete-clip button by clip id",
+      "selectorPattern": "[data-testid=\"dictation-clip-delete-${id}\"]",
+      "testIdPattern": "dictation-clip-delete-${id}",
+      "params": [
+        {
+          "name": "id",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "sources": {
+    "ui/src/consts/selectors.library.ts": "d18a7d6ba62755de18b93b06d3626f2c0ebd15ba0a78c46d1150c96f9699286c",
+    "ui/src/consts/selectors.ts": "76264408035279da21c263ad340301fbf541ff6c0cf9710190eda213e61594bc",
+    "ui/src/i18n/locales.ts": "1c6b3983d8b3b59460629079f96c0982b6b6d341add5acbddb3db845919d1ca6"
+  }
+}

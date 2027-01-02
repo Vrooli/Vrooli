@@ -1,0 +1,119 @@
+.artwork-settings {
+  display: grid;
+  gap: 1rem;
+  padding: 1.25rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.75rem;
+  background: var(--color-surface);
+  color: var(--color-foreground);
+}
+
+.artwork-settings h2 {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 650;
+}
+
+.artwork-settings p, .artwork-settings small, .artwork-settings figcaption {
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.artwork-heading, .artwork-policy, .artwork-request, .artwork-job-title, .artwork-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.artwork-heading, .artwork-policy, .artwork-request, .artwork-job-title {
+  justify-content: space-between;
+}
+
+.artwork-policy, .artwork-jobs > li, .artwork-quote-preview {
+  padding: 0.875rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.5rem;
+}
+
+.artwork-settings button, .artwork-settings select, .artwork-settings textarea {
+  min-height: 2.75rem;
+  padding: 0.45rem 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.375rem;
+  color: inherit;
+  background: var(--color-background);
+  font-size: 0.875rem;
+}
+
+.artwork-settings button {
+  font-weight: 600;
+}
+
+.artwork-settings button.artwork-primary {
+  background: var(--color-primary);
+  color: var(--color-primary-foreground);
+}
+
+.artwork-settings button:disabled {
+  opacity: 0.55;
+}
+
+.artwork-settings :is(button, select, textarea, input):focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.artwork-quote {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: 0.75rem;
+}
+
+.artwork-quote > label {
+  display: grid;
+  align-content: start;
+  gap: 0.25rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.artwork-summary, .artwork-request {
+  grid-column: 1 / -1;
+}
+
+.artwork-request label, .artwork-jobs {
+  display: grid;
+  gap: 0.625rem;
+}
+
+.artwork-request label {
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+.artwork-jobs > li {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.artwork-job-title > span {
+  font-size: 0.875rem;
+}
+
+.artwork-meta, .artwork-settings figcaption {
+  overflow-wrap: anywhere;
+}
+
+.artwork-jobs figure img {
+  display: block;
+  max-width: min(100%, 25rem);
+  height: auto;
+  border-radius: 0.375rem;
+}
+
+.artwork-error {
+  padding: 0.625rem;
+  border-inline-start: 3px solid currentColor;
+}

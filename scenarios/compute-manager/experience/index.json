@@ -1,0 +1,63 @@
+{
+  "$schema": "../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-index",
+  "contract": {
+    "kind": "scenario-experience",
+    "schema": "scenario-experience-spec/v1"
+  },
+  "schemaVersion": "1.0.0",
+  "scenario": "compute-manager",
+  "description": "What each page of Compute Manager has to make clear. Tasks are planned from here and explained in System Monitor.",
+  "pages": [
+    {
+      "id": "your-computers",
+      "path": "pages/your-computers.json",
+      "title": "Your computers",
+      "status": "active"
+    },
+    {
+      "id": "computer",
+      "path": "pages/computer.json",
+      "title": "A computer",
+      "status": "active"
+    },
+    {
+      "id": "get-more",
+      "path": "pages/get-more.json",
+      "title": "Get more",
+      "status": "active"
+    },
+    {
+      "id": "costs",
+      "path": "pages/costs.json",
+      "title": "Costs",
+      "status": "active"
+    },
+    {
+      "id": "accounts",
+      "path": "pages/accounts.json",
+      "title": "Accounts",
+      "status": "active"
+    }
+  ],
+  "journeys": [
+    {
+      "id": "rent-use-and-end",
+      "path": "journeys/rent-use-and-end.json",
+      "title": "Rent a computer, use it and see that it is gone",
+      "status": "active"
+    },
+    {
+      "id": "stop-paying-for-nothing",
+      "path": "journeys/stop-paying-for-nothing.json",
+      "title": "Stop paying for something nobody uses",
+      "status": "active"
+    },
+    {
+      "id": "something-is-wrong",
+      "path": "journeys/something-is-wrong.json",
+      "title": "A rental won't end",
+      "status": "active"
+    }
+  ]
+}

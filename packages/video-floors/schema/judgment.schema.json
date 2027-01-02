@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vrooli.local/schemas/video-judgment.schema.json",
+  "title": "Video judgment prompt",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "title", "domain", "prompt", "evidenceGrade", "source"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+    "title": { "type": "string", "minLength": 3 },
+    "domain": { "enum": ["judgment"] },
+    "prompt": { "type": "string", "minLength": 10 },
+    "evidenceGrade": { "enum": ["judgment"] },
+    "source": { "type": "string", "minLength": 5 },
+    "relatedRules": { "type": "array", "items": { "type": "string" } }
+  }
+}

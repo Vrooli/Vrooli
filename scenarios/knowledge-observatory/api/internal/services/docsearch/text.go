@@ -32,25 +32,26 @@ func (s *Service) SearchText(ctx context.Context, req TextSearchRequest) ([]Text
 		return nil, err
 	}
 	results := make([]TextSearchMatch, 0, min(len(files), req.Limit))
+filesLoop:
 	for _, file := range files {
 		if !matchesFileType(file.Path, fileTypes) {
 			continue
 		}
 		matches, err := searchFile(file.Path, matcher, req.ContextLines)
 		if err != nil {
-			continue
+			return nil, searchCoverageError("lexical read "+s.repoRelative(file.Path), err)
 		}
 		for _, match := range matches {
+			if len(results) >= req.Limit {
+				if req.RequireComplete {
+					return nil, searchCoverageError("lexical search results exceed limit", fmt.Errorf("limit %d reached", req.Limit))
+				}
+				break filesLoop
+			}
 			match.Path = s.repoRelative(file.Path)
 			match.RelativePath = s.relPath(file.RelBase, file.Path)
 			match.Scenario = file.Scenario
 			results = append(results, match)
-			if len(results) >= req.Limit {
-				break
-			}
-		}
-		if len(results) >= req.Limit {
-			break
 		}
 	}
 	sort.SliceStable(results, func(i, j int) bool {

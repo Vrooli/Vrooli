@@ -1,0 +1,5477 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Nashira shop operations",
+    "version": "1.0.0",
+    "description": "HTTP routes used alongside the generated deployment governance services. Use the authenticated scenario origin."
+  },
+  "paths": {
+    "/api/v1/apps/{app}/icon": {
+      "get": {
+        "operationId": "app_icon",
+        "summary": "Read the public app icon with optional display initials",
+        "tags": [
+          "apps"
+        ],
+        "responses": {
+          "200": {
+            "description": "Public PNG, or an SVG monogram when requested for display"
+          },
+          "default": {
+            "description": "Check authentication, input and current shop state"
+          }
+        },
+        "x-vrooli-requirements": [
+          "DM-P0-046"
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "fallback",
+            "description": "Display initials for an app without a usable PNG. Omit for store artwork.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "initials"
+              ]
+            }
+          },
+          {
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/shops": {
+      "get": {
+        "operationId": "shops",
+        "summary": "List apps or inspect a profile across shops",
+        "tags": [
+          "shops"
+        ],
+        "responses": {
+          "200": {
+            "description": "Operation result"
+          },
+          "default": {
+            "description": "Check authentication, input and current shop state"
+          }
+        },
+        "x-vrooli-requirements": [
+          "DM-P0-046"
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "app",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "profile",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "platform",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "channel",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/shops/source": {
+      "get": {
+        "operationId": "committed_source",
+        "summary": "Resolve the deployment server’s latest local commit, excluding working changes",
+        "tags": [
+          "shops"
+        ],
+        "responses": {
+          "200": {
+            "description": "A pinned source commit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "commit"
+                  ],
+                  "properties": {
+                    "commit": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{40}$"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Paste a full commit when a checkout is unavailable"
+          },
+          "default": {
+            "description": "Check workspace access"
+          }
+        },
+        "x-vrooli-requirements": [
+          "DM-P0-046"
+        ]
+      }
+    },
+    "/api/v1/shops/portfolio": {
+      "get": {
+        "operationId": "shop_portfolio",
+        "summary": "Read current shop states and follow-up tasks for exact profile IDs",
+        "tags": [
+          "shops"
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "profile",
+            "required": true,
+            "style": "form",
+            "explode": true,
+            "schema": {
+              "type": "array",
+              "uniqueItems": true,
+              "minItems": 1,
+              "maxItems": 50,
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Profile ID to app, listing name and shop summaries. Open the individual shop for available actions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "object",
+                    "required": [
+                      "app",
+                      "name",
+                      "shops"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Unknown or repeated profile ID"
+          },
+          "default": {
+            "description": "Check authorization, inputs and current workspace state"
+          }
+        },
+        "x-vrooli-requirements": [
+          "DM-P0-046"
+        ]
+      }
+    },
+    "/api/v1/shops/activity": {
+      "get": {
+        "operationId": "outstanding_release_activity",
+        "summary": "List active releases, unresolved attempts and pending readiness reviews",
+        "tags": [
+          "shops"
+        ],
+        "responses": {
+          "200": {
+            "description": "Newest reports first. Review IDs select a readiness review. Operations include a release ID.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "kind",
+                      "id",
+                      "app",
+                      "profile",
+                      "state",
+                      "channel",
+                      "revision",
+                      "updated"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "operation",
+                          "review"
+                        ]
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "app": {
+                        "type": "string"
+                      },
+                      "profile": {
+                        "type": "string"
+                      },
+                      "state": {
+                        "type": "string"
+                      },
+                      "channel": {
+                        "type": "string"
+                      },
+                      "revision": {
+                        "type": "string"
+                      },
+                      "stage": {
+                        "type": "string"
+                      },
+                      "release": {
+                        "type": "string"
+                      },
+                      "updated": {
+                        "type": "string",
+                        "format": "date-time"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Check workspace access and the availability of release history"
+          }
+        },
+        "x-vrooli-requirements": [
+          "DM-P0-046"
+        ]
+      }
+    },
+    "/api/v1/shops/dir/preparation": {
+      "get": {
+        "operationId": "plugin_preparation",
+        "summary": "Check plugin requirements and latest private draft for a profile",
+        "tags": [
+          "shops"
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "profile",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "download",
+            "description": "Download this rehearsed private package ID with its matching sha256.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sha256",
+            "description": "Lowercase hexadecimal archive digest without the sha256 prefix.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "x-vrooli-requirements": [
+          "DM-P0-046"
+        ],
+        "responses": {
+          "200": {
+            "description": "A download returns the verified gzip archive. Otherwise check blocker and candidate.blocker even on success. Only linked means the exact candidate is selected. No release is authorized."
+          },
+          "409": {
+            "description": "The profile changed or the request does not match its current draft."
+          },
+          "default": {
+            "description": "Check authentication, request and the connection to Scenario to Plugin."
+          }
+        }
+      },
+      "post": {
+        "operationId": "prepare_plugin",
+        "summary": "Compose or recheck a private package, or verify evidence and link it to the stable registry without publishing",
+        "tags": [
+          "shops"
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "profile",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "x-vrooli-requirements": [
+          "DM-P0-046"
+        ],
+        "responses": {
+          "200": {
+            "description": "Check blocker and candidate.blocker even on success. Only linked means the exact candidate is selected. No release is authorized."
+          },
+          "409": {
+            "description": "The profile changed or the request does not match its current draft."
+          },
+          "default": {
+            "description": "Check authentication, request and the connection to Scenario to Plugin."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "expected_version",
+                  "action"
+                ],
+                "properties": {
+                  "expected_version": {
+                    "type": "integer"
+                  },
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "compose",
+                      "verify",
+                      "qualify"
+                    ]
+                  },
+                  "source_revision": {
+                    "type": "string"
+                  },
+                  "package_id": {
+                    "type": "string"
+                  },
+                  "digest": {
+                    "type": "string"
+                  },
+                  "coordinate": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shops/submissions": {
+      "get": {
+        "operationId": "shop_submissions",
+        "summary": "Read dashboard reports, newest first",
+        "tags": [
+          "shops"
+        ],
+        "responses": {
+          "200": {
+            "description": "Manually recorded dashboard status. A record grants no authority to publish.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StoreRecord"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Check input, read access or human write permission"
+          }
+        },
+        "x-vrooli-requirements": [
+          "DM-P0-053",
+          "DM-P0-054"
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "profile",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "shop",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "win",
+                "ios",
+                "mas",
+                "play"
+              ]
+            }
+          }
+        ]
+      },
+      "post": {
+        "operationId": "record_submission",
+        "summary": "Record a dashboard update without contacting a store",
+        "tags": [
+          "shops"
+        ],
+        "responses": {
+          "200": {
+            "description": "Manually recorded dashboard status. A record grants no authority to publish.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreRecord"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A stale revision or missing Windows package report"
+          },
+          "default": {
+            "description": "Check input, read access or human write permission"
+          }
+        },
+        "x-vrooli-requirements": [
+          "DM-P0-053",
+          "DM-P0-054"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StoreUpdate"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shops/website/destination": {
+      "post": {
+        "operationId": "prepare_desktop_destination",
+        "summary": "Read the current website revision and record the profile’s release destination",
+        "tags": [
+          "shops"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "app",
+                  "profile",
+                  "profile_version"
+                ],
+                "properties": {
+                  "app": {
+                    "type": "string"
+                  },
+                  "profile": {
+                    "type": "string"
+                  },
+                  "profile_version": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Site coordinates and immutable destination. No release is published."
+          },
+          "409": {
+            "description": "Profile changed or incomplete website configuration"
+          },
+          "502": {
+            "description": "Could not confirm the website revision"
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop}/installer": {
+      "get": {
+        "operationId": "shop_installer",
+        "summary": "Follow this profile’s private Linux build or download the verified AppImage",
+        "tags": [
+          "shops"
+        ],
+        "responses": {
+          "200": {
+            "description": "Build state or exact installer bytes. A private build is separate from release approval.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "state"
+                  ],
+                  "properties": {
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "none",
+                        "starting",
+                        "queued",
+                        "running",
+                        "unconfirmed",
+                        "completed",
+                        "cancelled",
+                        "failed",
+                        "expired",
+                        "changed",
+                        "restricted"
+                      ]
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "sha256": {
+                      "type": "string"
+                    },
+                    "bytes": {
+                      "type": "integer"
+                    },
+                    "remedy": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Check authentication, input and current shop state"
+          }
+        },
+        "x-vrooli-requirements": [
+          "DM-P0-047",
+          "DM-P0-053"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "shop",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "website",
+                "linux"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "profile",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "download",
+            "description": "Exact completed builder operation ID. Requires sha256.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sha256",
+            "description": "Exact SHA-256 returned by this build.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/shops/{shop}/trial": {
+      "get": {
+        "operationId": "shop_trial",
+        "summary": "Inspect limited update receipts",
+        "tags": [
+          "shops"
+        ],
+        "responses": {
+          "200": {
+            "description": "Operation result"
+          },
+          "default": {
+            "description": "Check authentication, input and current shop state"
+          }
+        },
+        "x-vrooli-requirements": [
+          "DM-P0-052"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "shop",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "profile",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "candidate_version",
+            "in": "query",
+            "description": "Check the proposed version against the configured website channel.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/shops/{shop}/notes": {
+      "post": {
+        "operationId": "shop_notes",
+        "summary": "Prepare editable notes for a candidate and predecessor",
+        "tags": [
+          "shops"
+        ],
+        "responses": {
+          "200": {
+            "description": "Operation result"
+          },
+          "default": {
+            "description": "Check authentication, input and current shop state"
+          }
+        },
+        "x-vrooli-requirements": [
+          "DM-P0-052"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "shop",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shops/{shop}/{action}": {
+      "post": {
+        "operationId": "shop_action",
+        "summary": "Run one scoped action with a replay key",
+        "tags": [
+          "shops"
+        ],
+        "responses": {
+          "200": {
+            "description": "Operation result"
+          },
+          "default": {
+            "description": "Check authentication, input and current shop state"
+          }
+        },
+        "x-vrooli-requirements": [
+          "DM-P0-047"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "shop",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "action",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shopper/walk": {
+      "get": {
+        "operationId": "shopper_walk",
+        "summary": "Read observations for one file",
+        "tags": [
+          "shopper"
+        ],
+        "responses": {
+          "200": {
+            "description": "Latest attempt, or unavailable with a reason when there is no attempt.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopperWalk"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Check authentication, input and current shop state"
+          }
+        },
+        "x-vrooli-requirements": [
+          "DM-P0-048"
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "shop",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "platform",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "digest",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "include",
+            "in": "query",
+            "description": "Return retained private app frames alongside the verdict. A picture_error means the optional frames could not be read.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pictures"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/shops/listing": {
+      "get": {
+        "operationId": "listing",
+        "summary": "Read a listing or its public page requirements",
+        "tags": [
+          "shops"
+        ],
+        "responses": {
+          "200": {
+            "description": "Operation result"
+          },
+          "default": {
+            "description": "Check authentication, input and current shop state"
+          }
+        },
+        "x-vrooli-requirements": [
+          "DM-P0-049"
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "editor",
+                "pages"
+              ]
+            },
+            "description": "Omit for the draft. The editor includes private artwork, captures and contact observations. Pages returns the reviewed public metadata fragment."
+          }
+        ]
+      },
+      "put": {
+        "operationId": "save_listing",
+        "summary": "Save a revisioned listing draft",
+        "tags": [
+          "shops"
+        ],
+        "responses": {
+          "200": {
+            "description": "Operation result"
+          },
+          "default": {
+            "description": "Check authentication, input and current shop state"
+          }
+        },
+        "x-vrooli-requirements": [
+          "DM-P0-049"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/office": {
+      "get": {
+        "operationId": "office",
+        "summary": "Inspect seller records, rules, diary and recent reminders",
+        "tags": [
+          "office"
+        ],
+        "responses": {
+          "200": {
+            "description": "Office settings, the latest 100 diary entries and an independent seven-day window of reminder events grouped by subject and outcome."
+          },
+          "default": {
+            "description": "Check authentication, input and current shop state"
+          }
+        },
+        "x-vrooli-requirements": [
+          "DM-P0-050"
+        ]
+      },
+      "put": {
+        "operationId": "office_edit",
+        "summary": "Edit one office record at the specified revision; a non-operator writer proposes it for operator approval",
+        "tags": [
+          "office"
+        ],
+        "responses": {
+          "200": {
+            "description": "The operator's edit was applied to Office."
+          },
+          "202": {
+            "description": "A non-operator writer proposed the edit; it changes Office only after an operator approves it."
+          },
+          "default": {
+            "description": "Check authentication, input and current shop state"
+          }
+        },
+        "x-vrooli-requirements": [
+          "DM-P0-050"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/office/proposals": {
+      "get": {
+        "operationId": "office_proposals",
+        "summary": "List proposed office changes and their decision",
+        "tags": [
+          "office"
+        ],
+        "responses": {
+          "200": {
+            "description": "Proposed office changes, newest first, including decided ones."
+          },
+          "default": {
+            "description": "Check authentication and current shop state"
+          }
+        },
+        "x-vrooli-requirements": [
+          "DM-P0-050"
+        ]
+      }
+    },
+    "/api/v1/office/proposals/{id}": {
+      "get": {
+        "operationId": "office_proposal",
+        "summary": "Read one proposed office change",
+        "tags": [
+          "office"
+        ],
+        "responses": {
+          "200": {
+            "description": "The proposed change and its decision state."
+          },
+          "default": {
+            "description": "Check authentication and the proposal id"
+          }
+        },
+        "x-vrooli-requirements": [
+          "DM-P0-050"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/office/proposals/{id}/approve": {
+      "post": {
+        "operationId": "office_proposal_approve",
+        "summary": "Approve one proposed office change as the operator",
+        "tags": [
+          "office"
+        ],
+        "responses": {
+          "200": {
+            "description": "The approved proposal; Office now records the change."
+          },
+          "default": {
+            "description": "Check operator authority, the proposal id and the current revision"
+          }
+        },
+        "x-vrooli-requirements": [
+          "DM-P0-050"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/office/proposals/{id}/reject": {
+      "post": {
+        "operationId": "office_proposal_reject",
+        "summary": "Reject one proposed office change as the operator",
+        "tags": [
+          "office"
+        ],
+        "responses": {
+          "200": {
+            "description": "The rejected proposal; Office is unchanged."
+          },
+          "default": {
+            "description": "Check operator authority and the proposal id"
+          }
+        },
+        "x-vrooli-requirements": [
+          "DM-P0-050"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/business/money": {
+      "get": {
+        "operationId": "money",
+        "summary": "Read checkout totals for a calendar month",
+        "tags": [
+          "business"
+        ],
+        "responses": {
+          "200": {
+            "description": "Operation result"
+          },
+          "default": {
+            "description": "Check authentication, input and current shop state"
+          }
+        },
+        "x-vrooli-requirements": [
+          "DM-P0-051"
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/business/people/pending": {
+      "get": {
+        "operationId": "pendingMessages",
+        "summary": "Count unanswered messages by app and show the earliest refund deadline",
+        "tags": [
+          "business"
+        ],
+        "responses": {
+          "200": {
+            "description": "Outstanding workload by app, earliest refund deadline first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "app",
+                      "count",
+                      "refunds",
+                      "refusals"
+                    ],
+                    "properties": {
+                      "app": {
+                        "type": "string"
+                      },
+                      "count": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "refunds": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "refusals": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "due": {
+                        "type": "string",
+                        "format": "date-time"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Check authentication, input and current shop state"
+          }
+        },
+        "x-vrooli-requirements": [
+          "DM-P0-051"
+        ]
+      }
+    },
+    "/api/v1/business/people": {
+      "get": {
+        "operationId": "people",
+        "summary": "List support conversations",
+        "tags": [
+          "business"
+        ],
+        "responses": {
+          "200": {
+            "description": "Messages and current shopper evidence when available",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "repair_walk_id": {
+                        "type": "string",
+                        "readOnly": true
+                      },
+                      "repair": {
+                        "$ref": "#/components/schemas/SupportWalk"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Check authentication, input and current shop state"
+          }
+        },
+        "x-vrooli-requirements": [
+          "DM-P0-051"
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "app",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "refusals_for",
+            "in": "query",
+            "description": "Restrict results to unresolved refusals for this shop. Requires app.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "post": {
+        "operationId": "add_message",
+        "summary": "Import a message by provider reference",
+        "tags": [
+          "business"
+        ],
+        "responses": {
+          "200": {
+            "description": "Operation result"
+          },
+          "default": {
+            "description": "Check authentication, input and current shop state"
+          }
+        },
+        "x-vrooli-requirements": [
+          "DM-P0-051"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "app",
+                  "shop",
+                  "key",
+                  "body",
+                  "kind"
+                ],
+                "properties": {
+                  "app": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  },
+                  "shop": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "key": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "body": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  },
+                  "kind": {
+                    "enum": [
+                      "Review",
+                      "Request",
+                      "Refund",
+                      "Store refusal"
+                    ]
+                  },
+                  "reviewer": {
+                    "type": "string",
+                    "maxLength": 64,
+                    "description": "Public display name for reviews only"
+                  },
+                  "stars": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5,
+                    "description": "Omit when unrated"
+                  },
+                  "due": {
+                    "type": "string",
+                    "description": "RFC 3339 deadline, required for refunds. Empty for undated messages."
+                  },
+                  "wish": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "description": "Operator-provided requested change. Omit to preserve. Send an empty string on edit to clear."
+                  }
+                },
+                "allOf": [
+                  {
+                    "if": {
+                      "properties": {
+                        "kind": {
+                          "const": "Refund"
+                        }
+                      }
+                    },
+                    "then": {
+                      "required": [
+                        "due"
+                      ],
+                      "properties": {
+                        "due": {
+                          "minLength": 1,
+                          "format": "date-time"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "kind": {
+                          "const": "Review"
+                        }
+                      }
+                    },
+                    "else": {
+                      "properties": {
+                        "stars": false,
+                        "reviewer": false
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "edit_message",
+        "summary": "Save an answer without sending it",
+        "tags": [
+          "business"
+        ],
+        "responses": {
+          "200": {
+            "description": "Operation result"
+          },
+          "default": {
+            "description": "Check authentication, input and current shop state"
+          }
+        },
+        "x-vrooli-requirements": [
+          "DM-P0-051"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "wish": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "description": "Operator-provided requested change. Omit to preserve. Send an empty string on edit to clear."
+                  },
+                  "confirm_sign_in": {
+                    "type": "object",
+                    "description": "Human confirmation on an unanswered App Store refusal. Saves the draft and assigns server time without sending a reply.",
+                    "required": [
+                      "version",
+                      "digest"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "version": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9][A-Za-z0-9.+_-]{0,79}$"
+                      },
+                      "digest": {
+                        "type": "string",
+                        "pattern": "^sha256:[0-9a-f]{64}$"
+                      }
+                    }
+                  },
+                  "link_walk_id": {
+                    "type": "string",
+                    "description": "Human confirmation of a matching verified failure. Omit to keep the link or use an empty string to clear it."
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/business/people/planner": {
+      "get": {
+        "operationId": "peoplePlanner",
+        "summary": "Locate Plan Manager for a reviewed title",
+        "tags": [
+          "business"
+        ],
+        "responses": {
+          "200": {
+            "description": "Authoring page or an empty object when no destination is configured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Read permission required"
+          },
+          "503": {
+            "description": "Plan Manager discovery failed"
+          }
+        },
+        "x-vrooli-requirements": [
+          "DM-P0-051"
+        ]
+      }
+    },
+    "/api/v1/shops/{shop}/packages": {
+      "get": {
+        "operationId": "read_package",
+        "summary": "Inspect a local package report",
+        "tags": [
+          "shops"
+        ],
+        "responses": {
+          "200": {
+            "description": "Operation result"
+          },
+          "default": {
+            "description": "Check authentication, input and current shop state"
+          }
+        },
+        "x-vrooli-requirements": [
+          "DM-P0-053"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "shop",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "mac",
+                "win"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "description": "Returns the latest supplied assessment by check time, or unverified when no report matches. A local assessment does not prove a customer installation."
+      },
+      "post": {
+        "operationId": "import_package",
+        "summary": "Import local verification evidence for a native build",
+        "tags": [
+          "shops"
+        ],
+        "responses": {
+          "200": {
+            "description": "Operation result"
+          },
+          "default": {
+            "description": "Check authentication, input and current shop state"
+          },
+          "409": {
+            "description": "Conflicting metadata for the same file"
+          }
+        },
+        "x-vrooli-requirements": [
+          "DM-P0-053"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "shop",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "mac",
+                "win"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "schema",
+                  "app",
+                  "shop",
+                  "version",
+                  "file",
+                  "identity",
+                  "architecture",
+                  "status",
+                  "bytes",
+                  "sha256",
+                  "created_at",
+                  "checks"
+                ],
+                "properties": {
+                  "schema": {
+                    "const": "vrooli.desktop-package.v1"
+                  },
+                  "app": {
+                    "type": "string"
+                  },
+                  "shop": {
+                    "type": "string"
+                  },
+                  "version": {
+                    "type": "string"
+                  },
+                  "file": {
+                    "type": "string"
+                  },
+                  "identity": {
+                    "type": "string"
+                  },
+                  "architecture": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "bytes": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "created_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "checks": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "additionalProperties": false,
+                "oneOf": [
+                  {
+                    "properties": {
+                      "shop": {
+                        "const": "win"
+                      },
+                      "architecture": {
+                        "const": "x64"
+                      },
+                      "file": {
+                        "const": "package.msix"
+                      },
+                      "status": {
+                        "const": "local_only"
+                      },
+                      "checks": {
+                        "enum": [
+                          [
+                            "pe_x64",
+                            "store_assets",
+                            "makeappx"
+                          ]
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "shop": {
+                        "const": "mac"
+                      },
+                      "architecture": {
+                        "const": "arm64"
+                      },
+                      "file": {
+                        "const": "package.zip"
+                      },
+                      "status": {
+                        "const": "local_only"
+                      },
+                      "checks": {
+                        "enum": [
+                          [
+                            "bundle_identity",
+                            "arm64",
+                            "developer_id",
+                            "hardened_runtime",
+                            "stapled",
+                            "gatekeeper"
+                          ]
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "shop": {
+                        "const": "mac"
+                      },
+                      "architecture": {
+                        "const": "arm64"
+                      },
+                      "file": {
+                        "const": "main-executable"
+                      },
+                      "status": {
+                        "const": "gatekeeper_refused"
+                      },
+                      "checks": {
+                        "enum": [
+                          [
+                            "bundle_identity",
+                            "arm64",
+                            "developer_id",
+                            "hardened_runtime"
+                          ],
+                          [
+                            "bundle_identity",
+                            "arm64",
+                            "developer_id",
+                            "hardened_runtime",
+                            "stapled"
+                          ]
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shopper/repair": {
+      "post": {
+        "operationId": "prepare_shopper_repair",
+        "summary": "Prepare a task from a judged failure without starting a run",
+        "tags": [
+          "shopper"
+        ],
+        "x-vrooli-requirements": [
+          "DM-P0-048"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "walk_id": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "walk_id"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Prepared task identity, failed step and attempt"
+          },
+          "400": {
+            "description": "Expected only the walk ID"
+          },
+          "403": {
+            "description": "Write permission required or Agent Manager declined the task (repair_refused)"
+          },
+          "409": {
+            "description": "Superseded walk, unverified failure, active request or exhausted attempts"
+          },
+          "412": {
+            "description": "Agent Manager needs approval (repair_approval_pending)"
+          },
+          "503": {
+            "description": "Task could not be confirmed. Retry with the same walk ID."
+          }
+        }
+      }
+    },
+    "/api/v1/business/people/repairs": {
+      "get": {
+        "operationId": "peopleRepairs",
+        "summary": "Select recent verified shopper failures for support",
+        "tags": [
+          "business"
+        ],
+        "x-vrooli-requirements": [
+          "DM-P1-056"
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "shop",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "At most ten failures in descending walk order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "walks": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SupportWalk"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "App or shop missing or invalid"
+          },
+          "403": {
+            "description": "Read permission required"
+          },
+          "503": {
+            "description": "Shopper evidence unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/shopper/device-checks": {
+      "get": {
+        "operationId": "list_device_checks",
+        "summary": "Read manual device checks for one profile and shop",
+        "tags": [
+          "shopper"
+        ],
+        "x-vrooli-requirements": [
+          "DM-P0-053",
+          "DM-P0-054",
+          "DM-P1-056"
+        ],
+        "responses": {
+          "200": {
+            "description": "Scoped device check records",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DeviceCheck"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Check access, profile, build and whether the report has already been recorded"
+          }
+        },
+        "parameters": [
+          {
+            "name": "app",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "profile",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "shop",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "post": {
+        "operationId": "request_device_check",
+        "summary": "Prepare a device check link",
+        "tags": [
+          "shopper"
+        ],
+        "x-vrooli-requirements": [
+          "DM-P0-053",
+          "DM-P0-054",
+          "DM-P1-056"
+        ],
+        "responses": {
+          "200": {
+            "description": "Scoped device check records",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceCheck"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Check access, profile, build and whether the report has already been recorded"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shopper/device-checks/report": {
+      "post": {
+        "operationId": "report_device_check",
+        "summary": "Record a different workspace member’s observations once",
+        "tags": [
+          "shopper"
+        ],
+        "x-vrooli-requirements": [
+          "DM-P0-053",
+          "DM-P0-054",
+          "DM-P1-056"
+        ],
+        "responses": {
+          "200": {
+            "description": "Scoped device check records",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceCheck"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Check access, profile, build and whether the report has already been recorded"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceSubmission"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/build-pauses/{app}": {
+      "get": {
+        "operationId": "list_build_pauses",
+        "summary": "List Test Genie phases and active deployment pauses",
+        "tags": [
+          "builds"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app",
+            "schema": {
+              "$ref": "#/components/schemas/BuildScenario"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current phases and active pauses",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildPauses"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid app",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Read access required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Cannot access saved pauses",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Test Genie phase catalog unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Build storage unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "update_build_pause",
+        "summary": "Pause or resume one phase for future deployment checks",
+        "tags": [
+          "builds"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app",
+            "schema": {
+              "$ref": "#/components/schemas/BuildScenario"
+            },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BuildPauseChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Current phases and active pauses",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildPauses"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid app, phase or duration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Human release decision required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Cannot access saved pauses",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Test Genie phase catalog unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Build storage unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/builds": {
+      "get": {
+        "operationId": "list_private_builds",
+        "summary": "List active builds first, then the most recently started builds",
+        "tags": [
+          "builds"
+        ],
+        "responses": {
+          "200": {
+            "description": "Up to twenty runs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PrivateBuild"
+                  },
+                  "maxItems": 20
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Build history unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "start_private_build",
+        "summary": "Start private packaging and Test Genie checks",
+        "tags": [
+          "builds"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BuildRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Matching build already running",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateBuild"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Build accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateBuild"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid app, version, platform or device selection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Build permission required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A different build is running for this app",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unable to check history or reserve the build",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/builds/{id}": {
+      "get": {
+        "operationId": "get_private_build",
+        "summary": "Read a build snapshot and its digest",
+        "tags": [
+          "builds"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Producer progress and available artifacts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateBuild"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Build record unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/builds/{id}/cancel": {
+      "post": {
+        "operationId": "cancel_private_build",
+        "summary": "Request cancellation of an active build",
+        "tags": [
+          "builds"
+        ],
+        "description": "Follow the build for final results. Independent producer jobs may continue.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Cancellation requested",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "requested"
+                  ],
+                  "properties": {
+                    "requested": {
+                      "const": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Build permission required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Build is no longer active",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/builds/{id}/devices/{platform}": {
+      "post": {
+        "operationId": "report_private_device_check",
+        "summary": "Record a human install and launch result for a selected device",
+        "tags": [
+          "builds"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "platform",
+            "schema": {
+              "$ref": "#/components/schemas/BuildPlatform"
+            },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BuildDeviceCheck"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated build or matching previous result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateBuild"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Device, file digest and pass or fail result required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed-in human reporter required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Build, device or artifact mismatch, or a conflicting report already exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unable to save or read the report",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/builds/{id}/files/{platform}": {
+      "get": {
+        "operationId": "download_private_build",
+        "summary": "Download a verified desktop installer or Android APK",
+        "tags": [
+          "builds"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "platform",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "linux",
+                "windows",
+                "macos",
+                "android"
+              ]
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Private artifact",
+            "headers": {
+              "X-Vrooli-Artifact-SHA256": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildDigest"
+                }
+              }
+            },
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/vnd.android.package-archive": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Installer access or human operator session required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Build missing or platform unsupported",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Artifact digest changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The producer could not provide a verified file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/builds/{id}/review": {
+      "post": {
+        "operationId": "record_private_build_review",
+        "summary": "Record a human decision for a finished build and candidate review",
+        "tags": [
+          "builds"
+        ],
+        "description": "Use the latest build digest. Publication requires a separate release operation.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BuildReviewRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved decision reference",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "key"
+                  ],
+                  "properties": {
+                    "key": {
+                      "$ref": "#/components/schemas/BuildDecisionKey"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A candidate review is required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Human release decision required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Build evidence is incomplete, changed or needs acknowledgement",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Decision storage unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/builds/{id}/review/{key}": {
+      "get": {
+        "operationId": "get_private_build_review",
+        "summary": "Read a saved decision and its build snapshot",
+        "tags": [
+          "builds"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "key",
+            "schema": {
+              "$ref": "#/components/schemas/BuildDecisionKey"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Recorded decision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildDecision"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Read access required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No matching decision for this build",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/planner/{app}": {
+      "get": {
+        "operationId": "get_release_plan",
+        "summary": "Read the project version, previous publication and device inventory",
+        "tags": [
+          "builds"
+        ],
+        "description": "The local host supports manual checks. Use a device report to record an installation.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app",
+            "schema": {
+              "$ref": "#/components/schemas/BuildScenario"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Device choices with flags for partial results",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleasePlan"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "App manifest unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message"
+                  ],
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/website": {
+      "get": {
+        "operationId": "inspect_public_website",
+        "summary": "Check the public homepage, runtime health, catalog and waitlist",
+        "tags": [
+          "website"
+        ],
+        "description": "Live describes the homepage response. A shared build identifies the runtime reported by both services. Customer probes check the anonymous session and Linux download endpoints on a live site.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "domain",
+            "schema": {
+              "type": "string",
+              "default": "vrooli.com",
+              "description": "Public hostname or HTTPS origin without credentials or a port."
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "checks",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "customer"
+              ]
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Observation including any unavailable probes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebsiteObservation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid public HTTPS domain",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Read access required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/website/mode": {
+      "post": {
+        "operationId": "change_website_waitlist",
+        "summary": "Change the public waitlist after human confirmation",
+        "tags": [
+          "website"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebsiteWaitlist"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Confirmed waitlist setting",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebsiteWaitlist"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid domain, setting or confirmation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A human release session is required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Remote administrator session or change could not be confirmed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/website/release": {
+      "get": {
+        "operationId": "get_website_release",
+        "summary": "Resolve the signed production receipt to a clean source commit",
+        "tags": [
+          "website"
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "domain",
+            "schema": {
+              "type": "string",
+              "format": "hostname"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "deployment",
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "environment",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "production",
+                "staging"
+              ],
+              "default": "production"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Source verified against the deployment receipt and bundle",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebsiteRelease"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Read access required",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "No matching verified release history",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/agent/provider/{shop}": {
+      "get": {
+        "operationId": "get_deployment_agent_provider",
+        "summary": "Find the developer console, enrollment record and available Secrets Manager links",
+        "tags": [
+          "agent"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "shop",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "play",
+                "win",
+                "ios",
+                "mac"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operator links only. No session or credential is transferred.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "dashboard",
+                    "url",
+                    "account"
+                  ],
+                  "properties": {
+                    "dashboard": {
+                      "type": "string"
+                    },
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "account": {
+                      "type": "string"
+                    },
+                    "vault_url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "settings_url": {
+                      "type": "string",
+                      "format": "uri"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unsupported store"
+          },
+          "403": {
+            "description": "An independent operator with deployment write access is required"
+          }
+        }
+      }
+    },
+    "/api/v1/agent/tasks/{approval}": {
+      "post": {
+        "operationId": "start_deployment_agent_run",
+        "summary": "Start an operator-approved deployment investigation",
+        "description": "Selected setup steps request human review only. The fee step requires a positive reviewed amount at or below the fee limit. Otherwise both amounts must be zero or absent.",
+        "tags": [
+          "agent"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "approval",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "app",
+                  "subject",
+                  "issues",
+                  "minutes"
+                ],
+                "properties": {
+                  "app": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9-]{0,99}$"
+                  },
+                  "subject": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "issues": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 32,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    }
+                  },
+                  "instructions": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "draft": {
+                    "type": "boolean",
+                    "default": false
+                  },
+                  "minutes": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 30
+                  },
+                  "check_website": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Only for landing-page-business-suite. Subject must be the exact public DNS name. Attach an anonymous homepage and health observation to this offline task."
+                  },
+                  "setup_requests": {
+                    "type": "array",
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "browser",
+                        "mail",
+                        "account",
+                        "key",
+                        "fee"
+                      ]
+                    }
+                  },
+                  "reviewed_fee_cents": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "fee_limit_cents": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Observed Agent Manager run",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentAgentRun"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Check operator access, request scope and Agent Manager availability"
+          }
+        }
+      },
+      "get": {
+        "operationId": "read_deployment_agent_run",
+        "summary": "Read an operator-approved deployment investigation",
+        "tags": [
+          "agent"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "approval",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Observed Agent Manager run",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentAgentRun"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Check operator access, request scope and Agent Manager availability"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "stop_deployment_agent_run",
+        "summary": "Stop an operator-approved deployment investigation",
+        "tags": [
+          "agent"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "approval",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Observed Agent Manager run",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentAgentRun"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Check operator access, request scope and Agent Manager availability"
+          }
+        }
+      }
+    },
+    "/api/v1/shops/ios/export": {
+      "get": {
+        "tags": [
+          "shops"
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "profile",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "x-vrooli-requirements": [
+          "DM-P0-053"
+        ],
+        "operationId": "ios_store_export_status",
+        "summary": "Check Apple prerequisites and read the latest signed export attempt",
+        "responses": {
+          "200": {
+            "description": "Missing prerequisites and latest export or null. Attempts are running, unknown or verified. Only verified attempts include the path, bytes, SHA-256 and timestamp."
+          },
+          "default": {
+            "description": "Check workspace access, app and profile."
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "shops"
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "profile",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "x-vrooli-requirements": [
+          "DM-P0-053"
+        ],
+        "operationId": "ios_store_export",
+        "summary": "Review an iOS identity or explicitly authorize a single signed export",
+        "description": "Requires the same human with read and write access, an active Apple membership, a recorded public certificate and live Apple readiness. Never submits a release.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "const": "review"
+                      },
+                      "identity": {
+                        "type": "object",
+                        "properties": {
+                          "team_id": {
+                            "type": "string",
+                            "pattern": "^[A-Z0-9]{10}$"
+                          },
+                          "app_name": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128
+                          },
+                          "bundle_id": {
+                            "type": "string",
+                            "maxLength": 255,
+                            "pattern": "^[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+){2,}$"
+                          },
+                          "version_name": {
+                            "type": "string",
+                            "pattern": "^[0-9]+(\\.[0-9]+){0,2}$"
+                          },
+                          "version_code": {
+                            "type": "string",
+                            "pattern": "^[1-9][0-9]*$",
+                            "description": "Up to 2100000000"
+                          }
+                        },
+                        "required": [
+                          "team_id",
+                          "app_name",
+                          "bundle_id",
+                          "version_name",
+                          "version_code"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "identity"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "const": "export"
+                      },
+                      "review_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "confirm_signing": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "review_id",
+                      "confirm_signing"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A review returns a ten-minute review_id and a plan containing identity, source, icon and certificate hashes. A successful export returns a verified receipt and the reviewed plan."
+          },
+          "400": {
+            "description": "Invalid identity, bundle, icon or confirmation."
+          },
+          "403": {
+            "description": "A verified human with write access is required."
+          },
+          "409": {
+            "description": "Missing readiness, stale inputs or an expired or previously used approval."
+          },
+          "503": {
+            "description": "Check the Mac for an archive before trying again."
+          }
+        }
+      }
+    },
+    "/api/v1/shops/signer": {
+      "get": {
+        "tags": [
+          "shops"
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "profile",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "shop",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "win",
+                "ios",
+                "play",
+                "mas",
+                "linux"
+              ]
+            }
+          }
+        ],
+        "x-vrooli-requirements": [
+          "DM-P0-053"
+        ],
+        "responses": {
+          "200": {
+            "description": "Public identity only. Empty fingerprint when unset.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "fingerprint": {
+                      "type": "string"
+                    },
+                    "revision": {
+                      "type": "integer"
+                    },
+                    "updated_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Check app, profile, access and signing status."
+          }
+        },
+        "operationId": "read_shop_signer",
+        "summary": "Read a public store certificate selection or the managed Linux signer"
+      },
+      "put": {
+        "tags": [
+          "shops"
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "profile",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "shop",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "win",
+                "ios",
+                "play",
+                "mas",
+                "linux"
+              ]
+            }
+          }
+        ],
+        "x-vrooli-requirements": [
+          "DM-P0-053"
+        ],
+        "responses": {
+          "200": {
+            "description": "Public identity only. Empty fingerprint when unset.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "fingerprint": {
+                      "type": "string"
+                    },
+                    "revision": {
+                      "type": "integer"
+                    },
+                    "updated_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Check app, profile, access and signing status."
+          }
+        },
+        "operationId": "update_shop_signer",
+        "summary": "Record or clear a store fingerprint, or enable the default managed key for Linux",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "fingerprint": {
+                        "type": "string",
+                        "pattern": "^([a-f0-9]{64})?$"
+                      },
+                      "expected_revision": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    },
+                    "required": [
+                      "fingerprint",
+                      "expected_revision"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "maxLength": 150
+                      },
+                      "email": {
+                        "type": "string",
+                        "format": "email"
+                      },
+                      "confirm_managed_key": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "email",
+                      "confirm_managed_key"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/builds/{id}/emulator": {
+      "post": {
+        "operationId": "test_private_android_emulator",
+        "summary": "Confirm or refresh the temporary package test on one selected local Android emulator",
+        "tags": [
+          "builds"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "action",
+                  "device",
+                  "sha256"
+                ],
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "confirm-temporary-test",
+                      "refresh"
+                    ],
+                    "description": "Only confirmation may start an installation. Refresh requires a previously saved run."
+                  },
+                  "device": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "sha256": {
+                    "$ref": "#/components/schemas/BuildDigest"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated build or matching previous result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateBuild"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Device, Android package digest and action required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed-in human reporter required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Device unavailable, run missing, build changed or result already recorded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unable to save or read the report",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Could not verify the Android producer response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/builds/{id}/linux-launch": {
+      "post": {
+        "operationId": "test_private_linux_launch",
+        "summary": "Launch the selected Web Console AppImage offline on the local Linux host",
+        "tags": [
+          "builds"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "action",
+                  "device",
+                  "sha256"
+                ],
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "confirm-offline-launch"
+                    ]
+                  },
+                  "device": {
+                    "type": "string",
+                    "enum": [
+                      "local"
+                    ]
+                  },
+                  "sha256": {
+                    "$ref": "#/components/schemas/BuildDigest"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated build or matching previous result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateBuild"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Confirm the Linux package digest and local device",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed-in operator with desktop read access required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Check in progress or package unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Offline startup could not be confirmed or saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "DeploymentError": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        }
+      },
+      "BuildPlatform": {
+        "type": "string",
+        "enum": [
+          "linux",
+          "windows",
+          "macos",
+          "android",
+          "ios"
+        ]
+      },
+      "BuildScenario": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9-]{0,99}$"
+      },
+      "BuildDigest": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      },
+      "BuildDecisionKey": {
+        "type": "string",
+        "pattern": "^build-[a-f0-9]{64}$"
+      },
+      "WebsiteHealth": {
+        "type": "object",
+        "required": [
+          "http",
+          "ready"
+        ],
+        "properties": {
+          "http": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "HTTP response code or zero when no response arrived."
+          },
+          "ready": {
+            "type": "boolean"
+          },
+          "build": {
+            "$ref": "#/components/schemas/BuildDigest"
+          },
+          "dependencies": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "boolean"
+            }
+          }
+        }
+      },
+      "WebsiteObservation": {
+        "type": "object",
+        "required": [
+          "domain",
+          "checked_at",
+          "live",
+          "homepage",
+          "ui",
+          "api",
+          "plans",
+          "mode"
+        ],
+        "properties": {
+          "domain": {
+            "type": "string",
+            "format": "hostname"
+          },
+          "checked_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "live": {
+            "type": "boolean"
+          },
+          "homepage": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "HTTP response code or zero when no response arrived."
+          },
+          "ui": {
+            "$ref": "#/components/schemas/WebsiteHealth"
+          },
+          "api": {
+            "$ref": "#/components/schemas/WebsiteHealth"
+          },
+          "build": {
+            "$ref": "#/components/schemas/BuildDigest"
+          },
+          "catalog": {
+            "type": "string",
+            "enum": [
+              "test",
+              "live"
+            ]
+          },
+          "plans": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "downloads": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "HTTP response code or zero when no response arrived."
+          },
+          "sign_in": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "HTTP response code or zero when no response arrived."
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "Unknown",
+              "Waitlist",
+              "Waitlist off",
+              "Testing",
+              "Live catalog"
+            ]
+          },
+          "local_build": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "description": "Build reported by both local landing page services."
+          }
+        }
+      },
+      "WebsiteWaitlist": {
+        "type": "object",
+        "required": [
+          "domain",
+          "enabled",
+          "confirm"
+        ],
+        "properties": {
+          "domain": {
+            "type": "string",
+            "format": "hostname",
+            "maxLength": 253,
+            "description": "Lowercase public hostname without a scheme, port or path."
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "confirm": {
+            "type": "string",
+            "const": "change-public-waitlist"
+          }
+        },
+        "additionalProperties": false
+      },
+      "WebsiteRelease": {
+        "type": "object",
+        "required": [
+          "observed_at",
+          "target_id",
+          "bundle_sha256"
+        ],
+        "properties": {
+          "commit": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{40}$"
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "target_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "bundle_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        }
+      },
+      "PlannedDevice": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "platform",
+          "kind",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "platform": {
+            "$ref": "#/components/schemas/BuildPlatform"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "description": "Only available devices may be selected."
+          },
+          "automatic": {
+            "type": "boolean",
+            "description": "An available local Android emulator eligible for a confirmed temporary installation."
+          }
+        }
+      },
+      "ReleasePlan": {
+        "type": "object",
+        "required": [
+          "version",
+          "devices"
+        ],
+        "properties": {
+          "version": {
+            "type": "string",
+            "description": "Project service version."
+          },
+          "previous": {
+            "type": "string",
+            "description": "Latest recorded publication across this app’s profiles."
+          },
+          "devices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlannedDevice"
+            }
+          },
+          "inventory_unavailable": {
+            "type": "boolean"
+          },
+          "history_unavailable": {
+            "type": "boolean"
+          }
+        }
+      },
+      "BuildRequest": {
+        "type": "object",
+        "required": [
+          "scenario",
+          "version",
+          "platforms"
+        ],
+        "properties": {
+          "scenario": {
+            "$ref": "#/components/schemas/BuildScenario"
+          },
+          "version": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[a-zA-Z0-9-]+(\\.[a-zA-Z0-9-]+)*)?$"
+          },
+          "platforms": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BuildPlatform"
+            },
+            "minItems": 1,
+            "maxItems": 5,
+            "uniqueItems": true
+          },
+          "devices": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "uniqueItems": true
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/BuildPlatform"
+            },
+            "description": "Map selected platform IDs to available device IDs from the planner."
+          }
+        },
+        "additionalProperties": false
+      },
+      "BuildArtifact": {
+        "type": "object",
+        "required": [
+          "path",
+          "sha256",
+          "bytes"
+        ],
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "sha256": {
+            "$ref": "#/components/schemas/BuildDigest"
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "BuildDeviceCheck": {
+        "type": "object",
+        "required": [
+          "device",
+          "passed",
+          "sha256"
+        ],
+        "properties": {
+          "device": {
+            "type": "string",
+            "minLength": 1
+          },
+          "passed": {
+            "type": "boolean"
+          },
+          "sha256": {
+            "$ref": "#/components/schemas/BuildDigest"
+          }
+        }
+      },
+      "BuildDeviceReport": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/BuildDeviceCheck"
+          },
+          {
+            "type": "object",
+            "required": [
+              "reporter",
+              "at"
+            ],
+            "properties": {
+              "reporter": {
+                "type": "string"
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "run_id": {
+                "type": "string",
+                "description": "Android validation receipt for a producer result."
+              },
+              "method": {
+                "type": "string",
+                "enum": [
+                  "offline-launch",
+                  "android-temporary"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "BuildTrack": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "owner",
+          "state",
+          "steps"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "owner": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "state"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "job_id": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "artifacts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BuildArtifact"
+            }
+          },
+          "reports": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BuildDeviceReport"
+            }
+          },
+          "emulator_runs": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Pending Android validation IDs by device."
+          },
+          "phase_index": {
+            "type": "integer"
+          },
+          "phase_total": {
+            "type": "integer"
+          },
+          "findings": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "errors": {
+                  "type": "integer"
+                },
+                "blockers": {
+                  "type": "integer"
+                },
+                "codes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "PrivateBuild": {
+        "type": "object",
+        "required": [
+          "id",
+          "scenario",
+          "version",
+          "commit",
+          "platforms",
+          "devices",
+          "gaps",
+          "tracks",
+          "started_at"
+        ],
+        "properties": {
+          "scenario": {
+            "$ref": "#/components/schemas/BuildScenario"
+          },
+          "version": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[a-zA-Z0-9-]+(\\.[a-zA-Z0-9-]+)*)?$"
+          },
+          "platforms": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BuildPlatform"
+            },
+            "minItems": 1,
+            "maxItems": 5,
+            "uniqueItems": true
+          },
+          "devices": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "uniqueItems": true
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/BuildPlatform"
+            },
+            "description": "Map selected platform IDs to available device IDs from the planner."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "commit": {
+            "type": "string"
+          },
+          "digest": {
+            "$ref": "#/components/schemas/BuildDigest",
+            "description": "Digest of the persisted build snapshot. Read it again after reporting device checks."
+          },
+          "gaps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BuildPlatform"
+            },
+            "description": "Platforms missing device evidence. The finished build includes any outstanding tests."
+          },
+          "tracks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BuildTrack"
+            }
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finished_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "BuildReviewRequest": {
+        "type": "object",
+        "required": [
+          "review",
+          "digest"
+        ],
+        "properties": {
+          "review": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Candidate review identifier."
+          },
+          "digest": {
+            "$ref": "#/components/schemas/BuildDigest"
+          },
+          "accepted": {
+            "type": "boolean",
+            "default": false,
+            "description": "Confirm outstanding checks when required."
+          },
+          "platforms": {
+            "type": "array",
+            "description": "Reviewed desktop downloads. Older decisions cover the entire build.",
+            "minItems": 1,
+            "maxItems": 3,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "enum": [
+                "linux",
+                "windows",
+                "macos"
+              ]
+            }
+          }
+        }
+      },
+      "BuildDecision": {
+        "type": "object",
+        "required": [
+          "key",
+          "review",
+          "build",
+          "accepted",
+          "subject",
+          "at"
+        ],
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/BuildDecisionKey"
+          },
+          "review": {
+            "type": "string"
+          },
+          "build": {
+            "$ref": "#/components/schemas/PrivateBuild"
+          },
+          "accepted": {
+            "type": "boolean"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "platforms": {
+            "type": "array",
+            "description": "Reviewed desktop downloads. Older decisions cover the entire build.",
+            "minItems": 1,
+            "maxItems": 3,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "enum": [
+                "linux",
+                "windows",
+                "macos"
+              ]
+            }
+          }
+        }
+      },
+      "BuildPauses": {
+        "type": "object",
+        "required": [
+          "phases",
+          "active"
+        ],
+        "properties": {
+          "phases": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "active": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "description": "Expiration time by paused phase."
+          }
+        }
+      },
+      "BuildPauseChange": {
+        "type": "object",
+        "required": [
+          "phase",
+          "hours"
+        ],
+        "properties": {
+          "phase": {
+            "type": "string",
+            "description": "A phase from the current Test Genie catalog."
+          },
+          "hours": {
+            "type": "integer",
+            "enum": [
+              0,
+              1,
+              24,
+              72
+            ],
+            "description": "Zero resumes this phase immediately."
+          }
+        }
+      },
+      "DeploymentAgentRun": {
+        "type": "object",
+        "required": [
+          "run_id",
+          "status",
+          "progress",
+          "files"
+        ],
+        "properties": {
+          "observation": {
+            "type": "object",
+            "description": "Included on POST for an approved website check. Retries reuse the stored result.",
+            "required": [
+              "domain",
+              "checked_at",
+              "homepage",
+              "ui",
+              "api",
+              "ui_ready",
+              "api_ready"
+            ],
+            "properties": {
+              "domain": {
+                "type": "string"
+              },
+              "checked_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "homepage": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "HTTP status or 0 for no response."
+              },
+              "ui": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "HTTP status or 0 for no response."
+              },
+              "api": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "HTTP status or 0 for no response."
+              },
+              "ui_ready": {
+                "type": "boolean"
+              },
+              "api_ready": {
+                "type": "boolean"
+              }
+            }
+          },
+          "setup": {
+            "type": "object",
+            "required": [
+              "status",
+              "setup_requests",
+              "fee_limit_cents",
+              "granted",
+              "authorized_fee_cents"
+            ],
+            "properties": {
+              "setup_requests": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "browser",
+                    "mail",
+                    "account",
+                    "key",
+                    "fee"
+                  ]
+                }
+              },
+              "reviewed_fee_cents": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "fee_limit_cents": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "status": {
+                "enum": [
+                  "requested",
+                  "accepted",
+                  "declined",
+                  "closed",
+                  "manual"
+                ]
+              },
+              "granted": {
+                "type": "array",
+                "maxItems": 0
+              },
+              "authorized_fee_cents": {
+                "type": "integer",
+                "const": 0
+              }
+            }
+          },
+          "run_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string"
+          },
+          "progress": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "files": {
+            "type": "integer"
+          },
+          "review_url": {
+            "type": "string",
+            "format": "uri"
+          }
+        }
+      },
+      "StoreUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "app",
+          "profile",
+          "shop",
+          "expected_revision",
+          "version",
+          "digest",
+          "stage"
+        ],
+        "properties": {
+          "app": {
+            "type": "string"
+          },
+          "profile": {
+            "type": "string"
+          },
+          "shop": {
+            "type": "string",
+            "enum": [
+              "win",
+              "ios",
+              "mas",
+              "play"
+            ]
+          },
+          "expected_revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "version": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._+-]{0,63}$"
+          },
+          "digest": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "preparing",
+              "submitted",
+              "in_review",
+              "changes_requested",
+              "approved",
+              "release_requested",
+              "released",
+              "withdrawn"
+            ]
+          },
+          "reference": {
+            "type": "string",
+            "description": "Store submission ID or build number. Required after preparation.",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Required for changes_requested only.",
+            "enum": [
+              "access",
+              "listing",
+              "privacy",
+              "billing",
+              "build",
+              "other"
+            ]
+          },
+          "follow_up": {
+            "type": "string",
+            "format": "date",
+            "description": "When to check this submission again on the Street."
+          }
+        }
+      },
+      "StoreRecord": {
+        "type": "object",
+        "required": [
+          "revision",
+          "recorded_at",
+          "version",
+          "digest",
+          "stage"
+        ],
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "recorded_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._+-]{0,63}$"
+          },
+          "digest": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "preparing",
+              "submitted",
+              "in_review",
+              "changes_requested",
+              "approved",
+              "release_requested",
+              "released",
+              "withdrawn"
+            ]
+          },
+          "reference": {
+            "type": "string",
+            "description": "Store submission ID or build number. Required after preparation.",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Required for changes_requested only.",
+            "enum": [
+              "access",
+              "listing",
+              "privacy",
+              "billing",
+              "build",
+              "other"
+            ]
+          },
+          "follow_up": {
+            "type": "string",
+            "format": "date",
+            "description": "When to check this submission again on the Street."
+          }
+        }
+      },
+      "SupportWalk": {
+        "type": "object",
+        "required": [
+          "walk_id",
+          "shop",
+          "platform",
+          "step",
+          "version",
+          "digest",
+          "state"
+        ],
+        "properties": {
+          "walk_id": {
+            "type": "string"
+          },
+          "shop": {
+            "type": "string"
+          },
+          "platform": {
+            "type": "string"
+          },
+          "step": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "digest": {
+            "type": "string"
+          },
+          "task_id": {
+            "type": "string"
+          },
+          "latest_version": {
+            "type": "string"
+          },
+          "latest_digest": {
+            "type": "string"
+          },
+          "latest_walk_id": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "failed",
+              "passed",
+              "unchecked"
+            ]
+          }
+        }
+      },
+      "WalkMeasurements": {
+        "type": "object",
+        "properties": {
+          "warning": {
+            "type": "boolean"
+          },
+          "found": {
+            "type": "boolean"
+          },
+          "price_link": {
+            "type": "boolean"
+          },
+          "card_field": {
+            "type": "boolean"
+          },
+          "opened": {
+            "type": "boolean"
+          },
+          "action_matched": {
+            "type": "boolean"
+          },
+          "test_order": {
+            "type": "boolean"
+          },
+          "unlocked": {
+            "type": "boolean"
+          },
+          "receipt": {
+            "type": "boolean"
+          },
+          "automatic": {
+            "type": "boolean"
+          },
+          "saved_data_kept": {
+            "type": "boolean"
+          },
+          "cancelled": {
+            "type": "boolean"
+          },
+          "refunded": {
+            "type": "boolean"
+          },
+          "removed": {
+            "type": "boolean"
+          },
+          "previous_version": {
+            "type": "string"
+          },
+          "current_version": {
+            "type": "string"
+          }
+        },
+        "description": "Step-specific observations. A missing measurement object cannot establish a pass. Omitted booleans inside a recorded measurement are false."
+      },
+      "ShopperOffer": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "amount_minor": {
+            "type": "integer"
+          },
+          "interval": {
+            "type": "string"
+          },
+          "trial_days": {
+            "type": "integer"
+          },
+          "audience": {
+            "type": "string"
+          }
+        }
+      },
+      "ShopperDecision": {
+        "type": "object",
+        "properties": {
+          "verdict": {
+            "type": "string"
+          },
+          "judge": {
+            "type": "string"
+          },
+          "money": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "measurements": {
+            "$ref": "#/components/schemas/WalkMeasurements"
+          },
+          "offer": {
+            "$ref": "#/components/schemas/ShopperOffer"
+          }
+        },
+        "required": [
+          "verdict",
+          "judge",
+          "money"
+        ]
+      },
+      "ShopperWalk": {
+        "type": "object",
+        "properties": {
+          "disposition": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "walk": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "shop": {
+                "type": "string"
+              },
+              "version": {
+                "type": "string"
+              },
+              "previous_version": {
+                "type": "string"
+              },
+              "expected_offer": {
+                "$ref": "#/components/schemas/ShopperOffer"
+              },
+              "candidate_sha256": {
+                "type": "string"
+              },
+              "download_sha256": {
+                "type": "string"
+              },
+              "destroyed": {
+                "type": "boolean"
+              },
+              "destinations_incomplete": {
+                "type": "boolean"
+              },
+              "destinations": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "decision": {
+                  "$ref": "#/components/schemas/ShopperDecision"
+                },
+                "action": {
+                  "type": "string"
+                },
+                "expected_state": {
+                  "type": "string"
+                },
+                "observed_state": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "repair": {
+            "type": "object",
+            "properties": {
+              "step": {
+                "type": "string"
+              },
+              "attempt": {
+                "type": "integer"
+              },
+              "task_id": {
+                "type": "string"
+              },
+              "exhausted": {
+                "type": "boolean"
+              }
+            }
+          },
+          "repair_error": {
+            "type": "boolean"
+          },
+          "picture_error": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "disposition"
+        ]
+      },
+      "DeviceRequest": {
+        "type": "object",
+        "required": [
+          "app",
+          "profile",
+          "shop",
+          "version",
+          "digest",
+          "channel"
+        ],
+        "properties": {
+          "recheck_of": {
+            "type": "string",
+            "description": "ID of a failed check in this profile, shop and channel. Requires a different digest. Only the original tester may report, using the same OS and at least one previously failed step. Preserve the starting version when repeating a failed update or retention check. If a failed update blocks the retention check, record update as failed and retained as unchecked."
+          },
+          "app": {
+            "type": "string"
+          },
+          "profile": {
+            "type": "string"
+          },
+          "shop": {
+            "type": "string",
+            "enum": [
+              "ios",
+              "mas",
+              "play",
+              "win",
+              "mac",
+              "linux"
+            ]
+          },
+          "version": {
+            "type": "string"
+          },
+          "digest": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{64}$"
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "testflight",
+              "app_store",
+              "play_test",
+              "google_play",
+              "microsoft_store",
+              "developer_id",
+              "mac_app_store",
+              "linux_download"
+            ]
+          }
+        }
+      },
+      "DeviceSubmission": {
+        "type": "object",
+        "required": [
+          "app",
+          "profile",
+          "shop",
+          "id",
+          "name",
+          "system",
+          "install",
+          "launch",
+          "access",
+          "update",
+          "retained"
+        ],
+        "properties": {
+          "app": {
+            "type": "string"
+          },
+          "profile": {
+            "type": "string"
+          },
+          "shop": {
+            "type": "string",
+            "enum": [
+              "ios",
+              "mas",
+              "play",
+              "win",
+              "mac",
+              "linux"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "system": {
+            "type": "string"
+          },
+          "install": {
+            "type": "string",
+            "enum": [
+              "passed",
+              "failed",
+              "unchecked"
+            ]
+          },
+          "launch": {
+            "type": "string",
+            "enum": [
+              "passed",
+              "failed",
+              "unchecked"
+            ]
+          },
+          "access": {
+            "type": "string",
+            "enum": [
+              "passed",
+              "failed",
+              "unchecked"
+            ]
+          },
+          "update": {
+            "type": "string",
+            "enum": [
+              "passed",
+              "failed",
+              "unchecked"
+            ]
+          },
+          "retained": {
+            "type": "string",
+            "enum": [
+              "passed",
+              "failed",
+              "unchecked"
+            ]
+          },
+          "previous_version": {
+            "type": "string"
+          },
+          "clean_start": {
+            "type": "string",
+            "enum": [
+              "passed",
+              "failed",
+              "unchecked"
+            ],
+            "description": "Fresh computer"
+          },
+          "identity": {
+            "type": "string",
+            "enum": [
+              "passed",
+              "failed",
+              "unchecked"
+            ],
+            "description": "Expected app name and icon"
+          },
+          "integrity": {
+            "type": "string",
+            "enum": [
+              "passed",
+              "failed",
+              "unchecked"
+            ],
+            "description": "Signature or integrity verified"
+          },
+          "no_warning": {
+            "type": "string",
+            "enum": [
+              "passed",
+              "failed",
+              "unchecked"
+            ],
+            "description": "No unexpected OS warning"
+          },
+          "unattended": {
+            "type": "string",
+            "enum": [
+              "passed",
+              "failed",
+              "unchecked"
+            ],
+            "description": "No manual workaround needed"
+          }
+        },
+        "if": {
+          "properties": {
+            "shop": {
+              "enum": [
+                "win",
+                "mac",
+                "linux"
+              ]
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "clean_start",
+            "identity",
+            "integrity",
+            "no_warning",
+            "unattended"
+          ]
+        },
+        "else": {
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "clean_start"
+                ]
+              },
+              {
+                "required": [
+                  "identity"
+                ]
+              },
+              {
+                "required": [
+                  "integrity"
+                ]
+              },
+              {
+                "required": [
+                  "no_warning"
+                ]
+              },
+              {
+                "required": [
+                  "unattended"
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "DeviceCheck": {
+        "type": "object",
+        "required": [
+          "app",
+          "profile",
+          "shop",
+          "version",
+          "digest",
+          "channel",
+          "id",
+          "created_at",
+          "can_report"
+        ],
+        "properties": {
+          "recheck_of": {
+            "type": "string",
+            "description": "ID of a failed check in this profile, shop and channel. Requires a different digest. Only the original tester may report, using the same OS and at least one previously failed step. Preserve the starting version when repeating a failed update or retention check. If a failed update blocks the retention check, record update as failed and retained as unchecked."
+          },
+          "app": {
+            "type": "string"
+          },
+          "profile": {
+            "type": "string"
+          },
+          "shop": {
+            "type": "string",
+            "enum": [
+              "ios",
+              "mas",
+              "play",
+              "win",
+              "mac",
+              "linux"
+            ]
+          },
+          "version": {
+            "type": "string"
+          },
+          "digest": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{64}$"
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "testflight",
+              "app_store",
+              "play_test",
+              "google_play",
+              "microsoft_store",
+              "developer_id",
+              "mac_app_store",
+              "linux_download"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "can_report": {
+            "type": "boolean"
+          },
+          "report": {
+            "type": "object",
+            "required": [
+              "name",
+              "system",
+              "install",
+              "launch",
+              "access",
+              "update",
+              "retained",
+              "reported_at"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "system": {
+                "type": "string"
+              },
+              "install": {
+                "type": "string",
+                "enum": [
+                  "passed",
+                  "failed",
+                  "unchecked"
+                ]
+              },
+              "launch": {
+                "type": "string",
+                "enum": [
+                  "passed",
+                  "failed",
+                  "unchecked"
+                ]
+              },
+              "access": {
+                "type": "string",
+                "enum": [
+                  "passed",
+                  "failed",
+                  "unchecked"
+                ]
+              },
+              "update": {
+                "type": "string",
+                "enum": [
+                  "passed",
+                  "failed",
+                  "unchecked"
+                ]
+              },
+              "retained": {
+                "type": "string",
+                "enum": [
+                  "passed",
+                  "failed",
+                  "unchecked"
+                ]
+              },
+              "previous_version": {
+                "type": "string"
+              },
+              "reported_at": {
+                "type": "string"
+              },
+              "clean_start": {
+                "type": "string",
+                "enum": [
+                  "passed",
+                  "failed",
+                  "unchecked"
+                ],
+                "description": "Fresh computer"
+              },
+              "identity": {
+                "type": "string",
+                "enum": [
+                  "passed",
+                  "failed",
+                  "unchecked"
+                ],
+                "description": "Expected app name and icon"
+              },
+              "integrity": {
+                "type": "string",
+                "enum": [
+                  "passed",
+                  "failed",
+                  "unchecked"
+                ],
+                "description": "Signature or integrity verified"
+              },
+              "no_warning": {
+                "type": "string",
+                "enum": [
+                  "passed",
+                  "failed",
+                  "unchecked"
+                ],
+                "description": "No unexpected OS warning"
+              },
+              "unattended": {
+                "type": "string",
+                "enum": [
+                  "passed",
+                  "failed",
+                  "unchecked"
+                ],
+                "description": "No manual workaround needed"
+              }
+            }
+          }
+        },
+        "if": {
+          "properties": {
+            "shop": {
+              "enum": [
+                "win",
+                "mac",
+                "linux"
+              ]
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "report": {
+              "required": [
+                "clean_start",
+                "identity",
+                "integrity",
+                "no_warning",
+                "unattended"
+              ]
+            }
+          }
+        },
+        "else": {
+          "properties": {
+            "report": {
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "clean_start"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "identity"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "integrity"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "no_warning"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "unattended"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

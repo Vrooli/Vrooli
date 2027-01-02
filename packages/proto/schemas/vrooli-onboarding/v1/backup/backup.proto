@@ -1,0 +1,145 @@
+syntax = "proto3";
+
+package vrooli.vrooli_onboarding.v1.backup;
+
+import "buf/validate/validate.proto";
+import "google/protobuf/timestamp.proto";
+import "vrooli-onboarding/v1/library/library.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/backup;backup_v1";
+
+// WorkBackupService saves the user's app data through Data Backup Manager's
+// existing targets, plans and runs. It creates no archive of its own and accepts
+// no path from the caller. Reads change nothing; a start requires the exact
+// preview digest and is idempotent by key.
+service WorkBackupService {
+  rpc GetWorkBackup(GetWorkBackupRequest) returns (GetWorkBackupResponse);
+  rpc PlanWorkBackup(PlanWorkBackupRequest) returns (PlanWorkBackupResponse);
+  rpc StartWorkBackup(StartWorkBackupRequest) returns (StartWorkBackupResponse);
+  rpc GetWorkBackupRun(GetWorkBackupRunRequest) returns (GetWorkBackupRunResponse);
+  // Check a saved copy with Data Backup Manager's existing scratch-only
+  // practice restore. Reads change nothing and a start requires the plan digest.
+  rpc StartWorkBackupCheck(StartWorkBackupCheckRequest) returns (StartWorkBackupCheckResponse);
+  rpc GetWorkBackupCheck(GetWorkBackupCheckRequest) returns (GetWorkBackupCheckResponse);
+}
+
+message WorkDestination {
+  string id = 1;
+  string name = 2;
+}
+
+message GetWorkBackupRequest { string target = 1; }
+
+message GetWorkBackupResponse {
+  vrooli.vrooli_onboarding.v1.library.Computer computer = 1;
+  bool available = 2;
+  bool has_work = 3;
+  string trouble = 4;
+  repeated WorkDestination destinations = 5;
+  google.protobuf.Timestamp last_copy_at = 6;
+  string manage_href = 7;
+  // The backup app's restore page for lost data. Cepheus never restores over
+  // live apps or data.
+  string restore_href = 8;
+}
+
+message PlanWorkBackupRequest {
+  string target = 1;
+  string destination_id = 2;
+}
+
+message PlanWorkBackupResponse {
+  vrooli.vrooli_onboarding.v1.library.Computer computer = 1;
+  string plan_digest = 2;
+  string destination_id = 3;
+  string destination_name = 4;
+  string target_label = 5;
+  string sentence = 6;
+  bool blocked = 7;
+  string reason = 8;
+  // Non-empty when an existing manual plan will be used. Empty means the start
+  // creates a manual-only plan for this work and destination.
+  string plan_id = 9;
+  bool creates_plan = 10;
+  repeated string warnings = 11;
+}
+
+message StartWorkBackupRequest {
+  string target = 1;
+  string destination_id = 2 [(buf.validate.field).string.min_len = 1];
+  string plan_digest = 3 [(buf.validate.field).string.min_len = 1];
+  string idempotency_key = 4 [(buf.validate.field).string.min_len = 1, (buf.validate.field).string.max_len = 128];
+}
+
+message StartWorkBackupResponse {
+  vrooli.vrooli_onboarding.v1.library.Computer computer = 1;
+  string run_id = 2;
+  bool reused = 3;
+}
+
+message GetWorkBackupRunRequest {
+  string target = 1;
+  string run_id = 2 [(buf.validate.field).string.min_len = 1];
+}
+
+message WorkBackupOutcome {
+  string label = 1;
+  string status = 2;
+  string reason = 3;
+  int64 bytes = 4;
+}
+
+message GetWorkBackupRunResponse {
+  vrooli.vrooli_onboarding.v1.library.Computer computer = 1;
+  string run_id = 2;
+  string plan_id = 3;
+  string status = 4;
+  bool finished = 5;
+  bool succeeded = 6;
+  string message = 7;
+  repeated WorkBackupOutcome outcomes = 8;
+}
+
+message GetWorkBackupCheckRequest {
+  string target = 1;
+  string destination_id = 2;
+}
+
+message GetWorkBackupCheckResponse {
+  vrooli.vrooli_onboarding.v1.library.Computer computer = 1;
+  // False when the backup app does not answer or cannot check saved copies.
+  bool available = 2;
+  // True when a successful snapshot exists for this item and place.
+  bool saved = 3;
+  string destination_id = 4;
+  string destination_name = 5;
+  google.protobuf.Timestamp saved_at = 6;
+  // Only a successful verify/practice restore sets these.
+  google.protobuf.Timestamp verified_at = 7;
+  string verified_snapshot_id = 8;
+  string latest_snapshot_id = 9;
+  // True only when the latest test restore checked the newest saved snapshot
+  // and no later check failed or stopped.
+  bool current = 10;
+  // never, checking, verified, failed, interrupted, no_copy, stale,
+  // unsupported, unavailable or unknown.
+  string status = 11;
+  string message = 12;
+  string next_action = 13;
+  string check_id = 14;
+  bool can_check = 15;
+  string reason = 16;
+}
+
+message StartWorkBackupCheckRequest {
+  string target = 1;
+  string destination_id = 2 [(buf.validate.field).string.min_len = 1];
+  string plan_digest = 3 [(buf.validate.field).string.min_len = 1];
+  string idempotency_key = 4 [(buf.validate.field).string.min_len = 1, (buf.validate.field).string.max_len = 128];
+}
+
+message StartWorkBackupCheckResponse {
+  vrooli.vrooli_onboarding.v1.library.Computer computer = 1;
+  string check_id = 2;
+  bool reused = 3;
+}

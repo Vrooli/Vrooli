@@ -1,0 +1,19 @@
+{
+  "caseId": "launch-video-browser-share",
+  "source": "aud8",
+  "version": 1,
+  "text": "[0:00-0:03]\nVisual: Split screen. Left side shows an 'Isolated Browser' with zero cookies/tabs. Right side shows a standard Chrome session.\nAudio: Narrator: \"Your agent works in an isolated browser, keeping your personal data separate.\"\nOn-Screen Text: Isolated Environment\n\n[0:03-0:07]\nVisual: A prompt appears on the screen offering two buttons: 'Approve one tab' and 'Decline'.\nAudio: Narrator: \"When you need a signed-in session, choose to share only the specific tab needed.\"\nOn-Screen Text: Approve One Tab\n\n[0:07-0:11]\nVisual: The user clicks 'Share this tab' in the Device Control extension. Only that one page remains active for the agent.\nAudio: Narrator: \"Only that single tab is shared with the agent.\"\nOn-Screen Text: Single Tab Shared\n\n[0:11-0:15]\nVisual: User selects 'Take control'. The preview becomes blank as they enter a password directly in Chrome. Once finished, it resumes.\nAudio: Narrator: \"Take control to handle private steps yourself while the agent waits.\"\nOn-Screen Text: Take Control\n\n[0:15]\nVisual: Web Console logo and a button that says 'Get Started'.\nOn-Screen Text: Start with Web Console",
+  "expectedAccepted": false,
+  "expectedReasonContains": [
+    "too long: 170 words, maximum 160",
+    "too long: 46 spoken words, maximum 41",
+    "timed beat 0-3s has 12 spoken words, maximum 9",
+    "timed beat 3-7s has 14 spoken words, maximum 11",
+    "invented UI button label"
+  ],
+  "forbiddenReasonContains": [
+    "no Chrome cookies or tabs",
+    "missing spoken track",
+    "missing requirement"
+  ]
+}

@@ -1,0 +1,680 @@
+{
+  "schemaVersion": 6,
+  "flowId": "git-control-tower.unstage-handoff.api",
+  "source": {
+    "contractPath": "api/internal/reviewjobs/unstageflow/flow/flow.json",
+    "contractSha256": "f4d6342ab67cb4f89c864d80e933e723f945d5800a1c8a5c4aa32f905ae83bf7",
+    "generatorPath": "flow-verifier",
+    "generatorSha256": "1737e2a389135a2c6b6ee2dcfa653680a67b7d237f2d701cc60af362864e3090",
+    "generatorVersion": 7,
+    "modelPath": "api/internal/reviewjobs/unstageflow/flow/generated/model.qnt",
+    "modelSha256": "fd89d968531bac810ea1fc8642ee173e5a5faa5e613c836cfc1a3f1ffc5d47a5",
+    "quintVersion": "0.32.0",
+    "verificationBackend": "apalache"
+  },
+  "commands": {
+    "run": [
+      "quint",
+      "run",
+      "api/internal/reviewjobs/unstageflow/flow/generated/model.qnt",
+      "--mbt",
+      "--seed",
+      "2026121002",
+      "--max-samples",
+      "8",
+      "--n-traces",
+      "8",
+      "--max-steps",
+      "6",
+      "--out-itf",
+      "<temp-itf-pattern>"
+    ],
+    "test": [
+      "quint",
+      "test",
+      "api/internal/reviewjobs/unstageflow/flow/generated/model.qnt",
+      "--seed",
+      "2026121002"
+    ],
+    "typecheck": [
+      "quint",
+      "typecheck",
+      "api/internal/reviewjobs/unstageflow/flow/generated/model.qnt"
+    ],
+    "verify": [
+      "quint",
+      "verify",
+      "api/internal/reviewjobs/unstageflow/flow/generated/model.qnt",
+      "--invariants",
+      "TypeOK",
+      "TerminalClosure",
+      "IllegalTransitionsPreserveState",
+      "--max-steps",
+      "6"
+    ]
+  },
+  "states": [
+    "awaiting_unstage",
+    "queued",
+    "failed",
+    "stale",
+    "removed"
+  ],
+  "events": [
+    "handoff_confirmed",
+    "handoff_failed",
+    "selection_mismatch",
+    "remove_selection",
+    "retry_capture",
+    "refresh_capture"
+  ],
+  "transitions": [
+    {
+      "from": "awaiting_unstage",
+      "event": "handoff_confirmed",
+      "to": "queued",
+      "wantError": false
+    },
+    {
+      "from": "awaiting_unstage",
+      "event": "handoff_failed",
+      "to": "failed",
+      "wantError": false
+    },
+    {
+      "from": "awaiting_unstage",
+      "event": "selection_mismatch",
+      "to": "stale",
+      "wantError": false
+    },
+    {
+      "from": "awaiting_unstage",
+      "event": "remove_selection",
+      "to": "removed",
+      "wantError": false
+    },
+    {
+      "from": "awaiting_unstage",
+      "event": "retry_capture",
+      "to": "awaiting_unstage",
+      "wantError": true
+    },
+    {
+      "from": "awaiting_unstage",
+      "event": "refresh_capture",
+      "to": "awaiting_unstage",
+      "wantError": true
+    },
+    {
+      "from": "queued",
+      "event": "handoff_confirmed",
+      "to": "queued",
+      "wantError": true
+    },
+    {
+      "from": "queued",
+      "event": "handoff_failed",
+      "to": "queued",
+      "wantError": true
+    },
+    {
+      "from": "queued",
+      "event": "selection_mismatch",
+      "to": "queued",
+      "wantError": true
+    },
+    {
+      "from": "queued",
+      "event": "remove_selection",
+      "to": "removed",
+      "wantError": false
+    },
+    {
+      "from": "queued",
+      "event": "retry_capture",
+      "to": "queued",
+      "wantError": true
+    },
+    {
+      "from": "queued",
+      "event": "refresh_capture",
+      "to": "queued",
+      "wantError": true
+    },
+    {
+      "from": "failed",
+      "event": "handoff_confirmed",
+      "to": "failed",
+      "wantError": true
+    },
+    {
+      "from": "failed",
+      "event": "handoff_failed",
+      "to": "failed",
+      "wantError": true
+    },
+    {
+      "from": "failed",
+      "event": "selection_mismatch",
+      "to": "failed",
+      "wantError": true
+    },
+    {
+      "from": "failed",
+      "event": "remove_selection",
+      "to": "removed",
+      "wantError": false
+    },
+    {
+      "from": "failed",
+      "event": "retry_capture",
+      "to": "queued",
+      "wantError": false
+    },
+    {
+      "from": "failed",
+      "event": "refresh_capture",
+      "to": "failed",
+      "wantError": true
+    },
+    {
+      "from": "stale",
+      "event": "handoff_confirmed",
+      "to": "stale",
+      "wantError": true
+    },
+    {
+      "from": "stale",
+      "event": "handoff_failed",
+      "to": "stale",
+      "wantError": true
+    },
+    {
+      "from": "stale",
+      "event": "selection_mismatch",
+      "to": "stale",
+      "wantError": true
+    },
+    {
+      "from": "stale",
+      "event": "remove_selection",
+      "to": "removed",
+      "wantError": false
+    },
+    {
+      "from": "stale",
+      "event": "retry_capture",
+      "to": "stale",
+      "wantError": true
+    },
+    {
+      "from": "stale",
+      "event": "refresh_capture",
+      "to": "queued",
+      "wantError": false
+    },
+    {
+      "from": "removed",
+      "event": "handoff_confirmed",
+      "to": "removed",
+      "wantError": true
+    },
+    {
+      "from": "removed",
+      "event": "handoff_failed",
+      "to": "removed",
+      "wantError": true
+    },
+    {
+      "from": "removed",
+      "event": "selection_mismatch",
+      "to": "removed",
+      "wantError": true
+    },
+    {
+      "from": "removed",
+      "event": "remove_selection",
+      "to": "removed",
+      "wantError": true
+    },
+    {
+      "from": "removed",
+      "event": "retry_capture",
+      "to": "removed",
+      "wantError": true
+    },
+    {
+      "from": "removed",
+      "event": "refresh_capture",
+      "to": "removed",
+      "wantError": true
+    }
+  ],
+  "namedTraces": [
+    {
+      "name": "index_capture_handoff_and_retry",
+      "initial": "awaiting_unstage",
+      "steps": [
+        {
+          "event": "handoff_failed",
+          "want": "failed",
+          "wantError": false
+        },
+        {
+          "event": "retry_capture",
+          "want": "queued",
+          "wantError": false
+        },
+        {
+          "event": "remove_selection",
+          "want": "removed",
+          "wantError": false
+        },
+        {
+          "event": "remove_selection",
+          "want": "removed",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "changed_capture_must_be_refreshed",
+      "initial": "awaiting_unstage",
+      "steps": [
+        {
+          "event": "selection_mismatch",
+          "want": "stale",
+          "wantError": false
+        },
+        {
+          "event": "refresh_capture",
+          "want": "queued",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "confirmed_handoff_becomes_ordinary_queue_entry",
+      "initial": "awaiting_unstage",
+      "steps": [
+        {
+          "event": "handoff_confirmed",
+          "want": "queued",
+          "wantError": false
+        }
+      ]
+    }
+  ],
+  "generatedTraces": [
+    {
+      "name": "generated_model_001",
+      "initial": "awaiting_unstage",
+      "steps": [
+        {
+          "event": "refresh_capture",
+          "want": "awaiting_unstage",
+          "wantError": true
+        },
+        {
+          "event": "handoff_failed",
+          "want": "failed",
+          "wantError": false
+        },
+        {
+          "event": "handoff_confirmed",
+          "want": "failed",
+          "wantError": true
+        },
+        {
+          "event": "handoff_failed",
+          "want": "failed",
+          "wantError": true
+        },
+        {
+          "event": "handoff_failed",
+          "want": "failed",
+          "wantError": true
+        },
+        {
+          "event": "handoff_failed",
+          "want": "failed",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_002",
+      "initial": "awaiting_unstage",
+      "steps": [
+        {
+          "event": "remove_selection",
+          "want": "removed",
+          "wantError": false
+        },
+        {
+          "event": "handoff_failed",
+          "want": "removed",
+          "wantError": true
+        },
+        {
+          "event": "handoff_failed",
+          "want": "removed",
+          "wantError": true
+        },
+        {
+          "event": "handoff_confirmed",
+          "want": "removed",
+          "wantError": true
+        },
+        {
+          "event": "handoff_confirmed",
+          "want": "removed",
+          "wantError": true
+        },
+        {
+          "event": "retry_capture",
+          "want": "removed",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_003",
+      "initial": "awaiting_unstage",
+      "steps": [
+        {
+          "event": "handoff_confirmed",
+          "want": "queued",
+          "wantError": false
+        },
+        {
+          "event": "selection_mismatch",
+          "want": "queued",
+          "wantError": true
+        },
+        {
+          "event": "retry_capture",
+          "want": "queued",
+          "wantError": true
+        },
+        {
+          "event": "selection_mismatch",
+          "want": "queued",
+          "wantError": true
+        },
+        {
+          "event": "remove_selection",
+          "want": "removed",
+          "wantError": false
+        },
+        {
+          "event": "refresh_capture",
+          "want": "removed",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_004",
+      "initial": "awaiting_unstage",
+      "steps": [
+        {
+          "event": "handoff_confirmed",
+          "want": "queued",
+          "wantError": false
+        },
+        {
+          "event": "handoff_confirmed",
+          "want": "queued",
+          "wantError": true
+        },
+        {
+          "event": "selection_mismatch",
+          "want": "queued",
+          "wantError": true
+        },
+        {
+          "event": "refresh_capture",
+          "want": "queued",
+          "wantError": true
+        },
+        {
+          "event": "selection_mismatch",
+          "want": "queued",
+          "wantError": true
+        },
+        {
+          "event": "selection_mismatch",
+          "want": "queued",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_005",
+      "initial": "awaiting_unstage",
+      "steps": [
+        {
+          "event": "refresh_capture",
+          "want": "awaiting_unstage",
+          "wantError": true
+        },
+        {
+          "event": "selection_mismatch",
+          "want": "stale",
+          "wantError": false
+        },
+        {
+          "event": "retry_capture",
+          "want": "stale",
+          "wantError": true
+        },
+        {
+          "event": "refresh_capture",
+          "want": "queued",
+          "wantError": false
+        },
+        {
+          "event": "retry_capture",
+          "want": "queued",
+          "wantError": true
+        },
+        {
+          "event": "handoff_confirmed",
+          "want": "queued",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_006",
+      "initial": "awaiting_unstage",
+      "steps": [
+        {
+          "event": "refresh_capture",
+          "want": "awaiting_unstage",
+          "wantError": true
+        },
+        {
+          "event": "handoff_failed",
+          "want": "failed",
+          "wantError": false
+        },
+        {
+          "event": "selection_mismatch",
+          "want": "failed",
+          "wantError": true
+        },
+        {
+          "event": "retry_capture",
+          "want": "queued",
+          "wantError": false
+        },
+        {
+          "event": "retry_capture",
+          "want": "queued",
+          "wantError": true
+        },
+        {
+          "event": "remove_selection",
+          "want": "removed",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "generated_model_007",
+      "initial": "awaiting_unstage",
+      "steps": [
+        {
+          "event": "refresh_capture",
+          "want": "awaiting_unstage",
+          "wantError": true
+        },
+        {
+          "event": "selection_mismatch",
+          "want": "stale",
+          "wantError": false
+        },
+        {
+          "event": "selection_mismatch",
+          "want": "stale",
+          "wantError": true
+        },
+        {
+          "event": "selection_mismatch",
+          "want": "stale",
+          "wantError": true
+        },
+        {
+          "event": "retry_capture",
+          "want": "stale",
+          "wantError": true
+        },
+        {
+          "event": "refresh_capture",
+          "want": "queued",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "generated_model_008",
+      "initial": "awaiting_unstage",
+      "steps": [
+        {
+          "event": "handoff_failed",
+          "want": "failed",
+          "wantError": false
+        },
+        {
+          "event": "handoff_failed",
+          "want": "failed",
+          "wantError": true
+        },
+        {
+          "event": "selection_mismatch",
+          "want": "failed",
+          "wantError": true
+        },
+        {
+          "event": "remove_selection",
+          "want": "removed",
+          "wantError": false
+        },
+        {
+          "event": "handoff_confirmed",
+          "want": "removed",
+          "wantError": true
+        },
+        {
+          "event": "refresh_capture",
+          "want": "removed",
+          "wantError": true
+        }
+      ]
+    }
+  ],
+  "invariants": [
+    "TypeOK",
+    "TerminalClosure",
+    "IllegalTransitionsPreserveState"
+  ],
+  "generatedChecks": [
+    "transitionTable"
+  ],
+  "coverage": {
+    "transitionMatrixComplete": true,
+    "terminalTransitionsChecked": true,
+    "namedTraces": {
+      "allStatesCovered": true,
+      "allEventsCovered": true,
+      "coveredStates": [
+        "awaiting_unstage",
+        "queued",
+        "failed",
+        "stale",
+        "removed"
+      ],
+      "coveredEvents": [
+        "handoff_confirmed",
+        "handoff_failed",
+        "selection_mismatch",
+        "remove_selection",
+        "retry_capture",
+        "refresh_capture"
+      ]
+    },
+    "generatedTraces": {
+      "allStatesCovered": true,
+      "allEventsCovered": true,
+      "coveredStates": [
+        "awaiting_unstage",
+        "queued",
+        "failed",
+        "stale",
+        "removed"
+      ],
+      "coveredEvents": [
+        "handoff_confirmed",
+        "handoff_failed",
+        "selection_mismatch",
+        "remove_selection",
+        "retry_capture",
+        "refresh_capture"
+      ],
+      "coveredPairs": [
+        "awaiting_unstage/handoff_confirmed",
+        "awaiting_unstage/handoff_failed",
+        "awaiting_unstage/selection_mismatch",
+        "awaiting_unstage/remove_selection",
+        "awaiting_unstage/refresh_capture",
+        "queued/handoff_confirmed",
+        "queued/selection_mismatch",
+        "queued/remove_selection",
+        "queued/retry_capture",
+        "queued/refresh_capture",
+        "failed/handoff_confirmed",
+        "failed/handoff_failed",
+        "failed/selection_mismatch",
+        "failed/remove_selection",
+        "failed/retry_capture",
+        "stale/selection_mismatch",
+        "stale/retry_capture",
+        "stale/refresh_capture",
+        "removed/handoff_confirmed",
+        "removed/handoff_failed",
+        "removed/retry_capture",
+        "removed/refresh_capture"
+      ],
+      "allPairsCovered": false
+    }
+  },
+  "checks": {
+    "typechecked": true,
+    "tested": true,
+    "verified": true,
+    "generatedFromContract": true,
+    "generatedFromModel": true
+  }
+}

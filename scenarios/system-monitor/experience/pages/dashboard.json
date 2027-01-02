@@ -1,0 +1,55 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "dashboard",
+    "title": "System overview",
+    "routes": ["/"],
+    "purpose": "Tell the operator whether this machine needs attention, show the evidence and its freshness, and keep the shortest path to diagnosis clear.",
+    "prd_refs": ["OT-P0-001", "OT-P0-007"]
+  },
+  "priorities": [
+    { "statement": "The current system assessment distinguishes clear, attention, unknown, loading, and remote states without treating missing evidence as healthy." },
+    { "statement": "Current signal readings remain the primary evidence and precede supporting investigation context." },
+    { "statement": "Failed, stale, paused, and remote readings retain their actual state and machine identity." }
+  ],
+  "states": [
+    { "id": "default", "description": "Current host readings and supporting diagnosis paths are available." },
+    { "id": "loading", "description": "The first current sample is pending and is not represented as a healthy zero." },
+    { "id": "degraded", "description": "Missing, invalid, stale, or failed observations are identified as unavailable or uncertain." },
+    { "id": "paused", "description": "The view is frozen while collection and alert evaluation may continue." },
+    { "id": "remote-readable", "description": "Every displayed reading belongs to the selected remote machine." },
+    { "id": "remote-unavailable", "description": "No remote readings are shown when the selected machine cannot provide them." }
+  ],
+  "elements": [
+    { "id": "system-assessment", "role": "region", "name": "Current system assessment" },
+    { "id": "current-signals", "role": "region", "name": "Current signals" },
+    { "id": "investigation-context", "role": "region", "name": "Diagnosis tools" }
+  ],
+  "claims": [
+    {
+      "id": "assessment-always-present",
+      "type": "element-present",
+      "statement": "The overview always exposes a named system assessment, including while readings are loading or degraded.",
+      "tier": "machine",
+      "elements": ["system-assessment"],
+      "states": ["default", "loading", "degraded", "paused", "remote-readable", "remote-unavailable"]
+    },
+    {
+      "id": "signals-before-context",
+      "type": "reading-order",
+      "statement": "Current signals precede diagnosis tools in the reading order.",
+      "tier": "machine",
+      "elements": ["current-signals", "investigation-context"],
+      "states": ["default", "degraded", "paused", "remote-readable"]
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "system-assessment": { "selector": "[aria-label=\"Current system assessment\"]" },
+      "current-signals": { "selector": "section[aria-labelledby=\"current-signals-title\"]" },
+      "investigation-context": { "selector": "section[aria-labelledby=\"dashboard-workspaces-heading\"]" }
+    }
+  }
+}

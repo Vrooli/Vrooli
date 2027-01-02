@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Operator decision preview — scryr-fence-south-jersey / SJ-CAM-004</title>
+<style>
+  :root { --ink:#17231f; --muted:#5c6b64; --line:#dbe4df; --soft:#f4f8f6; --accent:#126b4b; --warn:#fff4dd; --bad:#8a2b2b; }
+  body { font:15px/1.55 system-ui, -apple-system, Segoe UI, sans-serif; color:var(--ink); max-width:900px; margin:32px auto; padding:0 20px; }
+  h1 { line-height:1.15; margin-bottom:.2em; font-size:1.55rem; }
+  h2 { font-size:1.05rem; margin-top:1.8em; border-bottom:1px solid var(--line); padding-bottom:.25em; }
+  .kicker { font:600 11px/1.4 system-ui; letter-spacing:.12em; text-transform:uppercase; color:var(--accent); }
+  .meta { color:var(--muted); font-size:13px; }
+  aside { padding:12px 15px; background:var(--warn); border-left:4px solid #a76800; margin:14px 0; }
+  .message { border:1px solid var(--line); border-radius:10px; padding:14px 16px; background:var(--soft); white-space:pre-wrap; font:14px/1.55 ui-monospace, monospace; }
+  table { border-collapse:collapse; width:100%; font-size:13px; margin:10px 0; }
+  th,td { text-align:left; vertical-align:top; padding:6px 8px; border-bottom:1px solid var(--line); }
+  th { background:var(--soft); font-size:11px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
+  .pill { font-size:11px; font-weight:700; border-radius:999px; padding:2px 7px; text-transform:uppercase; }
+  .pill.pass { background:#e3f5ec; color:#0f6b4b; }
+  .pill.pending { background:#fff1d6; color:#8a5a00; }
+  .pill.blocked { background:#fde8e8; color:var(--bad); }
+  ul,ol { margin:.4em 0 1em; }
+  li { margin:.35em 0; }
+  code { font-size:.88em; background:var(--soft); padding:1px 4px; border-radius:3px; }
+  .option { border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin:8px 0; }
+  .footer { margin-top:24px; border-top:1px solid var(--line); padding-top:12px; color:var(--muted); font-size:12.5px; }
+</style>
+<main>
+  <p class="kicker">Operator decision preview · prepared artifact · not a live approval</p>
+  <h1>SCRYR — South Jersey fence contractor outreach pack — SJ-CAM-004</h1>
+  <p class="meta">Campaign <code>scryr-fence-south-jersey</code> · Line O6 · Project scryr-campaigns · Campaign status <code>prepared_not_approved</code> · Conversation phase <code>packet_prepared</code> · Approval mirror <code>prepared_not_submitted</code></p>
+
+  <aside><strong>What this page is.</strong> A static preview of the exact-revision decision the operator would see. It cannot approve, edit, send or record anything. Real approval happens only in Vrooli Mail / Notification Hub; delivery additionally requires a current send grant and an authorized caller. This preview does <strong>not</strong> mean a draft was submitted.</aside>
+
+  <h2>Exact recipient and message</h2>
+  <p><strong>To:</strong> lead SJ-CAM-004 (public business identity retained in private store)<br>
+  <span class="meta">SCRYR prospect identity is retained in ~/private/scryr/prospects/; this preview and repo packet use lead ID only.</span></p>
+  <p><strong>Subject:</strong> How do you tell which marketing brings fence jobs?</p>
+  <div class="message">Hi __VERIFY_PUBLIC_CONTACT_NAME__ — When an estimate request comes from a postcard, referral or search at __COMPANY_FROM_PRIVATE_STORE__, can you usually tell which source brought it? I am developing a proposal for a small neighbourhood campaign with a proposed response page and inquiry handoff. The campaign has not been demonstrated, and no leads are promised.
+
+__OPERATOR_SENDER_NAME__
+
+__APPROVED_FOOTER_SENDER_IDENTITY_AND_OPT_OUT__</div>
+  <p class="meta">Missing/operator-owned tokens: <strong>first_name, company, sender_name</strong>. Required tokens: company, first_name, sender_name. Resolve missing tokens from verified public business facts or the operator setup card before submission; a missing token blocks send.</p>
+
+  <h2>Why this recipient / why now</h2>
+  <p>One service, one small area, a postcard, a tracked page and an inquiry handoff; testing and no promised leads. Audience: South Jersey residential fence contractors in Camden, Burlington and Gloucester counties. Lead fit: score=84, tier=A, strategy=A. Recorded note: Public business identity/contact details are retained in the private store only; this repo row carries lead ID, county/town, score and gate status.</p>
+
+  <h2>Qualification evidence</h2>
+  <p><strong>Qualification status:</strong> <code>held</code> · required gates: fence_first, registration, service_area, reachability, real_business, exclusions · missing: none · unknown: registration, exclusions · failed: none</p>
+
+  <h2>Rule verdict (prepare stage)</h2>
+  <p><strong>Status:</strong> <code>not_ready</code> · blocks: none · pending: lead_not_qualified, operator_setup_incomplete, sequence_not_finalized, unresolved_personalization_tokens</p>
+  <table><thead><tr><th>Check</th><th>ID</th><th>Detail</th></tr></thead><tbody><tr><td><span class='pill pass'>pass</span></td><td><code>campaign_exists</code></td><td>scryr-fence-south-jersey (prepared_not_approved)</td></tr><tr><td><span class='pill pass'>pass</span></td><td><code>lead_exists</code></td><td>SJ-CAM-004 (prepared_unqualified)</td></tr><tr><td><span class='pill pass'>pass</span></td><td><code>jurisdiction</code></td><td>US: allowed_with_conditions</td></tr><tr><td><span class='pill pass'>pass</span></td><td><code>channel</code></td><td>email: allowed_with_conditions</td></tr><tr><td><span class='pill pass'>pass</span></td><td><code>jurisdiction_channel</code></td><td>email enabled for US</td></tr><tr><td><span class='pill pass'>pass</span></td><td><code>origin</code></td><td>origin=public_business</td></tr><tr><td><span class='pill pass'>pass</span></td><td><code>suppression</code></td><td>no suppression match</td></tr><tr><td><span class='pill pass'>pass</span></td><td><code>campaign_release</code></td><td>campaign status prepared_not_approved allows preparation</td></tr><tr><td><span class='pill pending'>pending</span></td><td><code>lead_qualification</code></td><td>not send-eligible: unknown: registration, exclusions</td></tr><tr><td><span class='pill pending'>pending</span></td><td><code>operator_setup</code></td><td>operator setup incomplete; missing: display_name, business_name, postal_address, sending_address, mail_account_id, footer, operator_confirmed_at</td></tr><tr><td><span class='pill pending'>pending</span></td><td><code>sequence_status</code></td><td>sequence status is draft_operator_review; operator sequence review not complete</td></tr><tr><td><span class='pill pending'>pending</span></td><td><code>personalization_tokens</code></td><td>unresolved tokens before send: company, first_name, sender_name</td></tr><tr><td><span class='pill pass'>pass</span></td><td><code>freshness</code></td><td>source dated 2026-12-15 (0 days old)</td></tr><tr><td><span class='pill pass'>pass</span></td><td><code>approval</code></td><td>exact-revision operator approval is required before any send and is not granted by this check</td></tr></tbody></table>
+
+  <h2>Proof and evidence</h2>
+  <p><strong>Proof assets:</strong></p><ul><li><strong>SCRYR sample neighbourhood campaign preview (fictional)</strong> (prepared_sample_proof): <code>scenarios/content-desk/outreach/proof/scryr-campaign-preview/index.html</code></li><li><strong>SCRYR proof notes</strong> (prepared_sample_proof): <code>scenarios/content-desk/outreach/proof/scryr-campaign-preview/README.md</code></li><li><strong>SCRYR operator decision preview SJ-CAM-004 (lead-ID-only)</strong> (prepared_operator_decision_preview_not_live): <code>scenarios/content-desk/outreach/proof/approval-preview-examples/SJ-CAM-004.html</code></li></ul>
+  <p><strong>Campaign evidence refs:</strong></p><ul><li><code>docs/marketing/evidence/outreach/2026-12-15/scryr-fence-south-jersey.md</code></li><li><code>docs/marketing/evidence/outreach/2026-12-15/source-receipts.json</code></li></ul>
+  <p><strong>Complete branch script:</strong> <code>scenarios/content-desk/outreach/sequences/</code> — every reply class, exits and suppression are defined; reply routing stages drafts only.</p>
+
+  <h2>Operator choices (in real Vrooli Mail / Notification Hub)</h2>
+  <div class="option"><strong>Approve exact revision</strong> — records approval bound to the current draft revision. An authorized caller may then deliver only with a current send grant; delivery is mirrored by receipt.</div>
+  <div class="option"><strong>Edit and resubmit</strong> — changes create a new draft revision; previous approval never carries forward. A new review is required.</div>
+  <div class="option"><strong>Decline</strong> — no send; close this packet for this strategy unless the operator reopens it with reasons.</div>
+  <div class="option"><strong>Do nothing</strong> — nothing is sent; the request waits. Silence is not approval and triggers no automatic follow-up.</div>
+
+  <h2>What the operator is approving (when they approve)</h2>
+  <ol>
+    <li>The exact recipient route shown above (SCRYR identity verified from the private store, never printed here).</li>
+    <li>The exact subject and message body plus the operator-approved sender identity, business name, postal address and working opt-out footer.</li>
+    <li>The dated rule-register verdict, qualification evidence and linked proof asset(s).</li>
+    <li>A one-to-one outreach message — not a publication, bulk campaign, call, SMS or postcard; no automatic follow-up is authorized.</li>
+  </ol>
+
+  <div class="footer">
+    <p><strong>Hard boundary.</strong> Agents never approve and never hold a send credential. Approval is bound to the exact draft revision in Vrooli Mail; a revision mismatch is refused by the receipt state machine. No recipient was contacted in creating this preview.</p>
+    <p><strong>Consequence of silence:</strong> the packet remains prepared_not_submitted; no send, no follow-up, no record of approval. <strong>Consequence of decline:</strong> no send and no further contact on this strategy unless operator-reopened.</p>
+  </div>
+</main>
+</html>

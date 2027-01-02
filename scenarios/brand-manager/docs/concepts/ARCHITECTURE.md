@@ -1,117 +1,42 @@
-# Architecture
+# Brand Manager architecture
 
-Brand Manager follows a domain-driven design with clear layer separation.
+Use this map to trace a library item from discovery through approval, delivery and validation.
 
-## System Overview
+## Scenario Shape
 
-```
-┌─────────────────────────────────────────────────────┐
-│                    Surfaces                          │
-│  ┌──────────┐  ┌──────────┐  ┌───────────────────┐  │
-│  │  CLI      │  │  REST API │  │  React UI (future)│  │
-│  │ cli/app.go│  │ handlers/ │  │  ui/src/          │  │
-│  └─────┬─────┘  └─────┬─────┘  └────────┬──────────┘  │
-│        │              │                  │             │
-│        └──────┐       │       ┌──────────┘             │
-│               ▼       ▼       ▼                        │
-│         ┌──────────────────────────┐                   │
-│         │     HTTP API Layer       │                   │
-│         │   [CODE: api/main.go]    │                   │
-│         └────────────┬─────────────┘                   │
-│                      │                                 │
-│         ┌────────────▼─────────────┐                   │
-│         │    Handler Layer         │                   │
-│         │ [CODE: api/handlers/     │                   │
-│         │  brands.go]              │                   │
-│         └────────────┬─────────────┘                   │
-│                      │ uses interfaces                 │
-│         ┌────────────▼─────────────┐                   │
-│         │   Repository Interfaces  │                   │
-│         │ [CODE: api/repository/   │                   │
-│         │  interfaces.go]          │                   │
-│         └────────────┬─────────────┘                   │
-│                      │ implemented by                  │
-│         ┌────────────▼─────────────┐                   │
-│         │   SQLite Repositories    │                   │
-│         │ [CODE: api/repository/   │                   │
-│         │  sqlite_brands.go]       │                   │
-│         └────────────┬─────────────┘                   │
-│                      │                                 │
-│         ┌────────────▼─────────────┐                   │
-│         │   Database Connection    │                   │
-│         │ [CODE: api/database/     │                   │
-│         │  connection.go]          │                   │
-│         └────────────┬─────────────┘                   │
-│                      │                                 │
-│         ┌────────────▼─────────────┐                   │
-│         │   SQLite (WAL mode)      │                   │
-│         │ [CODE: api/database/     │                   │
-│         │  schema.sql]             │                   │
-│         └──────────────────────────┘                   │
-└─────────────────────────────────────────────────────┘
-```
+The Manual runs in a browser. A Go API owns the managed workspace, repository inspection and writes. The CLI and other scenarios share the API. Test Genie calls a dedicated validation service in the same process.
 
-## Domain Model
+## System Boundaries
 
-The core domain is defined in [CODE: api/domain/types.go]:
+Brand Manager owns the working identity, editable artwork, experiments and approvals. A target app owns its deployed files. Image Tools supplies image operations. UI Health checks presentation and layout. Brand Manager answers identity questions using the files the app actually serves.
 
-- **Brand** — Root aggregate containing identity, colors, typography, voice facets. Each facet is a value object stored as JSON in SQLite.
-- **BrandVersion** — Immutable snapshot of a Brand at a point in time. Created on every create/update.
-- **Assignment** — Links a Brand (at a specific version) to a scenario. One assignment per scenario (upsert semantics).
-- **BrandFilter** — Query filter for listing brands with optional name search, pagination.
+## Contracts And Data Flow
 
-## Data Flow
+1. The browser requests the workspace and repository catalog concurrently. It joins them by linked app names and lists unlinked brands independently.
+2. Editing a discovered identity creates a managed record. A numbered snapshot freezes the approved identity.
+3. Delivery stages final files and records the applied version and file hashes. Checks read the target again, so approving a new draft alone cannot repair an app.
+4. The catalog and Test Genie use the same five questions. Release settings decide which findings block a test.
 
-### Create Brand
-1. Client sends `POST /api/v1/brands` with brand JSON
-2. [CODE: api/handlers/brands.go#CreateBrand] validates input, generates UUID
-3. [CODE: api/repository/sqlite_brands.go#Create] inserts brand with JSON-marshalled facets
-4. [CODE: api/repository/sqlite_versions.go#Create] creates initial version snapshot
-5. Response returns created brand with `version: 1`
+## Shared Infrastructure
 
-### Assign Brand to Scenario
-1. Client sends `POST /api/v1/assignments` with `brand_id` and `scenario_name`
-2. [CODE: api/handlers/brands.go#CreateAssignment] verifies brand exists, captures current version
-3. [CODE: api/repository/sqlite_assignments.go#Create] upserts assignment (one per scenario)
-4. Response returns assignment with captured brand version
+`api/main.go` opens the namespace selected by API Core storage, initializes SQLite schemas, registers HTTP routes and mounts the Connect server. Repository Contract resolves scenario paths and supplies brand lock verification. `ui/src/main.ts` loads the Image Tools layer engine and a private [editor module](UI-ARCHITECTURE.md) assembled from `ui/src/features/`. Relative URLs preserve the mounted path behind the UI proxy.
 
-### Check Scenario Status
-1. Client sends `GET /api/v1/scenarios/{name}/status`
-2. [CODE: api/handlers/brands.go#GetScenarioStatus] queries assignment for scenario
-3. Returns `has_brand: true/false` with brand details if assigned
+## Extension Rules
 
-## Storage Architecture
+Add checks to the catalog before changing their display or validation mapping. Keep draft changes inside the workspace. Add a target through delivery and test its files, lock entries and readback together. Keep display finishes out of the flat artwork sent to apps.
 
-See [DOC: docs/internal/STORAGE_AUDIT.md] for detailed storage audit.
+## Architecture Maturity
 
-- **Database**: SQLite with WAL mode at `~/.vrooli/brand-manager/brand-manager.db`
-- **Schema**: 4 tables — `brands`, `brand_versions`, `assignments`, `assets` (see [CODE: api/database/schema.sql])
-- **Connection**: Via `api-core/database.Connect` with performance pragmas (see [CODE: api/database/connection.go#Connect])
-- **Assets**: Planned at `~/.vrooli/brand-manager/assets/{brand_id}/` (not yet implemented)
+The migration rehearsal covers the original library and studies. Tests exercise interrupted approvals, version drift and failed staging. A library archive and a full operational backup have different coverage. See the [runbook](../operations/RUNBOOK.md).
 
-## Key Patterns
+## Intentional Deviations
 
-| Pattern | Location | Purpose |
-|---------|----------|---------|
-| Repository interfaces | [CODE: api/repository/interfaces.go] | Decouple handlers from storage |
-| JSON facets in SQLite | [CODE: api/repository/sqlite_brands.go] | Store complex objects without joins |
-| Embedded schema | [CODE: api/database/connection.go] | Idempotent table creation on startup |
-| Version snapshots | [CODE: api/repository/sqlite_versions.go] | Immutable brand history |
-| Upsert assignments | [CODE: api/repository/sqlite_assignments.go] | One brand per scenario constraint |
-| Handler factory | [CODE: api/handlers/brands.go#New] | Dependency injection for testability |
+The editor uses full JSON documents and binary image routes. Existing typed Connect clients still use service-specific messages backed by the managed SQLite index. The endpoint manifest covers a subset of the routes.
 
-## Dependency Direction
+## Documentation Architecture
 
-```
-main.go → handlers → repository (interfaces) ← sqlite implementations
-                   → domain (types only)
-```
+Concepts describe ownership and lifecycle. Internal documents record implementation constraints, evidence and unresolved issues. The [API reference](../reference/api-endpoints.md) covers the transport details.
 
-Handlers depend on repository interfaces, never concrete implementations. The `main.go` entry point wires concrete SQLite repositories into handlers.
+## Cross-References
 
-## Future Architecture (Planned)
-
-- **AI Generation**: AIProviderChain pattern (Ollama-first, OpenRouter fallback) for text and image generation
-- **Programmatic Application**: CSS custom property injection with `/* brand-manager:<element> */` markers
-- **Scenario Auditor Integration**: HTTP provider for branding compliance rules
-- **Discovery Scanner**: Auto-populate draft brands from existing scenario state
+[Domains](DOMAINS.md) · [Flows](FLOWS.md) · [Data](DATA.md) · [Integrations](INTEGRATIONS.md) · [Seams](../internal/SEAMS.md) · [Testing](../internal/TESTING.md)

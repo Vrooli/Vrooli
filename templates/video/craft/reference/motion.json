@@ -1,0 +1,66 @@
+{
+  "schema": "vrooli.video.craft.motion/v1",
+  "source": "motionmaxxing (measured defaults, 50 moments/4288 moves) + unparalleled-motion-design physics library, adapted",
+  "note": "Measured priors for start/stop timing, eases, stagger, overshoot and holds. A film should choose one motion grammar and clock, then hold it. Numbers are frames at 30 fps unless marked otherwise.",
+  "fps_reference": 30,
+  "durations_frames": {
+    "translate": {"p25": 6, "median": 12, "p75": 24, "p90": 38, "exit_median": 14},
+    "scale": {"p25": 5, "median": 10, "p75": 22, "entry_median": 11, "exit_median": 10},
+    "opacity": {"p25": 4, "median": 6, "p75": 12, "exit_median": 7},
+    "blur": {"p25": 4, "median": 7, "p75": 10, "entry_median": 8, "exit_median": 7},
+    "rotation": {"p25": 6, "median": 11, "p75": 21},
+    "size": {"p25": 4, "median": 8, "p75": 16},
+    "pooled_median": 10
+  },
+  "role_modifiers": {
+    "hook": {"translate_frames": [12, 14], "exit_frames": [10, 12], "opacity_frames": 6, "blur_frames": 7, "snap_share": 0.17, "overshoot_share": 0.123},
+    "turn": {"translate_frames": [12, 15], "exit_frames": [14, 16], "opacity_frames": 5, "blur_frames": 8, "snap_share": 0.10, "overshoot_share": 0.113, "note": "Longest exits; lean on acceleration when pulling scenes away."},
+    "proof": {"translate_frames": [12, 14], "exit_frames": [12, 16], "opacity_frames": 7, "blur_frames": 9, "snap_share": 0.11, "overshoot_share": 0.057},
+    "cta": {"translate_frames": [6, 6], "exit_frames": [9, 13], "opacity_frames": 4, "blur_frames": 6, "snap_share": 0.39, "overshoot_share": 0.043, "note": "Most staccato role; supporting moves snap, hero mark/button can run 18-30 frames."}
+  },
+  "easing": {
+    "shapes": [
+      {"id": "snap", "travel_completed_at": [0.50, 0.86, 0.95], "samples": [0.10, 0.25, 0.50], "use": "fast arrival, small UI state"},
+      {"id": "firm", "travel_completed_at": [0.26, 0.60, 0.85], "samples": [0.10, 0.25, 0.50], "use": "confident landing"},
+      {"id": "soft", "travel_completed_at": [0.09, 0.35, 0.73], "samples": [0.10, 0.25, 0.50], "use": "default arrival"},
+      {"id": "linear", "travel_completed_at": [0.09, 0.24, 0.50], "samples": [0.10, 0.25, 0.50], "use": "drift only; banned for overlay entries"},
+      {"id": "s-curve", "travel_completed_at": [0.02, 0.11, 0.41], "samples": [0.10, 0.25, 0.50], "use": "move between two on-screen states"},
+      {"id": "accel", "travel_completed_at": [0.00, 0.02, 0.08], "samples": [0.10, 0.25, 0.50], "use": "exits and departures"}
+    ],
+    "semantics": {
+      "landing": {"recommended": "soft ease-out", "observed_share": {"ease_out": 0.58, "linear": 0.14, "in_out": 0.10, "ease_in": 0.16}},
+      "leaving": {"recommended": "accelerating ease-in", "observed_share": {"ease_out": 0.35, "linear": 0.17, "in_out": 0.11, "ease_in": 0.37}},
+      "blur_out": {"recommended": "accelerating", "observed_ease_in_share": 0.63}
+    }
+  },
+  "stagger": {
+    "median_interval_frames": 3,
+    "sibling_interval_p25_p75": [1, 5],
+    "share_one_frame_gaps": 0.56,
+    "overlap_ratio_interval_over_duration": 0.5,
+    "by_role_frames": {"hook": 3.0, "turn": 1.5, "proof": 2.2, "cta": 8.0},
+    "note": "Letters/tiles/rows arrive 1-3 frames apart with uneven gaps and tails overlapping; a uniform timer delay reads as a loading list."
+  },
+  "overshoot": {
+    "share_of_moves_over_3pct": 0.088,
+    "late_peak_after_duration_fraction": 0.35,
+    "median_peak_fraction": 0.68,
+    "recommended": "At most one deliberate spring per beat; most bounces are a late small lean, not an immediate spring.",
+    "signature_move": "snap to ~0.9x target then spring to 1.0 over ~0.17 s with a small wobble; children 2 frames apart"
+  },
+  "holds": {
+    "keep_alive_over_frames": 3,
+    "drift_px_per_frame": [1, 3],
+    "scale_creep_per_second": [0.005, 0.01],
+    "end_hold_max_seconds": 1.4,
+    "designed_breath_seconds": [0.6, 1.5],
+    "note": "No dead frame: a held subject gets linear drift, caret tick, counter, sway or light motion. A focused payoff may be still for under a second; a CTA lockup hold stays under 1.4 s with something alive."
+  },
+  "physics": [
+    {"id": "smooth-settle", "name": "Smooth settle", "how": "Critically damped arrival (spring damping about 200 or soft ease-out); no bounce; anticipation only on the hero.", "fits": "default for almost everything"},
+    {"id": "weighty-metal", "name": "Weighty metal", "how": "Slow start, quiet settle, one small overshoot under 3 percent on the heaviest part; contact shadow tightens on landing; parts overlap 3-5 frames.", "fits": "hinged or heavy products"},
+    {"id": "light-snap", "name": "Light snap", "how": "Fast ease-out arrivals (8-12 frames) with 2-frame follow-through; no overshoot; crisp blur.", "fits": "software and small parts"},
+    {"id": "soft-drift", "name": "Soft drift", "how": "Long decelerations (30-45 frames), generous overlap, parts lag 4-6 frames; nothing snaps.", "fits": "fabric, paper, calm brands"},
+    {"id": "playful-overshoot", "name": "Playful overshoot", "how": "Spring with 8-12 percent overshoot, squash/stretch allowed, only where the brand voice supports it.", "fits": "consumer, kids, mascot brands"}
+  ]
+}

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { inputBaseClassName } from '../formFieldClasses';
 import { AWS_REGIONS, type StorageFormValues, type StorageProviderId } from '../../services/downloads.service';
-import { Callout } from '../Callout';
+import { AdminCallout } from '../AdminCallout';
 import { HelpModal } from './HelpModal';
 import { AwsS3SetupHelp, CloudflareR2SetupHelp, MinioSetupHelp } from './help-content';
 
@@ -92,27 +92,27 @@ export function StepConfiguration({
   return (
     <div className="space-y-6">
       <div className="text-center">
-        <h3 className="text-lg font-semibold text-white">{getProviderTitle()}</h3>
-        <p className="mt-1 text-sm text-slate-400">{getProviderDescription()}</p>
+        <h3 className="text-lg font-semibold text-app-foreground">{getProviderTitle()}</h3>
+        <p className="mt-1 text-sm text-app-muted-foreground">{getProviderDescription()}</p>
       </div>
 
       {setupCalloutMessage && (
-        <Callout
+        <AdminCallout
           type="info"
           message={setupCalloutMessage}
-          actions={[{ label: 'Setup guide', onClick: () => setShowSetupHelp(true) }]}
+          actions={[{ label: 'Setup guide', onClick: () => { setShowSetupHelp(true); } }]}
         />
       )}
 
       <div className="space-y-4">
         {/* Bucket - always shown */}
         <div className="space-y-2">
-          <label className="text-sm font-medium text-slate-300">
-            Bucket name <span className="text-red-400">*</span>
+          <label className="text-sm font-medium text-app-muted-foreground">
+            Bucket name <span className="text-app-danger">*</span>
           </label>
           <input
             value={form.bucket}
-            onChange={(e) => onFormChange({ bucket: e.target.value })}
+            onChange={(e) => { onFormChange({ bucket: e.target.value }); }}
             className={inputBaseClassName}
             placeholder={
               provider === 'cloudflare-r2'
@@ -122,7 +122,7 @@ export function StepConfiguration({
                   : 'my-download-bucket'
             }
           />
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-app-muted-foreground">
             The name of your storage bucket where artifacts will be stored
           </p>
         </div>
@@ -130,10 +130,10 @@ export function StepConfiguration({
         {/* AWS S3: Region dropdown */}
         {provider === 'aws-s3' && (
           <div className="space-y-2">
-            <label className="text-sm font-medium text-slate-300">Region</label>
+            <label className="text-sm font-medium text-app-muted-foreground">Region</label>
             <select
               value={form.region}
-              onChange={(e) => onFormChange({ region: e.target.value })}
+              onChange={(e) => { onFormChange({ region: e.target.value }); }}
               className={inputBaseClassName}
             >
               {AWS_REGIONS.map((region) => (
@@ -142,7 +142,7 @@ export function StepConfiguration({
                 </option>
               ))}
             </select>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-app-muted-foreground">
               Select the AWS region where your bucket is located
             </p>
           </div>
@@ -151,21 +151,21 @@ export function StepConfiguration({
         {/* Cloudflare R2: Account ID */}
         {provider === 'cloudflare-r2' && (
           <div className="space-y-2">
-            <label className="text-sm font-medium text-slate-300">
-              Cloudflare Account ID <span className="text-red-400">*</span>
+            <label className="text-sm font-medium text-app-muted-foreground">
+              Cloudflare Account ID <span className="text-app-danger">*</span>
             </label>
             <input
               value={cloudflareAccountId}
-              onChange={(e) => onCloudflareAccountIdChange(e.target.value)}
+              onChange={(e) => { onCloudflareAccountIdChange(e.target.value); }}
               className={inputBaseClassName}
               placeholder="abc123def456"
             />
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-app-muted-foreground">
               Found in your Cloudflare dashboard URL: dash.cloudflare.com/
-              <span className="text-blue-400">[account-id]</span>
+              <span className="text-app-primary">[account-id]</span>
             </p>
             {form.endpoint && (
-              <p className="text-xs text-emerald-400">
+              <p className="text-xs text-app-success">
                 Endpoint: {form.endpoint}
               </p>
             )}
@@ -176,31 +176,31 @@ export function StepConfiguration({
         {provider === 'minio' && (
           <>
             <div className="space-y-2">
-              <label className="text-sm font-medium text-slate-300">
-                Endpoint URL <span className="text-red-400">*</span>
+              <label className="text-sm font-medium text-app-muted-foreground">
+                Endpoint URL <span className="text-app-danger">*</span>
               </label>
               <input
                 value={form.endpoint}
-                onChange={(e) => onFormChange({ endpoint: e.target.value })}
+                onChange={(e) => { onFormChange({ endpoint: e.target.value }); }}
                 className={inputBaseClassName}
                 placeholder="https://minio.example.com:9000"
               />
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-app-muted-foreground">
                 The URL of your MinIO server including port (e.g., https://minio.example.com:9000)
               </p>
             </div>
 
-            <div className="rounded-lg border border-white/10 bg-white/5 p-3">
+            <div className="rounded-lg border border-app-foreground/10 bg-app-foreground/5 p-3">
               <label className="flex items-center gap-3">
                 <input
                   type="checkbox"
                   checked={form.forcePathStyle}
-                  onChange={(e) => onFormChange({ forcePathStyle: e.target.checked })}
-                  className="rounded border-white/20 bg-transparent text-emerald-400 focus:ring-emerald-400"
+                  onChange={(e) => { onFormChange({ forcePathStyle: e.target.checked }); }}
+                  className="rounded border-app-foreground/20 bg-transparent text-app-success focus:ring-app-success"
                 />
                 <div>
-                  <span className="text-sm font-medium text-white">Force path-style URLs</span>
-                  <p className="text-xs text-slate-400 mt-0.5">
+                  <span className="text-sm font-medium text-app-foreground">Force path-style URLs</span>
+                  <p className="text-xs text-app-muted-foreground mt-0.5">
                     Required for most MinIO installations. Uses bucket/key format instead of bucket.domain/key.
                   </p>
                 </div>
@@ -213,42 +213,42 @@ export function StepConfiguration({
         {provider === 'custom' && (
           <>
             <div className="space-y-2">
-              <label className="text-sm font-medium text-slate-300">Endpoint URL</label>
+              <label className="text-sm font-medium text-app-muted-foreground">Endpoint URL</label>
               <input
                 value={form.endpoint}
-                onChange={(e) => onFormChange({ endpoint: e.target.value })}
+                onChange={(e) => { onFormChange({ endpoint: e.target.value }); }}
                 className={inputBaseClassName}
                 placeholder="https://s3.provider.com"
               />
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-app-muted-foreground">
                 The S3-compatible endpoint URL. Leave empty for AWS S3.
               </p>
             </div>
 
             <div className="space-y-2">
-              <label className="text-sm font-medium text-slate-300">Region</label>
+              <label className="text-sm font-medium text-app-muted-foreground">Region</label>
               <input
                 value={form.region}
-                onChange={(e) => onFormChange({ region: e.target.value })}
+                onChange={(e) => { onFormChange({ region: e.target.value }); }}
                 className={inputBaseClassName}
                 placeholder="us-east-1 or auto"
               />
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-app-muted-foreground">
                 Region identifier. Use "auto" for providers that auto-detect, or leave empty if not required.
               </p>
             </div>
 
-            <div className="rounded-lg border border-white/10 bg-white/5 p-3">
+            <div className="rounded-lg border border-app-foreground/10 bg-app-foreground/5 p-3">
               <label className="flex items-center gap-3">
                 <input
                   type="checkbox"
                   checked={form.forcePathStyle}
-                  onChange={(e) => onFormChange({ forcePathStyle: e.target.checked })}
-                  className="rounded border-white/20 bg-transparent text-emerald-400 focus:ring-emerald-400"
+                  onChange={(e) => { onFormChange({ forcePathStyle: e.target.checked }); }}
+                  className="rounded border-app-foreground/20 bg-transparent text-app-success focus:ring-app-success"
                 />
                 <div>
-                  <span className="text-sm font-medium text-white">Force path-style URLs</span>
-                  <p className="text-xs text-slate-400 mt-0.5">
+                  <span className="text-sm font-medium text-app-foreground">Force path-style URLs</span>
+                  <p className="text-xs text-app-muted-foreground mt-0.5">
                     Enable for providers that require path-style addressing (bucket in URL path rather than subdomain).
                   </p>
                 </div>
@@ -259,14 +259,14 @@ export function StepConfiguration({
 
         {/* Default prefix - shown for all providers */}
         <div className="space-y-2">
-          <label className="text-sm font-medium text-slate-300">Default prefix</label>
+          <label className="text-sm font-medium text-app-muted-foreground">Default prefix</label>
           <input
             value={form.defaultPrefix}
-            onChange={(e) => onFormChange({ defaultPrefix: e.target.value })}
+            onChange={(e) => { onFormChange({ defaultPrefix: e.target.value }); }}
             className={inputBaseClassName}
             placeholder="downloads/"
           />
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-app-muted-foreground">
             Optional path prefix for all uploaded artifacts (e.g., "downloads/" or "artifacts/v1/")
           </p>
         </div>
@@ -275,7 +275,7 @@ export function StepConfiguration({
       {provider !== 'custom' && (
         <HelpModal
           open={showSetupHelp}
-          onClose={() => setShowSetupHelp(false)}
+          onClose={() => { setShowSetupHelp(false); }}
           title={getSetupHelpTitle()}
         >
           {getSetupHelpContent()}

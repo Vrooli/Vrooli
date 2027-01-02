@@ -1,0 +1,34 @@
+{
+  "createdAt": "2026-12-16T00:00:00Z",
+  "description": "Produce a calm guided lesson that works one example step by step with pauses, states the rule, and hands the viewer a sibling problem.",
+  "entry": "SKILL.md",
+  "icon": "video",
+  "id": "video-format-guided-lesson",
+  "kind": "skill",
+  "license": "CC-BY-4.0",
+  "modes": [
+    "practice"
+  ],
+  "name": "video-format-guided-lesson",
+  "origin": {
+    "kind": "authored"
+  },
+  "requires": {
+    "commands": [
+      "prompt-manager skill read",
+      "python3 tools/media-production/video_registry.py"
+    ],
+    "scenarios": [
+      "prompt-manager"
+    ]
+  },
+  "revision": 1,
+  "schemaVersion": 1,
+  "status": "active",
+  "tags": [
+    "video",
+    "format",
+    "longform-education"
+  ],
+  "updatedAt": "2026-12-16T00:00:00Z"
+}

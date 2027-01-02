@@ -1,0 +1,31 @@
+{
+  "case_id": "cf9-crypto-no-chargeback-local",
+  "rail": "crypto",
+  "livemode": false,
+  "accepted_receipt": {
+    "id": "cf9-ledger-crypto-receipt-001",
+    "posting_id": "cf9-ledger-crypto-posting-001",
+    "accepted_by": "treasury",
+    "atomic_delta": "2500000",
+    "valuation_delta_minor": 250,
+    "valuation_currency": "USD",
+    "network": "eip155:8453",
+    "asset_id": "eip155:8453/erc20:0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+    "payer_identity": "customer:cf9-local",
+    "payer_address": "0x0000000000000000000000000000000000000001",
+    "no_chargeback": true
+  },
+  "origin_lot": {
+    "id": "00000000-0000-4000-8000-000000000092",
+    "owner": "landing-page-business-suite",
+    "money_ledger_receipt_id": "cf9-ledger-crypto-receipt-001"
+  },
+  "expected": {
+    "chargeback_transition": "reject_as_not_applicable",
+    "refund_policy": "separate_explicit_transition",
+    "hold_policy": "applicable",
+    "spend_exposure_policy": "applicable",
+    "quantity_source": "accepted_money_ledger_receipt",
+    "valuation_is_quantity": false
+  }
+}

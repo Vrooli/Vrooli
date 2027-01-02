@@ -1,0 +1,1 @@
+{"url":"https://example.com/release","profile":"standard","expect_text":"Weekend pickup","interaction":{"click":"Show hours","expect_text":"Saturday"}}

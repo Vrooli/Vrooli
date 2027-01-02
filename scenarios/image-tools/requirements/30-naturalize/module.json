@@ -1,0 +1,25 @@
+{
+  "_metadata": {
+    "schema_version": "1.0.0",
+    "module": "naturalize"
+  },
+  "requirements": [
+    {
+      "id": "IMG-P1-011",
+      "title": "Natural detail",
+      "status": "complete",
+      "prd_ref": "OT-P1-011",
+      "category": "feature",
+      "description": "Keep the natural detail adjustment reproducible and available through the tool list.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/ai/naturalize_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ],
+      "criticality": "P1"
+    }
+  ]
+}

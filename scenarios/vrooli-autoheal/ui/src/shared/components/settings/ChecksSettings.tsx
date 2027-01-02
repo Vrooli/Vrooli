@@ -1,5 +1,6 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { Button, Switch } from "../../ui/primitives";
+import { Switch } from "@vrooli/react-component-library/Switch/1";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import type { CategoryIcon, CheckWithConfig } from "./types";
 
 interface ChecksSettingsProps {
@@ -54,7 +55,7 @@ export function ChecksSettings({
 
         return (
           <div key={category} className="overflow-hidden rounded-lg border border-border-default/70">
-            <button
+            <Button
               onClick={() => toggleCategory(category)}
               className="flex w-full min-w-0 items-center justify-between gap-2 bg-surface-overlay/40 px-4 py-3 text-left transition-colors hover:bg-surface-overlay/70"
             >
@@ -64,7 +65,7 @@ export function ChecksSettings({
                 <span className="shrink-0 text-xs text-text-muted">({checks.length} checks)</span>
               </div>
               {isExpanded ? <ChevronDown size={18} /> : <ChevronRight size={18} />}
-            </button>
+            </Button>
 
             {isExpanded && (
               <div className="divide-y divide-border-default/30">
@@ -76,6 +77,11 @@ export function ChecksSettings({
                         <span className="shrink-0 text-xs text-text-muted">({check.intervalSeconds}s)</span>
                       </div>
                       <p className="truncate text-xs text-text-muted">{check.description}</p>
+                      {check.protectionReason ? (
+                        <p className="mt-1 text-xs text-accent-primary">
+                          Protected recovery check ({check.protectionReason.replace("_", "-")}); it stays enabled so auto-heal can recover the platform.
+                        </p>
+                      ) : null}
                     </div>
 
                     <div className="flex flex-wrap items-center gap-3 sm:ml-4">
@@ -84,7 +90,7 @@ export function ChecksSettings({
                         <Switch
                           checked={check.config.enabled}
                           onCheckedChange={(checked) => onToggleEnabled(check.id, checked)}
-                          disabled={isUpdating}
+                          disabled={isUpdating || Boolean(check.protectionReason)}
                           size="sm"
                           tone="success"
                           className="ml-2"
@@ -96,7 +102,7 @@ export function ChecksSettings({
                         <Switch
                           checked={check.config.autoHeal && check.config.enabled}
                           onCheckedChange={(checked) => onToggleAutoHeal(check.id, checked)}
-                          disabled={isUpdating || !check.config.enabled}
+                          disabled={isUpdating || !check.config.enabled || Boolean(check.protectionReason)}
                           size="sm"
                           tone="primary"
                           className="ml-2"

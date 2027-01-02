@@ -1,0 +1,12 @@
+{
+  "id": "outreach-o14-content-sample-month-c14-005-v1",
+  "accountId": "__BOUND_ACCOUNT_ID__",
+  "content": {
+    "sender": "__APPROVED_SENDING_ADDRESS__",
+    "to": [
+      "info@hotflostudios.com"
+    ],
+    "subject": "A sample month of local content for HOTFLO Studios",
+    "textBody": "Hi __VERIFY_PUBLIC_CONTACT_NAME__ — I wrote a sample month of content for a local studio: 12 short social posts, 4 customer emails and 5 seasonal ideas, edited so it sounds like a real neighbourhood business. I can send it over, and tailor one post to HOTFLO Studios if you want to see the style. No charge, no catch. Would that be useful to look at?\n\n__APPROVED_FOOTER_SENDER_IDENTITY_AND_OPT_OUT__"
+  }
+}

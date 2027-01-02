@@ -1,0 +1,133 @@
+{
+  "$schema": "../../../program-runtime/schemas/program-contract.schema.json",
+  "name": "audio-tools.setpoint-read",
+  "version": "5",
+  "helpers": {
+    "program": "1"
+  },
+  "purpose": "Read automatic dictation eligibility and fallback, exercise the commercial English model registry and check running build identity and artifact freshness.",
+  "inputs": {},
+  "assumptions": [
+    "The product API owns selection. A degraded fallback does not establish eligibility.",
+    "The accepted portable-voice target and the adopted outcome inventory in TESTING.md and MONETIZATION.md define the current bands; reporting a band does not mean its evidence passed."
+  ],
+  "invariants": [
+    "No audio, transcript, credential, raw provider error, inference request, or mutation appears in output or is initiated by this program.",
+    "Selection and inventory never qualify product outcomes. Missing or inconsistent selection stays unknown.",
+    "Engine, health and model inventories use a sentinel above their bounds. Oversized inventories cannot earn exact counts. Current source checks and registry consistency are separate from product qualification.",
+    "The program prints one standard JSON envelope on every path."
+  ],
+  "bindings": [
+    {
+      "id": "audio-tools/stt/engines",
+      "effect": "read"
+    },
+    {
+      "id": "audio-tools/health/show",
+      "effect": "read"
+    },
+    {
+      "id": "audio-tools/stt/route-evidence",
+      "effect": "read"
+    },
+    {
+      "id": "audio-tools/model/list",
+      "effect": "read"
+    },
+    {
+      "id": "audio-tools/model/resolve",
+      "effect": "read"
+    },
+    {
+      "id": "vrooli/scenario/freshness",
+      "effect": "read",
+      "optional": true,
+      "note": "Without this control-plane check, keep live selection and return partial evidence."
+    },
+    {
+      "id": "vrooli/scenario/status",
+      "effect": "read",
+      "optional": true,
+      "note": "Without this control-plane check, keep live selection and return partial evidence."
+    }
+  ],
+  "verbs": [
+    "gather"
+  ],
+  "outputs": {
+    "status": {
+      "enum": [
+        "ok",
+        "partial",
+        "unavailable",
+        "refused",
+        "failed"
+      ]
+    },
+    "phase": {
+      "enum": [
+        "validate",
+        "collect",
+        "classify",
+        "report"
+      ]
+    },
+    "signals": {
+      "target_revision": "portable-voice-v2",
+      "diagnostics": "At most three inventory rows, never banded as outcome proof.",
+      "readable": "Count of measured diagnostic rows.",
+      "unavailable": "Count of unknown outcome and diagnostic rows.",
+      "method": "audio-tools-evidence-board-v5",
+      "acceptance": "unknown",
+      "rows": "Twenty {row,reading,target,in_band,unavailable,reason} outcome rows, one per published PRD target in PRD order. Exact row-to-target mapping: dictation-trust=OT-P0-001; provider-parity=OT-P0-002; speaker-policy=OT-P0-003; explicit-routing=OT-P0-004; interactive-latency=OT-P0-005; corpus-quality=OT-P0-006; owned-settlement=OT-P0-007; host-portability=OT-P0-008; private-lifecycle=OT-P0-009; acceptance-integrity=OT-P0-010; desktop-dictation-parity=OT-P0-011; provider-evidence=OT-P1-001; mobile-recovery=OT-P1-002; adapter-maintainability=OT-P1-003; shared-voice-capabilities=OT-P1-004; efficient-model-selection=OT-P1-005; advanced-voice-workflows=OT-P1-006; standalone-offer-upgrade=OT-P1-007; offline-install-lifecycle=OT-P1-008; device-qualification=OT-P2-001.",
+      "route_evidence": "Current dictate job, platform, condition, rule_sha256, route_id, degraded, fallback, eligible_route_ids (at most 128). Null on failed or inconsistent read.",
+      "software_checks": "model_registry compares commercial, ready English filtering and the four generic defaults against current declarations. artifacts reports lifecycle build freshness by target. artifact_stale_inputs identifies a known compiler, invocation or embedded source input for each stale target, or other. Paths and raw causes are withheld. running_build is the managed scenario snapshot. Null means unavailable. None earns a product row."
+    },
+    "errors": {
+      "classes": [
+        "scenario_unreachable",
+        "no_grant",
+        "not_run_eligible",
+        "inference_spend_exceeded",
+        "delegated_run_spend_exceeded",
+        "ambiguous_response",
+        "model_policy_mismatch",
+        "invalid_input",
+        "deadline_exceeded",
+        "binding_error",
+        "kernel_runtime",
+        "remote_error",
+        "no_governed_binding"
+      ]
+    },
+    "evidence": "Successful governed binding IDs; no private payloads."
+  },
+  "budget": {
+    "wall_ms": 61000,
+    "inference_calls": 0,
+    "delegated_runs": 0,
+    "materialize_limit": 129,
+    "output_bytes": 65536
+  },
+  "fixtures": [
+    {
+      "id": "live-inventory",
+      "inputs": {},
+      "expect": {
+        "status": [
+          "ok"
+        ],
+        "signals": {
+          "acceptance": "unknown"
+        }
+      },
+      "requires": [
+        "audio-tools",
+        "program-runtime"
+      ],
+      "note": "A successful live read may report a degraded fallback and no eligible routes."
+    }
+  ],
+  "rung": "S3",
+  "owner_skill": "audio-tools-improve"
+}

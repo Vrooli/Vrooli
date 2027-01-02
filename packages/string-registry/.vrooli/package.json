@@ -1,0 +1,43 @@
+{
+  "$schema": "schemas/package.schema.json",
+  "version": "1.0.0",
+  "package": {
+    "name": "string-registry",
+    "display_name": "@vrooli/string-registry",
+    "description": "Generate and lint scenario UI translation registries.",
+    "kind": "js_runtime",
+    "language": "javascript",
+    "module_identifiers": [
+      "@vrooli/string-registry"
+    ],
+    "adoption": {
+      "scenario_adoptable": true,
+      "allowed_consumers": [
+        "scenario_ui",
+        "template_ui"
+      ],
+      "adoption_modes": [
+        "file_dependency"
+      ]
+    },
+    "lifecycle": {
+      "test": [
+        {
+          "name": "test",
+          "run": [
+            "node",
+            "--test",
+            "registry.test.mjs"
+          ]
+        }
+      ]
+    },
+    "refresh": {
+      "strategy": "scenario_setup",
+      "restart_running_consumers": false
+    },
+    "docs": [
+      "packages/string-registry/README.md"
+    ]
+  }
+}

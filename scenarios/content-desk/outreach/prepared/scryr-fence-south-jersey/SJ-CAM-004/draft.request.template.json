@@ -1,0 +1,12 @@
+{
+  "id": "outreach-scryr-fence-south-jersey-sj-cam-004-v1",
+  "accountId": "__BOUND_ACCOUNT_ID__",
+  "content": {
+    "sender": "__APPROVED_SENDING_ADDRESS__",
+    "to": [
+      "__RECIPIENT_EMAIL_FROM_PRIVATE_STORE__"
+    ],
+    "subject": "How do you tell which marketing brings fence jobs?",
+    "textBody": "Hi __VERIFY_PUBLIC_CONTACT_NAME__ — When an estimate request comes from a postcard, referral or search at __COMPANY_FROM_PRIVATE_STORE__, can you usually tell which source brought it? I am developing a proposal for a small neighbourhood campaign with a proposed response page and inquiry handoff. The campaign has not been demonstrated, and no leads are promised.\n\n__OPERATOR_SENDER_NAME__\n\n__APPROVED_FOOTER_SENDER_IDENTITY_AND_OPT_OUT__"
+  }
+}

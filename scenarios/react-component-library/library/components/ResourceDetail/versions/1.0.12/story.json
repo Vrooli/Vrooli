@@ -1,0 +1,937 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "args": {
+    "fields": []
+  },
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "description": "A route-safe record surface with freshness, metadata, history, and recovery.",
+        "entries": [
+          {
+            "description": "Platform operations",
+            "term": "Owner"
+          },
+          {
+            "description": "Needs review",
+            "term": "Status"
+          },
+          {
+            "description": "8 minutes ago",
+            "term": "Last changed"
+          }
+        ],
+        "freshness": "Updated 8 minutes ago",
+        "history": [
+          {
+            "action": "Updated the release scope",
+            "actor": "Mara Chen"
+          },
+          {
+            "action": "Reviewed the mobile handoff",
+            "actor": "Jon Bell"
+          }
+        ],
+        "status": "default",
+        "title": "Release brief"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Detail",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Release brief",
+          "role": "heading"
+        },
+        {
+          "kind": "text",
+          "value": "Platform operations"
+        },
+        {
+          "kind": "text",
+          "value": "Updated 8 minutes ago"
+        },
+        {
+          "attribute": "data-rcl-async-status",
+          "kind": "attribute",
+          "selector": "[data-rcl-async-boundary]",
+          "value": "idle"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Record with metadata and history",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "description": "A route-safe record surface with freshness, metadata, history, and recovery.",
+        "entries": [
+          {
+            "description": "Platform operations",
+            "term": "Owner"
+          },
+          {
+            "description": "Needs review",
+            "term": "Status"
+          },
+          {
+            "description": "8 minutes ago",
+            "term": "Last changed"
+          }
+        ],
+        "freshness": "Updated 8 minutes ago",
+        "history": [
+          {
+            "action": "Updated the release scope",
+            "actor": "Mara Chen"
+          },
+          {
+            "action": "Reviewed the mobile handoff",
+            "actor": "Jon Bell"
+          }
+        ],
+        "states": [
+          "loading"
+        ],
+        "status": "loading",
+        "title": "Release brief"
+      },
+      "axis": "status",
+      "composition": {
+        "specimen": {
+          "export": "Detail",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "loading"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-rcl-async-status",
+          "kind": "attribute",
+          "selector": "[data-rcl-async-boundary]",
+          "value": "pending"
+        }
+      ],
+      "id": "status-loading",
+      "name": "Loading the record",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "description": "A route-safe record surface with freshness, metadata, history, and recovery.",
+        "entries": [
+          {
+            "description": "Platform operations",
+            "term": "Owner"
+          },
+          {
+            "description": "Needs review",
+            "term": "Status"
+          },
+          {
+            "description": "8 minutes ago",
+            "term": "Last changed"
+          }
+        ],
+        "freshness": "Updated 8 minutes ago",
+        "history": [
+          {
+            "action": "Updated the release scope",
+            "actor": "Mara Chen"
+          },
+          {
+            "action": "Reviewed the mobile handoff",
+            "actor": "Jon Bell"
+          }
+        ],
+        "status": "refreshing",
+        "title": "Release brief"
+      },
+      "axis": "status",
+      "composition": {
+        "specimen": {
+          "export": "Detail",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "refreshing"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-rcl-async-status",
+          "kind": "attribute",
+          "selector": "[data-rcl-async-boundary]",
+          "value": "refreshing"
+        },
+        {
+          "kind": "text",
+          "value": "Platform operations"
+        }
+      ],
+      "id": "status-refreshing",
+      "name": "Refreshing in place",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "description": "A route-safe record surface with freshness, metadata, history, and recovery.",
+        "entries": [
+          {
+            "description": "Platform operations",
+            "term": "Owner"
+          },
+          {
+            "description": "Needs review",
+            "term": "Status"
+          },
+          {
+            "description": "8 minutes ago",
+            "term": "Last changed"
+          }
+        ],
+        "freshness": "Updated 8 minutes ago",
+        "history": [
+          {
+            "action": "Updated the release scope",
+            "actor": "Mara Chen"
+          },
+          {
+            "action": "Reviewed the mobile handoff",
+            "actor": "Jon Bell"
+          }
+        ],
+        "states": [
+          "empty"
+        ],
+        "status": "empty",
+        "title": "Release brief"
+      },
+      "axis": "status",
+      "composition": {
+        "specimen": {
+          "export": "Detail",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "empty"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "no detail to show"
+        }
+      ],
+      "id": "status-empty",
+      "name": "Nothing to show yet",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "description": "A route-safe record surface with freshness, metadata, history, and recovery.",
+        "entries": [
+          {
+            "description": "Platform operations",
+            "term": "Owner"
+          },
+          {
+            "description": "Needs review",
+            "term": "Status"
+          },
+          {
+            "description": "8 minutes ago",
+            "term": "Last changed"
+          }
+        ],
+        "freshness": "Updated 8 minutes ago",
+        "history": [
+          {
+            "action": "Updated the release scope",
+            "actor": "Mara Chen"
+          },
+          {
+            "action": "Reviewed the mobile handoff",
+            "actor": "Jon Bell"
+          }
+        ],
+        "status": "partial",
+        "title": "Release brief"
+      },
+      "axis": "status",
+      "composition": {
+        "specimen": {
+          "export": "Detail",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "partial"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-rcl-async-status",
+          "kind": "attribute",
+          "selector": "[data-rcl-async-boundary]",
+          "value": "partial-error"
+        },
+        {
+          "kind": "text",
+          "value": "Some fields are still arriving"
+        }
+      ],
+      "id": "status-partial",
+      "name": "Some fields still arriving",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "description": "A route-safe record surface with freshness, metadata, history, and recovery.",
+        "entries": [
+          {
+            "description": "Platform operations",
+            "term": "Owner"
+          },
+          {
+            "description": "Needs review",
+            "term": "Status"
+          },
+          {
+            "description": "8 minutes ago",
+            "term": "Last changed"
+          }
+        ],
+        "freshness": "Showing saved version · refresh pending",
+        "history": [
+          {
+            "action": "Updated the release scope",
+            "actor": "Mara Chen"
+          },
+          {
+            "action": "Reviewed the mobile handoff",
+            "actor": "Jon Bell"
+          }
+        ],
+        "status": "stale",
+        "title": "Release brief"
+      },
+      "axis": "status",
+      "composition": {
+        "specimen": {
+          "export": "Detail",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "stale"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-rcl-async-status",
+          "kind": "attribute",
+          "selector": "[data-rcl-async-boundary]",
+          "value": "stale"
+        }
+      ],
+      "id": "status-stale",
+      "name": "Showing a saved copy",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "description": "A route-safe record surface with freshness, metadata, history, and recovery.",
+        "entries": [
+          {
+            "description": "Platform operations",
+            "term": "Owner"
+          },
+          {
+            "description": "Needs review",
+            "term": "Status"
+          },
+          {
+            "description": "8 minutes ago",
+            "term": "Last changed"
+          }
+        ],
+        "freshness": "Updated 8 minutes ago",
+        "history": [
+          {
+            "action": "Updated the release scope",
+            "actor": "Mara Chen"
+          },
+          {
+            "action": "Reviewed the mobile handoff",
+            "actor": "Jon Bell"
+          }
+        ],
+        "status": "submitting",
+        "title": "Release brief"
+      },
+      "axis": "status",
+      "composition": {
+        "specimen": {
+          "export": "Detail",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "submitting"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-rcl-async-status",
+          "kind": "attribute",
+          "selector": "[data-rcl-async-boundary]",
+          "value": "refreshing"
+        },
+        {
+          "kind": "text",
+          "value": "Platform operations"
+        }
+      ],
+      "id": "status-submitting",
+      "name": "A change is being submitted",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "description": "A route-safe record surface with freshness, metadata, history, and recovery.",
+        "entries": [
+          {
+            "description": "Platform operations",
+            "term": "Owner"
+          },
+          {
+            "description": "Needs review",
+            "term": "Status"
+          },
+          {
+            "description": "8 minutes ago",
+            "term": "Last changed"
+          }
+        ],
+        "freshness": "Updated 8 minutes ago",
+        "history": [
+          {
+            "action": "Updated the release scope",
+            "actor": "Mara Chen"
+          },
+          {
+            "action": "Reviewed the mobile handoff",
+            "actor": "Jon Bell"
+          }
+        ],
+        "status": "success",
+        "title": "Release brief"
+      },
+      "axis": "status",
+      "composition": {
+        "specimen": {
+          "export": "Detail",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "success"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-rcl-async-status",
+          "kind": "attribute",
+          "selector": "[data-rcl-async-boundary]",
+          "value": "idle"
+        },
+        {
+          "kind": "visible",
+          "selector": "[data-rcl-resource-detail-notice='success']"
+        },
+        {
+          "kind": "text",
+          "value": "Changes saved."
+        }
+      ],
+      "id": "status-success",
+      "name": "Change saved",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "description": "A route-safe record surface with freshness, metadata, history, and recovery.",
+        "entries": [
+          {
+            "description": "Platform operations",
+            "term": "Owner"
+          },
+          {
+            "description": "Needs review",
+            "term": "Status"
+          },
+          {
+            "description": "8 minutes ago",
+            "term": "Last changed"
+          }
+        ],
+        "freshness": "Updated 8 minutes ago",
+        "history": [
+          {
+            "action": "Updated the release scope",
+            "actor": "Mara Chen"
+          },
+          {
+            "action": "Reviewed the mobile handoff",
+            "actor": "Jon Bell"
+          }
+        ],
+        "states": [
+          "error"
+        ],
+        "status": "request-error",
+        "title": "Release brief"
+      },
+      "axis": "status",
+      "composition": {
+        "specimen": {
+          "export": "Detail",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "request-error"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-rcl-async-status",
+          "kind": "attribute",
+          "selector": "[data-rcl-async-boundary]",
+          "value": "error"
+        },
+        {
+          "kind": "role",
+          "name": "Try again",
+          "role": "button"
+        },
+        {
+          "kind": "text",
+          "value": "could not be refreshed"
+        }
+      ],
+      "id": "status-request-error",
+      "name": "Refresh failed with a retry",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "description": "A route-safe record surface with freshness, metadata, history, and recovery.",
+        "entries": [
+          {
+            "description": "Platform operations",
+            "term": "Owner"
+          },
+          {
+            "description": "Needs review",
+            "term": "Status"
+          },
+          {
+            "description": "8 minutes ago",
+            "term": "Last changed"
+          }
+        ],
+        "freshness": "Updated 8 minutes ago",
+        "history": [
+          {
+            "action": "Updated the release scope",
+            "actor": "Mara Chen"
+          },
+          {
+            "action": "Reviewed the mobile handoff",
+            "actor": "Jon Bell"
+          }
+        ],
+        "status": "permission-denied",
+        "title": "Release brief"
+      },
+      "axis": "status",
+      "composition": {
+        "specimen": {
+          "export": "Detail",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "permission-denied"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "do not have permission"
+        }
+      ],
+      "id": "status-permission-denied",
+      "name": "Not allowed to inspect",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "description": "A route-safe record surface with freshness, metadata, history, and recovery.",
+        "entries": [
+          {
+            "description": "Platform operations",
+            "term": "Owner"
+          },
+          {
+            "description": "Needs review",
+            "term": "Status"
+          },
+          {
+            "description": "8 minutes ago",
+            "term": "Last changed"
+          }
+        ],
+        "freshness": "Updated 8 minutes ago",
+        "history": [
+          {
+            "action": "Updated the release scope",
+            "actor": "Mara Chen"
+          },
+          {
+            "action": "Reviewed the mobile handoff",
+            "actor": "Jon Bell"
+          }
+        ],
+        "status": "offline",
+        "title": "Release brief"
+      },
+      "axis": "status",
+      "composition": {
+        "specimen": {
+          "export": "Detail",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "offline"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-rcl-async-status",
+          "kind": "attribute",
+          "selector": "[data-rcl-async-boundary]",
+          "value": "offline"
+        }
+      ],
+      "id": "status-offline",
+      "name": "Offline with a saved copy",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "description": "A route-safe record surface with freshness, metadata, history, and recovery.",
+        "entries": [
+          {
+            "description": "Platform operations",
+            "term": "Owner"
+          },
+          {
+            "description": "Needs review",
+            "term": "Status"
+          },
+          {
+            "description": "8 minutes ago",
+            "term": "Last changed"
+          }
+        ],
+        "freshness": "Updated 8 minutes ago",
+        "history": [
+          {
+            "action": "Updated the release scope",
+            "actor": "Mara Chen"
+          },
+          {
+            "action": "Reviewed the mobile handoff",
+            "actor": "Jon Bell"
+          }
+        ],
+        "status": "retry",
+        "title": "Release brief"
+      },
+      "axis": "status",
+      "composition": {
+        "specimen": {
+          "export": "Detail",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "retry"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-rcl-async-status",
+          "kind": "attribute",
+          "selector": "[data-rcl-async-boundary]",
+          "value": "refreshing"
+        },
+        {
+          "kind": "visible",
+          "selector": "[data-rcl-resource-detail-notice='retry']"
+        },
+        {
+          "kind": "text",
+          "value": "Trying again."
+        }
+      ],
+      "id": "status-retry",
+      "name": "Retrying after a failure",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "description": "",
+        "entries": [],
+        "freshness": "",
+        "history": [],
+        "status": "default",
+        "title": "Release brief"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Detail",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "No metadata is available yet."
+        },
+        {
+          "kind": "text",
+          "value": "No recorded changes yet."
+        }
+      ],
+      "id": "entries-empty",
+      "name": "No description, metadata or history",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "description": "A route-safe record surface with freshness, metadata, history, and recovery.",
+        "entries": [
+          {
+            "description": "Platform operations",
+            "term": "Owner"
+          }
+        ],
+        "freshness": "Updated 8 minutes ago",
+        "history": [
+          {
+            "action": "Updated the release scope",
+            "actor": "Mara Chen"
+          }
+        ],
+        "status": "default",
+        "title": "Release brief"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Detail",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "dt",
+          "value": "1"
+        }
+      ],
+      "id": "entries-one",
+      "name": "One entry each",
+      "role": "boundary",
+      "states": [
+        "one"
+      ]
+    },
+    {
+      "args": {
+        "description": "A route-safe record surface with freshness, metadata, history, and recovery.",
+        "entries": [
+          {
+            "description": "Platform operations",
+            "term": "Owner"
+          },
+          {
+            "description": "Needs review",
+            "term": "Status"
+          },
+          {
+            "description": "8 minutes ago",
+            "term": "Last changed"
+          },
+          {
+            "description": "Production",
+            "term": "Environment"
+          },
+          {
+            "description": "eu-west",
+            "term": "Region"
+          },
+          {
+            "description": "Due Friday",
+            "term": "Review"
+          }
+        ],
+        "freshness": "Updated 8 minutes ago",
+        "history": [
+          {
+            "action": "Updated the release scope",
+            "actor": "Mara Chen"
+          },
+          {
+            "action": "Reviewed the mobile handoff",
+            "actor": "Jon Bell"
+          },
+          {
+            "action": "Approved the rollout",
+            "actor": "Ana Lima"
+          },
+          {
+            "action": "Paused the migration",
+            "actor": "Kofi Mensah"
+          },
+          {
+            "action": "Resumed the migration",
+            "actor": "Mei Tanaka"
+          }
+        ],
+        "status": "default",
+        "title": "Release brief"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Detail",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "dt",
+          "value": "6"
+        }
+      ],
+      "id": "entries-many",
+      "name": "Six entries and five changes",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    },
+    {
+      "args": {
+        "description": "A route-safe record surface with freshness, metadata, history, and recovery.",
+        "entries": [
+          {
+            "description": "Platform operations and every contractor team that shares on-call responsibility for the release",
+            "term": "Owner"
+          },
+          {
+            "description": "Needs review",
+            "term": "Status"
+          },
+          {
+            "description": "8 minutes ago",
+            "term": "Last changed"
+          },
+          {
+            "description": "release-2026-11-26-rollout-summary",
+            "term": "Reference"
+          }
+        ],
+        "freshness": "Updated 8 minutes ago",
+        "history": [
+          {
+            "action": "Updated the release scope",
+            "actor": "Mara Chen"
+          },
+          {
+            "action": "Reviewed the mobile handoff",
+            "actor": "Jon Bell"
+          },
+          {
+            "action": "Published release-2026-11-26-rollout-summary",
+            "actor": "deploy-bot"
+          }
+        ],
+        "status": "default",
+        "title": "Release brief for the quarterly adoption review covering every scenario in the portfolio and every collaborator invited to it"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Detail",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Release brief for the quarterly adoption review covering every scenario in the portfolio and every collaborator invited to it"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='patterns.resource-detail']"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long title and values wrap",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "ResourceDetail"
+}

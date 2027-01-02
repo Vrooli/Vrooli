@@ -1,0 +1,120 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "key",
+    "title": "One key",
+    "routes": [
+      "/keys/:logicalId/:field"
+    ],
+    "purpose": "One key: what it does, who needs it, whether it works, and a new one in its place.",
+    "prd_refs": [
+      "OT-P0-013"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "Who cannot work without it."
+    },
+    {
+      "statement": "Trying it is one press."
+    },
+    {
+      "statement": "Showing it takes a second yes, and it hides by itself."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "description": "What is known about it, with try it and put in a new one."
+    },
+    {
+      "id": "missing",
+      "description": "A field to paste it."
+    },
+    {
+      "id": "refused",
+      "description": "It was refused. A field for the new one."
+    },
+    {
+      "id": "shown",
+      "description": "The key, for half a minute."
+    },
+    {
+      "id": "unknown",
+      "description": "No key by that name."
+    },
+    {
+      "id": "loading",
+      "description": "The answer is on its way. The title says what is being fetched."
+    },
+    {
+      "id": "request-error",
+      "description": "The computer did not answer. The reason is said, with one button to ask again."
+    }
+  ],
+  "elements": [
+    {
+      "id": "title",
+      "role": "heading",
+      "description": "The one sentence that says where you are or what is going on."
+    },
+    {
+      "id": "places",
+      "role": "navigation",
+      "description": "Home, Apps, Keys, Rules, Computers."
+    },
+    {
+      "id": "computer",
+      "role": "link",
+      "description": "The name of the computer this is about."
+    }
+  ],
+  "claims": [
+    {
+      "id": "says-where-you-are",
+      "type": "element-present",
+      "statement": "One title says in a whole sentence or a name what this screen is about.",
+      "tier": "machine",
+      "elements": [
+        "title"
+      ],
+      "states": [
+        "default"
+      ]
+    },
+    {
+      "id": "the-places-stay",
+      "type": "element-present",
+      "statement": "The five places and the name of the computer are in view on every screen.",
+      "tier": "machine",
+      "elements": [
+        "places",
+        "computer"
+      ],
+      "states": [
+        "default"
+      ]
+    },
+    {
+      "id": "hides-itself",
+      "type": "custom",
+      "statement": "A shown key goes after half a minute, when the window is put away and when the person leaves.",
+      "tier": "manual"
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "title": {
+        "selector": "main h1"
+      },
+      "places": {
+        "testid": "shell-nav"
+      },
+      "computer": {
+        "testid": "shell-computer"
+      }
+    }
+  }
+}

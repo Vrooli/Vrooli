@@ -1,0 +1,903 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plan limit recovery — continuation mockup</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #081421;
+    --base: #0b1a2e;
+    --surface: #102039;
+    --surface-2: #1a304c;
+    --surface-3: #20395a;
+    --text: #edf3fd;
+    --text-2: #cbd9ec;
+    --muted: #a9bcd5;
+    --faint: #8399b5;
+    --border: #354861;
+    --border-soft: #2a3e58;
+    --lime: #d9ff56;
+    --lime-fg: #172104;
+    --lime-soft: rgba(217, 255, 86, .12);
+    --amber: #f5b23f;
+    --amber-soft: rgba(245, 178, 63, .12);
+    --green: #4ade80;
+    --error: #fca5a5;
+    --error-border: rgba(252, 165, 165, .3);
+    --error-surface: rgba(127, 29, 29, .22);
+    --radius-sheet: 28px;
+    --font: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+  html { background: var(--bg); }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background:
+      radial-gradient(900px 520px at 12% -8%, rgba(217, 255, 86, .055), transparent 60%),
+      radial-gradient(800px 520px at 92% 8%, rgba(74, 134, 222, .10), transparent 60%),
+      var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    -webkit-font-smoothing: antialiased;
+  }
+  button { font: inherit; color: inherit; }
+  button:focus-visible,
+  summary:focus-visible {
+    outline: 2px solid var(--lime);
+    outline-offset: 3px;
+  }
+
+  .page { max-width: 1080px; margin: 0 auto; padding: 42px 24px 88px; }
+  .page-head { max-width: 760px; margin-bottom: 34px; }
+  .page-head .eyebrow {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 11px; font-weight: 700; letter-spacing: .14em;
+    text-transform: uppercase; color: var(--lime); margin-bottom: 12px;
+  }
+  .page-head h1 {
+    margin: 0; font-size: clamp(28px, 4vw, 40px); line-height: 1.08;
+    letter-spacing: -.03em; font-weight: 680;
+  }
+  .page-head p {
+    margin: 14px 0 0; color: var(--muted); font-size: 15px; line-height: 1.65;
+  }
+  .page-head code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: .9em; color: var(--text-2);
+  }
+
+  .gallery {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(360px, 390px));
+    gap: 44px 36px;
+    justify-content: start;
+    align-items: start;
+  }
+  .artboard { min-width: 0; }
+  .artboard-label {
+    display: flex; align-items: baseline; gap: 10px;
+    margin: 0 0 12px 4px; color: var(--text-2);
+    font-size: 13px; font-weight: 650; letter-spacing: -.01em;
+  }
+  .artboard-label span {
+    color: var(--faint); font-size: 11px; font-weight: 650;
+    letter-spacing: .08em; text-transform: uppercase;
+  }
+  .artboard-note {
+    margin: 10px 4px 0; color: var(--faint); font-size: 11.5px; line-height: 1.5;
+  }
+
+  /* Phone frame and workspace behind the sheet */
+  .frame {
+    position: relative;
+    width: 100%;
+    min-height: 660px;
+    border-radius: 32px;
+    border: 1px solid #263a54;
+    background:
+      linear-gradient(180deg, rgba(255,255,255,.03), transparent 14%),
+      var(--base);
+    overflow: hidden;
+    box-shadow: 0 28px 70px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,255,255,.05);
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+  }
+  .work-behind {
+    position: absolute; inset: 0 0 auto 0; height: 250px;
+    padding: 22px 20px 0;
+    background: linear-gradient(180deg, #0b1a2e 0%, #0b1a2e 72%, transparent 100%);
+    opacity: .55;
+    pointer-events: none;
+    user-select: none;
+  }
+  .work-behind::after {
+    content: "";
+    position: absolute; inset: 0;
+    background: linear-gradient(180deg, transparent 28%, rgba(11, 26, 46, .82) 82%, var(--base) 100%);
+  }
+  .mock-status {
+    display: flex; align-items: center; gap: 8px;
+    color: var(--faint); font-size: 11px; margin-bottom: 16px;
+  }
+  .mock-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 3px 9px; border-radius: 999px;
+    background: rgba(217,255,86,.12); color: var(--lime);
+    font-size: 10px; font-weight: 650;
+  }
+  .mock-terminal {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px; line-height: 1.75; color: #8fa6c1;
+  }
+  .mock-terminal .amber { color: var(--amber); }
+  .mock-terminal .dim { color: #637a96; }
+
+  .sheet {
+    position: relative; z-index: 1;
+    background:
+      radial-gradient(420px 180px at 50% 0%, rgba(217,255,86,.035), transparent 75%),
+      linear-gradient(180deg, #142742 0%, #0f1e35 42%, #0d1b30 100%);
+    border-top: 1px solid rgba(255,255,255,.10);
+    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+    padding: 9px 20px 22px;
+    box-shadow: 0 -20px 44px rgba(0,0,0,.35);
+  }
+  .grabber {
+    width: 42px; height: 4px; border-radius: 999px;
+    background: rgba(203, 217, 236, .38);
+    margin: 0 auto 17px;
+  }
+  .sheet-head {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 16px;
+  }
+  .sheet-eyebrow {
+    display: flex; align-items: center; gap: 7px;
+    margin: 0 0 7px;
+    color: var(--text-2);
+    font-size: 10.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase;
+  }
+  .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex: 0 0 auto; }
+  .dot.amber { background: var(--amber); box-shadow: 0 0 0 3px var(--amber-soft); }
+  .dot.lime { background: var(--lime); box-shadow: 0 0 0 3px var(--lime-soft); }
+  .dot.green { background: var(--green); box-shadow: 0 0 0 3px rgba(74,222,128,.14); }
+  .sheet h2 {
+    margin: 0; font-size: 25px; line-height: 1.13;
+    letter-spacing: -.028em; font-weight: 680; text-wrap: balance;
+  }
+  .close {
+    width: 34px; height: 34px; flex: 0 0 auto;
+    display: grid; place-items: center;
+    border: 1px solid var(--border-soft);
+    border-radius: 50%;
+    background: rgba(255,255,255,.03);
+    color: var(--text-2);
+    cursor: pointer;
+  }
+  .close:hover { background: rgba(255,255,255,.07); color: var(--text); }
+  .sheet-copy {
+    margin: 10px 0 0; color: var(--muted);
+    font-size: 13.5px; line-height: 1.56;
+  }
+  .sheet-copy strong { color: var(--text); font-weight: 620; }
+
+  .reset-pill {
+    display: inline-flex; align-items: center; gap: 7px;
+    margin-top: 13px; padding: 6px 10px 6px 8px;
+    border: 1px solid var(--border-soft);
+    border-radius: 999px;
+    background: rgba(255,255,255,.025);
+    color: var(--text-2);
+    font-size: 11.5px; font-weight: 550;
+  }
+  .reset-pill svg { width: 13px; height: 13px; color: var(--amber); }
+  .reset-pill .rel { color: var(--faint); font-weight: 500; }
+
+  /* Primary offer card */
+  .offer-card {
+    margin-top: 16px;
+    padding: 16px;
+    border-radius: 20px;
+    border: 1px solid rgba(217, 255, 86, .24);
+    background:
+      radial-gradient(220px 150px at 100% 0%, rgba(217,255,86,.10), transparent 72%),
+      linear-gradient(180deg, rgba(31, 57, 88, .78), rgba(21, 42, 68, .82));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 14px 30px rgba(0,0,0,.16);
+  }
+  .offer-card.neutral {
+    border-color: var(--border-soft);
+    background: linear-gradient(180deg, rgba(30, 53, 82, .72), rgba(20, 39, 63, .8));
+  }
+  .offer-top { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; }
+  .kicker {
+    display: inline-flex; align-items: center; gap: 6px;
+    margin-bottom: 7px;
+    color: var(--lime); font-size: 10px; font-weight: 750;
+    letter-spacing: .11em; text-transform: uppercase;
+  }
+  .kicker.amber { color: var(--amber); }
+  .offer-card h3 {
+    margin: 0; font-size: 17.5px; line-height: 1.22;
+    letter-spacing: -.018em; font-weight: 660; text-wrap: balance;
+  }
+  .offer-card .desc {
+    margin: 7px 0 0; color: var(--text-2);
+    font-size: 12.5px; line-height: 1.5;
+  }
+
+  .handoff {
+    width: 92px; height: 58px; flex: 0 0 auto;
+    margin-top: 3px;
+    overflow: visible;
+  }
+  .flow { stroke-dasharray: 2 5; animation: flow 1.15s linear infinite; }
+  .pulse { animation: pulse 2.2s ease-in-out infinite; transform-origin: 52px 32px; }
+  .pane-new { animation: breathe 2.6s ease-in-out infinite; }
+  @keyframes flow { to { stroke-dashoffset: -14; } }
+  @keyframes pulse {
+    0%, 100% { opacity: .35; transform: scale(.7); }
+    50% { opacity: 1; transform: scale(1.15); }
+  }
+  @keyframes breathe {
+    0%, 100% { opacity: .82; }
+    50% { opacity: 1; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .flow, .pulse, .pane-new { animation: none; }
+  }
+
+  .cost-row {
+    display: flex; align-items: flex-end; justify-content: space-between; gap: 12px;
+    margin-top: 14px; padding-top: 13px;
+    border-top: 1px solid rgba(203, 217, 236, .10);
+  }
+  .cost-label { display: block; color: var(--faint); font-size: 10.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; margin-bottom: 2px; }
+  .cost-amount { font-size: 19px; font-weight: 680; letter-spacing: -.02em; }
+  .cost-period { color: var(--muted); font-size: 12px; font-weight: 500; }
+  .balance {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding-bottom: 3px;
+    color: var(--text-2); font-size: 11.5px; font-weight: 550;
+  }
+  .balance .dot { width: 6px; height: 6px; }
+
+  .consent-toggle {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    margin-top: 13px; padding: 10px 11px;
+    border-radius: 12px;
+    background: rgba(9, 22, 39, .42);
+    border: 1px solid rgba(203, 217, 236, .08);
+    color: var(--text-2); font-size: 11.5px; line-height: 1.35;
+  }
+  .consent-toggle small { display: block; color: var(--faint); font-size: 10.5px; margin-top: 2px; }
+  .switch {
+    width: 34px; height: 20px; flex: 0 0 auto;
+    border-radius: 999px; background: var(--lime);
+    position: relative; box-shadow: inset 0 0 0 1px rgba(0,0,0,.12);
+  }
+  .switch::after {
+    content: ""; position: absolute; top: 2px; right: 2px;
+    width: 16px; height: 16px; border-radius: 50%;
+    background: var(--lime-fg);
+  }
+  .switch.off { background: #2b4463; }
+  .switch.off::after { right: auto; left: 2px; background: #8fa6c1; }
+
+  .primary {
+    width: 100%;
+    min-height: 52px;
+    margin-top: 13px;
+    padding: 0 16px;
+    display: flex; align-items: center; justify-content: center; gap: 9px;
+    border: 0; border-radius: 14px;
+    background: linear-gradient(180deg, #e4ff7a, #cdf23f);
+    color: var(--lime-fg);
+    font-size: 15.5px; font-weight: 720; letter-spacing: -.012em;
+    cursor: pointer;
+    box-shadow: 0 8px 22px rgba(217,255,86,.16), inset 0 1px 0 rgba(255,255,255,.5);
+    transition: transform .16s ease, filter .16s ease;
+  }
+  .primary:hover { filter: brightness(1.035); transform: translateY(-1px); }
+  .primary:active { transform: translateY(0); }
+  .primary svg { width: 17px; height: 17px; }
+  .primary.secondary {
+    background: rgba(255,255,255,.055);
+    color: var(--text);
+    border: 1px solid var(--border);
+    box-shadow: none;
+  }
+  .fineprint {
+    margin: 10px 2px 0; text-align: center;
+    color: var(--faint); font-size: 10.8px; line-height: 1.45;
+  }
+  .card-link {
+    display: block; margin: 9px auto 0; padding: 4px 6px;
+    border: 0; background: none;
+    color: var(--text-2); font-size: 11.5px; font-weight: 550;
+    text-decoration: underline; text-decoration-color: rgba(203,217,236,.35);
+    text-underline-offset: 3px; cursor: pointer;
+  }
+  .card-link:hover { color: var(--text); }
+
+  .price-row {
+    display: flex; align-items: baseline; gap: 7px;
+    margin-top: 14px; padding-top: 13px;
+    border-top: 1px solid rgba(203, 217, 236, .10);
+  }
+  .price-row strong { font-size: 27px; line-height: 1; letter-spacing: -.035em; font-weight: 700; }
+  .price-row .per { color: var(--muted); font-size: 12.5px; }
+  .price-row .spacer { flex: 1; }
+  .tiny-badge {
+    padding: 4px 8px; border-radius: 999px;
+    background: var(--lime-soft); color: var(--lime);
+    font-size: 10px; font-weight: 700; letter-spacing: .03em;
+  }
+
+  .notice {
+    display: flex; gap: 10px;
+    margin-top: 14px; padding: 11px 12px;
+    border-radius: 13px;
+    border: 1px solid rgba(245,178,63,.22);
+    background: var(--amber-soft);
+    color: var(--text-2);
+    font-size: 12px; line-height: 1.48;
+  }
+  .notice svg { width: 16px; height: 16px; flex: 0 0 auto; margin-top: 1px; color: var(--amber); }
+  .notice strong { color: var(--text); font-weight: 650; }
+
+  .section-label {
+    margin: 17px 2px 8px;
+    color: var(--faint); font-size: 10px; font-weight: 700;
+    letter-spacing: .11em; text-transform: uppercase;
+  }
+  .options { display: grid; gap: 7px; }
+  .option-row {
+    width: 100%;
+    min-height: 56px;
+    display: flex; align-items: center; gap: 11px;
+    padding: 9px 11px;
+    border: 1px solid rgba(203,217,236,.09);
+    border-radius: 14px;
+    background: rgba(255,255,255,.025);
+    text-align: left; cursor: pointer;
+    transition: background .16s ease, border-color .16s ease;
+  }
+  .option-row:hover { background: rgba(255,255,255,.055); border-color: rgba(203,217,236,.18); }
+  .option-icon {
+    width: 34px; height: 34px; flex: 0 0 auto;
+    display: grid; place-items: center;
+    border-radius: 10px;
+    background: rgba(203,217,236,.07);
+    color: var(--text-2);
+  }
+  .option-icon svg { width: 16px; height: 16px; }
+  .option-copy { min-width: 0; flex: 1; }
+  .option-copy strong { display: block; font-size: 13px; font-weight: 620; letter-spacing: -.005em; }
+  .option-copy small { display: block; margin-top: 2px; color: var(--faint); font-size: 10.8px; line-height: 1.35; }
+  .option-row > svg { width: 15px; height: 15px; flex: 0 0 auto; color: var(--faint); }
+
+  .signin-strip {
+    display: flex; align-items: center; justify-content: center; gap: 5px;
+    margin-top: 12px; color: var(--faint); font-size: 11.5px;
+  }
+  .signin-strip a { color: var(--text-2); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(203,217,236,.35); }
+
+  .trust {
+    display: flex; gap: 8px; align-items: flex-start;
+    margin-top: 15px; padding: 0 3px;
+    color: var(--faint); font-size: 10.6px; line-height: 1.45;
+  }
+  .trust svg { width: 14px; height: 14px; flex: 0 0 auto; margin-top: 1px; color: #7f9ec2; }
+
+  .meter-head { display: flex; justify-content: space-between; gap: 12px; margin-top: 14px; font-size: 11.5px; color: var(--muted); }
+  .meter-head strong { color: var(--text); font-weight: 650; }
+  .meter {
+    height: 8px; margin-top: 8px; border-radius: 999px;
+    background: rgba(203,217,236,.12); overflow: hidden;
+  }
+  .meter > span {
+    display: block; height: 100%; width: 35%; border-radius: 999px;
+    background: linear-gradient(90deg, #b8e62f, var(--lime));
+  }
+  .meter-meta { display: flex; justify-content: space-between; margin-top: 7px; color: var(--faint); font-size: 10.5px; }
+
+  .error-card {
+    display: flex; gap: 11px;
+    margin-top: 16px; padding: 13px;
+    border-radius: 16px;
+    border: 1px solid var(--error-border);
+    background: var(--error-surface);
+  }
+  .error-icon {
+    width: 34px; height: 34px; flex: 0 0 auto;
+    display: grid; place-items: center;
+    border-radius: 11px; background: rgba(252,165,165,.10); color: var(--error);
+  }
+  .error-icon svg { width: 17px; height: 17px; }
+  .error-card strong { display: block; font-size: 13.5px; font-weight: 650; }
+  .error-card p { margin: 4px 0 0; color: var(--text-2); font-size: 11.8px; line-height: 1.45; }
+  .retry {
+    margin-top: 10px; min-height: 38px; padding: 0 13px;
+    border-radius: 10px; border: 1px solid var(--border);
+    background: rgba(255,255,255,.055); color: var(--text);
+    font-size: 12px; font-weight: 650; cursor: pointer;
+  }
+  .retry:hover { background: rgba(255,255,255,.09); }
+  details.support {
+    margin-top: 12px; color: var(--faint); font-size: 10.5px;
+  }
+  details.support summary { cursor: pointer; padding: 4px 2px; width: fit-content; }
+  details.support p { margin: 6px 2px 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: #8ea5c0; }
+
+  .footnote {
+    margin-top: 40px; max-width: 760px; color: var(--faint);
+    font-size: 12px; line-height: 1.65;
+  }
+  .footnote strong { color: var(--text-2); font-weight: 650; }
+</style>
+</head>
+<body>
+
+<!-- Shared icon sprite -->
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+  <symbol id="i-close" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M11 12l8-8M15 8l2.5 2.5M17.5 5.5L20 8"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M5 12h13M13 6.5l5.5 5.5-5.5 5.5"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M9 5.5l6.5 6.5L9 18.5"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M12 3.5l7 2.7v5.4c0 4.2-2.8 7.5-7 8.9-4.2-1.4-7-4.7-7-8.9V6.2l7-2.7z"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4.2"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" d="M12 10.8v5.4"/><circle cx="12" cy="7.9" r="1.1" fill="currentColor"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M12 4l8.5 15h-17L12 4z"/><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" d="M12 9.5v4.3"/><circle cx="12" cy="16.4" r="1.05" fill="currentColor"/></symbol>
+  <symbol id="i-wait" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M12 7.5V12l3.2 2"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M19 12H6M11 6.5L5.5 12l5.5 5.5"/></symbol>
+  <symbol id="i-power" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" d="M12 4v7"/><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" d="M7.2 7.2a7 7 0 1 0 9.6 0"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" d="M5.5 12.5l4.2 4.2 8.8-9.4"/></symbol>
+</svg>
+
+<main class="page">
+  <header class="page-head">
+    <div class="eyebrow">Web Console · coding continuation</div>
+    <h1>Turn a provider limit into a clear next step.</h1>
+    <p>
+      The user's <strong>own coding-agent plan</strong> ran out. This is not a Vrooli plan failure.
+      The sheet should protect their work, offer one obvious way to continue, and only then
+      explain funding. Prices, credit balance, eligible models and offers must come from LPBS
+      at runtime; the values shown below are illustrative.
+    </p>
+  </header>
+
+  <div class="gallery">
+
+    <!-- 1 · Connected, credits available, one tap -->
+    <article class="artboard">
+      <p class="artboard-label"><span>01</span> Connected · credits available</p>
+      <div class="frame">
+        <div class="work-behind" aria-hidden="true">
+          <div class="mock-status"><span class="mock-pill">Codex</span><span>workspace</span></div>
+          <div class="mock-terminal">
+            <span class="dim">›</span> continue the migration and run the tests<br>
+            <span class="dim">›</span> checking existing changes…<br>
+            <span class="amber">Plan limit reached. Resets Dec 21.</span>
+          </div>
+        </div>
+        <section class="sheet" aria-labelledby="t1">
+          <div class="grabber" aria-hidden="true"></div>
+          <header class="sheet-head">
+            <div>
+              <p class="sheet-eyebrow"><span class="dot amber"></span> Codex · provider limit</p>
+              <h2 id="t1">Codex hit its plan limit</h2>
+            </div>
+            <button class="close" type="button" aria-label="Close"><svg width="16" height="16"><use href="#i-close"/></svg></button>
+          </header>
+          <p class="sheet-copy">
+            Your work is safe. Start a fresh Codex session with a summary of this conversation,
+            or wait for your plan to reset.
+          </p>
+          <div class="reset-pill">
+            <svg aria-hidden="true"><use href="#i-clock"/></svg>
+            Resets Mon, Dec 21 · 5:02 PM <span class="rel">· in 3 days</span>
+          </div>
+
+          <div class="offer-card">
+            <div class="offer-top">
+              <div>
+                <div class="kicker">Fastest way to keep going</div>
+                <h3>Continue with Vrooli credits</h3>
+                <p class="desc">Use your Vrooli balance now. Only the usage in this backup is deducted.</p>
+              </div>
+              <svg class="handoff" viewBox="0 0 104 64" role="img" aria-label="Conversation context moves to a new session">
+                <g class="pane-old">
+                  <rect x="4" y="12" width="34" height="40" rx="10" fill="#1a304c" stroke="#3c516c"/>
+                  <rect x="11" y="19" width="20" height="3.2" rx="1.6" fill="#f5b23f"/>
+                  <rect x="11" y="27" width="14" height="3.2" rx="1.6" fill="#9fb3cd" opacity=".55"/>
+                  <rect x="11" y="35" width="17" height="3.2" rx="1.6" fill="#9fb3cd" opacity=".35"/>
+                  <rect x="11" y="43" width="10" height="3.2" rx="1.6" fill="#9fb3cd" opacity=".25"/>
+                </g>
+                <g class="pane-new">
+                  <rect x="66" y="12" width="34" height="40" rx="10" fill="#162e24" stroke="#d9ff56" stroke-opacity=".5"/>
+                  <path d="M80 23.5L91 29.5L80 35.5Z" fill="#d9ff56"/>
+                </g>
+                <path class="flow" d="M39 32C47 32 57 32 65 32" fill="none" stroke="#d9ff56" stroke-width="1.8" stroke-linecap="round"/>
+                <circle class="pulse" cx="52" cy="32" r="2.4" fill="#d9ff56"/>
+              </svg>
+            </div>
+
+            <div class="cost-row">
+              <div>
+                <span class="cost-label">Up to</span>
+                <div class="cost-amount">5,000 credits</div>
+              </div>
+              <span class="balance"><span class="dot green"></span> 6,420 available</span>
+            </div>
+
+            <div class="consent-toggle">
+              <span>Auto-continue new sessions for 24h<small>Only when your provider plan is confirmed exhausted.</small></span>
+              <span class="switch" role="img" aria-label="On"></span>
+            </div>
+
+            <button class="primary" type="button">Continue with credits <svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
+            <p class="fineprint">Backup ends automatically after 24 hours · only usage is deducted</p>
+            <button class="card-link" type="button">Adjust limit, model or billing account</button>
+          </div>
+
+          <div class="section-label">Other ways to continue</div>
+          <div class="options">
+            <button class="option-row" type="button">
+              <span class="option-icon"><svg aria-hidden="true"><use href="#i-wait"/></svg></span>
+              <span class="option-copy"><strong>Wait for your plan to reset</strong><small>Keep this session open · no charge</small></span>
+              <svg aria-hidden="true"><use href="#i-chevron"/></svg>
+            </button>
+            <button class="option-row" type="button">
+              <span class="option-icon"><svg aria-hidden="true"><use href="#i-key"/></svg></span>
+              <span class="option-copy"><strong>Use my own key or local model</strong><small>Switch this work to a configured provider</small></span>
+              <svg aria-hidden="true"><use href="#i-chevron"/></svg>
+            </button>
+          </div>
+
+          <div class="trust">
+            <svg aria-hidden="true"><use href="#i-shield"/></svg>
+            <span>You stay in control. Backup expires automatically and can be revoked anytime.</span>
+          </div>
+        </section>
+      </div>
+      <p class="artboard-note">One decision, one button. Internals move behind “Adjust”; defaults are server-recommended.</p>
+    </article>
+
+    <!-- 2 · Signed in, no credits: convert -->
+    <article class="artboard">
+      <p class="artboard-label"><span>02</span> No credits · conversion</p>
+      <div class="frame">
+        <div class="work-behind" aria-hidden="true">
+          <div class="mock-status"><span class="mock-pill">Codex</span><span>workspace</span></div>
+          <div class="mock-terminal">
+            <span class="dim">›</span> continue the migration and run the tests<br>
+            <span class="amber">Plan limit reached. Resets Dec 21.</span>
+          </div>
+        </div>
+        <section class="sheet" aria-labelledby="t2">
+          <div class="grabber" aria-hidden="true"></div>
+          <header class="sheet-head">
+            <div>
+              <p class="sheet-eyebrow"><span class="dot amber"></span> Codex · provider limit</p>
+              <h2 id="t2">Keep going when Codex stops</h2>
+            </div>
+            <button class="close" type="button" aria-label="Close"><svg width="16" height="16"><use href="#i-close"/></svg></button>
+          </header>
+          <p class="sheet-copy">
+            Your Codex session is saved. Add Vrooli credits as a backup and keep working
+            in a fresh Codex session with a summary of this conversation.
+          </p>
+          <div class="reset-pill">
+            <svg aria-hidden="true"><use href="#i-clock"/></svg>
+            Codex resets Mon, Dec 21 · 5:02 PM <span class="rel">· in 3 days</span>
+          </div>
+
+          <div class="offer-card">
+            <div class="offer-top">
+              <div>
+                <div class="kicker">Keep Codex · add a backup</div>
+                <h3>7,000 AI credits every month</h3>
+                <p class="desc">For coding sessions, AI commands and eligible voice when your own plan runs out.</p>
+              </div>
+              <svg class="handoff" viewBox="0 0 104 64" aria-hidden="true">
+                <g class="pane-old">
+                  <rect x="4" y="12" width="34" height="40" rx="10" fill="#1a304c" stroke="#3c516c"/>
+                  <rect x="11" y="19" width="20" height="3.2" rx="1.6" fill="#f5b23f"/>
+                  <rect x="11" y="27" width="14" height="3.2" rx="1.6" fill="#9fb3cd" opacity=".55"/>
+                  <rect x="11" y="35" width="17" height="3.2" rx="1.6" fill="#9fb3cd" opacity=".35"/>
+                </g>
+                <g class="pane-new">
+                  <rect x="66" y="12" width="34" height="40" rx="10" fill="#162e24" stroke="#d9ff56" stroke-opacity=".5"/>
+                  <path d="M80 23.5L91 29.5L80 35.5Z" fill="#d9ff56"/>
+                </g>
+                <path class="flow" d="M39 32C47 32 57 32 65 32" fill="none" stroke="#d9ff56" stroke-width="1.8" stroke-linecap="round"/>
+                <circle class="pulse" cx="52" cy="32" r="2.4" fill="#d9ff56"/>
+              </svg>
+            </div>
+
+            <div class="price-row">
+              <strong>$10</strong><span class="per">/ month</span>
+              <span class="spacer"></span>
+              <span class="tiny-badge">Cancel anytime</span>
+            </div>
+
+            <button class="primary" type="button">Subscribe &amp; continue <svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
+            <p class="fineprint">Secure checkout on Vrooli · then we restart Codex with credits in one step</p>
+            <div class="signin-strip">Already have credits? <a href="#">Sign in</a> · <a href="#">Add a top-up</a></div>
+          </div>
+
+          <div class="section-label">Not ready to add credits?</div>
+          <div class="options">
+            <button class="option-row" type="button">
+              <span class="option-icon"><svg aria-hidden="true"><use href="#i-wait"/></svg></span>
+              <span class="option-copy"><strong>Wait for your Codex reset</strong><small>Keep this session open · no charge</small></span>
+              <svg aria-hidden="true"><use href="#i-chevron"/></svg>
+            </button>
+            <button class="option-row" type="button">
+              <span class="option-icon"><svg aria-hidden="true"><use href="#i-key"/></svg></span>
+              <span class="option-copy"><strong>Use my own API key or local model</strong><small>Your existing provider settings stay available</small></span>
+              <svg aria-hidden="true"><use href="#i-chevron"/></svg>
+            </button>
+          </div>
+
+          <div class="trust">
+            <svg aria-hidden="true"><use href="#i-shield"/></svg>
+            <span>Local terminals and your own keys are always free. Your Codex plan is unchanged.</span>
+          </div>
+        </section>
+      </div>
+      <p class="artboard-note">Primary path is purchase → return → automatic restart. Price, credits and review links come from the LPBS catalog.</p>
+    </article>
+
+    <!-- 3 · Claude Code -> OpenCode -->
+    <article class="artboard">
+      <p class="artboard-label"><span>03</span> Claude Code · harness handoff</p>
+      <div class="frame">
+        <div class="work-behind" aria-hidden="true">
+          <div class="mock-status"><span class="mock-pill">Claude Code</span><span>workspace</span></div>
+          <div class="mock-terminal">
+            <span class="dim">›</span> refactor the auth middleware<br>
+            <span class="amber">Claude plan usage limit reached.</span>
+          </div>
+        </div>
+        <section class="sheet" aria-labelledby="t3">
+          <div class="grabber" aria-hidden="true"></div>
+          <header class="sheet-head">
+            <div>
+              <p class="sheet-eyebrow"><span class="dot amber"></span> Claude Code · provider limit</p>
+              <h2 id="t3">Claude Code hit its limit</h2>
+            </div>
+            <button class="close" type="button" aria-label="Close"><svg width="16" height="16"><use href="#i-close"/></svg></button>
+          </header>
+
+          <div class="notice">
+            <svg aria-hidden="true"><use href="#i-info"/></svg>
+            <span><strong>Vrooli credits can’t run inside Claude Code.</strong> We can open OpenCode with a summary of this conversation. Your Claude session stays untouched.</span>
+          </div>
+
+          <div class="offer-card">
+            <div class="offer-top">
+              <div>
+                <div class="kicker">Continue in OpenCode</div>
+                <h3>Keep the work moving</h3>
+                <p class="desc">An eligible model is selected automatically for this session.</p>
+              </div>
+              <svg class="handoff" viewBox="0 0 104 64" aria-hidden="true">
+                <g class="pane-old">
+                  <rect x="4" y="12" width="34" height="40" rx="10" fill="#1a304c" stroke="#3c516c"/>
+                  <rect x="11" y="19" width="20" height="3.2" rx="1.6" fill="#f5b23f"/>
+                  <rect x="11" y="27" width="14" height="3.2" rx="1.6" fill="#9fb3cd" opacity=".55"/>
+                  <rect x="11" y="35" width="17" height="3.2" rx="1.6" fill="#9fb3cd" opacity=".35"/>
+                </g>
+                <g class="pane-new">
+                  <rect x="66" y="12" width="34" height="40" rx="10" fill="#162e24" stroke="#d9ff56" stroke-opacity=".5"/>
+                  <path d="M80 23.5L91 29.5L80 35.5Z" fill="#d9ff56"/>
+                </g>
+                <path class="flow" d="M39 32C47 32 57 32 65 32" fill="none" stroke="#d9ff56" stroke-width="1.8" stroke-linecap="round"/>
+                <circle class="pulse" cx="52" cy="32" r="2.4" fill="#d9ff56"/>
+              </svg>
+            </div>
+
+            <div class="cost-row">
+              <div>
+                <span class="cost-label">Up to</span>
+                <div class="cost-amount">5,000 credits</div>
+              </div>
+              <span class="balance"><span class="dot green"></span> 6,420 available</span>
+            </div>
+
+            <div class="consent-toggle">
+              <span>Auto-continue new sessions for 24h<small>Only when a provider limit is confirmed.</small></span>
+              <span class="switch" role="img" aria-label="On"></span>
+            </div>
+
+            <button class="primary" type="button">Continue in OpenCode <svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
+            <p class="fineprint">New OpenCode session · original conversation preserved · backup ends in 24h</p>
+            <button class="card-link" type="button">Choose a different eligible model</button>
+          </div>
+
+          <div class="section-label">Other ways to continue</div>
+          <div class="options">
+            <button class="option-row" type="button">
+              <span class="option-icon"><svg aria-hidden="true"><use href="#i-wait"/></svg></span>
+              <span class="option-copy"><strong>Wait for your Claude plan to reset</strong><small>Keep this session open · no charge</small></span>
+              <svg aria-hidden="true"><use href="#i-chevron"/></svg>
+            </button>
+            <button class="option-row" type="button">
+              <span class="option-icon"><svg aria-hidden="true"><use href="#i-key"/></svg></span>
+              <span class="option-copy"><strong>Use my Anthropic API key</strong><small>Continue with a key you already control</small></span>
+              <svg aria-hidden="true"><use href="#i-chevron"/></svg>
+            </button>
+          </div>
+
+          <div class="trust">
+            <svg aria-hidden="true"><use href="#i-shield"/></svg>
+            <span>Switching starts a new session; it never rewrites your Claude conversation.</span>
+          </div>
+        </section>
+      </div>
+      <p class="artboard-note">“Different harness required” becomes an explicit, honest handoff instead of legal text plus the same three dropdowns.</p>
+    </article>
+
+    <!-- 4 · Active on credits / switch back -->
+    <article class="artboard">
+      <p class="artboard-label"><span>04</span> On credits · lifecycle</p>
+      <div class="frame">
+        <div class="work-behind" aria-hidden="true">
+          <div class="mock-status"><span class="mock-pill">Codex · Vrooli credits</span><span>workspace</span></div>
+          <div class="mock-terminal">
+            <span class="dim">›</span> running the migration tests…<br>
+            <span class="dim">✓</span> using Vrooli credit backup
+          </div>
+        </div>
+        <section class="sheet" aria-labelledby="t4">
+          <div class="grabber" aria-hidden="true"></div>
+          <header class="sheet-head">
+            <div>
+              <p class="sheet-eyebrow"><span class="dot lime"></span> Codex · Vrooli credits</p>
+              <h2 id="t4">You’re continuing on credits</h2>
+            </div>
+            <button class="close" type="button" aria-label="Close"><svg width="16" height="16"><use href="#i-close"/></svg></button>
+          </header>
+          <p class="sheet-copy">
+            This session is covered by your Vrooli credit backup. Your Codex plan is still connected
+            and will be used again when you switch back.
+          </p>
+
+          <div class="offer-card neutral">
+            <div class="offer-top">
+              <div>
+                <div class="kicker">Backup active</div>
+                <h3>5,000 credit limit</h3>
+                <p class="desc">Shared across replacement sessions started during this 24-hour window.</p>
+              </div>
+              <svg class="handoff" viewBox="0 0 104 64" aria-hidden="true">
+                <g class="pane-old">
+                  <rect x="4" y="12" width="34" height="40" rx="10" fill="#1a304c" stroke="#3c516c"/>
+                  <rect x="11" y="19" width="16" height="3.2" rx="1.6" fill="#9fb3cd" opacity=".5"/>
+                  <rect x="11" y="28" width="20" height="3.2" rx="1.6" fill="#9fb3cd" opacity=".35"/>
+                  <rect x="11" y="37" width="13" height="3.2" rx="1.6" fill="#9fb3cd" opacity=".25"/>
+                </g>
+                <g class="pane-new">
+                  <rect x="66" y="12" width="34" height="40" rx="10" fill="#162e24" stroke="#d9ff56" stroke-opacity=".5"/>
+                  <path d="M79 23.5L90 29.5L79 35.5Z" fill="#d9ff56"/>
+                </g>
+                <path d="M39 32H65" fill="none" stroke="#d9ff56" stroke-width="1.8" stroke-linecap="round" opacity=".7"/>
+                <path d="M48 28l4 4-4 4" fill="none" stroke="#d9ff56" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity=".7"/>
+              </svg>
+            </div>
+
+            <div class="meter-head"><span>Credits used</span><strong>1,760 / 5,000</strong></div>
+            <div class="meter" role="img" aria-label="1,760 of 5,000 credits used"><span></span></div>
+            <div class="meter-meta"><span>Backup ends in 18h 12m</span><span>Codex resets in 3 days</span></div>
+
+            <button class="primary secondary" type="button"><svg aria-hidden="true"><use href="#i-back"/></svg> Switch back to Codex plan</button>
+            <p class="fineprint">Credits stop being used as soon as the new session starts</p>
+            <button class="card-link" type="button">Turn off backup &amp; revoke access</button>
+          </div>
+
+          <div class="section-label">Good to know</div>
+          <div class="options">
+            <button class="option-row" type="button">
+              <span class="option-icon"><svg aria-hidden="true"><use href="#i-info"/></svg></span>
+              <span class="option-copy"><strong>What happens when the backup ends?</strong><small>New sessions return to your provider plan automatically</small></span>
+              <svg aria-hidden="true"><use href="#i-chevron"/></svg>
+            </button>
+            <button class="option-row" type="button">
+              <span class="option-icon"><svg aria-hidden="true"><use href="#i-wait"/></svg></span>
+              <span class="option-copy"><strong>Keep this session open</strong><small>Return to the conversation</small></span>
+              <svg aria-hidden="true"><use href="#i-chevron"/></svg>
+            </button>
+          </div>
+
+          <div class="trust">
+            <svg aria-hidden="true"><use href="#i-shield"/></svg>
+            <span>Original session and transcript remain available for reference.</span>
+          </div>
+        </section>
+      </div>
+      <p class="artboard-note">Active consent becomes a calm status surface with real usage, a clear switch-back, and an honest revoke action.</p>
+    </article>
+
+    <!-- 5 · Service unavailable -->
+    <article class="artboard">
+      <p class="artboard-label"><span>05</span> Service issue · graceful fallback</p>
+      <div class="frame">
+        <div class="work-behind" aria-hidden="true">
+          <div class="mock-status"><span class="mock-pill">Codex</span><span>workspace</span></div>
+          <div class="mock-terminal">
+            <span class="dim">›</span> continue the migration and run the tests<br>
+            <span class="amber">Plan limit reached. Resets Dec 21.</span>
+          </div>
+        </div>
+        <section class="sheet" aria-labelledby="t5">
+          <div class="grabber" aria-hidden="true"></div>
+          <header class="sheet-head">
+            <div>
+              <p class="sheet-eyebrow"><span class="dot amber"></span> Codex · provider limit</p>
+              <h2 id="t5">Codex hit its plan limit</h2>
+            </div>
+            <button class="close" type="button" aria-label="Close"><svg width="16" height="16"><use href="#i-close"/></svg></button>
+          </header>
+          <p class="sheet-copy">
+            Your work is safe. We couldn’t check your Vrooli credit balance right now,
+            but you can still wait for your plan or use a provider you control.
+          </p>
+          <div class="reset-pill">
+            <svg aria-hidden="true"><use href="#i-clock"/></svg>
+            Resets Mon, Dec 21 · 5:02 PM <span class="rel">· in 3 days</span>
+          </div>
+
+          <div class="error-card" role="alert">
+            <span class="error-icon"><svg aria-hidden="true"><use href="#i-alert"/></svg></span>
+            <div>
+              <strong>Vrooli credits are temporarily unavailable</strong>
+              <p>Your session and conversation are unchanged. Retry in a moment, or choose another way forward.</p>
+              <button class="retry" type="button">Try again</button>
+            </div>
+          </div>
+
+          <div class="section-label">Continue without credits</div>
+          <div class="options">
+            <button class="option-row" type="button">
+              <span class="option-icon"><svg aria-hidden="true"><use href="#i-wait"/></svg></span>
+              <span class="option-copy"><strong>Wait for your plan to reset</strong><small>Keep this session open · no charge</small></span>
+              <svg aria-hidden="true"><use href="#i-chevron"/></svg>
+            </button>
+            <button class="option-row" type="button">
+              <span class="option-icon"><svg aria-hidden="true"><use href="#i-key"/></svg></span>
+              <span class="option-copy"><strong>Use my own key or local model</strong><small>Switch this work to a configured provider</small></span>
+              <svg aria-hidden="true"><use href="#i-chevron"/></svg>
+            </button>
+          </div>
+
+          <details class="support">
+            <summary>Technical details for support</summary>
+            <p>Reference: 7f3a-c91d · dependency_unavailable</p>
+          </details>
+
+          <div class="trust">
+            <svg aria-hidden="true"><use href="#i-shield"/></svg>
+            <span>We never charge credits without confirmed consent. Nothing changed in your session.</span>
+          </div>
+        </section>
+      </div>
+      <p class="artboard-note">“A required service is unavailable” becomes a plain explanation, a retry, and two actions that still work.</p>
+    </article>
+
+  </div>
+
+  <p class="footnote">
+    <strong>Implementation notes.</strong> This is a design mockup, not a wired component.
+    Keep existing <code>data-testid</code> hooks on the status trigger and dialog, and keep
+    the summary/restart wording accurate: the replacement is a new session with a bounded
+    summary, never a resumed provider thread. Replace all illustrative balance, cap,
+    model and price values with live server/LPBS data.
+  </p>
+</main>
+</body>
+</html>

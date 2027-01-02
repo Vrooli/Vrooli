@@ -1,18 +1,21 @@
 import { useMemo, useState, useCallback } from "react";
-import { Loader2 } from "lucide-react";
-import { ErrorBoundary } from "../ErrorBoundary";
+import { Bot, Loader2 } from "lucide-react";
+import { MessageList, type MessageListItem } from "@vrooli/react-component-library/MessageList/1";
+import { ErrorBoundary } from "../AppErrorBoundary";
 import { ChatHeader } from "./ChatHeader";
-import { MessageList } from "./MessageList";
+import { MessageBubble } from "./MessageBubble";
+import { ActiveToolCallsDisplay, PendingApprovalsDisplay, StreamingMessageDisplay } from "./StreamingMessage";
 import type { MessagePayload } from "./MessageInput";
 import { AsyncStatusBar } from "./AsyncStatusBar";
 import { AsyncOperationDrawer } from "./AsyncOperationDrawer";
 import { AgentEventList } from "./agent/AgentEventList";
 import type { AsyncResultReference } from "./AsyncResultChip";
-import type { ChatWithMessages, Model, Label, Message } from "../../lib/api";
-import type { ActiveToolCall } from "../../hooks/useChats";
+import type { ChatWithMessages, Model, Label, Message, ToolCallRecord } from "../../lib/api";
+import type { ActiveToolCall, PendingApproval } from "../../hooks/useChats";
 import type { AsyncStatusUpdate } from "../../hooks/useAsyncStatus";
 import type { ViewMode } from "../settings/Settings";
-import { computeVisibleMessages } from "../../lib/messageTree";
+import { computeVisibleMessages, getSiblingInfo } from "../../lib/messageTree";
+import { DEFAULT_SIBLING_INFO, EMPTY_APPROVALS } from "./messageListTypes";
 import { useAgentChatMode } from "./useAgentChatMode";
 import { ChatViewFooter } from "./ChatViewFooter";
 
@@ -32,6 +35,10 @@ interface ChatViewProps {
   isGenerating: boolean;
   streamingContent: string;
   activeToolCalls?: ActiveToolCall[];
+  pendingApprovals?: PendingApproval[];
+  awaitingApprovals?: boolean;
+  onApproveTool?: (toolCallId: string) => void;
+  onRejectTool?: (toolCallId: string, reason?: string) => void;
   generatedImages?: string[];
   scrollToMessageId?: string | null;
   onScrollComplete?: () => void;
@@ -63,7 +70,7 @@ interface ChatViewProps {
   asyncReferences?: AsyncResultReference[];
   onInsertAsyncReference?: (operation: AsyncStatusUpdate) => void;
   onRemoveAsyncReference?: (toolCallId: string) => void;
-  onTemplateActivated?: (templateId: string, toolIds: string[]) => Promise<void>;
+  onTemplateActivated?: (templateId: string) => Promise<void>;
   activeTemplateId?: string | null;
   onTemplateDeactivate?: () => void;
   onRefreshChat?: () => void;
@@ -75,7 +82,8 @@ interface ChatViewProps {
 
 export function ChatView({
   chatData, models, labels, isLoading, isGenerating, streamingContent,
-  activeToolCalls = EMPTY_TOOL_CALLS, generatedImages = EMPTY_IMAGES,
+  activeToolCalls = EMPTY_TOOL_CALLS, pendingApprovals = EMPTY_APPROVALS, awaitingApprovals = false,
+  onApproveTool, onRejectTool, generatedImages = EMPTY_IMAGES,
   scrollToMessageId, onScrollComplete, onSendMessage, onUpdateChat,
   onToggleRead, onToggleStar, onToggleArchive, onDeleteChat,
   onAssignLabel, onRemoveLabel, viewMode,
@@ -126,7 +134,7 @@ export function ChatView({
     if (!messages || messages.length === 0) return EMPTY_MESSAGES;
     return messages;
   }, [chatData?.messages]);
-  const activeLeafId = chatData?.chat?.active_leaf_message_id ?? null;
+  const activeLeafId = chatData?.chat.active_leaf_message_id ?? null;
 
   const visibleMessages = useMemo(() => {
     if (allMessages.length === 0) return EMPTY_MESSAGES;
@@ -138,6 +146,84 @@ export function ChatView({
     if (!records || records.length === 0) return EMPTY_TOOL_RECORDS;
     return records;
   }, [chatData?.tool_call_records]);
+
+  const toolCallRecordMap = useMemo(() => {
+    const map = new Map<string, ToolCallRecord>();
+    for (const record of stableToolCallRecords) {
+      map.set(record.id, record);
+      const normalizedId = record.id.replace(/-/g, "");
+      if (normalizedId !== record.id) map.set(normalizedId, record);
+    }
+    return map;
+  }, [stableToolCallRecords]);
+  const asyncOperationMap = useMemo(() => {
+    const map = new Map<string, AsyncStatusUpdate>();
+    for (const operation of asyncOperations) map.set(operation.tool_call_id, operation);
+    return map;
+  }, [asyncOperations]);
+  const filteredMessages = useMemo(() => visibleMessages.filter((message) => {
+    if (message.role !== "tool" || !message.tool_call_id) return true;
+    const record = toolCallRecordMap.get(message.tool_call_id);
+    return !(record?.status === "completed" && record.result);
+  }), [visibleMessages, toolCallRecordMap]);
+  const messageItems = useMemo<MessageListItem[]>(() => filteredMessages.map((message) => ({
+    id: message.id,
+    actor: { name: message.role },
+    content: message.content,
+  })), [filteredMessages]);
+  const messagesById = useMemo(() => new Map(filteredMessages.map((message) => [message.id, message])), [filteredMessages]);
+  const siblingInfoById = useMemo(() => new Map(filteredMessages
+    .filter((message) => message.role === "assistant")
+    .map((message) => [message.id, getSiblingInfo(allMessages, message.id)])), [allMessages, filteredMessages]);
+  const isCompact = viewMode === "compact";
+  const renderMessage = useCallback((item: MessageListItem, { highlighted }: { index: number; highlighted: boolean }) => {
+    const message = messagesById.get(item.id);
+    if (!message) return null;
+    return (
+      <MessageBubble
+        message={message}
+        viewMode={viewMode ?? "bubble"}
+        allMessages={allMessages}
+        siblingInfo={siblingInfoById.get(message.id) ?? DEFAULT_SIBLING_INFO}
+        toolCallRecordMap={toolCallRecordMap}
+        asyncOperationMap={asyncOperationMap}
+        onRegenerate={onRegenerateMessage}
+        onSelectBranch={onSelectBranch}
+        onFork={onForkConversation}
+        onEdit={onEditMessage}
+        onOpenAsyncDrawer={handleOpenDrawer}
+        isRegenerating={isRegenerating}
+        isForking={isForking}
+        isHighlighted={highlighted}
+      />
+    );
+  }, [messagesById, viewMode, allMessages, siblingInfoById, toolCallRecordMap, asyncOperationMap,
+      onRegenerateMessage, onSelectBranch, onForkConversation, onEditMessage,
+      handleOpenDrawer, isRegenerating, isForking]);
+  const hasMessageFooter = activeToolCalls.length > 0 ||
+    (pendingApprovals.length > 0 && !!onApproveTool && !!onRejectTool) ||
+    (isGenerating && activeToolCalls.length === 0);
+  const messageFooter = hasMessageFooter ? (
+    <>
+      <ActiveToolCallsDisplay activeToolCalls={activeToolCalls} isCompact={isCompact} />
+      {pendingApprovals.length > 0 && onApproveTool && onRejectTool && (
+        <PendingApprovalsDisplay
+          pendingApprovals={pendingApprovals}
+          awaitingApprovals={awaitingApprovals}
+          isProcessingApproval={false}
+          onApproveTool={onApproveTool}
+          onRejectTool={onRejectTool}
+        />
+      )}
+      {isGenerating && !activeToolCalls.length && (
+        <StreamingMessageDisplay
+          streamingContent={streamingContent}
+          generatedImages={generatedImages}
+          isCompact={isCompact}
+        />
+      )}
+    </>
+  ) : null;
 
   if (isLoading) {
     return (
@@ -163,7 +249,7 @@ export function ChatView({
           onAssignLabel={onAssignLabel} onRemoveLabel={onRemoveLabel}
           isAgentActive={agent.isAgentActive} agentStatus={agent.agentStatus}
           agentMetrics={agent.agentMetrics} agentError={agent.agentError}
-          onStopAgent={agent.handleStopAgent} onBackToList={onBackToList}
+          onStopAgent={() => { void agent.handleStopAgent(); }} onBackToList={onBackToList}
           isMobile={isMobile} onOpenSidebar={onOpenSidebar}
           hasMessages={visibleMessages.length > 0}
           onModeChange={agent.setChatMode} onOpenAgentSettings={_onOpenAgentSettings}
@@ -200,17 +286,26 @@ export function ChatView({
         </ErrorBoundary>
       ) : (
         <ErrorBoundary name="MessageList">
-          <MessageList
-            messages={visibleMessages} allMessages={allMessages}
-            isGenerating={isGenerating} streamingContent={streamingContent}
-            activeToolCalls={activeToolCalls} generatedImages={generatedImages}
-            toolCallRecords={stableToolCallRecords} asyncOperations={asyncOperations}
-            scrollToMessageId={scrollToMessageId} onScrollComplete={onScrollComplete}
-            viewMode={viewMode} onRegenerateMessage={onRegenerateMessage}
-            onSelectBranch={onSelectBranch} onForkConversation={onForkConversation}
-            onEditMessage={onEditMessage} onOpenAsyncDrawer={handleOpenDrawer}
-            isRegenerating={isRegenerating} isForking={isForking}
-          />
+          <div data-testid="message-list" className="flex flex-1 min-h-0 flex-col">
+            <MessageList
+              messages={messageItems}
+              renderMessage={renderMessage}
+              empty={(
+                <div className="flex-1 flex items-center justify-center p-8" data-testid="empty-messages">
+                  <div className="text-center max-w-sm">
+                    <div className="w-16 h-16 rounded-2xl bg-indigo-500/20 flex items-center justify-center mx-auto mb-4">
+                      <Bot className="h-8 w-8 text-indigo-400" />
+                    </div>
+                    <h3 className="text-lg font-medium text-slate-900 dark:text-white mb-2">Start a conversation</h3>
+                    <p className="text-sm text-slate-500 dark:text-slate-400">Type a message below to begin chatting with the AI assistant. Ask questions, request help with tasks, or just have a conversation.</p>
+                  </div>
+                </div>
+              )}
+              footer={messageFooter}
+              scrollToMessageId={scrollToMessageId} onScrollComplete={onScrollComplete}
+              height="100%" className="flex-1 min-h-0"
+            />
+          </div>
         </ErrorBoundary>
       )}
 

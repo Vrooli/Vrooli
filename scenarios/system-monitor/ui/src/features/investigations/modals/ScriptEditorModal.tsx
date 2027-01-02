@@ -1,10 +1,31 @@
 import { useState, useEffect } from 'react';
+import { Select } from '@vrooli/react-component-library/Select/2';
+import { Input as RclInput } from '@vrooli/react-component-library/Input/1';
+import { Textarea as RclTextarea } from '@vrooli/react-component-library/Textarea/1';
 import { Play, Save, Eye, Edit, Loader } from 'lucide-react';
-import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
-import { tomorrow } from 'react-syntax-highlighter/dist/esm/styles/prism';
-import { Modal, ModalHeader } from '../../../shared/components/Modal';
+import { ScriptHighlighter } from '../../../shared/components/LazyScriptHighlighter';
+import { DialogBody, DialogContent, DialogHeader, DialogRoot, DialogTitle } from '@vrooli/react-component-library/Dialog/1';
 import type { InvestigationScript } from '../../../types';
 import { timestampFromDate } from '@bufbuild/protobuf/wkt';
+import { create } from '@bufbuild/protobuf';
+import { InvestigationScriptSchema } from '@vrooli/proto-types/system-monitor/v1/scripts/scripts_pb';
+import { ActionButton } from '../../../shared/components/ActionButton';
+import { Button as RclButton } from '@vrooli/react-component-library/Button/2';
+import { extractErrorMessage } from '../../../shared/api/apiFetch';
+import { useRemoteReadOnly } from '../../machines/subjectContext';
+import './ScriptModal.css';
+
+const makeScriptData = (script?: InvestigationScript): InvestigationScript => create(InvestigationScriptSchema, {
+  id: script?.id ?? '',
+  name: script?.name ?? '',
+  description: script?.description ?? '',
+  category: script?.category ?? 'performance',
+  createdAt: script?.createdAt ?? timestampFromDate(new Date()),
+  updatedAt: script?.updatedAt ?? timestampFromDate(new Date()),
+  author: script?.author ?? 'user',
+  enabled: script?.enabled ?? true,
+});
+
 
 interface ScriptEditorModalProps {
   isOpen: boolean;
@@ -25,29 +46,20 @@ export const ScriptEditorModal = ({
   onExecute,
   onSave
 }: ScriptEditorModalProps) => {
+  const readOnly = useRemoteReadOnly();
   const [currentMode, setCurrentMode] = useState<'view' | 'edit'>(mode === 'create' ? 'edit' : 'view');
   const [scriptContent, setScriptContent] = useState(initialContent || '');
   const [isExecuting, setIsExecuting] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
-  const [scriptData, setScriptData] = useState<InvestigationScript>({
-    id: script?.id || '',
-    name: script?.name || '',
-    description: script?.description || '',
-    category: script?.category || 'performance',
-    createdAt: script?.createdAt ?? timestampFromDate(new Date()),
-    updatedAt: script?.updatedAt ?? timestampFromDate(new Date()),
-    author: script?.author || 'user',
-    enabled: script?.enabled ?? true
-  } as InvestigationScript);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [scriptData, setScriptData] = useState<InvestigationScript>(() => makeScriptData(script));
 
   useEffect(() => {
-    if (script) {
-      setScriptData(script);
-    }
-    if (initialContent) {
-      setScriptContent(initialContent);
-    }
-  }, [script, initialContent]);
+    if (!isOpen) return;
+    setCurrentMode(mode === 'create' ? 'edit' : 'view');
+    setScriptData(makeScriptData(script));
+    setScriptContent(initialContent ?? '');
+  }, [initialContent, isOpen, mode, script]);
 
   const handleExecute = async () => {
     if (!script?.id || !scriptContent) return;
@@ -66,10 +78,11 @@ export const ScriptEditorModal = ({
     if (!onSave) return;
 
     setIsSaving(true);
+    setSaveError(null);
     try {
       await onSave(scriptData, scriptContent);
     } catch (error) {
-      console.error('Failed to save script:', error);
+      setSaveError(`Save not confirmed: ${extractErrorMessage(error, 'The request failed.')}.`);
     } finally {
       setIsSaving(false);
     }
@@ -80,211 +93,146 @@ export const ScriptEditorModal = ({
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} className="modal-lg" ariaLabel="Script editor">
-      <ModalHeader onClose={onClose}>
-        <div className="icon-text" style={{ gap: 'var(--spacing-md)' }}>
-          <div style={{ flex: 1 }}>
-            <h3 style={{
-              margin: '0 0 var(--spacing-xs) 0',
-              color: 'var(--color-text-heading)',
-              fontSize: 'var(--text-xl)'
-            }}>
+    <DialogRoot open={isOpen} onOpenChange={open => { if (!open) onClose(); }} fullScreenMobile contentClassName="system-monitor-modal system-monitor-modal--lg">
+      <DialogContent>
+      <DialogTitle className="rcl-visually-hidden">Script editor</DialogTitle>
+      <DialogHeader onClose={onClose}>
+        <div className="icon-text gap-md">
+          <div className="script-editor__identity">
+            <h3 className="script-modal__title">
               {script?.name || 'New Investigation Script'}
             </h3>
-            <p style={{
-              margin: 0,
-              color: 'var(--color-text-secondary)',
-              fontSize: 'var(--text-sm)'
-            }}>
+            <p className="m-0 text-dim-sm">
               {script?.description || 'Enter script description...'}
             </p>
           </div>
 
           <div className="icon-text">
             {mode !== 'create' && (
-              <button
-                className="btn btn-action"
+              <ActionButton
+
                 onClick={toggleMode}
+                disabled={readOnly}
                 title={currentMode === 'view' ? 'Edit Script' : 'View Script'}
               >
                 {currentMode === 'view' ? <Edit size={16} /> : <Eye size={16} />}
                 {currentMode === 'view' ? 'EDIT' : 'VIEW'}
-              </button>
+              </ActionButton>
             )}
 
             {scriptContent && (
-              <button
-                className="btn btn-primary"
-                onClick={handleExecute}
-                disabled={isExecuting}
-                title="Execute Script"
+              <RclButton
+
+                onClick={() => { void handleExecute(); }}
+                disabled={readOnly || isExecuting}
+                title={readOnly ? 'Read-only access: script execution is disabled for this machine' : 'Execute Script'} variant="primary" size="sm" shape="square"
               >
                 {isExecuting ? <Loader size={16} className="animate-spin" /> : <Play size={16} />}
                 {isExecuting ? 'RUNNING...' : 'RUN'}
-              </button>
+              </RclButton>
             )}
 
             {(currentMode === 'edit' || mode === 'create') && onSave && (
-              <button
-                className="btn btn-action"
-                onClick={handleSave}
-                disabled={isSaving}
-                title="Save Script"
+              <ActionButton
+                variant="primary"
+                onClick={() => { void handleSave(); }}
+                disabled={readOnly || isSaving}
+                title={readOnly ? 'Read-only access: script edits are disabled for this machine' : 'Save Script'}
               >
                 {isSaving ? <Loader size={16} className="animate-spin" /> : <Save size={16} />}
                 {isSaving ? 'SAVING...' : 'SAVE'}
-              </button>
+              </ActionButton>
             )}
           </div>
         </div>
-      </ModalHeader>
+      </DialogHeader>
 
-      <div className="modal-body" style={{
-        flex: 1,
-        display: 'flex',
-        flexDirection: 'column',
-        overflow: 'hidden',
-        padding: 0
-      }}>
+      <DialogBody className="modal-body__fill">
+
+        {saveError && <p className="script-editor__save-error" role="alert">{saveError} Retry to confirm.</p>}
 
         {/* Script Metadata (when editing) */}
         {(currentMode === 'edit' || mode === 'create') && (
-          <div className="script-metadata" style={{
-            padding: 'var(--spacing-md)',
-            borderBottom: '1px solid var(--color-primary-muted)',
-            background: 'var(--overlay-medium)'
-          }}>
-            <div style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))',
-              gap: 'var(--spacing-md)'
-            }}>
+          <div className="script-metadata script-editor__metadata">
+            <div className="script-editor__fields">
               <div>
-                <label className="input-label">Script ID:</label>
-                <input
+                <label className="input-label" htmlFor="script-id">Script ID</label>
+                <RclInput
+                  id="script-id"
                   type="text"
-                  className="input-field"
                   value={scriptData.id}
-                  onChange={(e) => setScriptData({...scriptData, id: e.target.value})}
+                  onChange={(e) => { setScriptData({...scriptData, id: e.target.value}); }}
                   placeholder="script-name"
                 />
               </div>
 
               <div>
-                <label className="input-label">Name:</label>
-                <input
+                <label className="input-label" htmlFor="script-name">Name</label>
+                <RclInput
+                  id="script-name"
                   type="text"
-                  className="input-field"
                   value={scriptData.name}
-                  onChange={(e) => setScriptData({...scriptData, name: e.target.value})}
+                  onChange={(e) => { setScriptData({...scriptData, name: e.target.value}); }}
                   placeholder="Human readable name"
                 />
               </div>
 
               <div>
-                <label className="input-label">Category:</label>
-                <select
-                  className="input-field"
+                <label className="input-label" htmlFor="script-category">Category:</label>
+                <Select
+                  id="script-category"
                   value={scriptData.category}
-                  onChange={(e) => setScriptData({...scriptData, category: e.target.value})}
-                >
-                  <option value="performance">Performance</option>
-                  <option value="process-analysis">Process Analysis</option>
-                  <option value="resource-management">Resource Management</option>
-                  <option value="network">Network</option>
-                  <option value="storage">Storage</option>
-                </select>
+                  onValueChange={(category) => { setScriptData({...scriptData, category}); }}
+                  options={[
+                    { value: 'performance', label: 'Performance' },
+                    { value: 'process-analysis', label: 'Process Analysis' },
+                    { value: 'resource-management', label: 'Resource Management' },
+                    { value: 'network', label: 'Network' },
+                    { value: 'storage', label: 'Storage' },
+                  ]}
+                />
               </div>
             </div>
 
-            <div style={{ marginTop: 'var(--spacing-md)' }}>
-              <label className="input-label">Description:</label>
-              <textarea
-                className="input-field"
+            <div className="mt-md">
+              <label className="input-label" htmlFor="script-description">Description</label>
+              <RclTextarea
+                id="script-description"
+                className="script-editor__description"
                 value={scriptData.description}
-                onChange={(e) => setScriptData({...scriptData, description: e.target.value})}
+                onChange={(e) => { setScriptData({...scriptData, description: e.target.value}); }}
                 placeholder="Brief description of what this script investigates"
                 rows={2}
-                style={{ resize: 'vertical' }}
               />
             </div>
           </div>
         )}
 
         {/* Code Editor/Viewer */}
-        <div className="code-section" style={{
-          flex: 1,
-          display: 'flex',
-          flexDirection: 'column',
-          overflow: 'hidden'
-        }}>
-          <div className="code-header" style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            padding: 'var(--spacing-sm) var(--spacing-md)',
-            background: 'var(--color-primary-muted)',
-            borderBottom: '1px solid var(--color-primary-muted)',
-            fontSize: 'var(--text-sm)',
-            color: 'var(--color-text-heading)'
-          }}>
-            <span>Script Code</span>
-            <div style={{ color: 'var(--color-text-secondary)' }}>
+        <div className="code-section flex-1 flex-col overflow-hidden">
+          <div className="code-header script-editor__code-header">
+            <span id="script-code-label">Script Code</span>
+            <div className="text-secondary">
               {currentMode === 'view' ? 'Read Only' : 'Editable'} | {scriptContent.length} chars
             </div>
           </div>
 
-          <div style={{ flex: 1, overflow: 'auto' }}>
+          <div className="script-editor__code-content">
             {currentMode === 'view' ? (
-              <SyntaxHighlighter
-                language="bash"
-                style={{
-                  ...tomorrow,
-                  'pre[class*="language-"]': {
-                    ...tomorrow['pre[class*="language-"]'],
-                    background: 'var(--overlay-backdrop)',
-                    margin: 0,
-                    padding: 'var(--spacing-md)',
-                    fontSize: 'var(--text-sm)',
-                    fontFamily: 'var(--font-mono)',
-                    lineHeight: '1.5'
-                  }
-                }}
-                customStyle={{
-                  background: 'var(--overlay-backdrop)',
-                  margin: 0,
-                  fontSize: 'var(--text-sm)',
-                  fontFamily: 'var(--font-mono)'
-                }}
-              >
-                {scriptContent || '# No script content available'}
-              </SyntaxHighlighter>
+              <ScriptHighlighter content={scriptContent || '# No script content available'} />
             ) : (
-              <textarea
+              <RclTextarea
+                aria-labelledby="script-code-label"
                 value={scriptContent}
-                onChange={(e) => setScriptContent(e.target.value)}
+                onChange={(e) => { setScriptContent(e.target.value); }}
                 placeholder="#!/bin/bash&#10;# Your investigation script here..."
-                style={{
-                  width: '100%',
-                  height: '100%',
-                  padding: 'var(--spacing-md)',
-                  background: 'var(--overlay-backdrop)',
-                  border: 'none',
-                  color: 'var(--color-text)',
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: 'var(--text-sm)',
-                  lineHeight: '1.5',
-                  resize: 'none',
-                  outline: 'none',
-                  whiteSpace: 'pre',
-                  overflowWrap: 'normal',
-                  tabSize: 2
-                }}
+                className="script-editor__source"
               />
             )}
           </div>
         </div>
-      </div>
-    </Modal>
+      </DialogBody>
+      </DialogContent>
+    </DialogRoot>
   );
 };

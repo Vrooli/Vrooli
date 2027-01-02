@@ -164,7 +164,7 @@ export function Combobox({
                   className={cn(
                     "w-full px-3 py-2 text-left text-sm transition-colors",
                     "hover:bg-white/5 focus:bg-white/5 focus:outline-none",
-                    suggestion === value ? "text-indigo-300 bg-indigo-600/20" : "text-slate-300"
+                    suggestion === value ? "text-indigo-300 bg-app-primary/20" : "text-slate-300"
                   )}
                 >
                   {suggestion}

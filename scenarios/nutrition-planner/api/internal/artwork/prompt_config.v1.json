@@ -1,0 +1,10 @@
+{
+  "version": "artwork-prompt-v1",
+  "themes": {
+    "meal.light": ["Editorial food photograph with the plated meal centered in frame.", "Soft natural daylight."],
+    "meal.evening": ["Editorial food photograph with the plated meal centered in frame.", "Warm, soft evening kitchen light."],
+    "scene.light": ["Wide editorial food photograph of the plated meal in a home kitchen, with clean counter space around the plate.", "Soft natural daylight."],
+    "scene.evening": ["Wide editorial food photograph of the plated meal in a home kitchen, with clean counter space around the plate.", "Warm, soft evening kitchen light."]
+  },
+  "finish": "Realistic food and textures. No people, lettering, logos, or interface elements."
+}

@@ -1,0 +1,154 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "leaving",
+    "title": "Leaving",
+    "routes": [
+      "/rules/leaving"
+    ],
+    "purpose": "Review one frozen removal plan, what stays and what cannot be undone, confirm the exact reviewed version, then separately approve real managed removal and observe what remains. Terminal lines are only a fallback when unsupported.",
+    "prd_refs": [
+      "OT-P0-011"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "What goes, what is put back, what stays yours, what cannot be taken back, and what cannot be removed safely."
+    },
+    {
+      "statement": "A person chooses scope and keep-data (defaulting to keep customer work, keys and backups), reviews one frozen plan, and types the computer name to recheck it."
+    },
+    {
+      "statement": "Confirmation alone removes nothing and never mints a break-glass token. A separate explicit irreversible approval performs managed removal through the cliinstall owner, or through the releaseinstall owner for a packaged desktop's verified separately owned managed runtime, independently observes the effect, shows retained items and retry/reinstall guidance, and keeps the running shell/supervisor, shared and unknown data."
+    },
+    {
+      "statement": "Terminal handoff is a fallback only when an entry class cannot be managed or checked here. The desktop app itself and unrelated or legacy installations stay protected; a verified managed runtime can be removed without shell commands."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "description": "The preview, scope and keep-data choices, and the control to plan removal.",
+      "setup": {
+        "route": "/rules/leaving"
+      }
+    },
+    {
+      "id": "review",
+      "description": "One frozen plan with goes, stays, unsupported, recovery, reinstall, space, and the confirmation name field. Confirming only rechecks the plan."
+    },
+    {
+      "id": "confirmed",
+      "description": "The plan was rechecked. A separate explicit irreversible approval control is shown; nothing is removed until it is checked and pressed. Fallback terminal lines and copy controls are available only as a fallback."
+    },
+    {
+      "id": "blocked",
+      "description": "A packaged desktop app or an unreadable installation says why no platform plan can be prepared."
+    },
+    {
+      "id": "loading",
+      "description": "The answer is on its way. The title says what is being fetched."
+    },
+    {
+      "id": "request-error",
+      "description": "The computer did not answer. The reason is said, with one button to ask again."
+    },
+    {
+      "id": "result",
+      "description": "The managed removal effect: removed, remaining, cannot-check, retained work, reinstall guidance, and an independent check control."
+    },
+    {
+      "id": "resume",
+      "description": "A frozen plan that stopped partway with removed, remaining, not-checked and retained items, and a control to continue the same plan without planning new targets."
+    }
+  ],
+  "elements": [
+    {
+      "id": "title",
+      "role": "heading",
+      "description": "The one sentence that says where you are or what is going on."
+    },
+    {
+      "id": "places",
+      "role": "navigation",
+      "description": "Home, Apps, Keys, Rules, Computers."
+    },
+    {
+      "id": "computer",
+      "role": "link",
+      "description": "The name of the computer this is about."
+    }
+  ],
+  "claims": [
+    {
+      "id": "says-where-you-are",
+      "type": "element-present",
+      "statement": "One title says in a whole sentence or a name what this screen is about.",
+      "tier": "machine",
+      "elements": [
+        "title"
+      ],
+      "states": [
+        "default"
+      ]
+    },
+    {
+      "id": "the-places-stay",
+      "type": "element-present",
+      "statement": "The five places and the name of the computer are in view on every screen.",
+      "tier": "machine",
+      "elements": [
+        "places",
+        "computer"
+      ],
+      "states": [
+        "default"
+      ]
+    },
+    {
+      "id": "never-runs-it",
+      "type": "custom",
+      "statement": "Confirmation alone removes nothing. Managed removal requires a separate explicit irreversible approval bound to the reviewed plan.",
+      "tier": "manual"
+    },
+    {
+      "id": "desktop-own-removal",
+      "type": "custom",
+      "statement": "A packaged desktop app itself is protected and removed with its own OS settings; a verified separately owned managed runtime is reviewed and removed through the managed owner, while unrelated or external installations are refused.",
+      "tier": "manual"
+    },
+    {
+      "id": "managed-removal-observes-effect",
+      "type": "custom",
+      "statement": "After explicit approval, removal runs through the cliinstall owner and independently observes what remains, keeping protected, shared and unknown items.",
+      "tier": "manual"
+    },
+    {
+      "id": "resume-partial-plan",
+      "type": "custom",
+      "statement": "A partial or interrupted removal can be checked and retried with the same frozen plan and review version, and shows reinstall guidance.",
+      "tier": "manual"
+    },
+    {
+      "id": "desktop-managed-runtime-removal",
+      "type": "custom",
+      "statement": "On packaged desktop Cepheus, only exact verified releaseinstall managed runtime generations and receipt are removable after explicit approval; app data stays, running/in-use resources and foreign data are refused, and partial removal retries the same review.",
+      "tier": "manual"
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "title": {
+        "selector": "main h1"
+      },
+      "places": {
+        "testid": "shell-nav"
+      },
+      "computer": {
+        "testid": "shell-computer"
+      }
+    }
+  }
+}

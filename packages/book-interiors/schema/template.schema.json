@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vrooli.local/book-interiors/template/v1",
+  "title": "Book interiors type template",
+  "type": "object",
+  "required": ["schema", "type", "title", "audience", "book_studio_reading_level", "params", "page_types", "sequence_rules", "randomise"],
+  "properties": {
+    "schema": {"const": "book-interiors/template/v1"},
+    "type": {"type": "string", "pattern": "^[a-z][a-z0-9-]*$"},
+    "title": {"type": "string", "minLength": 1},
+    "audience": {"type": "string", "minLength": 1},
+    "built": {"type": "string"},
+    "list": {"type": "string"},
+    "book_studio_reading_level": {"type": "string", "minLength": 1},
+    "source_key": {"type": "string"},
+    "params": {"type": "object"},
+    "page_types": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "role"],
+        "properties": {
+          "id": {"type": "string", "minLength": 1},
+          "role": {"type": "string", "minLength": 1},
+          "share": {"type": "string"},
+          "text": {"type": "string"},
+          "source": {"type": "array", "items": {"type": "string"}}
+        },
+        "additionalProperties": true
+      }
+    },
+    "sequence_rules": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "rule"],
+        "properties": {
+          "id": {"type": "string", "minLength": 1},
+          "rule": {"type": "string", "minLength": 1},
+          "source": {"type": "array", "items": {"type": "string"}}
+        },
+        "additionalProperties": true
+      }
+    },
+    "weak_form_replaced": {"type": "array"},
+    "randomise": {
+      "type": "object",
+      "required": ["parameters", "invariants"],
+      "properties": {
+        "note": {"type": "string"},
+        "parameters": {"type": "array"},
+        "invariants": {"type": "array"}
+      },
+      "additionalProperties": true
+    },
+    "counts": {"type": "object"}
+  },
+  "additionalProperties": true
+}

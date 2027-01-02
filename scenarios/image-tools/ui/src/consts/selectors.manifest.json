@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "selectors": {
+    "surface.make": {
+      "testId": "tarazed-make",
+      "selector": "[data-testid=\"tarazed-make\"]"
+    },
+    "surface.toolkit": {
+      "testId": "tarazed-toolkit",
+      "selector": "[data-testid=\"tarazed-toolkit\"]"
+    },
+    "surface.collections": {
+      "testId": "tarazed-collections",
+      "selector": "[data-testid=\"tarazed-collections\"]"
+    },
+    "surface.activity": {
+      "testId": "tarazed-activity",
+      "selector": "[data-testid=\"tarazed-activity\"]"
+    },
+    "surface.computer": {
+      "testId": "tarazed-computer",
+      "selector": "[data-testid=\"tarazed-computer\"]"
+    },
+    "surface.settings": {
+      "testId": "tarazed-settings",
+      "selector": "[data-testid=\"tarazed-settings\"]"
+    },
+    "surface.rules": {
+      "testId": "tarazed-rules",
+      "selector": "[data-testid=\"tarazed-rules\"]"
+    }
+  },
+  "dynamicSelectors": {},
+  "sources": {
+    "ui/src/consts/selectors.library.ts": "b59c9936b32366ad576ac2f7b9f9690194df4834f034ef71efa4836e71883eda",
+    "ui/src/consts/selectors.ts": "46734cdece0f9cc2def736a49a426c404fa56c85b272d2d33b1eabbded2d1b37"
+  }
+}

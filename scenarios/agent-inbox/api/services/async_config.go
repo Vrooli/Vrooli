@@ -10,7 +10,11 @@
 // extracting them to environment variables or configuration files.
 package services
 
-import "time"
+import (
+	"time"
+
+	"agent-inbox/integrations"
+)
 
 // =============================================================================
 // Polling Configuration
@@ -111,7 +115,7 @@ const (
 	//
 	// Trade-off: Larger allows bigger payloads but uses more memory per request.
 	// 16MB handles most image generation responses.
-	MaxSSEScanTokenSize = 16 * 1024 * 1024 // 16 MB
+	MaxSSEScanTokenSize = integrations.MaxOpenRouterSSEBytes
 )
 
 // =============================================================================

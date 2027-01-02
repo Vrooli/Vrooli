@@ -1,0 +1,1501 @@
+{
+  "metadata": {
+    "name": "every-screen",
+    "description": "Open every screen that needs no id on the running product, and keep a picture of each. Changes nothing.",
+    "requirement": "ONB-UX-WCAG-AA",
+    "version": "1",
+    "labels": {
+      "reset": "none",
+      "surface": "experience-onboarding"
+    },
+    "execution_mode": "observer"
+  },
+  "nodes": [
+    {
+      "id": "open-home",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_UNSPECIFIED",
+          "scenario": "vrooli-onboarding",
+          "scenario_path": "/",
+          "wait_until": "NAVIGATE_WAIT_EVENT_LOAD"
+        },
+        "metadata": {
+          "label": "Open /"
+        }
+      }
+    },
+    {
+      "id": "see-home",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/shell.panel",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 20000
+        },
+        "metadata": {
+          "label": "The card is there"
+        }
+      }
+    },
+    {
+      "id": "keep-home",
+      "action": {
+        "type": "ACTION_TYPE_SCREENSHOT",
+        "screenshot": {
+          "full_page": false
+        },
+        "metadata": {
+          "label": "Keep a picture of /"
+        }
+      }
+    },
+    {
+      "id": "open-front-door",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_UNSPECIFIED",
+          "scenario": "vrooli-onboarding",
+          "scenario_path": "/welcome",
+          "wait_until": "NAVIGATE_WAIT_EVENT_LOAD"
+        },
+        "metadata": {
+          "label": "Open /welcome"
+        }
+      }
+    },
+    {
+      "id": "see-front-door",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/shell.panel",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 20000
+        },
+        "metadata": {
+          "label": "The card is there"
+        }
+      }
+    },
+    {
+      "id": "keep-front-door",
+      "action": {
+        "type": "ACTION_TYPE_SCREENSHOT",
+        "screenshot": {
+          "full_page": false
+        },
+        "metadata": {
+          "label": "Keep a picture of /welcome"
+        }
+      }
+    },
+    {
+      "id": "open-look-around",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_UNSPECIFIED",
+          "scenario": "vrooli-onboarding",
+          "scenario_path": "/welcome/look",
+          "wait_until": "NAVIGATE_WAIT_EVENT_LOAD"
+        },
+        "metadata": {
+          "label": "Open /welcome/look"
+        }
+      }
+    },
+    {
+      "id": "see-look-around",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/shell.panel",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 20000
+        },
+        "metadata": {
+          "label": "The card is there"
+        }
+      }
+    },
+    {
+      "id": "keep-look-around",
+      "action": {
+        "type": "ACTION_TYPE_SCREENSHOT",
+        "screenshot": {
+          "full_page": false
+        },
+        "metadata": {
+          "label": "Keep a picture of /welcome/look"
+        }
+      }
+    },
+    {
+      "id": "open-what-do-you-want",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_UNSPECIFIED",
+          "scenario": "vrooli-onboarding",
+          "scenario_path": "/welcome/want",
+          "wait_until": "NAVIGATE_WAIT_EVENT_LOAD"
+        },
+        "metadata": {
+          "label": "Open /welcome/want"
+        }
+      }
+    },
+    {
+      "id": "see-what-do-you-want",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/shell.panel",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 20000
+        },
+        "metadata": {
+          "label": "The card is there"
+        }
+      }
+    },
+    {
+      "id": "keep-what-do-you-want",
+      "action": {
+        "type": "ACTION_TYPE_SCREENSHOT",
+        "screenshot": {
+          "full_page": false
+        },
+        "metadata": {
+          "label": "Keep a picture of /welcome/want"
+        }
+      }
+    },
+    {
+      "id": "open-first-plan",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_UNSPECIFIED",
+          "scenario": "vrooli-onboarding",
+          "scenario_path": "/welcome/plan",
+          "wait_until": "NAVIGATE_WAIT_EVENT_LOAD"
+        },
+        "metadata": {
+          "label": "Open /welcome/plan"
+        }
+      }
+    },
+    {
+      "id": "see-first-plan",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/shell.panel",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 20000
+        },
+        "metadata": {
+          "label": "The card is there"
+        }
+      }
+    },
+    {
+      "id": "keep-first-plan",
+      "action": {
+        "type": "ACTION_TYPE_SCREENSHOT",
+        "screenshot": {
+          "full_page": false
+        },
+        "metadata": {
+          "label": "Keep a picture of /welcome/plan"
+        }
+      }
+    },
+    {
+      "id": "open-your-apps",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_UNSPECIFIED",
+          "scenario": "vrooli-onboarding",
+          "scenario_path": "/apps",
+          "wait_until": "NAVIGATE_WAIT_EVENT_LOAD"
+        },
+        "metadata": {
+          "label": "Open /apps"
+        }
+      }
+    },
+    {
+      "id": "see-your-apps",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/shell.panel",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 20000
+        },
+        "metadata": {
+          "label": "The card is there"
+        }
+      }
+    },
+    {
+      "id": "keep-your-apps",
+      "action": {
+        "type": "ACTION_TYPE_SCREENSHOT",
+        "screenshot": {
+          "full_page": false
+        },
+        "metadata": {
+          "label": "Keep a picture of /apps"
+        }
+      }
+    },
+    {
+      "id": "open-get-more",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_UNSPECIFIED",
+          "scenario": "vrooli-onboarding",
+          "scenario_path": "/apps/more",
+          "wait_until": "NAVIGATE_WAIT_EVENT_LOAD"
+        },
+        "metadata": {
+          "label": "Open /apps/more"
+        }
+      }
+    },
+    {
+      "id": "see-get-more",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/shell.panel",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 20000
+        },
+        "metadata": {
+          "label": "The card is there"
+        }
+      }
+    },
+    {
+      "id": "keep-get-more",
+      "action": {
+        "type": "ACTION_TYPE_SCREENSHOT",
+        "screenshot": {
+          "full_page": false
+        },
+        "metadata": {
+          "label": "Keep a picture of /apps/more"
+        }
+      }
+    },
+    {
+      "id": "open-shared-parts",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_UNSPECIFIED",
+          "scenario": "vrooli-onboarding",
+          "scenario_path": "/apps/parts",
+          "wait_until": "NAVIGATE_WAIT_EVENT_LOAD"
+        },
+        "metadata": {
+          "label": "Open /apps/parts"
+        }
+      }
+    },
+    {
+      "id": "see-shared-parts",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/shell.panel",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 20000
+        },
+        "metadata": {
+          "label": "The card is there"
+        }
+      }
+    },
+    {
+      "id": "keep-shared-parts",
+      "action": {
+        "type": "ACTION_TYPE_SCREENSHOT",
+        "screenshot": {
+          "full_page": false
+        },
+        "metadata": {
+          "label": "Keep a picture of /apps/parts"
+        }
+      }
+    },
+    {
+      "id": "open-updates",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_UNSPECIFIED",
+          "scenario": "vrooli-onboarding",
+          "scenario_path": "/updates",
+          "wait_until": "NAVIGATE_WAIT_EVENT_LOAD"
+        },
+        "metadata": {
+          "label": "Open /updates"
+        }
+      }
+    },
+    {
+      "id": "see-updates",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/shell.panel",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 20000
+        },
+        "metadata": {
+          "label": "The card is there"
+        }
+      }
+    },
+    {
+      "id": "keep-updates",
+      "action": {
+        "type": "ACTION_TYPE_SCREENSHOT",
+        "screenshot": {
+          "full_page": false
+        },
+        "metadata": {
+          "label": "Keep a picture of /updates"
+        }
+      }
+    },
+    {
+      "id": "open-plan",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_UNSPECIFIED",
+          "scenario": "vrooli-onboarding",
+          "scenario_path": "/plan",
+          "wait_until": "NAVIGATE_WAIT_EVENT_LOAD"
+        },
+        "metadata": {
+          "label": "Open /plan"
+        }
+      }
+    },
+    {
+      "id": "see-plan",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/shell.panel",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 20000
+        },
+        "metadata": {
+          "label": "The card is there"
+        }
+      }
+    },
+    {
+      "id": "keep-plan",
+      "action": {
+        "type": "ACTION_TYPE_SCREENSHOT",
+        "screenshot": {
+          "full_page": false
+        },
+        "metadata": {
+          "label": "Keep a picture of /plan"
+        }
+      }
+    },
+    {
+      "id": "open-world",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_UNSPECIFIED",
+          "scenario": "vrooli-onboarding",
+          "scenario_path": "/world",
+          "wait_until": "NAVIGATE_WAIT_EVENT_LOAD"
+        },
+        "metadata": {
+          "label": "Open /world"
+        }
+      }
+    },
+    {
+      "id": "see-world",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/shell.panel",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 20000
+        },
+        "metadata": {
+          "label": "The card is there"
+        }
+      }
+    },
+    {
+      "id": "keep-world",
+      "action": {
+        "type": "ACTION_TYPE_SCREENSHOT",
+        "screenshot": {
+          "full_page": false
+        },
+        "metadata": {
+          "label": "Keep a picture of /world"
+        }
+      }
+    },
+    {
+      "id": "open-support",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_UNSPECIFIED",
+          "scenario": "vrooli-onboarding",
+          "scenario_path": "/support",
+          "wait_until": "NAVIGATE_WAIT_EVENT_LOAD"
+        },
+        "metadata": {
+          "label": "Open /support"
+        }
+      }
+    },
+    {
+      "id": "see-support",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/shell.panel",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 20000
+        },
+        "metadata": {
+          "label": "The card is there"
+        }
+      }
+    },
+    {
+      "id": "keep-support",
+      "action": {
+        "type": "ACTION_TYPE_SCREENSHOT",
+        "screenshot": {
+          "full_page": false
+        },
+        "metadata": {
+          "label": "Keep a picture of /support"
+        }
+      }
+    },
+    {
+      "id": "open-thanks",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_UNSPECIFIED",
+          "scenario": "vrooli-onboarding",
+          "scenario_path": "/support/thanks",
+          "wait_until": "NAVIGATE_WAIT_EVENT_LOAD"
+        },
+        "metadata": {
+          "label": "Open /support/thanks"
+        }
+      }
+    },
+    {
+      "id": "see-thanks",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/shell.panel",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 20000
+        },
+        "metadata": {
+          "label": "The card is there"
+        }
+      }
+    },
+    {
+      "id": "keep-thanks",
+      "action": {
+        "type": "ACTION_TYPE_SCREENSHOT",
+        "screenshot": {
+          "full_page": false
+        },
+        "metadata": {
+          "label": "Keep a picture of /support/thanks"
+        }
+      }
+    },
+    {
+      "id": "open-account",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_UNSPECIFIED",
+          "scenario": "vrooli-onboarding",
+          "scenario_path": "/account",
+          "wait_until": "NAVIGATE_WAIT_EVENT_LOAD"
+        },
+        "metadata": {
+          "label": "Open /account"
+        }
+      }
+    },
+    {
+      "id": "see-account",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/shell.panel",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 20000
+        },
+        "metadata": {
+          "label": "The card is there"
+        }
+      }
+    },
+    {
+      "id": "keep-account",
+      "action": {
+        "type": "ACTION_TYPE_SCREENSHOT",
+        "screenshot": {
+          "full_page": false
+        },
+        "metadata": {
+          "label": "Keep a picture of /account"
+        }
+      }
+    },
+    {
+      "id": "open-keys",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_UNSPECIFIED",
+          "scenario": "vrooli-onboarding",
+          "scenario_path": "/keys",
+          "wait_until": "NAVIGATE_WAIT_EVENT_LOAD"
+        },
+        "metadata": {
+          "label": "Open /keys"
+        }
+      }
+    },
+    {
+      "id": "see-keys",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/shell.panel",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 20000
+        },
+        "metadata": {
+          "label": "The card is there"
+        }
+      }
+    },
+    {
+      "id": "keep-keys",
+      "action": {
+        "type": "ACTION_TYPE_SCREENSHOT",
+        "screenshot": {
+          "full_page": false
+        },
+        "metadata": {
+          "label": "Keep a picture of /keys"
+        }
+      }
+    },
+    {
+      "id": "open-paste-a-key",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_UNSPECIFIED",
+          "scenario": "vrooli-onboarding",
+          "scenario_path": "/keys/new",
+          "wait_until": "NAVIGATE_WAIT_EVENT_LOAD"
+        },
+        "metadata": {
+          "label": "Open /keys/new"
+        }
+      }
+    },
+    {
+      "id": "see-paste-a-key",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/shell.panel",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 20000
+        },
+        "metadata": {
+          "label": "The card is there"
+        }
+      }
+    },
+    {
+      "id": "keep-paste-a-key",
+      "action": {
+        "type": "ACTION_TYPE_SCREENSHOT",
+        "screenshot": {
+          "full_page": false
+        },
+        "metadata": {
+          "label": "Keep a picture of /keys/new"
+        }
+      }
+    },
+    {
+      "id": "open-key-store",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_UNSPECIFIED",
+          "scenario": "vrooli-onboarding",
+          "scenario_path": "/keys/store",
+          "wait_until": "NAVIGATE_WAIT_EVENT_LOAD"
+        },
+        "metadata": {
+          "label": "Open /keys/store"
+        }
+      }
+    },
+    {
+      "id": "see-key-store",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/shell.panel",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 20000
+        },
+        "metadata": {
+          "label": "The card is there"
+        }
+      }
+    },
+    {
+      "id": "keep-key-store",
+      "action": {
+        "type": "ACTION_TYPE_SCREENSHOT",
+        "screenshot": {
+          "full_page": false
+        },
+        "metadata": {
+          "label": "Keep a picture of /keys/store"
+        }
+      }
+    },
+    {
+      "id": "open-who-may-use-what",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_UNSPECIFIED",
+          "scenario": "vrooli-onboarding",
+          "scenario_path": "/keys/who",
+          "wait_until": "NAVIGATE_WAIT_EVENT_LOAD"
+        },
+        "metadata": {
+          "label": "Open /keys/who"
+        }
+      }
+    },
+    {
+      "id": "see-who-may-use-what",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/shell.panel",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 20000
+        },
+        "metadata": {
+          "label": "The card is there"
+        }
+      }
+    },
+    {
+      "id": "keep-who-may-use-what",
+      "action": {
+        "type": "ACTION_TYPE_SCREENSHOT",
+        "screenshot": {
+          "full_page": false
+        },
+        "metadata": {
+          "label": "Keep a picture of /keys/who"
+        }
+      }
+    },
+    {
+      "id": "open-rules",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_UNSPECIFIED",
+          "scenario": "vrooli-onboarding",
+          "scenario_path": "/rules",
+          "wait_until": "NAVIGATE_WAIT_EVENT_LOAD"
+        },
+        "metadata": {
+          "label": "Open /rules"
+        }
+      }
+    },
+    {
+      "id": "see-rules",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/shell.panel",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 20000
+        },
+        "metadata": {
+          "label": "The card is there"
+        }
+      }
+    },
+    {
+      "id": "keep-rules",
+      "action": {
+        "type": "ACTION_TYPE_SCREENSHOT",
+        "screenshot": {
+          "full_page": false
+        },
+        "metadata": {
+          "label": "Keep a picture of /rules"
+        }
+      }
+    },
+    {
+      "id": "open-computer-changes",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_UNSPECIFIED",
+          "scenario": "vrooli-onboarding",
+          "scenario_path": "/rules/computer",
+          "wait_until": "NAVIGATE_WAIT_EVENT_LOAD"
+        },
+        "metadata": {
+          "label": "Open /rules/computer"
+        }
+      }
+    },
+    {
+      "id": "see-computer-changes",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/shell.panel",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 20000
+        },
+        "metadata": {
+          "label": "The card is there"
+        }
+      }
+    },
+    {
+      "id": "keep-computer-changes",
+      "action": {
+        "type": "ACTION_TYPE_SCREENSHOT",
+        "screenshot": {
+          "full_page": false
+        },
+        "metadata": {
+          "label": "Keep a picture of /rules/computer"
+        }
+      }
+    },
+    {
+      "id": "open-past",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_UNSPECIFIED",
+          "scenario": "vrooli-onboarding",
+          "scenario_path": "/changes",
+          "wait_until": "NAVIGATE_WAIT_EVENT_LOAD"
+        },
+        "metadata": {
+          "label": "Open /changes"
+        }
+      }
+    },
+    {
+      "id": "see-past",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/shell.panel",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 20000
+        },
+        "metadata": {
+          "label": "The card is there"
+        }
+      }
+    },
+    {
+      "id": "keep-past",
+      "action": {
+        "type": "ACTION_TYPE_SCREENSHOT",
+        "screenshot": {
+          "full_page": false
+        },
+        "metadata": {
+          "label": "Keep a picture of /changes"
+        }
+      }
+    },
+    {
+      "id": "open-recovery",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_UNSPECIFIED",
+          "scenario": "vrooli-onboarding",
+          "scenario_path": "/rules/recovery",
+          "wait_until": "NAVIGATE_WAIT_EVENT_LOAD"
+        },
+        "metadata": {
+          "label": "Open /rules/recovery"
+        }
+      }
+    },
+    {
+      "id": "see-recovery",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/shell.panel",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 20000
+        },
+        "metadata": {
+          "label": "The card is there"
+        }
+      }
+    },
+    {
+      "id": "keep-recovery",
+      "action": {
+        "type": "ACTION_TYPE_SCREENSHOT",
+        "screenshot": {
+          "full_page": false
+        },
+        "metadata": {
+          "label": "Keep a picture of /rules/recovery"
+        }
+      }
+    },
+    {
+      "id": "open-terminal",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_UNSPECIFIED",
+          "scenario": "vrooli-onboarding",
+          "scenario_path": "/rules/terminal",
+          "wait_until": "NAVIGATE_WAIT_EVENT_LOAD"
+        },
+        "metadata": {
+          "label": "Open /rules/terminal"
+        }
+      }
+    },
+    {
+      "id": "see-terminal",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/shell.panel",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 20000
+        },
+        "metadata": {
+          "label": "The card is there"
+        }
+      }
+    },
+    {
+      "id": "keep-terminal",
+      "action": {
+        "type": "ACTION_TYPE_SCREENSHOT",
+        "screenshot": {
+          "full_page": false
+        },
+        "metadata": {
+          "label": "Keep a picture of /rules/terminal"
+        }
+      }
+    },
+    {
+      "id": "open-copy-setup",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_UNSPECIFIED",
+          "scenario": "vrooli-onboarding",
+          "scenario_path": "/rules/copy",
+          "wait_until": "NAVIGATE_WAIT_EVENT_LOAD"
+        },
+        "metadata": {
+          "label": "Open /rules/copy"
+        }
+      }
+    },
+    {
+      "id": "see-copy-setup",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/shell.panel",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 20000
+        },
+        "metadata": {
+          "label": "The card is there"
+        }
+      }
+    },
+    {
+      "id": "keep-copy-setup",
+      "action": {
+        "type": "ACTION_TYPE_SCREENSHOT",
+        "screenshot": {
+          "full_page": false
+        },
+        "metadata": {
+          "label": "Keep a picture of /rules/copy"
+        }
+      }
+    },
+    {
+      "id": "open-leaving",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_UNSPECIFIED",
+          "scenario": "vrooli-onboarding",
+          "scenario_path": "/rules/leaving",
+          "wait_until": "NAVIGATE_WAIT_EVENT_LOAD"
+        },
+        "metadata": {
+          "label": "Open /rules/leaving"
+        }
+      }
+    },
+    {
+      "id": "see-leaving",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/shell.panel",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 20000
+        },
+        "metadata": {
+          "label": "The card is there"
+        }
+      }
+    },
+    {
+      "id": "keep-leaving",
+      "action": {
+        "type": "ACTION_TYPE_SCREENSHOT",
+        "screenshot": {
+          "full_page": false
+        },
+        "metadata": {
+          "label": "Keep a picture of /rules/leaving"
+        }
+      }
+    },
+    {
+      "id": "open-computers",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_UNSPECIFIED",
+          "scenario": "vrooli-onboarding",
+          "scenario_path": "/computers",
+          "wait_until": "NAVIGATE_WAIT_EVENT_LOAD"
+        },
+        "metadata": {
+          "label": "Open /computers"
+        }
+      }
+    },
+    {
+      "id": "see-computers",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/shell.panel",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 20000
+        },
+        "metadata": {
+          "label": "The card is there"
+        }
+      }
+    },
+    {
+      "id": "keep-computers",
+      "action": {
+        "type": "ACTION_TYPE_SCREENSHOT",
+        "screenshot": {
+          "full_page": false
+        },
+        "metadata": {
+          "label": "Keep a picture of /computers"
+        }
+      }
+    },
+    {
+      "id": "open-add-a-computer",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_UNSPECIFIED",
+          "scenario": "vrooli-onboarding",
+          "scenario_path": "/computers/new",
+          "wait_until": "NAVIGATE_WAIT_EVENT_LOAD"
+        },
+        "metadata": {
+          "label": "Open /computers/new"
+        }
+      }
+    },
+    {
+      "id": "see-add-a-computer",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/shell.panel",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 20000
+        },
+        "metadata": {
+          "label": "The card is there"
+        }
+      }
+    },
+    {
+      "id": "keep-add-a-computer",
+      "action": {
+        "type": "ACTION_TYPE_SCREENSHOT",
+        "screenshot": {
+          "full_page": false
+        },
+        "metadata": {
+          "label": "Keep a picture of /computers/new"
+        }
+      }
+    },
+    {
+      "id": "open-join-a-computer",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_UNSPECIFIED",
+          "scenario": "vrooli-onboarding",
+          "scenario_path": "/computers/join",
+          "wait_until": "NAVIGATE_WAIT_EVENT_LOAD"
+        },
+        "metadata": {
+          "label": "Open /computers/join"
+        }
+      }
+    },
+    {
+      "id": "see-join-a-computer",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/shell.panel",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 20000
+        },
+        "metadata": {
+          "label": "The card is there"
+        }
+      }
+    },
+    {
+      "id": "keep-join-a-computer",
+      "action": {
+        "type": "ACTION_TYPE_SCREENSHOT",
+        "screenshot": {
+          "full_page": false
+        },
+        "metadata": {
+          "label": "Keep a picture of /computers/join"
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source": "open-home",
+      "target": "see-home"
+    },
+    {
+      "source": "see-home",
+      "target": "keep-home"
+    },
+    {
+      "source": "keep-home",
+      "target": "open-front-door"
+    },
+    {
+      "source": "open-front-door",
+      "target": "see-front-door"
+    },
+    {
+      "source": "see-front-door",
+      "target": "keep-front-door"
+    },
+    {
+      "source": "keep-front-door",
+      "target": "open-look-around"
+    },
+    {
+      "source": "open-look-around",
+      "target": "see-look-around"
+    },
+    {
+      "source": "see-look-around",
+      "target": "keep-look-around"
+    },
+    {
+      "source": "keep-look-around",
+      "target": "open-what-do-you-want"
+    },
+    {
+      "source": "open-what-do-you-want",
+      "target": "see-what-do-you-want"
+    },
+    {
+      "source": "see-what-do-you-want",
+      "target": "keep-what-do-you-want"
+    },
+    {
+      "source": "keep-what-do-you-want",
+      "target": "open-first-plan"
+    },
+    {
+      "source": "open-first-plan",
+      "target": "see-first-plan"
+    },
+    {
+      "source": "see-first-plan",
+      "target": "keep-first-plan"
+    },
+    {
+      "source": "keep-first-plan",
+      "target": "open-your-apps"
+    },
+    {
+      "source": "open-your-apps",
+      "target": "see-your-apps"
+    },
+    {
+      "source": "see-your-apps",
+      "target": "keep-your-apps"
+    },
+    {
+      "source": "keep-your-apps",
+      "target": "open-get-more"
+    },
+    {
+      "source": "open-get-more",
+      "target": "see-get-more"
+    },
+    {
+      "source": "see-get-more",
+      "target": "keep-get-more"
+    },
+    {
+      "source": "keep-get-more",
+      "target": "open-shared-parts"
+    },
+    {
+      "source": "open-shared-parts",
+      "target": "see-shared-parts"
+    },
+    {
+      "source": "see-shared-parts",
+      "target": "keep-shared-parts"
+    },
+    {
+      "source": "keep-shared-parts",
+      "target": "open-updates"
+    },
+    {
+      "source": "open-updates",
+      "target": "see-updates"
+    },
+    {
+      "source": "see-updates",
+      "target": "keep-updates"
+    },
+    {
+      "source": "keep-updates",
+      "target": "open-plan"
+    },
+    {
+      "source": "open-plan",
+      "target": "see-plan"
+    },
+    {
+      "source": "see-plan",
+      "target": "keep-plan"
+    },
+    {
+      "source": "keep-plan",
+      "target": "open-world"
+    },
+    {
+      "source": "open-world",
+      "target": "see-world"
+    },
+    {
+      "source": "see-world",
+      "target": "keep-world"
+    },
+    {
+      "source": "keep-world",
+      "target": "open-support"
+    },
+    {
+      "source": "open-support",
+      "target": "see-support"
+    },
+    {
+      "source": "see-support",
+      "target": "keep-support"
+    },
+    {
+      "source": "keep-support",
+      "target": "open-thanks"
+    },
+    {
+      "source": "open-thanks",
+      "target": "see-thanks"
+    },
+    {
+      "source": "see-thanks",
+      "target": "keep-thanks"
+    },
+    {
+      "source": "keep-thanks",
+      "target": "open-account"
+    },
+    {
+      "source": "open-account",
+      "target": "see-account"
+    },
+    {
+      "source": "see-account",
+      "target": "keep-account"
+    },
+    {
+      "source": "keep-account",
+      "target": "open-keys"
+    },
+    {
+      "source": "open-keys",
+      "target": "see-keys"
+    },
+    {
+      "source": "see-keys",
+      "target": "keep-keys"
+    },
+    {
+      "source": "keep-keys",
+      "target": "open-paste-a-key"
+    },
+    {
+      "source": "open-paste-a-key",
+      "target": "see-paste-a-key"
+    },
+    {
+      "source": "see-paste-a-key",
+      "target": "keep-paste-a-key"
+    },
+    {
+      "source": "keep-paste-a-key",
+      "target": "open-key-store"
+    },
+    {
+      "source": "open-key-store",
+      "target": "see-key-store"
+    },
+    {
+      "source": "see-key-store",
+      "target": "keep-key-store"
+    },
+    {
+      "source": "keep-key-store",
+      "target": "open-who-may-use-what"
+    },
+    {
+      "source": "open-who-may-use-what",
+      "target": "see-who-may-use-what"
+    },
+    {
+      "source": "see-who-may-use-what",
+      "target": "keep-who-may-use-what"
+    },
+    {
+      "source": "keep-who-may-use-what",
+      "target": "open-rules"
+    },
+    {
+      "source": "open-rules",
+      "target": "see-rules"
+    },
+    {
+      "source": "see-rules",
+      "target": "keep-rules"
+    },
+    {
+      "source": "keep-rules",
+      "target": "open-computer-changes"
+    },
+    {
+      "source": "open-computer-changes",
+      "target": "see-computer-changes"
+    },
+    {
+      "source": "see-computer-changes",
+      "target": "keep-computer-changes"
+    },
+    {
+      "source": "keep-computer-changes",
+      "target": "open-past"
+    },
+    {
+      "source": "open-past",
+      "target": "see-past"
+    },
+    {
+      "source": "see-past",
+      "target": "keep-past"
+    },
+    {
+      "source": "keep-past",
+      "target": "open-recovery"
+    },
+    {
+      "source": "open-recovery",
+      "target": "see-recovery"
+    },
+    {
+      "source": "see-recovery",
+      "target": "keep-recovery"
+    },
+    {
+      "source": "keep-recovery",
+      "target": "open-terminal"
+    },
+    {
+      "source": "open-terminal",
+      "target": "see-terminal"
+    },
+    {
+      "source": "see-terminal",
+      "target": "keep-terminal"
+    },
+    {
+      "source": "keep-terminal",
+      "target": "open-copy-setup"
+    },
+    {
+      "source": "open-copy-setup",
+      "target": "see-copy-setup"
+    },
+    {
+      "source": "see-copy-setup",
+      "target": "keep-copy-setup"
+    },
+    {
+      "source": "keep-copy-setup",
+      "target": "open-leaving"
+    },
+    {
+      "source": "open-leaving",
+      "target": "see-leaving"
+    },
+    {
+      "source": "see-leaving",
+      "target": "keep-leaving"
+    },
+    {
+      "source": "keep-leaving",
+      "target": "open-computers"
+    },
+    {
+      "source": "open-computers",
+      "target": "see-computers"
+    },
+    {
+      "source": "see-computers",
+      "target": "keep-computers"
+    },
+    {
+      "source": "keep-computers",
+      "target": "open-add-a-computer"
+    },
+    {
+      "source": "open-add-a-computer",
+      "target": "see-add-a-computer"
+    },
+    {
+      "source": "see-add-a-computer",
+      "target": "keep-add-a-computer"
+    },
+    {
+      "source": "keep-add-a-computer",
+      "target": "open-join-a-computer"
+    },
+    {
+      "source": "open-join-a-computer",
+      "target": "see-join-a-computer"
+    },
+    {
+      "source": "see-join-a-computer",
+      "target": "keep-join-a-computer"
+    }
+  ],
+  "settings": {
+    "viewport_width": 1280,
+    "viewport_height": 800
+  }
+}

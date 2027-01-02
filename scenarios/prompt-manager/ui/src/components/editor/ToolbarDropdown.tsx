@@ -5,9 +5,11 @@
  * Provides click-outside-to-close behavior.
  */
 
-import { useState, useRef, useEffect, useLayoutEffect, type ReactNode } from 'react'
+import { useState, useRef, useEffect, useLayoutEffect, type CSSProperties, type ReactNode } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { cn } from '@/lib/utils'
+
+const menuPositionStyle = (position: { top: number; left: number; width: number }): CSSProperties => ({ '--menu-top': `${position.top}px`, '--menu-left': `${position.left}px`, '--menu-width': `${position.width}px` } as CSSProperties)
 
 interface ToolbarDropdownProps {
   /** Icon to show in the trigger button */
@@ -136,16 +138,9 @@ export function ToolbarDropdown({
       {isOpen && (
         <div
           ref={panelRef}
-          style={{
-            position: 'fixed',
-            top: position.top,
-            left: position.left,
-            width: position.width,
-            maxWidth: 'calc(100vw - 16px)',
-            maxHeight: 'calc(100vh - 16px)',
-          }}
+          style={menuPositionStyle(position)}
           className={cn(
-            'z-50 overflow-y-auto',
+            'fixed top-[var(--menu-top)] left-[var(--menu-left)] w-[var(--menu-width)] max-w-[calc(100vw-16px)] max-h-[calc(100vh-16px)] z-50 overflow-y-auto',
             'bg-card border border-border rounded-lg shadow-lg',
             'py-1 min-w-[120px]'
           )}

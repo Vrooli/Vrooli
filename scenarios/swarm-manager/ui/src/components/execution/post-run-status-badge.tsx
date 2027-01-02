@@ -83,7 +83,7 @@ function normalizePhaseForStepper(phase: string): (typeof FINALIZATION_PHASE_ORD
 
 function classificationTone(finalization?: Finalization): string {
   if (!finalization) {
-    return "border-slate-600 bg-slate-800/50 text-slate-300";
+    return "border-slate-600 bg-app-surface-muted/50 text-slate-300";
   }
   switch (finalization.aggregateClassification) {
     case "ready":
@@ -93,9 +93,9 @@ function classificationTone(finalization?: Finalization): string {
     case "needs_work":
       return "border-red-500/30 bg-red-500/10 text-red-300";
     case "skipped":
-      return "border-slate-600 bg-slate-800/50 text-slate-400";
+      return "border-slate-600 bg-app-surface-muted/50 text-app-muted-foreground";
     default:
-      return "border-slate-600 bg-slate-800/50 text-slate-300";
+      return "border-slate-600 bg-app-surface-muted/50 text-slate-300";
   }
 }
 
@@ -206,16 +206,16 @@ export function PostRunStatusBadge({ execution }: PostRunStatusBadgeProps) {
       {evidenceSkipWarnings.map((warning) => (
         <div
           key={`${warning.code}-${warning.createdAt}`}
-          className="flex items-start gap-2 rounded-md border border-slate-600/50 bg-slate-800/30 px-2.5 py-1.5"
+          className="flex items-start gap-2 rounded-md border border-slate-600/50 bg-app-surface-muted/30 px-2.5 py-1.5"
           data-testid="evidence-skip-warning"
         >
-          <Info className="mt-0.5 h-3 w-3 shrink-0 text-slate-400" />
-          <p className="text-[11px] leading-relaxed text-slate-400">{warning.message}</p>
+          <Info className="mt-0.5 h-3 w-3 shrink-0 text-app-muted-foreground" />
+          <p className="text-[11px] leading-relaxed text-app-muted-foreground">{warning.message}</p>
         </div>
       ))}
 
       {expanded && (
-        <div className="space-y-2 rounded-md bg-slate-800/50 px-2.5 py-2">
+        <div className="space-y-2 rounded-md bg-app-surface-muted/50 px-2.5 py-2">
           {finalization.aggregateSummary && (
             <p className="text-[11px] leading-relaxed text-slate-300">{finalization.aggregateSummary}</p>
           )}

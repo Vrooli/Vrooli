@@ -1,0 +1,31 @@
+{
+  "rule": "film-picture-gate",
+  "broken": {
+    "expected": "fail",
+    "input": {
+      "film": {
+        "probe": {
+          "r_frame_rate": "24/1",
+          "avg_frame_rate": "24000/1001",
+          "width": 322,
+          "height": 180,
+          "field_order": "progressive"
+        }
+      }
+    }
+  },
+  "clean": {
+    "expected": "pass",
+    "input": {
+      "film": {
+        "probe": {
+          "r_frame_rate": "24/1",
+          "avg_frame_rate": "24/1",
+          "width": 320,
+          "height": 180,
+          "field_order": "progressive"
+        }
+      }
+    }
+  }
+}

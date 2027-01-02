@@ -1,0 +1,354 @@
+{
+  "$schema": "../../../.vrooli/schemas/design-aesthetics.schema.json",
+  "id": "neighbouring-looks",
+  "source": "~/.vrooli/research/work/design-intelligence-20261209/lists/12-aesthetics-isms-and-style-fusion.md",
+  "section": "Telling neighbouring looks apart",
+  "records": [
+    {
+      "id": "neighbouring-looks-neo-swiss-japanese-swiss",
+      "name": "Neo-Swiss / Japanese Swiss",
+      "kind": "comparison",
+      "fields": {
+        "pair": "Neo-Swiss / Japanese Swiss",
+        "it_is_a_when": "a grotesk headline on a photo with no Japanese",
+        "it_is_b_when": "vertical Japanese, a red sun or seal, bone paper"
+      },
+      "distinctFrom": [
+        "neo-swiss",
+        "japanese-swiss"
+      ],
+      "failureModes": [],
+      "sources": [
+        "List 12: Telling neighbouring looks apart"
+      ]
+    },
+    {
+      "id": "neighbouring-looks-space-age-synthwave-y2k",
+      "name": "Space age / synthwave / Y2K",
+      "kind": "comparison",
+      "fields": {
+        "pair": "Space age / synthwave / Y2K",
+        "it_is_a_when": "(space age) real grainy space-race photographs",
+        "it_is_b_when": "(synthwave) drawn sunsets and grid floors in 80s neon; (Y2K) glossy chrome type as the whole idea"
+      },
+      "distinctFrom": [
+        "space-age",
+        "futurisms-80s-synthwave-vhs",
+        "futurisms-y2k-futurism-y2k-chrome-later-cybercore"
+      ],
+      "failureModes": [],
+      "sources": [
+        "List 12: Telling neighbouring looks apart"
+      ]
+    },
+    {
+      "id": "neighbouring-looks-ukiyo-e-japanese-swiss",
+      "name": "Ukiyo-e / Japanese Swiss",
+      "kind": "comparison",
+      "fields": {
+        "pair": "Ukiyo-e / Japanese Swiss",
+        "it_is_a_when": "woodblock keylines with flat fills",
+        "it_is_b_when": "a photo or ink painting under one red sun on a Swiss grid"
+      },
+      "distinctFrom": [
+        "mood-print-looks-ukiyo-e",
+        "japanese-swiss"
+      ],
+      "failureModes": [],
+      "sources": [
+        "List 12: Telling neighbouring looks apart"
+      ]
+    },
+    {
+      "id": "neighbouring-looks-botanical-old-masters",
+      "name": "Botanical / old masters",
+      "kind": "comparison",
+      "fields": {
+        "pair": "Botanical / old masters",
+        "it_is_a_when": "an engraved or hand-coloured plate",
+        "it_is_b_when": "an oil painting"
+      },
+      "distinctFrom": [
+        "botanical",
+        "poster-look-fusions-old-masters-oil-c-1400-1700"
+      ],
+      "failureModes": [],
+      "sources": [
+        "List 12: Telling neighbouring looks apart"
+      ]
+    },
+    {
+      "id": "neighbouring-looks-hard-tech-american-dynamism-space-age",
+      "name": "Hard tech / American dynamism / space age",
+      "kind": "comparison",
+      "fields": {
+        "pair": "Hard tech / American dynamism / space age",
+        "it_is_a_when": "(hard tech) the machine itself, seen through",
+        "it_is_b_when": "(dynamism) the works that builds it, no picture; (space age) a mission with NASA's own photo"
+      },
+      "distinctFrom": [
+        "hard-tech",
+        "american-dynamism",
+        "space-age"
+      ],
+      "failureModes": [],
+      "sources": [
+        "List 12: Telling neighbouring looks apart"
+      ]
+    },
+    {
+      "id": "neighbouring-looks-hard-tech-tech-spec",
+      "name": "Hard tech / tech spec",
+      "kind": "comparison",
+      "fields": {
+        "pair": "Hard tech / tech spec",
+        "it_is_a_when": "one machine seen through, joints lit orange, leaders to mono data",
+        "it_is_b_when": "never the inside: name and code are the biggest things, over flat accent panels and tiny caps"
+      },
+      "distinctFrom": [
+        "hard-tech",
+        "tech-spec"
+      ],
+      "failureModes": [],
+      "sources": [
+        "List 12: Telling neighbouring looks apart"
+      ]
+    },
+    {
+      "id": "neighbouring-looks-chrome-or-glass-look-or-finish",
+      "name": "Chrome or glass: look or finish?",
+      "kind": "comparison",
+      "fields": {
+        "pair": "Chrome or glass: look or finish?",
+        "it_is_a_when": "asked of a subject, it is a finish on the subject's look",
+        "it_is_b_when": "a blurred photo under glass is soft focus; a gradient computed from two inks is neo-Swiss"
+      },
+      "distinctFrom": [
+        "soft-focus-screened",
+        "neo-swiss"
+      ],
+      "failureModes": [],
+      "sources": [
+        "List 12: Telling neighbouring looks apart"
+      ]
+    },
+    {
+      "id": "neighbouring-looks-supergraphics-neo-swiss-stripes",
+      "name": "Supergraphics / neo-Swiss stripes",
+      "kind": "comparison",
+      "fields": {
+        "pair": "Supergraphics / neo-Swiss stripes",
+        "it_is_a_when": "flat stepped stripes running off the sheet",
+        "it_is_b_when": "grainy-gradient fields in the proportions of the subject's numbers"
+      },
+      "distinctFrom": [
+        "supergraphics",
+        "neo-swiss"
+      ],
+      "failureModes": [],
+      "sources": [
+        "List 12: Telling neighbouring looks apart"
+      ]
+    },
+    {
+      "id": "neighbouring-looks-supergraphics-line-and-spectrum",
+      "name": "Supergraphics / line and spectrum",
+      "kind": "comparison",
+      "fields": {
+        "pair": "Supergraphics / line and spectrum",
+        "it_is_a_when": "warm flat stripes at wall scale, no glow, on cream or black card",
+        "it_is_b_when": "the whole printer's wheel inside a hairline construction on near-black, glowing edges, small Japanese gothic"
+      },
+      "distinctFrom": [
+        "supergraphics",
+        "line-and-spectrum"
+      ],
+      "failureModes": [],
+      "sources": [
+        "List 12: Telling neighbouring looks apart"
+      ]
+    },
+    {
+      "id": "neighbouring-looks-space-age-ethereal",
+      "name": "Space age / ethereal",
+      "kind": "comparison",
+      "fields": {
+        "pair": "Space age / ethereal",
+        "it_is_a_when": "one real archive photo lit by its own world, the record's numbers",
+        "it_is_b_when": "a scene built from several photos where one subject is the only light"
+      },
+      "distinctFrom": [
+        "space-age",
+        "ethereal-night-glow"
+      ],
+      "failureModes": [],
+      "sources": [
+        "List 12: Telling neighbouring looks apart"
+      ]
+    },
+    {
+      "id": "neighbouring-looks-neo-swiss-bitmap-poster",
+      "name": "Neo-Swiss / bitmap poster",
+      "kind": "comparison",
+      "fields": {
+        "pair": "Neo-Swiss / bitmap poster",
+        "it_is_a_when": "a clean continuous-tone photo or grainy gradient, one hot colour, a clean grotesk stating one fact",
+        "it_is_b_when": "a photo in one pale tint's dark ink under a dot screen, pale hairlines across the whole sheet, a worn headline"
+      },
+      "distinctFrom": [
+        "neo-swiss",
+        "bitmap-editorial"
+      ],
+      "failureModes": [],
+      "sources": [
+        "List 12: Telling neighbouring looks apart"
+      ]
+    },
+    {
+      "id": "neighbouring-looks-neo-swiss-editorial-brutalism",
+      "name": "Neo-Swiss / editorial brutalism",
+      "kind": "comparison",
+      "fields": {
+        "pair": "Neo-Swiss / editorial brutalism",
+        "it_is_a_when": "one photo set by its shape, with air round the headline",
+        "it_is_b_when": "no air: the sheet tiled into rectangles, one move crossing the blocks"
+      },
+      "distinctFrom": [
+        "neo-swiss",
+        "editorial-brutalism"
+      ],
+      "failureModes": [],
+      "sources": [
+        "List 12: Telling neighbouring looks apart"
+      ]
+    },
+    {
+      "id": "neighbouring-looks-magazine-cover-torn-paper",
+      "name": "Magazine cover / torn paper",
+      "kind": "comparison",
+      "fields": {
+        "pair": "Magazine cover / torn paper",
+        "it_is_a_when": "clean digital windows, eye strips, frames, tabs, sparkles, a few slogans",
+        "it_is_b_when": "real torn paper with a grey core and a shadow, pieces put back wrong, no frames or labels"
+      },
+      "distinctFrom": [
+        "magazine-cover",
+        "torn-paper-portrait"
+      ],
+      "failureModes": [],
+      "sources": [
+        "List 12: Telling neighbouring looks apart"
+      ]
+    },
+    {
+      "id": "neighbouring-looks-magazine-cover-halftone-poem-duotone-anime",
+      "name": "Magazine cover / halftone poem / duotone anime",
+      "kind": "comparison",
+      "fields": {
+        "pair": "Magazine cover / halftone poem / duotone anime",
+        "it_is_a_when": "a studio portrait reworked in hard-edged windows",
+        "it_is_b_when": "(halftone poem) a photo in the lower half dissolving into paper, a word in a dot screen; (anime) a drawn face in one hue + charcoal breaking into the series name"
+      },
+      "distinctFrom": [
+        "magazine-cover",
+        "halftone-poem",
+        "duotone-anime"
+      ],
+      "failureModes": [],
+      "sources": [
+        "List 12: Telling neighbouring looks apart"
+      ]
+    },
+    {
+      "id": "neighbouring-looks-american-dynamism-visible-grid",
+      "name": "American dynamism / visible grid",
+      "kind": "comparison",
+      "fields": {
+        "pair": "American dynamism / visible grid",
+        "it_is_a_when": "orange graph lines on every cell of cream, giant condensed caps, mono rows, a bar drawing",
+        "it_is_b_when": "a few big cells in black or grey on white, a light grotesk set solid, a greyed photo, no second colour"
+      },
+      "distinctFrom": [
+        "american-dynamism",
+        "visible-grid"
+      ],
+      "failureModes": [],
+      "sources": [
+        "List 12: Telling neighbouring looks apart"
+      ]
+    },
+    {
+      "id": "neighbouring-looks-halftone-poem-second-world",
+      "name": "Halftone poem / second world",
+      "kind": "comparison",
+      "fields": {
+        "pair": "Halftone poem / second world",
+        "it_is_a_when": "a photo in the lower half rising into ivory under a giant screened word",
+        "it_is_b_when": "a travel photo in the top half stopping at a clean cut, with a tiny pen-drawn person below"
+      },
+      "distinctFrom": [
+        "halftone-poem",
+        "second-world"
+      ],
+      "failureModes": [],
+      "sources": [
+        "List 12: Telling neighbouring looks apart"
+      ]
+    },
+    {
+      "id": "neighbouring-looks-neo-swiss-grainy-gradient",
+      "name": "Neo-Swiss / grainy gradient",
+      "kind": "comparison",
+      "fields": {
+        "pair": "Neo-Swiss / grainy gradient",
+        "it_is_a_when": "one hot ink to paper, fields divided by the subject's numbers, a black grotesk fact",
+        "it_is_b_when": "a 2–3 hue blend round a red/magenta core that is the whole picture, under a didone, mincho or light grotesk set small"
+      },
+      "distinctFrom": [
+        "neo-swiss",
+        "grainy-gradient"
+      ],
+      "failureModes": [],
+      "sources": [
+        "List 12: Telling neighbouring looks apart"
+      ]
+    },
+    {
+      "id": "neighbouring-looks-soft-focus-motion-blur-sports",
+      "name": "Soft focus / motion blur sports",
+      "kind": "comparison",
+      "fields": {
+        "pair": "Soft focus / motion blur sports",
+        "it_is_a_when": "nature blurred in daylight with one small white mark dead centre",
+        "it_is_b_when": "an athlete smeared along its travel, filed by white paperwork on all four margins"
+      },
+      "distinctFrom": [
+        "soft-focus-bare",
+        "motion-blur-sports-poster-micrographics"
+      ],
+      "failureModes": [],
+      "sources": [
+        "List 12: Telling neighbouring looks apart"
+      ]
+    },
+    {
+      "id": "neighbouring-looks-neubrutalism-web-brutalism-neo-swiss-brutalist",
+      "name": "Neubrutalism / web brutalism / neo-Swiss \"brutalist\"",
+      "kind": "comparison",
+      "fields": {
+        "pair": "Neubrutalism / web brutalism / neo-Swiss \"brutalist\"",
+        "it_is_a_when": "thick outlines, loud flat colour, offset shadows (UI)",
+        "it_is_b_when": "raw HTML defaults (web); in the poster skill, \"brutalist\" alone routes to neo-Swiss"
+      },
+      "distinctFrom": [
+        "screen-internet-neubrutalism",
+        "screen-internet-web-brutalism",
+        "neo-swiss"
+      ],
+      "failureModes": [],
+      "sources": [
+        "List 12: Telling neighbouring looks apart"
+      ]
+    }
+  ]
+}

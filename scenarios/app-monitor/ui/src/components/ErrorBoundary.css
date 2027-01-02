@@ -8,7 +8,7 @@
     radial-gradient(120% 160% at 15% 15%, rgba(122, 160, 255, 0.16) 0%, rgba(3, 6, 18, 0.92) 55%),
     radial-gradient(120% 150% at 85% 10%, rgba(174, 105, 255, 0.18) 0%, rgba(3, 6, 18, 0.9) 52%),
     #030612;
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
 }
 
 .error-fallback__panel {
@@ -16,10 +16,10 @@
   display: flex;
   flex-direction: column;
   gap: 24px;
-  background: var(--app-surface);
+  background: var(--color-surface);
   border-radius: 24px;
   padding: 32px;
-  border: 1px solid var(--app-border);
+  border: 1px solid var(--color-border);
   box-shadow: 0 28px 64px rgba(4, 8, 20, 0.45);
   backdrop-filter: blur(18px);
 }
@@ -32,7 +32,7 @@
 
 .error-fallback__header p {
   margin: 0;
-  color: var(--app-text-muted);
+  color: var(--color-muted-foreground);
   line-height: 1.5;
 }
 
@@ -72,7 +72,7 @@
   padding: 14px 18px;
   cursor: pointer;
   font-weight: 600;
-  color: var(--app-accent);
+  color: var(--color-primary);
 }
 
 .error-fallback__stack pre {
@@ -129,7 +129,7 @@
 .error-fallback__hint {
   margin: 0;
   font-size: 13px;
-  color: var(--app-text-muted);
+  color: var(--color-muted-foreground);
 }
 
 /* Section-level inline fallback (does not take over the full page) */
@@ -155,7 +155,7 @@
 .error-fallback__section-detail {
   margin: 0;
   font-size: 13px;
-  color: var(--app-text-muted);
+  color: var(--color-muted-foreground);
   word-break: break-word;
 }
 

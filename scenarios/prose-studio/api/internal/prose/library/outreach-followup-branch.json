@@ -1,0 +1,17 @@
+{
+  "pinned": false,
+  "id": "outreach-followup-branch",
+  "title": "Outreach — follow-up and reply branch",
+  "description": "Write a short follow-up or reply-branch message that adds one fact, answers the actual reply class, or closes cleanly.",
+  "instructions": "Identify the reply class or follow-up stage from the supplied context and respond to that, not to a generic sequence. For a follow-up, add one new fact or make replying easier; never write 'just bumping this' or repeat the first message. For a reply: answer the specific question, ask for one clarification if a token is missing, and keep the same one-ask discipline. If the reply is no, stop; do not add a new pitch. If the reply is an opt-out or no-mail request, acknowledge removal and end contact permanently; never argue or add an offer. If the reply is wrong-person or referral, ask permission before using a name or contacting a referred person and do not guess personal details. If the reply asks for price, give only the approved range or say price is not set yet; do not invent terms or discounts. If the reply is ambiguous, auto-reply or angry, hold for operator review and do not draft a guessing reply. Keep replies short and plain text; mark missing tokens; include sender, address and opt-out placeholders for email. This is a draft for operator review and exact-revision Vrooli Mail approval only; never send or follow up automatically. Source: docs/marketing/playbooks/conversation-trees.md and scenarios/content-desk/scripts/outreach_reply.py.",
+  "skills": ["writing-standards", "creative-pairs"],
+  "examples": [
+    "Draft the price branch reply to a fence contractor when no pilot price is set yet. Do not invent a price; ask whether a scoping call or written one-page scope helps more.",
+    "Draft a close-the-loop follow-up after no reply to a sample-first note. One new fact, no pressure, dated later path, and a clean no response."
+  ],
+  "sources": [
+    "docs/marketing/playbooks/conversation-trees.md",
+    "scenarios/content-desk/scripts/outreach_reply.py",
+    "scenarios/content-desk/outreach/sequences/universal-branches.json"
+  ]
+}

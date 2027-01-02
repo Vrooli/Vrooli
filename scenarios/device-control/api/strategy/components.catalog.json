@@ -1,0 +1,136 @@
+{
+  "schema": "device-control.strategy.components/v1",
+  "notice": "One declared source for the host components device-control shells out to. The strategy package embeds this file (components.go) and the desktop host-tools stager (bundle/stage-host-tools.mjs) reads the same file, so the API readiness read, the resolver guard and the bundle stager cannot drift. An artifact with no 64-hex sha256 is explicitly unpinned and is never reported as verified or staged as a release.",
+  "components": [
+    {
+      "name": "adb",
+      "title": "Android Platform-Tools (adb)",
+      "kind": "host-tool",
+      "reason": "Enumerate, authorize and operate Android and Android TV devices over USB, Wi-Fi and network ADB",
+      "license": "Android SDK Platform-Tools license and notices",
+      "notice": "Platform-tools redistribution terms must be reviewed before bundling; the release stager records the reviewed archive digest and license notice.",
+      "artifacts": [
+        {
+          "os": "linux",
+          "arch": "amd64",
+          "url": "https://dl.google.com/android/repository/platform-tools_r37.0.3-linux.zip",
+          "sha256": "214548146cadb2ca3508143d8a1d4be4c59de5bb837253e3ede89ed74cf450d1",
+          "size_bytes": 9571024,
+          "archive": "zip",
+          "files": ["adb"],
+          "license": "Android SDK Platform-Tools license",
+          "source": "official",
+          "notes": "Android Platform-Tools r37.0.3 (stable channel, 2026-12-22). Publisher SHA-1 e1579b288a7ae4e9bc28dedec6a154d78b3c04ed verified at download; release staging must match the pinned SHA-256."
+        },
+        {
+          "os": "macos",
+          "arch": "amd64",
+          "url": "https://dl.google.com/android/repository/platform-tools_r37.0.3-darwin.zip",
+          "sha256": "df21339b9371fef9b19264404338dc686f59a88a1dce634b963da344909001d6",
+          "size_bytes": 16597626,
+          "archive": "zip",
+          "files": ["adb"],
+          "license": "Android SDK Platform-Tools license",
+          "source": "official",
+          "notes": "Android Platform-Tools r37.0.3 (stable channel). Publisher SHA-1 d48920e2650321710b4d15d3acd9e277d59cd55b verified at download; release staging must match the pinned SHA-256."
+        },
+        {
+          "os": "macos",
+          "arch": "arm64",
+          "url": "https://dl.google.com/android/repository/platform-tools_r37.0.3-darwin.zip",
+          "sha256": "df21339b9371fef9b19264404338dc686f59a88a1dce634b963da344909001d6",
+          "size_bytes": 16597626,
+          "archive": "zip",
+          "files": ["adb"],
+          "license": "Android SDK Platform-Tools license",
+          "source": "official",
+          "notes": "The darwin archive held a Mach-O universal binary (x86_64 + arm64) at review on 2026-12-22, so Apple Silicon runs it natively; publisher SHA-1 d48920e2650321710b4d15d3acd9e277d59cd55b verified at download."
+        },
+        {
+          "os": "windows",
+          "arch": "amd64",
+          "url": "https://dl.google.com/android/repository/platform-tools_r37.0.3-win.zip",
+          "sha256": "89d108360a3bf2924d3bea837239edaccc22fd6ff5befd3787c4348a9fe4f09d",
+          "size_bytes": 8188601,
+          "archive": "zip",
+          "files": ["adb.exe", "AdbWinApi.dll", "AdbWinUsbApi.dll"],
+          "license": "Android SDK Platform-Tools license",
+          "source": "official",
+          "notes": "Android Platform-Tools r37.0.3 (stable channel). Windows needs the adb.exe sidecar DLLs in the same directory; publisher SHA-1 7fea85bc18d0480bc81d3603952d666f49496e5a verified at download; release staging must match the pinned SHA-256."
+        }
+      ],
+      "health_check": {
+        "command": ["version"],
+        "description": "Run `adb version` and read its version banner.",
+        "timeout_ms": 5000
+      },
+      "actions": {
+        "install": "install.android-sdk",
+        "update": "update.adb",
+        "repair": "repair.adb",
+        "verify": "verify.adb"
+      },
+      "notes": "A packaged build ships adb under resources/host-tools and points DEVICE_CONTROL_TOOL_DIR at it. Without it, Cast, Android TV Remote, desktop and iOS transports remain reachable."
+    },
+    {
+      "name": "ffmpeg",
+      "title": "FFmpeg",
+      "kind": "host-tool",
+      "reason": "Encode native desktop streams, decode Android video and combine device recordings with audio",
+      "license": "LGPL-2.1-or-later or GPL-2.0-or-later depending on the build",
+      "notice": "Distribution obligations follow the chosen ffmpeg build; record the build's license and notices in the staged release manifest.",
+      "artifacts": [
+        {
+          "os": "any",
+          "arch": "any",
+          "files": ["ffmpeg"],
+          "license": "LGPL-2.1-or-later or GPL-2.0-or-later depending on the build",
+          "source": "host-package",
+          "notes": "Host-package fallback. A packaged build ships ffmpeg only when a reviewed redistributable build is recorded in the host-tools lock; otherwise the host media package is used. The stager appends the platform executable suffix (for example ffmpeg.exe on Windows)."
+        }
+      ],
+      "health_check": {
+        "command": ["-version"],
+        "description": "Run `ffmpeg -version` and read the version banner.",
+        "timeout_ms": 5000
+      },
+      "actions": {
+        "install": "install.ffmpeg",
+        "update": "update.ffmpeg",
+        "repair": "repair.ffmpeg",
+        "verify": "verify.ffmpeg"
+      },
+      "notes": "Basic remote and Cast state control do not need ffmpeg; recording evidence and native desktop media do."
+    },
+    {
+      "name": "ffprobe",
+      "title": "FFprobe",
+      "kind": "host-tool",
+      "reason": "Read recorded media duration and stream facts for recording evidence",
+      "license": "LGPL-2.1-or-later or GPL-2.0-or-later depending on the accompanying ffmpeg build",
+      "notice": "Ships beside ffmpeg in a packaged build and shares its distribution obligations.",
+      "artifacts": [
+        {
+          "os": "any",
+          "arch": "any",
+          "files": ["ffprobe"],
+          "license": "Ships with the ffmpeg build",
+          "source": "host-package",
+          "notes": "Ships with the ffmpeg build, or from the host media package until a reviewed ffmpeg build is pinned. The stager appends the platform executable suffix (for example ffprobe.exe on Windows)."
+        }
+      ],
+      "health_check": {
+        "command": ["-version"],
+        "description": "Run `ffprobe -version` and read the version banner.",
+        "timeout_ms": 5000
+      },
+      "actions": {
+        "install": "install.ffmpeg",
+        "update": "update.ffprobe",
+        "repair": "repair.ffmpeg",
+        "verify": "verify.ffprobe"
+      },
+      "notes": "Recording evidence names the media facts it could not measure when ffprobe is absent."
+    }
+  ]
+}

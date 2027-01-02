@@ -1,0 +1,38 @@
+{
+  "schema": "prosedetect-calibration/v1",
+  "id": "prosedetect-prior",
+  "revision": "prior-2026-12-17",
+  "feature_version": "prosedetect-features/v1",
+  "reliability": "prior",
+  "min_words": 40,
+  "intercept": 0.0,
+  "features": [
+    {"name": "mean_sentence_len", "mean": 18.0, "scale": 8.0, "weight": 0.0},
+    {"name": "sentence_len_cv", "mean": 0.5, "scale": 0.3, "weight": -1.2},
+    {"name": "compression_ratio", "mean": 0.45, "scale": 0.12, "weight": -0.8},
+    {"name": "type_token_ratio", "mean": 0.45, "scale": 0.12, "weight": 0.0},
+    {"name": "mattr50", "mean": 0.72, "scale": 0.1, "weight": 0.0},
+    {"name": "self_repetition", "mean": 0.06, "scale": 0.05, "weight": 1.0},
+    {"name": "distinct2", "mean": 0.75, "scale": 0.1, "weight": 0.0},
+    {"name": "slop_rate", "mean": 0.2, "scale": 1.0, "weight": 1.5},
+    {"name": "hedge_rate", "mean": 1.0, "scale": 1.5, "weight": 0.6},
+    {"name": "contraction_rate", "mean": 1.5, "scale": 1.5, "weight": -0.8},
+    {"name": "list_marker_rate", "mean": 0.15, "scale": 0.3, "weight": 0.5},
+    {"name": "long_word_rate", "mean": 12.0, "scale": 6.0, "weight": 0.0},
+    {"name": "function_word_rate", "mean": 45.0, "scale": 8.0, "weight": 0.0},
+    {"name": "repeated_opener_rate", "mean": 0.1, "scale": 0.15, "weight": 0.8}
+  ],
+  "thresholds": {"human_max": 0.25, "ai_min": 0.8, "flag": 0.6},
+  "target_fpr": 0.01,
+  "provenance": {
+    "source_kind": "operator",
+    "source": "documented stylometric prior; not fit on a labeled corpus",
+    "confidence": "low",
+    "observed_at": "2026-12-17"
+  },
+  "notes": [
+    "This is a documented prior, not a measured detector. Its signs follow the established stylometric direction (human text shows more sentence-length variation, is less compressible, and uses more contractions; formulaic AI prose repeats openers and filler).",
+    "Fit a calibration on a labeled human/AI corpus with resources/model-forge/tools/fit_detector.py before treating an ai_likelihood as reliable.",
+    "Short text (< min_words) returns band 'unknown' and confident=false; treat that as abstention, not as human."
+  ]
+}

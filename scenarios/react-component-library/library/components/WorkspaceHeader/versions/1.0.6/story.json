@@ -1,0 +1,193 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "retired": [
+    {
+      "id": "basic",
+      "reason": "Rendered the header inside a page specimen; the default story now shows the same title and description from args.",
+      "replacedBy": "default"
+    },
+    {
+      "id": "as",
+      "reason": "Exercised the polymorphic element through a hand-built specimen; the as-element axis stories cover it from args.",
+      "replacedBy": "default"
+    }
+  ],
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "as": "header",
+        "description": "Browse reusable UI assets",
+        "title": "Component Library"
+      },
+      "description": "A structural header with a title, a description and no actions.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Component Library",
+          "role": "heading"
+        },
+        {
+          "kind": "text",
+          "value": "Browse reusable UI assets"
+        },
+        {
+          "attribute": "data-testid",
+          "kind": "attribute",
+          "selector": "[data-rcl-workspace-header]",
+          "value": "workspace-header"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Title and description",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "as": "div",
+        "description": "Browse reusable UI assets",
+        "title": "Component Library"
+      },
+      "axis": "as",
+      "covers": {
+        "as": [
+          "div"
+        ]
+      },
+      "description": "The header can render as a div when the page already has a banner.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Component Library",
+          "role": "heading"
+        },
+        {
+          "kind": "count",
+          "selector": "div[data-rcl-workspace-header]",
+          "value": "1"
+        }
+      ],
+      "id": "as-div",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "As a plain div",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "as": "header",
+        "description": "Browse reusable UI assets",
+        "title": "Component Library"
+      },
+      "composition": {
+        "specimen": {
+          "export": "WithActions",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A primary action and a secondary action sit at the end of the row.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Create asset",
+          "role": "button"
+        },
+        {
+          "kind": "role",
+          "name": "Share",
+          "role": "button"
+        }
+      ],
+      "id": "with-actions",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "With actions",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "description": "Browse reusable UI assets",
+        "title": ""
+      },
+      "description": "A header with no title draws no empty heading.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "h1",
+          "value": "0"
+        },
+        {
+          "kind": "text",
+          "value": "Browse reusable UI assets"
+        }
+      ],
+      "id": "empty",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Empty title",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "description": "A deliberately long description that explains the workspace and everything inside it, including https://example.test/records/0123456789abcdef0123456789abcdef0123456789abcdef",
+        "title": "Component Library workspace for the regional operations group https://example.test/records/0123456789abcdef0123456789abcdef0123456789abcdef"
+      },
+      "composition": {
+        "specimen": {
+          "export": "WithActions",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A long title and description are cut with an ellipsis and the actions stay in reach.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "heading"
+        },
+        {
+          "kind": "role",
+          "name": "Create asset",
+          "role": "button"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-workspace-header]"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long title and description with actions",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "WorkspaceHeader"
+}

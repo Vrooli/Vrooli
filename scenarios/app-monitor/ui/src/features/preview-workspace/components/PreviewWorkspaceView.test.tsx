@@ -1,26 +1,37 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useRef } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+
+// provider-free-exception: these tests assert route transitions with explicit
+// MemoryRouter entries and route components, so a second provider would mask them.
 import { useAppsStore } from '@/state/appsStore';
 import { usePreviewWorkspaceStore } from '../state/previewWorkspaceStore';
+import { usePreviewPaneRuntimeStore } from '../state/previewPaneRuntimeStore';
 import type { App } from '@/types';
+import type { BridgeShortcutIntent } from '@vrooli/iframe-bridge';
 import PreviewWorkspaceView from './PreviewWorkspaceView';
 
 const WORKSPACE_STORAGE_KEY = 'app-monitor:preview-workspace-v1';
 let mockPaneContentHeightPx = 0;
+const mockPaneMountCounter = vi.hoisted(() => ({ value: 0 }));
 
 vi.mock('./PreviewPane', () => ({
   default: ({
     paneId,
     onRemove,
     onArrangeDragStart,
+      onShortcut,
   }: {
     paneId: string;
     onRemove: (paneId: string) => void;
     onArrangeDragStart: (paneId: string, event: ReactPointerEvent<HTMLButtonElement>) => void;
-  }) => (
-    <div data-testid={`preview-pane-${paneId}`}>
+    onShortcut?: (paneId: string, intent: BridgeShortcutIntent) => void;
+  }) => {
+    const mountId = useRef(++mockPaneMountCounter.value);
+    return (
+    <div data-testid={`preview-pane-${paneId}`} data-mount-id={mountId.current}>
       <div
         data-testid={`preview-pane-content-${paneId}`}
         style={mockPaneContentHeightPx > 0 ? { height: `${mockPaneContentHeightPx}px` } : undefined}
@@ -32,6 +43,8 @@ vi.mock('./PreviewPane', () => ({
       >
         Drag
       </button>
+      <button type="button" aria-label={`Navigate from ${paneId}`} onClick={() => onShortcut?.(paneId, { action: 'host.navigate-scenario', detail: { scenarioId: 'scenario-b', path: '/planner' } })}>Navigate</button>
+      <button type="button" aria-label={`Navigate missing from ${paneId}`} onClick={() => onShortcut?.(paneId, { action: 'host.navigate-scenario', detail: { scenarioId: 'not-registered', path: '/planner' } })}>Navigate missing</button>
       <button
         type="button"
         aria-label={`Remove pane ${paneId}`}
@@ -40,7 +53,8 @@ vi.mock('./PreviewPane', () => ({
         Remove
       </button>
     </div>
-  ),
+  );
+  },
 }));
 
 vi.mock('@/hooks/useOverlayRouter', () => ({
@@ -82,6 +96,7 @@ describe('PreviewWorkspaceView', () => {
     await usePreviewWorkspaceStore.persist.clearStorage();
     await usePreviewWorkspaceStore.persist.rehydrate();
     usePreviewWorkspaceStore.getState().reset();
+    usePreviewPaneRuntimeStore.getState().reset();
     Object.defineProperty(window, 'innerWidth', {
       configurable: true,
       value: 1280,
@@ -95,6 +110,27 @@ describe('PreviewWorkspaceView', () => {
       hasInitialized: true,
       lastLoadTimestamp: Date.now(),
     });
+  });
+
+  it('hands a validated child navigation intent to the registered scenario proxy route', async () => {
+    render(<MemoryRouter initialEntries={['/apps/workspace']}><Routes><Route path="/apps/workspace" element={<PreviewWorkspaceView />} /></Routes></MemoryRouter>);
+    const pane = screen.getAllByTestId(/^preview-pane-/)[0]!;
+    const paneId = pane.getAttribute('data-testid')?.replace('preview-pane-', '') ?? '';
+    const initialMountId = pane.getAttribute('data-mount-id');
+    fireEvent.click(screen.getByRole('button', { name: `Navigate from ${paneId}` }));
+    await waitFor(() => {
+      expect(usePreviewWorkspaceStore.getState().panes.find((entry) => entry.id === paneId)?.appId).toBe('scenario-b');
+      expect(usePreviewPaneRuntimeStore.getState().paneViewState[paneId]?.previewUrl).toBe('/apps/scenario-b/proxy/planner');
+      expect(screen.getByTestId(`preview-pane-${paneId}`).getAttribute('data-mount-id')).not.toBe(initialMountId);
+    });
+  });
+
+  it('ignores navigation intents for apps that are not registered', async () => {
+    render(<MemoryRouter initialEntries={['/apps/workspace']}><Routes><Route path="/apps/workspace" element={<PreviewWorkspaceView />} /></Routes></MemoryRouter>);
+    const paneId = screen.getAllByTestId(/^preview-pane-/)[0]!.getAttribute('data-testid')?.replace('preview-pane-', '') ?? '';
+    const before = usePreviewWorkspaceStore.getState().panes.find((entry) => entry.id === paneId)?.appId;
+    fireEvent.click(screen.getByRole('button', { name: `Navigate missing from ${paneId}` }));
+    await waitFor(() => expect(usePreviewWorkspaceStore.getState().panes.find((entry) => entry.id === paneId)?.appId).toBe(before));
   });
 
   it('renders workspace minimap when workspace container is scrollable', async () => {
@@ -391,7 +427,7 @@ describe('PreviewWorkspaceView', () => {
     );
 
     await waitFor(() => {
-      expect(usePreviewWorkspaceStore.getState().paneViewState[paneId]?.isLogsVisible).toBe(true);
+      expect(usePreviewPaneRuntimeStore.getState().paneViewState[paneId]?.isLogsVisible).toBe(true);
     });
 
     await waitFor(() => {
@@ -415,7 +451,7 @@ describe('PreviewWorkspaceView', () => {
     );
 
     await waitFor(() => {
-      expect(usePreviewWorkspaceStore.getState().paneViewState[paneId]?.isLogsVisible).toBe(true);
+      expect(usePreviewPaneRuntimeStore.getState().paneViewState[paneId]?.isLogsVisible).toBe(true);
     });
 
     await waitFor(() => {
@@ -617,8 +653,8 @@ describe('PreviewWorkspaceView', () => {
       if (!panesContainer) {
         return;
       }
-      expect(panesContainer.style.gridTemplateRows).toContain('0.2fr');
-      expect(panesContainer.style.gridTemplateRows).toContain('0.8fr');
+      expect(panesContainer.style.getPropertyValue('--grid-rows')).toContain('0.2fr');
+      expect(panesContainer.style.getPropertyValue('--grid-rows')).toContain('0.8fr');
     });
   });
 
@@ -644,7 +680,7 @@ describe('PreviewWorkspaceView', () => {
     if (!panesContainer) {
       return;
     }
-    const initialHeight = panesContainer.style.height;
+    const initialHeight = panesContainer.style.getPropertyValue('--grid-min-height');
     expect(initialHeight.length).toBeGreaterThan(0);
 
     mockPaneContentHeightPx = 2400;
@@ -662,8 +698,7 @@ describe('PreviewWorkspaceView', () => {
       if (!updatedContainer) {
         return;
       }
-      expect(updatedContainer.style.height).toBe(initialHeight);
-      expect(updatedContainer.style.minHeight).toBe(initialHeight);
+      expect(updatedContainer.style.getPropertyValue('--grid-min-height')).toBe(initialHeight);
     });
   });
 
@@ -690,7 +725,7 @@ describe('PreviewWorkspaceView', () => {
       if (!panesContainer) {
         return;
       }
-      expect(panesContainer.style.gridTemplateRows).not.toBe('minmax(0, 1fr)');
+      expect(panesContainer.style.getPropertyValue('--grid-rows')).not.toBe('minmax(0, 1fr)');
     });
 
     fireEvent.click(screen.getByRole('button', { name: new RegExp(`remove pane ${removablePaneId}`, 'i') }));
@@ -702,7 +737,7 @@ describe('PreviewWorkspaceView', () => {
       if (!panesContainer) {
         return;
       }
-      expect(panesContainer.style.gridTemplateRows).toBe('minmax(0, 1fr)');
+      expect(panesContainer.style.getPropertyValue('--grid-rows')).toBe('minmax(0, 1fr)');
     });
   });
 

@@ -1,0 +1,53 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://vrooli.local/schemas/device-control/device-test-access-policy-v1.json",
+  "title": "Device Control agent physical-device test access policy",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "default", "devices"],
+  "properties": {
+    "version": { "const": 1 },
+    "default": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["connect_decision"],
+      "properties": { "connect_decision": { "const": "required" } }
+    },
+    "devices": {
+      "type": "object",
+      "propertyNames": { "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$" },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["purpose", "connect_decision", "allowed_without_connect_decision", "always_requires_separate_authorization"],
+        "properties": {
+          "purpose": { "enum": ["testing", "general"] },
+          "connect_decision": { "enum": ["required", "skip_for_reversible_tests"] },
+          "allowed_without_connect_decision": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": { "enum": ["read_only_inspection", "reversible_ui_testing"] }
+          },
+          "always_requires_separate_authorization": {
+            "const": ["pairing_or_os_consent", "destructive_changes", "high_load_testing"]
+          }
+        },
+        "allOf": [
+          {
+            "if": { "properties": { "purpose": { "const": "general" } }, "required": ["purpose"] },
+            "then": { "properties": { "connect_decision": { "const": "required" } } }
+          },
+          {
+            "if": { "properties": { "connect_decision": { "const": "skip_for_reversible_tests" } }, "required": ["connect_decision"] },
+            "then": {
+              "properties": {
+                "purpose": { "const": "testing" },
+                "allowed_without_connect_decision": { "type": "array", "minItems": 1 }
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

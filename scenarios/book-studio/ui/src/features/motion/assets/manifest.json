@@ -1,0 +1,203 @@
+{
+  "scenes": {
+    "shelf": {
+      "id": "shelf",
+      "class": "stage",
+      "file": "shelf.riv",
+      "bytes": 22605,
+      "sha256": "f512e4c00a70e6c2ef32412a5fb95a70617fb45be7ad8092d2f17abab206c00c",
+      "watermarked": true,
+      "artboard": "Shelf",
+      "stateMachine": "Shelf",
+      "viewModel": "Shelf",
+      "viewModels": [
+        {
+          "name": "Shelf",
+          "properties": [
+            {
+              "name": "books",
+              "type": "list"
+            },
+            {
+              "name": "boards",
+              "type": "list"
+            },
+            {
+              "name": "boardTop",
+              "type": "color"
+            },
+            {
+              "name": "boardFront",
+              "type": "color"
+            },
+            {
+              "name": "boardEdge",
+              "type": "color"
+            },
+            {
+              "name": "shadow",
+              "type": "color"
+            },
+            {
+              "name": "pageLine",
+              "type": "color"
+            },
+            {
+              "name": "sideShade",
+              "type": "color"
+            },
+            {
+              "name": "ink",
+              "type": "color"
+            },
+            {
+              "name": "accent",
+              "type": "color"
+            },
+            {
+              "name": "motion",
+              "type": "number"
+            },
+            {
+              "name": "proofInk",
+              "type": "color"
+            }
+          ],
+          "instances": [
+            "Light",
+            "Dark"
+          ]
+        },
+        {
+          "name": "Book",
+          "properties": [
+            {
+              "name": "x",
+              "type": "number"
+            },
+            {
+              "name": "y",
+              "type": "number"
+            },
+            {
+              "name": "w",
+              "type": "number"
+            },
+            {
+              "name": "h",
+              "type": "number"
+            },
+            {
+              "name": "depth",
+              "type": "number"
+            },
+            {
+              "name": "spineColor",
+              "type": "color"
+            },
+            {
+              "name": "paperColor",
+              "type": "color"
+            },
+            {
+              "name": "hovered",
+              "type": "boolean"
+            },
+            {
+              "name": "selected",
+              "type": "boolean"
+            },
+            {
+              "name": "isProof",
+              "type": "boolean"
+            },
+            {
+              "name": "cover",
+              "type": "image"
+            },
+            {
+              "name": "_fly",
+              "type": "trigger"
+            }
+          ],
+          "instances": [
+            "Default"
+          ]
+        },
+        {
+          "name": "Board",
+          "properties": [
+            {
+              "name": "x",
+              "type": "number"
+            },
+            {
+              "name": "y",
+              "type": "number"
+            },
+            {
+              "name": "width",
+              "type": "number"
+            },
+            {
+              "name": "retired",
+              "type": "boolean"
+            }
+          ],
+          "instances": [
+            "Default"
+          ]
+        }
+      ],
+      "cliVersion": "1.14.1",
+      "builtAt": "2026-12-17"
+    },
+    "seal": {
+      "id": "seal",
+      "class": "micro",
+      "file": "seal.riv",
+      "bytes": 17446,
+      "sha256": "521c54a9ee05e9fe3e8a39089dfbfaf33a126aad37f3d5780a32d00475fd4cad",
+      "watermarked": true,
+      "artboard": "Seal",
+      "stateMachine": "Seal",
+      "viewModel": "Seal",
+      "viewModels": [
+        {
+          "name": "Seal",
+          "properties": [
+            {
+              "name": "press",
+              "type": "trigger"
+            },
+            {
+              "name": "glyph",
+              "type": "number"
+            },
+            {
+              "name": "ink",
+              "type": "color"
+            },
+            {
+              "name": "size",
+              "type": "number"
+            },
+            {
+              "name": "stamped",
+              "type": "boolean"
+            }
+          ],
+          "instances": [
+            "Default"
+          ]
+        }
+      ],
+      "cliVersion": "1.14.1",
+      "builtAt": "2026-12-17"
+    }
+  },
+  "runtime": {
+    "package": "@rive-app/canvas",
+    "version": "2.55.1"
+  }
+}

@@ -1,0 +1,2 @@
+# Install as /usr/lib/tmpfiles.d/vrooli-vault.conf.
+d /var/lib/vrooli-vault 0700 vrooli-vault vrooli-vault -

@@ -1,0 +1,338 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "retired": [
+    {
+      "id": "loading-boundary",
+      "reason": "Wrapped the panel in a boundary specimen to show loading; the loading story now shows it from args.",
+      "replacedBy": "loading"
+    }
+  ],
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "children": "Recent activity",
+        "state": "ready",
+        "surfaceId": "activity"
+      },
+      "description": "A ready panel shows its content.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Recent activity"
+        },
+        {
+          "attribute": "data-experience-state",
+          "kind": "attribute",
+          "selector": "[data-experience-surface=\"activity\"]",
+          "value": "ready"
+        }
+      ],
+      "id": "ready",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Ready",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "children": "Recent activity",
+        "state": "loading",
+        "surfaceId": "activity"
+      },
+      "axis": "state",
+      "covers": {
+        "state": [
+          "loading"
+        ]
+      },
+      "description": "A loading panel shows a placeholder and announces itself.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Loading…",
+          "role": "status"
+        },
+        {
+          "attribute": "data-experience-state",
+          "kind": "attribute",
+          "selector": "[data-experience-surface=\"activity\"]",
+          "value": "loading"
+        }
+      ],
+      "id": "loading",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Loading",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Recent activity",
+        "state": "empty",
+        "surfaceId": "activity"
+      },
+      "axis": "state",
+      "covers": {
+        "state": [
+          "empty"
+        ]
+      },
+      "description": "An empty panel says there is nothing to show.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Nothing to show yet."
+        },
+        {
+          "attribute": "data-experience-state",
+          "kind": "attribute",
+          "selector": "[data-experience-surface=\"activity\"]",
+          "value": "empty"
+        }
+      ],
+      "id": "empty",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Empty",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Recent activity",
+        "state": "partial",
+        "surfaceId": "activity"
+      },
+      "axis": "state",
+      "covers": {
+        "state": [
+          "partial"
+        ]
+      },
+      "description": "A partial panel announces that some information is missing.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Some information is unavailable.",
+          "role": "status"
+        },
+        {
+          "attribute": "data-experience-state",
+          "kind": "attribute",
+          "selector": "[data-experience-surface=\"activity\"]",
+          "value": "partial"
+        }
+      ],
+      "id": "partial",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Partial",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Recent activity",
+        "state": "error",
+        "surfaceId": "activity"
+      },
+      "axis": "state",
+      "covers": {
+        "state": [
+          "error"
+        ]
+      },
+      "description": "A failed panel announces the failure.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "This section could not be loaded.",
+          "role": "status"
+        },
+        {
+          "kind": "text",
+          "value": "This section could not be loaded."
+        }
+      ],
+      "id": "error",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Error",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Recent activity",
+        "state": "static",
+        "surfaceId": "activity"
+      },
+      "axis": "state",
+      "covers": {
+        "state": [
+          "static"
+        ]
+      },
+      "description": "A static panel shows its content like a ready one.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Recent activity"
+        },
+        {
+          "attribute": "data-experience-state",
+          "kind": "attribute",
+          "selector": "[data-experience-surface=\"activity\"]",
+          "value": "static"
+        }
+      ],
+      "id": "static",
+      "inert": {
+        "reason": "A static panel presents its children exactly as a ready one does; the state is machine-readable evidence only.",
+        "sameAs": "ready"
+      },
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Static",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Recent activity",
+        "state": "error",
+        "surfaceId": "activity"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Retryable",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "With a retry handler the failed panel offers a retry button.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Retry",
+          "role": "button"
+        }
+      ],
+      "id": "retry",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Retryable error",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "children": "Recent activity",
+        "state": "error",
+        "statusMessage": "Activity could not be loaded",
+        "surfaceId": "activity"
+      },
+      "description": "The caller can replace the default announcement.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Activity could not be loaded",
+          "role": "status"
+        }
+      ],
+      "id": "status-message",
+      "inert": {
+        "reason": "The announcement is visually hidden for assistive technology, so replacing its text paints the same box as the default error.",
+        "sameAs": "error"
+      },
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Custom announcement",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "children": "",
+        "state": "ready",
+        "surfaceId": "activity"
+      },
+      "description": "A ready panel with nothing inside is an empty region with no height.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-experience-surface=\"activity\"]",
+          "value": "1"
+        }
+      ],
+      "id": "no-content",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "No content",
+      "reason": "The panel only presents the content it is given; ready with no children is an empty region with no painted content.",
+      "rendersNothing": true,
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "children": "Recent activity",
+        "error": "The recent activity for the regional operations review board could not load: record-0123456789abcdef0123456789abcdef",
+        "state": "error",
+        "statusMessage": "Activity for record-0123456789abcdef0123456789abcdef could not be loaded because the service did not respond in time.",
+        "surfaceId": "activity"
+      },
+      "description": "Long content and announcement wrap inside the panel.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "status"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-experience-surface=\"activity\"]"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long content and announcement",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "AsyncPanel"
+}

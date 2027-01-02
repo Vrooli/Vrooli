@@ -1,0 +1,42 @@
+{
+  "createdAt": "2026-12-18T00:00:00Z",
+  "description": "Propose or redesign a web/app experience grounded in a real capture of the target. Use before any UX/app mockup, redesign, or design proposal. Capture first, reuse the target's own style, keep RCL and device-control as knobs, and self-assess with the shared engine so the loop never waits on the operator.",
+  "entry": "SKILL.md",
+  "icon": "sparkles",
+  "id": "design-proposal",
+  "kind": "skill",
+  "license": "CC-BY-4.0",
+  "modes": [
+    "practice"
+  ],
+  "name": "Design Proposal",
+  "origin": {
+    "kind": "authored"
+  },
+  "requires": {
+    "commands": [
+      "prompt-manager skill read",
+      "web-studio"
+    ],
+    "scenarios": [
+      "prompt-manager",
+      "web-studio"
+    ]
+  },
+  "revision": 1,
+  "schemaVersion": 1,
+  "status": "active",
+  "tags": [
+    "ux",
+    "design",
+    "redesign",
+    "capture",
+    "self-assessment",
+    "hillclimb",
+    "web",
+    "app",
+    "rcl",
+    "device-control"
+  ],
+  "updatedAt": "2026-12-18T00:00:00Z"
+}

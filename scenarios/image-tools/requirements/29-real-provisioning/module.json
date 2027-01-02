@@ -1,0 +1,31 @@
+{
+  "_metadata": {
+    "schema_version": "1.0.0",
+    "module": "real-provisioning"
+  },
+  "requirements": [
+    {
+      "id": "IMG-P0-014",
+      "title": "Provisioning",
+      "status": "complete",
+      "prd_ref": "OT-P0-014",
+      "category": "feature",
+      "description": "Install the exact local models selected by the owner, verify the files, and report per-model readiness or failure.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/provision/provision_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/models/install_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ],
+      "criticality": "P0"
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+.folio-tabs,.folio-tools { display:flex; flex-wrap:wrap; gap:.3rem 1rem; align-items:center; }
+.folio-tabs {border-bottom:1px solid var(--color-border)}
+.folio-tabs button,.folio-tools button,.saved-brief,.prompt-sheet button {
+  font:600 .93rem/1.4 var(--font-sans); background:transparent; border:0; color:inherit; cursor:pointer; min-height:2.75rem; padding:.35rem .15rem;
+}
+.folio-tabs button {border-bottom:3px solid transparent}
+.folio-tabs button[aria-current],.folio-tabs button:hover {color:var(--studio-stamp-text); border-color:currentColor}
+.folio-tools button {border-radius:var(--radius-control); padding-inline:.7rem}
+.folio-tools button[aria-pressed=true],.folio-tools button:hover {background:var(--color-surface-muted);color:var(--studio-stamp-text)}
+.folio-grid {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,16rem),1fr));gap:2rem 1.5rem;align-items:start}
+.folio-grid article,.folio-list article {display:grid; gap:.6rem;align-content:start;min-width:0;overflow-wrap:anywhere}
+.folio-grid img {width:100%; height:15rem; object-fit:contain; background:var(--color-surface-muted);padding:1rem}
+:is(.folio-grid,.folio-list,.commission) h2 {margin:0;font:600 1.23rem/1.3 var(--font-book);overflow-wrap:anywhere}
+:is(.folio-grid,.folio-list,.commission) p {max-width:65ch;margin:0;line-height:1.55}
+:is(.folio-grid,.folio-list,.commission) small {color:var(--color-muted-foreground);font:var(--text-body-sm)}
+.folio-list {max-width:52rem;min-width:0;display:grid;gap:1.4rem}
+.folio-list article {border-top:1px solid var(--color-border);padding-top:1.4rem}
+:is(.folio-list,.commission) summary {cursor:pointer; padding:.65rem 0;font-weight:600}
+:is(.folio-list,.commission) pre {white-space:pre-wrap;overflow-wrap:anywhere;max-height:55vh;overflow:auto;padding:1rem;background:var(--color-surface-muted);font:.875rem/1.6 var(--font-mono);margin:0}
+.commission-grid {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.9fr);gap:clamp(1rem,5vw,4rem);align-items:start}
+.commission fieldset,.commission aside {display:grid;min-width:0;gap:1rem;margin:0;padding:0;border:0}
+.commission aside {position:sticky;top:1rem;padding-top:1.25rem;border-top:2px solid var(--studio-stamp-text)}
+.commission label {display:grid;gap:.4rem;font-weight:600;min-width:0}
+:is(.commission,.folio-tools,.folio-list) :is(select,input:not([type=checkbox]),textarea) {font:400 1rem/1.4 var(--font-sans);background:var(--color-surface);color:inherit;min-width:0;max-width:100%;border:1px solid var(--color-border);border-radius:var(--radius-control);padding:.65rem}
+.commission .skill-choice,.style-selection {display:flex;align-items:center;gap:.75rem;margin:.75rem 0;font-weight:400}
+.style-selection img {width:5rem}
+.compose {background:var(--color-foreground);color:var(--color-background);border:0;border-radius:var(--radius-control);padding:.85rem;cursor:pointer;font-weight:600}
+.compose:disabled {opacity:.55;cursor:default}
+.saved-brief {text-align:left;border-bottom:1px solid var(--color-border);overflow-wrap:anywhere}
+.saved-brief:hover {text-decoration:underline}
+@media(max-width:62rem){.commission-grid {grid-template-columns:minmax(0,1fr)} .commission aside {position:static}}

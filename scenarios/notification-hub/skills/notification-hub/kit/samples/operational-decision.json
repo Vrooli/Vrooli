@@ -1,0 +1,21 @@
+{
+  "question": "Use the offline snapshot to continue the citation check?",
+  "evidence": {
+    "situation": "The live archive has returned permission errors since Tuesday. The team verified an offline snapshot and can finish this week's checks from that copy while access is restored.",
+    "facts": [
+      { "label": "Snapshot coverage", "value": "18 of 21 citations are present in the verified copy." },
+      { "label": "Access recovery", "value": "The archive owner expects to finish the permission repair on Thursday." },
+      { "label": "What is at stake", "value": "The three latest citations need a live check before the index can be published." }
+    ],
+    "limit": "This choice authorizes an internal citation check. Publication waits for a complete live check."
+  },
+  "recommended": "use-snapshot",
+  "recommendationReason": "The team can clear most of the checks while the archive owner restores access.",
+  "options": [
+    { "key": "use-snapshot", "label": "Check the verified snapshot", "effect": "Check the 18 available citations and mark the other three as waiting for live verification." },
+    { "key": "wait", "label": "Wait for live access", "effect": "Pause the citation check and resume with all 21 citations when the archive owner confirms access." }
+  ],
+  "ifNoAnswer": "The research team waits for your choice. The archive owner continues the permission repair.",
+  "packetSha256": "27bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "sampleNotice": "Example data"
+}

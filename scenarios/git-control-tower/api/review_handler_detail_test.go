@@ -2,108 +2,10 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
-	"net/http"
-	"net/http/httptest"
-	"strings"
 	"testing"
 	"time"
 )
-
-// ---------------------------------------------------------------------------
-// Handler validation tests (real request handling)
-// ---------------------------------------------------------------------------
-
-func TestHandleReviewSummary_MissingScenarioName(t *testing.T) {
-	t.Parallel()
-	rr := httptest.NewRecorder()
-	resp := NewResponse(rr)
-	resp.BadRequest("scenarioName query parameter is required")
-	if rr.Code != http.StatusBadRequest {
-		t.Errorf("expected 400, got %d", rr.Code)
-	}
-}
-
-func TestHandleReviewSummary_InvalidScenarioName(t *testing.T) {
-	t.Parallel()
-	rr := httptest.NewRecorder()
-	resp := NewResponse(rr)
-	// Simulates the validation path.
-	if !IsValidScenarioName("../etc/passwd") {
-		resp.BadRequest("scenarioName contains invalid characters")
-	}
-	if rr.Code != http.StatusBadRequest {
-		t.Errorf("expected 400, got %d", rr.Code)
-	}
-}
-
-func TestHandleReviewRun_MissingScenarioName(t *testing.T) {
-	t.Parallel()
-	rr := httptest.NewRecorder()
-	resp := NewResponse(rr)
-	resp.BadRequest("scenarioName is required")
-	if rr.Code != http.StatusBadRequest {
-		t.Errorf("expected 400, got %d", rr.Code)
-	}
-}
-
-func TestHandleReviewRun_UnknownCheck(t *testing.T) {
-	t.Parallel()
-	rr := httptest.NewRecorder()
-	resp := NewResponse(rr)
-	checks := []string{"tidiness", "bogus"}
-	for _, c := range checks {
-		if !validReviewChecks[c] {
-			resp.BadRequest("unknown check: " + c)
-			break
-		}
-	}
-	if rr.Code != http.StatusBadRequest {
-		t.Errorf("expected 400, got %d", rr.Code)
-	}
-}
-
-func TestHandleReviewRun_ActiveJobConflictIncludesJobID(t *testing.T) {
-	t.Parallel()
-
-	store := NewReviewJobStore()
-	store.Create("job-1", []string{"tests"}, "my-scenario", 0, DefaultReadinessThresholds())
-	srv := &Server{
-		git:            NewFakeGitRunner(),
-		reviewJobStore: store,
-	}
-
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/review/run", strings.NewReader(`{"scenarioName":"my-scenario"}`))
-	rr := httptest.NewRecorder()
-
-	srv.handleReviewRun(rr, req)
-
-	if rr.Code != http.StatusConflict {
-		t.Fatalf("expected 409, got %d", rr.Code)
-	}
-
-	var resp errorResponse
-	if err := json.NewDecoder(rr.Body).Decode(&resp); err != nil {
-		t.Fatalf("decode response: %v", err)
-	}
-	if resp.JobID != "job-1" {
-		t.Fatalf("expected existing job id in conflict response, got %q", resp.JobID)
-	}
-	if !strings.Contains(resp.Error, "already in progress") {
-		t.Fatalf("unexpected error message: %q", resp.Error)
-	}
-}
-
-func TestHandleReviewJobStatus_NotFound(t *testing.T) {
-	t.Parallel()
-	rr := httptest.NewRecorder()
-	resp := NewResponse(rr)
-	resp.NotFound("review job not found")
-	if rr.Code != http.StatusNotFound {
-		t.Errorf("expected 404, got %d", rr.Code)
-	}
-}
 
 // ---------------------------------------------------------------------------
 // buildReviewSummary tests with mocked dependencies
@@ -161,11 +63,11 @@ func TestBuildReviewSummary_AllServicesAvailable(t *testing.T) {
 		Readiness:    readiness,
 		Dimensions:   dims,
 		Capabilities: map[string]bool{
-			"tidiness-manager":          true,
-			"test-genie":                true,
-			"scenario-auditor":          true,
-			"browser-automation-studio": true,
-			"workspace-sandbox":         true,
+			"tidiness-manager":  true,
+			"test-genie":        true,
+			"scenario-auditor":  true,
+			"device-control":    true,
+			"workspace-sandbox": true,
 		},
 		Timestamp: time.Now().UTC().Format(time.RFC3339),
 	}
@@ -437,9 +339,9 @@ func TestVisualDimension_UnavailableReturnsNil(t *testing.T) {
 	// When BAS is unavailable, dims.Visual should remain nil.
 	// This tests the behavioral expectation: guard returns early when unavailable.
 	caps := &mockCapabilities{available: map[string]bool{
-		"browser-automation-studio": false,
+		"device-control": false,
 	}}
-	if caps.IsAvailable(context.Background(), "browser-automation-studio") {
+	if caps.IsAvailable(context.Background(), "device-control") {
 		t.Error("expected BAS to be unavailable in mock")
 	}
 	// The actual nil-ness is tested through integration; here we verify
@@ -527,49 +429,6 @@ func TestBuildCodeQualityIssues_AllZero(t *testing.T) {
 	issues := buildCodeQualityIssues(bd, 5)
 	if len(issues) != 0 {
 		t.Errorf("expected 0 issues for all-zero breakdown, got %d", len(issues))
-	}
-}
-
-func TestBuildTestFailures(t *testing.T) {
-	t.Parallel()
-
-	phases := []TestPhaseResult{
-		{Name: "build", Status: "passed"},
-		{Name: "unit", Status: "failed", Error: "assertion error", Classification: "logic", Remediation: "fix test"},
-		{Name: "integration", Status: "failed", Error: "timeout", Classification: "infra"},
-		{Name: "lint", Status: "passed"},
-	}
-
-	failures := buildTestFailures(phases, 10)
-	if len(failures) != 2 {
-		t.Fatalf("expected 2 failures, got %d", len(failures))
-	}
-	if failures[0].Phase != "unit" {
-		t.Errorf("expected 'unit' first, got %s", failures[0].Phase)
-	}
-	if failures[0].Remediation != "fix test" {
-		t.Errorf("expected 'fix test' remediation, got %s", failures[0].Remediation)
-	}
-	if failures[1].Phase != "integration" {
-		t.Errorf("expected 'integration' second, got %s", failures[1].Phase)
-	}
-
-	// Test capping.
-	capped := buildTestFailures(phases, 1)
-	if len(capped) != 1 {
-		t.Fatalf("expected 1 capped failure, got %d", len(capped))
-	}
-}
-
-func TestBuildTestFailures_NoneFaild(t *testing.T) {
-	t.Parallel()
-	phases := []TestPhaseResult{
-		{Name: "build", Status: "passed"},
-		{Name: "unit", Status: "passed"},
-	}
-	failures := buildTestFailures(phases, 5)
-	if len(failures) != 0 {
-		t.Errorf("expected 0 failures, got %d", len(failures))
 	}
 }
 

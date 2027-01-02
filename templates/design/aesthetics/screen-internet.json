@@ -1,0 +1,404 @@
+{
+  "$schema": "../../../.vrooli/schemas/design-aesthetics.schema.json",
+  "id": "screen-internet",
+  "source": "~/.vrooli/research/work/design-intelligence-20261209/lists/12-aesthetics-isms-and-style-fusion.md",
+  "section": "Screen and internet aesthetics",
+  "records": [
+    {
+      "id": "screen-internet-skeuomorphism-to-2010-2013",
+      "name": "Skeuomorphism (to 2010–2013)",
+      "kind": "aesthetic",
+      "fields": {
+        "look_peak": "**Skeuomorphism** (to 2010–2013)",
+        "defining_traits": "\"Apps dressed as objects\": GarageBand's amp, iMovie's theatre marquee, iBooks' wooden shelf, leather, paper, Instagram's camera-style icon",
+        "values_fonts": "realistic textures",
+        "risk": "iOS 7 killed it in 2013"
+      },
+      "distinctFrom": [],
+      "failureModes": [
+        "iOS 7 killed it in 2013"
+      ],
+      "sources": [
+        "[▶ -isms][v-isms] · [▶ 20 years][v-20y]"
+      ],
+      "look": {
+        "picture": "\"Apps dressed as objects\": GarageBand's amp, iMovie's theatre marquee, iBooks' wooden shelf, leather, paper, Instagram's camera-style icon",
+        "ground": "realistic textures",
+        "headlineFace": "realistic textures",
+        "colors": "realistic textures",
+        "repeatingDevice": "\"Apps dressed as objects\": GarageBand's amp, iMovie's theatre marquee, iBooks' wooden shelf, leather, paper, Instagram's camera-style icon"
+      }
+    },
+    {
+      "id": "screen-internet-frutiger-aero-c-2004-2013-revival-2023-24",
+      "name": "Frutiger Aero (c. 2004–2013; revival 2023–24)",
+      "kind": "aesthetic",
+      "fields": {
+        "look_peak": "**Frutiger Aero** (c. 2004–2013; revival 2023–24)",
+        "defining_traits": "glossy, reflective, translucent \"aero glass\"; blue skies, grass, water, bubbles, tropical fish, aurora, lens flare, bokeh; nature fused with technology; optimistic",
+        "values_fonts": "humanist sans (Frutiger, Segoe, Myriad) → Open Sans, Noto Sans, Nunito; bright blue/green/yellow",
+        "risk": "dated without irony"
+      },
+      "distinctFrom": [],
+      "failureModes": [
+        "dated without irony"
+      ],
+      "sources": [
+        "[web][web-cat]"
+      ],
+      "look": {
+        "picture": "glossy, reflective, translucent \"aero glass\"; blue skies, grass, water, bubbles, tropical fish, aurora, lens flare, bokeh; nature fused with technology; optimistic",
+        "ground": "humanist sans (Frutiger, Segoe, Myriad) → Open Sans, Noto Sans, Nunito; bright blue/green/yellow",
+        "headlineFace": "humanist sans (Frutiger, Segoe, Myriad) → Open Sans, Noto Sans, Nunito; bright blue/green/yellow",
+        "colors": "humanist sans (Frutiger, Segoe, Myriad) → Open Sans, Noto Sans, Nunito; bright blue/green/yellow",
+        "repeatingDevice": "glossy, reflective, translucent \"aero glass\"; blue skies, grass, water, bubbles, tropical fish, aurora, lens flare, bokeh; nature fused with technology; optimistic"
+      }
+    },
+    {
+      "id": "screen-internet-frutiger-metro-c-2012",
+      "name": "Frutiger Metro (c. 2012)",
+      "kind": "aesthetic",
+      "fields": {
+        "look_peak": "**Frutiger Metro** (c. 2012)",
+        "defining_traits": "transitional: Aero optimism on Windows 8 flat tiles",
+        "values_fonts": "",
+        "risk": ""
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "[web][web-cat]"
+      ],
+      "look": {
+        "picture": "transitional: Aero optimism on Windows 8 flat tiles",
+        "ground": "",
+        "headlineFace": "",
+        "colors": "",
+        "repeatingDevice": "transitional: Aero optimism on Windows 8 flat tiles"
+      }
+    },
+    {
+      "id": "screen-internet-flat-metro-2012-13",
+      "name": "Flat / Metro (2012–13)",
+      "kind": "aesthetic",
+      "fields": {
+        "look_peak": "**Flat / Metro** (2012–13)",
+        "defining_traits": "flat colour blocks replace gradients and shadows; Metro tiles; iOS 7's thin type and bright gradients",
+        "values_fonts": "",
+        "risk": ""
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "[▶ 20 years][v-20y]"
+      ],
+      "look": {
+        "picture": "flat colour blocks replace gradients and shadows; Metro tiles; iOS 7's thin type and bright gradients",
+        "ground": "",
+        "headlineFace": "",
+        "colors": "",
+        "repeatingDevice": "flat colour blocks replace gradients and shadows; Metro tiles; iOS 7's thin type and bright gradients"
+      }
+    },
+    {
+      "id": "screen-internet-material-design-2014",
+      "name": "Material Design (2014)",
+      "kind": "aesthetic",
+      "fields": {
+        "look_peak": "**Material Design** (2014)",
+        "defining_traits": "a paper-and-shadow card system",
+        "values_fonts": "",
+        "risk": ""
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "[▶ 20 years][v-20y]"
+      ],
+      "look": {
+        "picture": "a paper-and-shadow card system",
+        "ground": "",
+        "headlineFace": "",
+        "colors": "",
+        "repeatingDevice": "a paper-and-shadow card system"
+      }
+    },
+    {
+      "id": "screen-internet-web-brutalism",
+      "name": "Web brutalism",
+      "kind": "aesthetic",
+      "fields": {
+        "look_peak": "**Web brutalism**",
+        "defining_traits": "raw/unstyled HTML look, system or mono fonts, default blue underlined links, black and white, hard borders, dense content, little decoration",
+        "values_fonts": "Space Mono, IBM Plex Mono, Courier Prime",
+        "risk": "Keep conventional navigation and hierarchy underneath. True anti-design is only for art and entertainment audiences"
+      },
+      "distinctFrom": [
+        "screen-internet-neubrutalism"
+      ],
+      "failureModes": [
+        "Keep conventional navigation and hierarchy underneath. True anti-design is only for art and entertainment audiences"
+      ],
+      "sources": [
+        "[web][web-cat] ([NN/g][nng-brut])"
+      ],
+      "look": {
+        "picture": "raw/unstyled HTML look, system or mono fonts, default blue underlined links, black and white, hard borders, dense content, little decoration",
+        "ground": "Space Mono, IBM Plex Mono, Courier Prime",
+        "headlineFace": "Space Mono, IBM Plex Mono, Courier Prime",
+        "colors": "Space Mono, IBM Plex Mono, Courier Prime",
+        "repeatingDevice": "raw/unstyled HTML look, system or mono fonts, default blue underlined links, black and white, hard borders, dense content, little decoration"
+      }
+    },
+    {
+      "id": "screen-internet-neubrutalism",
+      "name": "Neubrutalism",
+      "kind": "aesthetic",
+      "fields": {
+        "look_peak": "**Neubrutalism**",
+        "defining_traits": "thick solid black borders, solid offset shadows, flat saturated fills, chunky playful controls, optional Win98/pixel nostalgia (Gumroad)",
+        "values_fonts": "shadow e.g. `4px 4px 0 #000` (no blur); 2–3 bold flat colours; display headline ≈2× body; blocky grid with 24–32 px padding; chunky display (Archivo Black, Lexend Mega) + neutral body",
+        "risk": "Yellow-on-cyan type fails contrast. Too many colours or shapes overwhelm"
+      },
+      "distinctFrom": [
+        "screen-internet-web-brutalism"
+      ],
+      "failureModes": [
+        "Yellow-on-cyan type fails contrast. Too many colours or shapes overwhelm"
+      ],
+      "sources": [
+        "[web][web-cat] ([NN/g][nng-neo]) · [▶ -isms][v-isms]"
+      ],
+      "look": {
+        "picture": "thick solid black borders, solid offset shadows, flat saturated fills, chunky playful controls, optional Win98/pixel nostalgia (Gumroad)",
+        "ground": "shadow e.g. `4px 4px 0 #000` (no blur); 2–3 bold flat colours; display headline ≈2× body; blocky grid with 24–32 px padding; chunky display (Archivo Black, Lexend Mega) + neutral body",
+        "headlineFace": "shadow e.g. `4px 4px 0 #000` (no blur); 2–3 bold flat colours; display headline ≈2× body; blocky grid with 24–32 px padding; chunky display (Archivo Black, Lexend Mega) + neutral body",
+        "colors": "shadow e.g. `4px 4px 0 #000` (no blur); 2–3 bold flat colours; display headline ≈2× body; blocky grid with 24–32 px padding; chunky display (Archivo Black, Lexend Mega) + neutral body",
+        "repeatingDevice": "thick solid black borders, solid offset shadows, flat saturated fills, chunky playful controls, optional Win98/pixel nostalgia (Gumroad)"
+      }
+    },
+    {
+      "id": "screen-internet-neumorphism-viral-2020",
+      "name": "Neumorphism (viral 2020)",
+      "kind": "aesthetic",
+      "fields": {
+        "look_peak": "**Neumorphism** (viral 2020)",
+        "defining_traits": "controls the same colour as the background, with paired light and dark soft outer shadows, so they look extruded or pressed",
+        "values_fonts": "",
+        "risk": "Weak contrast. Avoid it for primary controls"
+      },
+      "distinctFrom": [],
+      "failureModes": [
+        "Weak contrast. Avoid it for primary controls"
+      ],
+      "sources": [
+        "[web][web-cat] · [▶ -isms][v-isms]"
+      ],
+      "look": {
+        "picture": "controls the same colour as the background, with paired light and dark soft outer shadows, so they look extruded or pressed",
+        "ground": "",
+        "headlineFace": "",
+        "colors": "",
+        "repeatingDevice": "controls the same colour as the background, with paired light and dark soft outer shadows, so they look extruded or pressed"
+      }
+    },
+    {
+      "id": "screen-internet-glassmorphism-2021",
+      "name": "Glassmorphism (2021)",
+      "kind": "aesthetic",
+      "fields": {
+        "look_peak": "**Glassmorphism** (2021)",
+        "defining_traits": "translucent frosted panels with backdrop blur and a thin light edge over vivid gradients; Vista Aero, Big Sur Control Center, Windows 11 widgets",
+        "values_fonts": "",
+        "risk": "Text contrast on the glass is the failure point"
+      },
+      "distinctFrom": [],
+      "failureModes": [
+        "Text contrast on the glass is the failure point"
+      ],
+      "sources": [
+        "[web][web-cat] · [▶ -isms][v-isms]"
+      ],
+      "look": {
+        "picture": "translucent frosted panels with backdrop blur and a thin light edge over vivid gradients; Vista Aero, Big Sur Control Center, Windows 11 widgets",
+        "ground": "",
+        "headlineFace": "",
+        "colors": "",
+        "repeatingDevice": "translucent frosted panels with backdrop blur and a thin light edge over vivid gradients; Vista Aero, Big Sur Control Center, Windows 11 widgets"
+      }
+    },
+    {
+      "id": "screen-internet-claymorphism",
+      "name": "Claymorphism",
+      "kind": "aesthetic",
+      "fields": {
+        "look_peak": "**Claymorphism**",
+        "defining_traits": "puffy, inflated pastel 3D shapes and rounded avatars on bright flat colour",
+        "values_fonts": "radius 32–48 px; shadows `8px 8px 16px rgba(0,0,0,.25)`, inset `-8px -8px 12px rgba(0,0,0,.25)`, inset `8px 8px 12px rgba(255,255,255,.4)`; gaps ≥16 px; Nunito, Baloo 2, Fredoka",
+        "risk": "Reads childish unless the type is restrained. Unlike neumorphism, it works on any background"
+      },
+      "distinctFrom": [
+        "screen-internet-neumorphism-viral-2020"
+      ],
+      "failureModes": [
+        "Reads childish unless the type is restrained. Unlike neumorphism, it works on any background"
+      ],
+      "sources": [
+        "[web][web-cat] ([Smashing][clay]) · [▶ -isms][v-isms]"
+      ],
+      "look": {
+        "picture": "puffy, inflated pastel 3D shapes and rounded avatars on bright flat colour",
+        "ground": "radius 32–48 px; shadows `8px 8px 16px rgba(0,0,0,.25)`, inset `-8px -8px 12px rgba(0,0,0,.25)`, inset `8px 8px 12px rgba(255,255,255,.4)`; gaps ≥16 px; Nunito, Baloo 2, Fredoka",
+        "headlineFace": "radius 32–48 px; shadows `8px 8px 16px rgba(0,0,0,.25)`, inset `-8px -8px 12px rgba(0,0,0,.25)`, inset `8px 8px 12px rgba(255,255,255,.4)`; gaps ≥16 px; Nunito, Baloo 2, Fredoka",
+        "colors": "radius 32–48 px; shadows `8px 8px 16px rgba(0,0,0,.25)`, inset `-8px -8px 12px rgba(0,0,0,.25)`, inset `8px 8px 12px rgba(255,255,255,.4)`; gaps ≥16 px; Nunito, Baloo 2, Fredoka",
+        "repeatingDevice": "puffy, inflated pastel 3D shapes and rounded avatars on bright flat colour"
+      }
+    },
+    {
+      "id": "screen-internet-bento-grid-2023",
+      "name": "Bento grid (2023)",
+      "kind": "aesthetic",
+      "fields": {
+        "look_peak": "**Bento grid** (2023)",
+        "defining_traits": "one grid of rounded tiles of varied size (span 1–3 columns, 1–2 rows), one idea per tile",
+        "values_fonts": "radius ~20 px, uniform 16 px gap, ~28 px tile padding, 4–6 columns, no heavy shadows",
+        "risk": "Now the default SaaS feature section"
+      },
+      "distinctFrom": [],
+      "failureModes": [
+        "Now the default SaaS feature section"
+      ],
+      "sources": [
+        "[web][web-cat] ([SuperDesign][superdesign]) · [▶ 20 years][v-20y]"
+      ],
+      "look": {
+        "picture": "one grid of rounded tiles of varied size (span 1–3 columns, 1–2 rows), one idea per tile",
+        "ground": "radius ~20 px, uniform 16 px gap, ~28 px tile padding, 4–6 columns, no heavy shadows",
+        "headlineFace": "radius ~20 px, uniform 16 px gap, ~28 px tile padding, 4–6 columns, no heavy shadows",
+        "colors": "radius ~20 px, uniform 16 px gap, ~28 px tile padding, 4–6 columns, no heavy shadows",
+        "repeatingDevice": "one grid of rounded tiles of varied size (span 1–3 columns, 1–2 rows), one idea per tile"
+      }
+    },
+    {
+      "id": "screen-internet-aurora-gradient-mesh-purple-ai-gradient-2024",
+      "name": "Aurora / gradient mesh; purple AI gradient (2024)",
+      "kind": "aesthetic",
+      "fields": {
+        "look_peak": "**Aurora / gradient mesh; purple AI gradient** (2024)",
+        "defining_traits": "soft glowing blurred colour bands on a dark base; a near-black navy page with a purple glow rising from the bottom, a centred bold sans headline, a pill badge and two pill buttons",
+        "values_fonts": "static CSS or WebGL",
+        "risk": "By 2026 this reads as AI slop"
+      },
+      "distinctFrom": [],
+      "failureModes": [
+        "By 2026 this reads as AI slop"
+      ],
+      "sources": [
+        "[web][web-cat] · [▶ AI trends][v-trends] · [▶ 20 years][v-20y]"
+      ],
+      "look": {
+        "picture": "soft glowing blurred colour bands on a dark base; a near-black navy page with a purple glow rising from the bottom, a centred bold sans headline, a pill badge and two pill buttons",
+        "ground": "static CSS or WebGL",
+        "headlineFace": "static CSS or WebGL",
+        "colors": "static CSS or WebGL",
+        "repeatingDevice": "soft glowing blurred colour bands on a dark base; a near-black navy page with a purple glow rising from the bottom, a centred bold sans headline, a pill badge and two pill buttons"
+      }
+    },
+    {
+      "id": "screen-internet-liquid-glass-2025-ios-26",
+      "name": "Liquid Glass (2025, iOS 26)",
+      "kind": "aesthetic",
+      "fields": {
+        "look_peak": "**Liquid Glass** (2025, iOS 26)",
+        "defining_traits": "refractive glossy glass objects and controls",
+        "values_fonts": "",
+        "risk": ""
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "[▶ 20 years][v-20y] · [▶ AI trends][v-trends]"
+      ],
+      "look": {
+        "picture": "refractive glossy glass objects and controls",
+        "ground": "",
+        "headlineFace": "",
+        "colors": "",
+        "repeatingDevice": "refractive glossy glass objects and controls"
+      }
+    },
+    {
+      "id": "screen-internet-retro-web-win95",
+      "name": "Retro web / Win95",
+      "kind": "aesthetic",
+      "fields": {
+        "look_peak": "**Retro web / Win95**",
+        "defining_traits": "bevelled window chrome, blue title bars, CRT scanlines, starfields, animated banners",
+        "values_fonts": "VT323, Press Start 2P, Silkscreen",
+        "risk": ""
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "[web][web-cat]"
+      ],
+      "look": {
+        "picture": "bevelled window chrome, blue title bars, CRT scanlines, starfields, animated banners",
+        "ground": "VT323, Press Start 2P, Silkscreen",
+        "headlineFace": "VT323, Press Start 2P, Silkscreen",
+        "colors": "VT323, Press Start 2P, Silkscreen",
+        "repeatingDevice": "bevelled window chrome, blue title bars, CRT scanlines, starfields, animated banners"
+      }
+    },
+    {
+      "id": "screen-internet-intelligence-hud-live-data-dashboard",
+      "name": "Intelligence HUD (live-data dashboard)",
+      "kind": "aesthetic",
+      "fields": {
+        "look_peak": "**Intelligence HUD** (live-data dashboard)",
+        "defining_traits": "a near-black purple/navy canvas, a glowing logo mark, gold uppercase mono titles with wide tracking, cards with 1 px borders, bright saturated data dots (lime, with red and orange for alerts), a 2-column label-over-value grid on detail cards, provenance and a source link on every card",
+        "values_fonts": "hex not readable from the source",
+        "risk": "Unclustered markers stack into columns. Cluster or hex-bin them"
+      },
+      "distinctFrom": [],
+      "failureModes": [
+        "Unclustered markers stack into columns. Cluster or hex-bin them"
+      ],
+      "sources": [
+        "[▶ Osiris][v-osiris]"
+      ],
+      "look": {
+        "picture": "a near-black purple/navy canvas, a glowing logo mark, gold uppercase mono titles with wide tracking, cards with 1 px borders, bright saturated data dots (lime, with red and orange for alerts), a 2-column label-over-value grid on detail cards, provenance and a source link on every card",
+        "ground": "hex not readable from the source",
+        "headlineFace": "hex not readable from the source",
+        "colors": "hex not readable from the source",
+        "repeatingDevice": "a near-black purple/navy canvas, a glowing logo mark, gold uppercase mono titles with wide tracking, cards with 1 px borders, bright saturated data dots (lime, with red and orange for alerts), a 2-column label-over-value grid on detail cards, provenance and a source link on every card"
+      }
+    },
+    {
+      "id": "screen-internet-the-2024-26-ai-default-look",
+      "name": "The 2024–26 AI-default look",
+      "kind": "aesthetic",
+      "fields": {
+        "look_peak": "**The 2024–26 AI-default look**",
+        "defining_traits": "cream page, Instrument Serif headline with one italic word in a second colour, all-caps eyebrows, pills, three icon cards with squircle icons, sparkle icons, pulsing \"live\" dots, endless logo marquees, decorative flowcharts, Monet/Renaissance hero art, dither/ASCII heroes, pixel loaders",
+        "values_fonts": "",
+        "risk": "Each item is fine on purpose and a tell when it is a default. The full tell list belongs to the AI-slop list"
+      },
+      "distinctFrom": [],
+      "failureModes": [
+        "Each item is fine on purpose and a tell when it is a default. The full tell list belongs to the AI-slop list"
+      ],
+      "sources": [
+        "[▶ AI trends][v-trends] · [▶ slop indicators][v-slop]"
+      ],
+      "look": {
+        "picture": "cream page, Instrument Serif headline with one italic word in a second colour, all-caps eyebrows, pills, three icon cards with squircle icons, sparkle icons, pulsing \"live\" dots, endless logo marquees, decorative flowcharts, Monet/Renaissance hero art, dither/ASCII heroes, pixel loaders",
+        "ground": "",
+        "headlineFace": "",
+        "colors": "",
+        "repeatingDevice": "cream page, Instrument Serif headline with one italic word in a second colour, all-caps eyebrows, pills, three icon cards with squircle icons, sparkle icons, pulsing \"live\" dots, endless logo marquees, decorative flowcharts, Monet/Renaissance hero art, dither/ASCII heroes, pixel loaders"
+      }
+    }
+  ]
+}

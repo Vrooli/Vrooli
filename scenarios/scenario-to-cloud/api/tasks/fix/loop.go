@@ -1,10 +1,8 @@
 package fix
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
-	"net/http"
 	"time"
 
 	"scenario-to-cloud/domain"
@@ -16,11 +14,10 @@ type LoopConfig struct {
 	MaxIterations    int
 	IterationTimeout time.Duration
 	DeployTimeout    time.Duration
-	HealthCheckURL   string
 }
 
 // DefaultLoopConfig returns sensible defaults for the loop configuration.
-func DefaultLoopConfig(maxIterations int, healthURL string) LoopConfig {
+func DefaultLoopConfig(maxIterations int) LoopConfig {
 	if maxIterations <= 0 {
 		maxIterations = 5
 	}
@@ -28,7 +25,6 @@ func DefaultLoopConfig(maxIterations int, healthURL string) LoopConfig {
 		MaxIterations:    maxIterations,
 		IterationTimeout: 15 * time.Minute,
 		DeployTimeout:    10 * time.Minute,
-		HealthCheckURL:   healthURL,
 	}
 }
 
@@ -86,31 +82,6 @@ func (s *LoopState) ToFixIterationState() domain.FixIterationState {
 func (s *LoopState) ToJSON() ([]byte, error) {
 	state := s.ToFixIterationState()
 	return json.Marshal(state)
-}
-
-// RunHealthCheck performs a health check against the configured URL.
-func RunHealthCheck(ctx context.Context, url string, timeout time.Duration) (bool, error) {
-	if url == "" {
-		return false, nil // No URL configured, skip
-	}
-
-	client := &http.Client{
-		Timeout: timeout,
-	}
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	if err != nil {
-		return false, fmt.Errorf("failed to create request: %w", err)
-	}
-
-	resp, err := client.Do(req)
-	if err != nil {
-		return false, nil // Connection error = not healthy, not an error
-	}
-	defer resp.Body.Close()
-
-	// Consider 2xx as healthy
-	return resp.StatusCode >= 200 && resp.StatusCode < 300, nil
 }
 
 // TerminationReason provides human-readable termination messages.

@@ -1,0 +1,6 @@
+{
+  "schema": "vrooli.outreach.suppressions/v1",
+  "updated": "2026-12-15",
+  "entries": [],
+  "note": "Permanent global suppression list. Add an email/domain only from an actual opt-out or operator decision; never remove except by operator correction."
+}

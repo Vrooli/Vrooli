@@ -1,17 +1,59 @@
 {
   "bundle": {
     "bundle_key": "business_suite",
-    "name": "Silent Founder OS",
+    "name": "Vrooli Business Suite",
     "stripe_product_id": "prod_TW3iAYT7KTKwHs",
     "credits_per_usd": 1000000,
     "display_credits_multiplier": 0.001,
     "display_credits_label": "credits",
-    "environment": "production"
+    "environment": "production",
+    "metadata": {
+      "credit_expiry": "never",
+      "credit_policy": "Eligible monthly plans grant credits on paid invoices. Included credits and separate top-ups do not expire.",
+      "subscription_credits": true
+    }
   },
   "plans": [
     {
+      "stripe_price_id": "price_1UssOiJq1sLW02CVHZQfzGXh",
+      "plan_name": "Aquila Plus",
+      "plan_tier": "solo",
+      "billing_interval": "month",
+      "amount_cents": 1000,
+      "currency": "usd",
+      "display_weight": 1,
+      "display_enabled": true,
+      "monthly_included_credits": 7000000,
+      "one_time_bonus_credits": 0,
+      "plan_rank": 1,
+      "bonus_type": "",
+      "kind": "subscription",
+      "intro_enabled": false,
+      "is_variable_amount": false,
+      "metadata": {
+        "app_entitlements": {
+          "web-console": {
+            "features": [
+              "agent.session",
+              "web-console.command-generation"
+            ],
+            "limits": {
+              "ai_credits": 7000000
+            }
+          }
+        },
+        "cta_label": "Review Aquila Plus",
+        "features": [
+          "7,000 AI credits a month",
+          "Unused credits carry over",
+          "Cancel anytime"
+        ],
+        "subtitle": "Aquila only"
+      }
+    },
+    {
       "stripe_price_id": "price_1SZ2GWJq1sLW02CVpG4fXgtZ",
-      "plan_name": "Vrooli Business Suite",
+      "plan_name": "Business",
       "plan_tier": "business",
       "billing_interval": "year",
       "amount_cents": 418800,
@@ -24,11 +66,58 @@
       "bonus_type": "",
       "kind": "subscription",
       "intro_enabled": false,
-      "is_variable_amount": false
+      "is_variable_amount": false,
+      "metadata": {
+        "app_entitlements": {
+          "agent-manager": {},
+          "ai-gateway": {},
+          "app-library": {},
+          "audio-tools": {
+            "features": [
+              "audio-tools.stt",
+              "audio-tools.tts.preset",
+              "audio-tools.summarize"
+            ]
+          },
+          "compute-manager": {},
+          "device-control": {
+            "features": [
+              "ai"
+            ]
+          },
+          "git-control-tower": {},
+          "notification-hub": {},
+          "portal": {},
+          "prompt-manager": {},
+          "scenario-to-plugin": {},
+          "swarm-manager": {},
+          "switchboard": {},
+          "system-monitor": {},
+          "treasury": {},
+          "vrooli-bridge": {},
+          "vrooli-memory": {},
+          "vrooli-onboarding": {},
+          "web-console": {
+            "features": [
+              "agent.session",
+              "web-console.command-generation"
+            ]
+          }
+        },
+        "audience": "A company",
+        "cta_label": "Scale with Business",
+        "features": [
+          "Access to released suite apps",
+          "AI credits sold separately",
+          "The highest limits",
+          "Priority support and help setting up"
+        ],
+        "subtitle": "For a company running the suite at scale"
+      }
     },
     {
       "stripe_price_id": "price_1SZ2FiJq1sLW02CVxHgjd94R",
-      "plan_name": "Vrooli Business Suite",
+      "plan_name": "Studio",
       "plan_tier": "studio",
       "billing_interval": "year",
       "amount_cents": 166800,
@@ -41,11 +130,58 @@
       "bonus_type": "",
       "kind": "subscription",
       "intro_enabled": false,
-      "is_variable_amount": false
+      "is_variable_amount": false,
+      "metadata": {
+        "app_entitlements": {
+          "agent-manager": {},
+          "ai-gateway": {},
+          "app-library": {},
+          "audio-tools": {
+            "features": [
+              "audio-tools.stt",
+              "audio-tools.tts.preset",
+              "audio-tools.summarize"
+            ]
+          },
+          "compute-manager": {},
+          "device-control": {
+            "features": [
+              "ai"
+            ]
+          },
+          "git-control-tower": {},
+          "notification-hub": {},
+          "portal": {},
+          "prompt-manager": {},
+          "scenario-to-plugin": {},
+          "swarm-manager": {},
+          "switchboard": {},
+          "system-monitor": {},
+          "treasury": {},
+          "vrooli-bridge": {},
+          "vrooli-memory": {},
+          "vrooli-onboarding": {},
+          "web-console": {
+            "features": [
+              "agent.session",
+              "web-console.command-generation"
+            ]
+          }
+        },
+        "audience": "A team",
+        "cta_label": "Choose Studio",
+        "features": [
+          "Access to released suite apps",
+          "AI credits sold separately",
+          "Limits sized for client work",
+          "Every update"
+        ],
+        "subtitle": "For teams shipping client work every week"
+      }
     },
     {
       "stripe_price_id": "price_1SZ2EZJq1sLW02CVejSkpeI7",
-      "plan_name": "Vrooli Business Suite",
+      "plan_name": "Pro",
       "plan_tier": "pro",
       "billing_interval": "year",
       "amount_cents": 64800,
@@ -58,11 +194,60 @@
       "bonus_type": "",
       "kind": "subscription",
       "intro_enabled": false,
-      "is_variable_amount": false
+      "is_variable_amount": false,
+      "metadata": {
+        "app_entitlements": {
+          "agent-manager": {},
+          "ai-gateway": {},
+          "app-library": {},
+          "audio-tools": {
+            "features": [
+              "audio-tools.stt",
+              "audio-tools.tts.preset",
+              "audio-tools.summarize"
+            ]
+          },
+          "compute-manager": {},
+          "device-control": {
+            "features": [
+              "ai"
+            ]
+          },
+          "git-control-tower": {},
+          "notification-hub": {},
+          "portal": {},
+          "prompt-manager": {},
+          "scenario-to-plugin": {},
+          "swarm-manager": {},
+          "switchboard": {},
+          "system-monitor": {},
+          "treasury": {},
+          "vrooli-bridge": {},
+          "vrooli-memory": {},
+          "vrooli-onboarding": {},
+          "web-console": {
+            "features": [
+              "agent.session",
+              "web-console.command-generation"
+            ]
+          }
+        },
+        "audience": "Every day",
+        "badge": "Most popular",
+        "cta_label": "Choose Pro",
+        "features": [
+          "Access to released suite apps",
+          "AI credits sold separately",
+          "Limits sized for daily work",
+          "Priority support"
+        ],
+        "highlight": true,
+        "subtitle": "For founders running real daily volume"
+      }
     },
     {
       "stripe_price_id": "price_1SZ2ChJq1sLW02CVXfPXaFPA",
-      "plan_name": "Vrooli Business Suite",
+      "plan_name": "Solo",
       "plan_tier": "solo",
       "billing_interval": "year",
       "amount_cents": 23900,
@@ -75,11 +260,58 @@
       "bonus_type": "",
       "kind": "subscription",
       "intro_enabled": false,
-      "is_variable_amount": false
+      "is_variable_amount": false,
+      "metadata": {
+        "app_entitlements": {
+          "agent-manager": {},
+          "ai-gateway": {},
+          "app-library": {},
+          "audio-tools": {
+            "features": [
+              "audio-tools.stt",
+              "audio-tools.tts.preset",
+              "audio-tools.summarize"
+            ]
+          },
+          "compute-manager": {},
+          "device-control": {
+            "features": [
+              "ai"
+            ]
+          },
+          "git-control-tower": {},
+          "notification-hub": {},
+          "portal": {},
+          "prompt-manager": {},
+          "scenario-to-plugin": {},
+          "swarm-manager": {},
+          "switchboard": {},
+          "system-monitor": {},
+          "treasury": {},
+          "vrooli-bridge": {},
+          "vrooli-memory": {},
+          "vrooli-onboarding": {},
+          "web-console": {
+            "features": [
+              "agent.session",
+              "web-console.command-generation"
+            ]
+          }
+        },
+        "audience": "Just me",
+        "cta_label": "Start with Solo",
+        "features": [
+          "Access to released suite apps",
+          "AI credits sold separately",
+          "Every update",
+          "Email support"
+        ],
+        "subtitle": "For one founder shipping alone"
+      }
     },
     {
       "stripe_price_id": "price_1SZ1bTJq1sLW02CVNeexXAl4",
-      "plan_name": "Vrooli Business Suite",
+      "plan_name": "Pro",
       "plan_tier": "pro",
       "billing_interval": "month",
       "amount_cents": 7900,
@@ -92,11 +324,60 @@
       "bonus_type": "",
       "kind": "subscription",
       "intro_enabled": false,
-      "is_variable_amount": false
+      "is_variable_amount": false,
+      "metadata": {
+        "app_entitlements": {
+          "agent-manager": {},
+          "ai-gateway": {},
+          "app-library": {},
+          "audio-tools": {
+            "features": [
+              "audio-tools.stt",
+              "audio-tools.tts.preset",
+              "audio-tools.summarize"
+            ]
+          },
+          "compute-manager": {},
+          "device-control": {
+            "features": [
+              "ai"
+            ]
+          },
+          "git-control-tower": {},
+          "notification-hub": {},
+          "portal": {},
+          "prompt-manager": {},
+          "scenario-to-plugin": {},
+          "swarm-manager": {},
+          "switchboard": {},
+          "system-monitor": {},
+          "treasury": {},
+          "vrooli-bridge": {},
+          "vrooli-memory": {},
+          "vrooli-onboarding": {},
+          "web-console": {
+            "features": [
+              "agent.session",
+              "web-console.command-generation"
+            ]
+          }
+        },
+        "audience": "Every day",
+        "badge": "Most popular",
+        "cta_label": "Choose Pro",
+        "features": [
+          "Access to released suite apps",
+          "AI credits sold separately",
+          "Limits sized for daily work",
+          "Priority support"
+        ],
+        "highlight": true,
+        "subtitle": "For founders running real daily volume"
+      }
     },
     {
       "stripe_price_id": "price_1SZ1bSJq1sLW02CVC6vMqpTG",
-      "plan_name": "Vrooli Business Suite",
+      "plan_name": "Business",
       "plan_tier": "business",
       "billing_interval": "month",
       "amount_cents": 49900,
@@ -109,11 +390,58 @@
       "bonus_type": "",
       "kind": "subscription",
       "intro_enabled": false,
-      "is_variable_amount": false
+      "is_variable_amount": false,
+      "metadata": {
+        "app_entitlements": {
+          "agent-manager": {},
+          "ai-gateway": {},
+          "app-library": {},
+          "audio-tools": {
+            "features": [
+              "audio-tools.stt",
+              "audio-tools.tts.preset",
+              "audio-tools.summarize"
+            ]
+          },
+          "compute-manager": {},
+          "device-control": {
+            "features": [
+              "ai"
+            ]
+          },
+          "git-control-tower": {},
+          "notification-hub": {},
+          "portal": {},
+          "prompt-manager": {},
+          "scenario-to-plugin": {},
+          "swarm-manager": {},
+          "switchboard": {},
+          "system-monitor": {},
+          "treasury": {},
+          "vrooli-bridge": {},
+          "vrooli-memory": {},
+          "vrooli-onboarding": {},
+          "web-console": {
+            "features": [
+              "agent.session",
+              "web-console.command-generation"
+            ]
+          }
+        },
+        "audience": "A company",
+        "cta_label": "Scale with Business",
+        "features": [
+          "Access to released suite apps",
+          "AI credits sold separately",
+          "The highest limits",
+          "Priority support and help setting up"
+        ],
+        "subtitle": "For a company running the suite at scale"
+      }
     },
     {
       "stripe_price_id": "price_1SZ1bSJq1sLW02CV62XC4pUH",
-      "plan_name": "Vrooli Business Suite",
+      "plan_name": "Solo",
       "plan_tier": "solo",
       "billing_interval": "month",
       "amount_cents": 2900,
@@ -126,11 +454,58 @@
       "bonus_type": "",
       "kind": "subscription",
       "intro_enabled": false,
-      "is_variable_amount": false
+      "is_variable_amount": false,
+      "metadata": {
+        "app_entitlements": {
+          "agent-manager": {},
+          "ai-gateway": {},
+          "app-library": {},
+          "audio-tools": {
+            "features": [
+              "audio-tools.stt",
+              "audio-tools.tts.preset",
+              "audio-tools.summarize"
+            ]
+          },
+          "compute-manager": {},
+          "device-control": {
+            "features": [
+              "ai"
+            ]
+          },
+          "git-control-tower": {},
+          "notification-hub": {},
+          "portal": {},
+          "prompt-manager": {},
+          "scenario-to-plugin": {},
+          "swarm-manager": {},
+          "switchboard": {},
+          "system-monitor": {},
+          "treasury": {},
+          "vrooli-bridge": {},
+          "vrooli-memory": {},
+          "vrooli-onboarding": {},
+          "web-console": {
+            "features": [
+              "agent.session",
+              "web-console.command-generation"
+            ]
+          }
+        },
+        "audience": "Just me",
+        "cta_label": "Start with Solo",
+        "features": [
+          "Access to released suite apps",
+          "AI credits sold separately",
+          "Every update",
+          "Email support"
+        ],
+        "subtitle": "For one founder shipping alone"
+      }
     },
     {
       "stripe_price_id": "price_1SZ1bSJq1sLW02CVTVes0Z7O",
-      "plan_name": "Vrooli Business Suite",
+      "plan_name": "Studio",
       "plan_tier": "studio",
       "billing_interval": "month",
       "amount_cents": 19900,
@@ -143,12 +518,158 @@
       "bonus_type": "",
       "kind": "subscription",
       "intro_enabled": false,
+      "is_variable_amount": false,
+      "metadata": {
+        "app_entitlements": {
+          "agent-manager": {},
+          "ai-gateway": {},
+          "app-library": {},
+          "audio-tools": {
+            "features": [
+              "audio-tools.stt",
+              "audio-tools.tts.preset",
+              "audio-tools.summarize"
+            ]
+          },
+          "compute-manager": {},
+          "device-control": {
+            "features": [
+              "ai"
+            ]
+          },
+          "git-control-tower": {},
+          "notification-hub": {},
+          "portal": {},
+          "prompt-manager": {},
+          "scenario-to-plugin": {},
+          "swarm-manager": {},
+          "switchboard": {},
+          "system-monitor": {},
+          "treasury": {},
+          "vrooli-bridge": {},
+          "vrooli-memory": {},
+          "vrooli-onboarding": {},
+          "web-console": {
+            "features": [
+              "agent.session",
+              "web-console.command-generation"
+            ]
+          }
+        },
+        "audience": "A team",
+        "cta_label": "Choose Studio",
+        "features": [
+          "Access to released suite apps",
+          "AI credits sold separately",
+          "Limits sized for client work",
+          "Every update"
+        ],
+        "subtitle": "For teams shipping client work every week"
+      }
+    },
+    {
+      "stripe_price_id": "credits_custom_usd",
+      "plan_name": "Choose your credits",
+      "plan_tier": "credits",
+      "billing_interval": "one_time",
+      "amount_cents": 0,
+      "currency": "usd",
+      "display_weight": 23,
+      "display_enabled": true,
+      "monthly_included_credits": 0,
+      "one_time_bonus_credits": 0,
+      "plan_rank": 5,
+      "bonus_type": "",
+      "kind": "credits_topup",
+      "intro_enabled": false,
+      "is_variable_amount": true,
+      "variable_amount": {
+        "min_cents": 500,
+        "max_cents": 50000,
+        "step_cents": 100,
+        "default_cents": 2500
+      },
+      "metadata": {
+        "subtitle": "One-time purchase. Credits never expire."
+      }
+    },
+    {
+      "stripe_price_id": "price_1UssOiJq1sLW02CViJtk2Vek",
+      "plan_name": "$10 credits",
+      "plan_tier": "credits",
+      "billing_interval": "one_time",
+      "amount_cents": 1000,
+      "currency": "usd",
+      "display_weight": 20,
+      "display_enabled": true,
+      "monthly_included_credits": 0,
+      "one_time_bonus_credits": 0,
+      "plan_rank": 5,
+      "bonus_type": "",
+      "kind": "credits_topup",
+      "intro_enabled": false,
+      "is_variable_amount": false,
+      "metadata": {
+        "subtitle": "One-time purchase. Credits never expire."
+      }
+    },
+    {
+      "stripe_price_id": "price_1UssOiJq1sLW02CVYXph29ri",
+      "plan_name": "$50 credits",
+      "plan_tier": "credits",
+      "billing_interval": "one_time",
+      "amount_cents": 5000,
+      "currency": "usd",
+      "display_weight": 21,
+      "display_enabled": true,
+      "monthly_included_credits": 0,
+      "one_time_bonus_credits": 0,
+      "plan_rank": 5,
+      "bonus_type": "",
+      "kind": "credits_topup",
+      "intro_enabled": false,
+      "is_variable_amount": false,
+      "metadata": {
+        "subtitle": "One-time purchase. Credits never expire."
+      }
+    },
+    {
+      "stripe_price_id": "price_1UssOiJq1sLW02CVoOW70jH2",
+      "plan_name": "$100 credits",
+      "plan_tier": "credits",
+      "billing_interval": "one_time",
+      "amount_cents": 10000,
+      "currency": "usd",
+      "display_weight": 22,
+      "display_enabled": true,
+      "monthly_included_credits": 0,
+      "one_time_bonus_credits": 0,
+      "plan_rank": 5,
+      "bonus_type": "",
+      "kind": "credits_topup",
+      "intro_enabled": false,
+      "is_variable_amount": false,
+      "metadata": {
+        "subtitle": "One-time purchase. Credits never expire."
+      }
+    },
+    {
+      "stripe_price_id": "price_1UdYOdJq1sLW02CVmJ9wYhZX",
+      "plan_name": "Donation test only",
+      "plan_tier": "donation",
+      "billing_interval": "one_time",
+      "amount_cents": 100,
+      "currency": "usd",
+      "display_weight": 30,
+      "display_enabled": false,
+      "monthly_included_credits": 0,
+      "one_time_bonus_credits": 0,
+      "plan_rank": 6,
+      "bonus_type": "",
+      "kind": "supporter_contribution",
+      "intro_enabled": false,
       "is_variable_amount": false
     }
   ],
-  "coupon_mappings": {
-    "price_1SZ1bSJq1sLW02CV62XC4pUH": "0r5MX140",
-    "price_1SZ1bTJq1sLW02CVNeexXAl4": "qJTSWk9F"
-  },
-  "updated_at": "2026-01-29T20:25:12Z"
+  "updated_at": "2026-12-31T23:04:40Z"
 }

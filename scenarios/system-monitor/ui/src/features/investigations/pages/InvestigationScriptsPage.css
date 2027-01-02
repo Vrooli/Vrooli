@@ -1,0 +1,5 @@
+.scripts-page { display: grid; gap: var(--space-md); min-width: 0; }
+.scripts-page__toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); }
+.scripts-page__search { flex: 1 1 16rem; max-width: 24rem; }
+.scripts-page__list { display: grid; gap: var(--space-xs); }
+.scripts-page__count { margin: 0; color: var(--color-text-secondary); font-size: var(--font-size-sm); }

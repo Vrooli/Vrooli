@@ -5,6 +5,9 @@ import toast from 'react-hot-toast'
 import { useFunnelStore } from '../store/useFunnelStore'
 import type { Project } from '../types'
 import { fetchProjects, createProject, updateProject } from '../services/funnels'
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Textarea as RclTextarea } from "@vrooli/react-component-library/Textarea/1";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
 
 const isAbortError = (error: unknown) => error instanceof DOMException && error.name === 'AbortError'
 
@@ -221,22 +224,22 @@ const Dashboard = () => {
           <p className="text-sm text-gray-500">Last updated: {lastUpdated}</p>
         </div>
         <div className="flex flex-col gap-2 sm:flex-row">
-          <button
+          <RclButton
             type="button"
             onClick={openCreateProject}
             className="btn btn-outline"
           >
             <Folder className="w-4 h-4 mr-2" />
             New Project
-          </button>
-          <button
+          </RclButton>
+          <RclButton
             type="button"
             onClick={() => navigate('/builder')}
             className="btn btn-primary"
           >
             <Plus className="w-4 h-4 mr-2" />
             Create Funnel
-          </button>
+          </RclButton>
         </div>
       </div>
 
@@ -244,14 +247,14 @@ const Dashboard = () => {
         <div className="rounded-lg border border-dashed border-gray-300 bg-white p-12 text-center">
           <h3 className="text-lg font-semibold text-gray-900">Organize funnels by creating a project</h3>
           <p className="mt-2 text-sm text-gray-600">Projects help keep related funnels together for easier management.</p>
-          <button
+          <RclButton
             type="button"
             onClick={openCreateProject}
             className="btn btn-primary mt-4"
           >
             <Folder className="w-4 h-4 mr-2" />
             Create Project
-          </button>
+          </RclButton>
         </div>
       ) : (
         <div className="space-y-6">
@@ -268,14 +271,14 @@ const Dashboard = () => {
                       <p className="mt-1 text-sm text-gray-600">{project.description}</p>
                     )}
                   </div>
-                  <button
+                  <RclButton
                     type="button"
                     onClick={() => openEditProject(project)}
                     className="btn btn-outline self-start"
                   >
                     <Pencil className="mr-2 h-4 w-4" />
                     Edit Project
-                  </button>
+                  </RclButton>
                 </div>
 
                 <div className="mt-4 flex flex-wrap items-center gap-4 text-sm text-gray-500">
@@ -290,7 +293,7 @@ const Dashboard = () => {
                 ) : (
                   <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
                     {projectFunnels.map((funnel) => (
-                      <button
+                      <RclButton
                         key={funnel.id}
                         type="button"
                         onClick={() => navigate(`/builder/${funnel.id}`)}
@@ -313,7 +316,7 @@ const Dashboard = () => {
                           <span>{funnel.steps.length} steps</span>
                           <span>Updated {formatDateTime(funnel.updatedAt, { dateStyle: 'medium' })}</span>
                         </div>
-                      </button>
+                      </RclButton>
                     ))}
                   </div>
                 )}
@@ -341,7 +344,7 @@ const Dashboard = () => {
                 <label htmlFor="project-name" className="block text-sm font-medium text-gray-700">
                   Project Name
                 </label>
-                <input
+                <RclInput
                   id="project-name"
                   name="project-name"
                   type="text"
@@ -356,7 +359,7 @@ const Dashboard = () => {
                 <label htmlFor="project-description" className="block text-sm font-medium text-gray-700">
                   Description <span className="text-gray-400">(optional)</span>
                 </label>
-                <textarea
+                <RclTextarea
                   id="project-description"
                   name="project-description"
                   rows={3}
@@ -374,21 +377,21 @@ const Dashboard = () => {
               )}
 
               <div className="flex justify-end gap-3">
-                <button
+                <RclButton
                   type="button"
                   className="btn btn-outline"
                   onClick={closeProjectModal}
                   disabled={isSavingProject}
                 >
                   Cancel
-                </button>
-                <button
+                </RclButton>
+                <RclButton
                   type="submit"
                   className="btn btn-primary"
                   disabled={isSavingProject}
                 >
                   {isSavingProject ? 'Saving…' : projectModalMode === 'create' ? 'Create Project' : 'Save Changes'}
-                </button>
+                </RclButton>
               </div>
             </form>
           </div>

@@ -1,0 +1,11 @@
+{
+  "id": "story-comprehension-pause-test",
+  "title": "Story comprehension pause test",
+  "domain": "judgment",
+  "prompt": "Pause after the first turn and ask a cold viewer what they understand, what they expect next, and why they should care.",
+  "evidenceGrade": "judgment",
+  "source": "video-story-and-formats/lists/04-story-structure.md#story-comprehension-pause-test",
+  "relatedRules": [
+    "script-declared-joins"
+  ]
+}

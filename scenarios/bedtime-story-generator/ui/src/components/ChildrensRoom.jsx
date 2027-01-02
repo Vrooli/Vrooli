@@ -14,6 +14,7 @@ import {
   useVideoTexture,
 } from "@react-three/drei";
 import { EffectComposer, Bloom, Vignette } from "@react-three/postprocessing";
+import { Progress } from "@vrooli/react-component-library/Progress/1";
 import {
   Vector3,
   CanvasTexture,
@@ -307,12 +308,7 @@ const InSceneDeveloperConsole = ({
         <p>No story selected</p>
       )}
       {typeof loaderPercent === "number" && (
-        <div className="progress-track subtle">
-          <div
-            className="progress-thumb"
-            style={{ width: `${loaderPercent}%` }}
-          />
-        </div>
+        <Progress className="story-progress story-progress--subtle" value={loaderPercent} label="Immersive scene loading" showValue={false} size="sm" />
       )}
     </div>
   </PanelFrame>

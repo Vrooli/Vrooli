@@ -1,6 +1,7 @@
 package main
 
 import (
+	"log"
 	"net/http"
 	"time"
 
@@ -79,8 +80,24 @@ func (s *Server) handleBundleBuild(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	artifact, err := bundle.BuildMiniVrooliBundle(repoRoot, outDir, normalized)
+	// The bundle is extracted on a target that has nothing else, and its
+	// generated go.work loads every module it ships. Refuse a workspace whose
+	// modules replace paths the bundle does not carry, so an inconsistent
+	// closure fails here rather than on the target's first Go build.
+	spec, err := bundle.MiniVrooliBundleSpec(repoRoot, normalized)
 	if err != nil {
+		log.Printf("bundle spec resolution failed: %v", err)
+		bundle.WriteBundlesDirError(w, "resolve mini-Vrooli bundle inputs", err)
+		return
+	}
+	if err := bundle.VerifyWorkspaceModuleClosure(repoRoot, spec); err != nil {
+		log.Printf("bundle workspace closure refused: %v", err)
+		bundle.WriteBundlesDirError(w, "resolve mini-Vrooli bundle inputs", err)
+		return
+	}
+	artifact, err := bundle.BuildMiniVrooliBundleSpec(repoRoot, outDir, normalized.Scenario.ID, spec)
+	if err != nil {
+		log.Printf("bundle build failed: %v", err)
 		bundle.WriteBundlesDirError(w, "build mini-Vrooli bundle", err)
 		return
 	}

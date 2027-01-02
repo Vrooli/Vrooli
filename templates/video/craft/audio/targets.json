@@ -1,0 +1,87 @@
+{
+  "schema": "vrooli.video.audio-targets/v1",
+  "note": "One row per delivery destination. Online targets are ship defaults where platforms publish no number; broadcast rows are specs.",
+  "default": "short_form",
+  "destinations": {
+    "youtube": {
+      "integrated_lufs": -14,
+      "tolerance_lu": 1,
+      "true_peak_dbtp": -1.5,
+      "hard_peak_dbtp": -1,
+      "short_term_max_lufs": -18,
+      "lra": null,
+      "grade": "ship",
+      "source": "video-production-craft/lists/07-mix-and-loudness.md"
+    },
+    "short_form": {
+      "integrated_lufs": -14,
+      "tolerance_lu": 1,
+      "true_peak_dbtp": -1.5,
+      "hard_peak_dbtp": -1,
+      "short_term_max_lufs": -18,
+      "lra": null,
+      "grade": "ship",
+      "source": "video-production-craft/lists/07-mix-and-loudness.md"
+    },
+    "spotify": {
+      "integrated_lufs": -14,
+      "tolerance_lu": 1,
+      "true_peak_dbtp": -1,
+      "hard_peak_dbtp": -1,
+      "short_term_max_lufs": null,
+      "lra": null,
+      "grade": "ship",
+      "source": "video-production-craft/lists/07-mix-and-loudness.md"
+    },
+    "apple": {
+      "integrated_lufs": -16,
+      "tolerance_lu": 1,
+      "true_peak_dbtp": -1,
+      "hard_peak_dbtp": -1,
+      "short_term_max_lufs": null,
+      "lra": null,
+      "grade": "spec",
+      "source": "video-production-craft/lists/07-mix-and-loudness.md"
+    },
+    "podcast": {
+      "integrated_lufs": -16,
+      "tolerance_lu": 1,
+      "true_peak_dbtp": -1,
+      "hard_peak_dbtp": -1,
+      "short_term_max_lufs": null,
+      "lra": null,
+      "grade": "ship",
+      "source": "video-production-craft/lists/07-mix-and-loudness.md"
+    },
+    "uk_tv": {
+      "integrated_lufs": -23,
+      "tolerance_lu": 0.2,
+      "true_peak_dbtp": -3,
+      "hard_peak_dbtp": -1,
+      "short_term_max_lufs": -18,
+      "lra": null,
+      "grade": "spec",
+      "source": "video-production-craft/lists/07-mix-and-loudness.md#ebu-r128-programme"
+    },
+    "us_tv": {
+      "integrated_lufs": -24,
+      "tolerance_lu": 2,
+      "true_peak_dbtp": -2,
+      "hard_peak_dbtp": -2,
+      "short_term_max_lufs": null,
+      "lra": null,
+      "grade": "spec",
+      "source": "video-production-craft/lists/07-mix-and-loudness.md#atsc-a85-dialogue-anchor"
+    },
+    "netflix_nearfield": {
+      "integrated_lufs": -27,
+      "tolerance_lu": 2,
+      "true_peak_dbtp": -2.3,
+      "hard_peak_dbtp": -2,
+      "short_term_max_lufs": null,
+      "lra": 18,
+      "grade": "spec",
+      "source": "video-production-craft/lists/07-mix-and-loudness.md#netflix-near-field"
+    }
+  }
+}

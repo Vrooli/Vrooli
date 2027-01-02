@@ -1,0 +1,24 @@
+{
+  "schemaVersion": "agent-profile/v1",
+  "name": "Math Research Prover",
+  "profileKey": "math-research/prover",
+  "description": "Develop one Lean candidate or a resumable checkpoint in a protected draft workspace.",
+  "roleRef": "code.smart",
+  "roleReason": "Finding a new proof requires mathematical reasoning and Lean formalization.",
+  "createdBy": "math-research",
+  "effort": "high",
+  "maxTurns": 16,
+  "timeout": "210s",
+  "allowedTools": ["read", "glob", "grep", "shell", "edit", "write"],
+  "toolRestrictionPolicy": "advisory",
+  "skipPermissionPrompt": false,
+  "networkAccess": "NETWORK_ACCESS_NONE",
+  "sandboxConfig": {
+    "mode": "SANDBOX_MODE_PROTECTED",
+    "manualReview": true,
+    "autoApply": false,
+    "applyOnFailure": false,
+    "networkMode": "NETWORK_ACCESS_FULL",
+    "writePolicy": { "paths": ["scenarios/math-research/prover-workspace"] }
+  }
+}

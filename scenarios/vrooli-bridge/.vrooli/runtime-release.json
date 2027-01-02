@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "state_contract": "vrooli-bridge-sqlite-and-owner-state-v1",
+  "paths": [
+    "api/vrooli-bridge-api",
+    "ui/server.js",
+    "ui/package.json",
+    "ui/dist",
+    "ui/node_modules",
+    "bootstrap"
+  ],
+  "interpreters": ["node"]
+}

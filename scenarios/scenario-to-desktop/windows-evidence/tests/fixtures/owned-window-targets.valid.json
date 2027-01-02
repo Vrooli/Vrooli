@@ -1,0 +1,13 @@
+{
+  "schema_version": "owned-window-targets/v1",
+  "targets": [
+    {
+      "path": "C:\\Transfer\\hello-desktop-setup.exe",
+      "sha256": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+    },
+    {
+      "path": "C:\\Users\\owner\\AppData\\Local\\Programs\\Hello\\Hello.exe",
+      "sha256": "sha256:2222222222222222222222222222222222222222222222222222222222222222"
+    }
+  ]
+}

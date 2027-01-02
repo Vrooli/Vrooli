@@ -1,0 +1,55 @@
+{
+  "offer_id": "website-verification",
+  "offer_version": 1,
+  "disposition": "free-discovery-only",
+  "landing_page": "/services/website-verification/",
+  "guide": "/services/website-verification/agents/#install",
+  "skill": "verify-website",
+  "executable": "device-control-verification",
+  "transport": "stdio",
+  "private_owner": {
+    "args": [],
+    "tools": [
+      "website-verification",
+      "website-verification-result",
+      "website-verification-repeat"
+    ]
+  },
+  "service": {
+    "args": [
+      "--service"
+    ],
+    "authentication": "user_config",
+    "public_checkout": false,
+    "discovery": "Before configuration, tools/list advertises rehearsal tools but cannot run checks. Read tools/list again after host configuration. Keep credentials out of tool arguments.",
+    "quote_only": [
+      "website-verification-quote"
+    ],
+    "authorized_read_only": [
+      "website-verification-quote",
+      "website-verification-order",
+      "website-verification-result"
+    ],
+    "local_rehearsal": [
+      "website-verification",
+      "website-verification-result",
+      "website-verification-repeat",
+      "website-verification-quote",
+      "website-verification-site-challenge",
+      "website-verification-preflight",
+      "website-verification-accept"
+    ]
+  },
+  "release": {
+    "status": "awaiting_public_release",
+    "platform": {
+      "os": "linux",
+      "arch": "amd64"
+    },
+    "role": "website-verification-client",
+    "archive": "client.tar.gz",
+    "manifest": "release-manifest.json",
+    "signature": "release-manifest.sig.json",
+    "verification": "Verify the detached signature and approved archive hash with an independently trusted key and verifier before extraction. A rehearsal role cannot authorize a public release."
+  }
+}

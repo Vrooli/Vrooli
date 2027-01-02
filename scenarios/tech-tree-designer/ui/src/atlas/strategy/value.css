@@ -1,0 +1,94 @@
+/* Shared value inspector and evidence sheets */
+.econ-summary {font-size:13px;line-height:1.55;overflow-wrap:anywhere}
+.econ-summary .muted {font-size:12px}
+.econ-summary p {margin:8px 0}
+.econ-summary > .primary {display:flex;width:100%;margin:11px 0 7px}
+.econ-link,.econ-method,.econ-action {min-height:44px;font-size:13px;text-align:left;padding:6px 0}
+.econ-link {color:var(--accent)}
+.econ-link:hover,.econ-method:hover {text-decoration:underline;text-underline-offset:4px}
+.econ-method {color:var(--muted);font-size:12px;font-weight:460}
+.econ-method svg,.econ-action svg {flex:none}
+.econ-number {font-size:40px;font-weight:550;letter-spacing:-.052em;line-height:1.24;margin-bottom:5px}
+.econ-number span {font-size:13px;color:var(--muted);letter-spacing:0;font-weight:420}
+.econ-action {justify-content:flex-start;width:100%;gap:9px;line-height:1.35;border-radius:9px;padding-inline:8px}
+.econ-action:hover {background:var(--hover)}
+.econ-action > span:first-of-type {min-width:0}
+.econ-action > span:last-child {font-size:12px;color:var(--muted);margin-left:auto;text-align:right;max-width:52%}
+.econ-metrics {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:14px}
+.econ-metrics button,.econ-overlap {display:block;width:100%;font-size:12px;font-weight:440;text-align:left;color:var(--muted);background:var(--panel);border-radius:10px;padding:11px}
+.econ-metrics button:hover,.econ-overlap:hover {background:var(--hover)}
+.econ-metrics strong,.econ-overlap strong {color:var(--ink);font-size:18px;line-height:1.35;letter-spacing:-.03em;font-weight:570}
+.econ-metrics strong {display:block}
+.econ-overlap {display:grid;align-items:stretch;justify-content:stretch;gap:7px;border:1px solid var(--line);background:linear-gradient(135deg,var(--tint),transparent 76%);margin-top:8px;padding:13px 14px}
+.econ-overlap .row {color:var(--ink);font-weight:520}
+.econ-overlap .row::after {content:'↗';margin-inline-start:auto}
+.econ-track {display:block;width:100%;height:6px;border-radius:5px;background:var(--line)}
+.econ-track i {display:block;height:100%;background:var(--good);border-radius:6px}
+.econ-summary summary,.econ-dialog summary {font-size:14px;font-weight:480;line-height:1.45;padding:12px 0;min-height:44px}
+.econ-summary summary:hover,.econ-dialog summary:hover {color:var(--accent)}
+.econ-dialog.atlas-modal {background:var(--bg);width:min(518px,94vw);border-radius:16px}
+.econ-dialog .modal-heading {background:var(--bg);padding:18px 20px 12px;border-bottom:0}
+.econ-dialog .modal-heading .icon-btn {background:var(--panel);border:1px solid var(--line)}
+.econ-dialog .modal-inner {padding:0 20px 20px}
+.econ-dialog .modal-heading h2 {font-size:18px}
+.econ-dialog .field {font-size:12px;gap:5px;font-weight:430;color:var(--muted)}
+.econ-dialog .field :is(input:not([type=checkbox],[type=range]),select,textarea) {background:var(--panel);color:var(--ink);border-radius:9px;padding:8px 12px;font-size:14px}
+.econ-dialog p {font-size:13px;line-height:1.63;margin:10px 0 13px}
+.econ-dialog .stack>p {margin:0 0 4px}
+.econ-dialog p[role=alert] {color:var(--bad)}
+.econ-dialog a {color:var(--accent)}
+.econ-dialog input[type=range] {min-height:36px}
+.econ-dialog .btn.primary {font-size:14px;width:100%}
+.econ-check {display:flex;align-items:center;gap:10px;cursor:pointer;min-height:44px;font-size:14px}
+.econ-check input {width:20px;height:20px;flex:none;margin:0}
+.econ-fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;align-items:end}
+.econ-market {border-bottom:1px solid var(--line);padding-bottom:10px}
+.econ-market .econ-action {padding-inline:0}
+.econ-market .muted {display:block;margin-left:25px;font-size:12px}
+.econ-market+.eyebrow {margin-top:20px}
+.econ-new {border-left:2px solid var(--line);padding-left:12px}
+.econ-calc {background:linear-gradient(115deg,color-mix(in srgb,var(--good) 16%,var(--bg)),color-mix(in srgb,#6998dc 14%,var(--bg)));font-size:13px;border-radius:13px;padding:14px;line-height:1.65}
+.econ-calc b {display:block;font-size:28px;font-weight:620;letter-spacing:-.04em;line-height:1.4;color:var(--good)}
+.econ-calc strong {font-size:19px;color:var(--good)}
+.econ-calc h3 {margin-top:10px}
+.econ-readings {font-size:13px;margin:12px 0}
+.econ-readings > div {display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:11px 0}
+.econ-readings dd {font-weight:640;margin:0;flex:none;max-width:52%;text-align:right}
+.econ-readings > div:last-child {font-size:15px;color:var(--accent)}
+.econ-tabs {display:flex;background:var(--panel);border-radius:13px;padding:3px;gap:2px;border:1px solid var(--line)}
+.econ-tabs button {border:0;flex:1 1 auto;background:none;color:var(--muted);font-weight:540;font-size:13px;min-height:44px;padding:6px 14px;border-radius:10px}
+.econ-tabs button[aria-pressed=true] {color:var(--ink);background:var(--line)}
+.econ-tabs button:hover {background:var(--hover);color:var(--ink)}
+.econ-proof {margin-top:18px}
+.econ-proof h3 {font-size:21px;margin:10px 0 12px}
+.econ-proof-hero {background:repeating-linear-gradient(135deg,#fff0 0 7px,#ffffff0b 7px 8px),radial-gradient(90% 160% at 0 0,#17413f,transparent),#152032;color:#d4e5eb;border-radius:15px;line-height:1.65;font-size:13px;padding:22px}
+.econ-proof-hero .eyebrow,.econ-proof-hero p {color:#d4e5eb}
+.econ-proof-hero h2 {font-size:31px;letter-spacing:-.05em;color:#c9f7db;font-weight:570;margin:6px 0}
+.econ-proof details {border-bottom:1px solid var(--line)}
+.econ-proof details[open] {padding-bottom:12px}
+.econ-proof summary {padding:14px 0}
+.econ-proof summary b {font-size:12px;margin:0 12px;color:var(--accent);font-weight:650}
+.econ-proof code {color:var(--good);font-size:12px}
+.econ-proof > button {margin-top:10px}
+.econ-proof li {margin-bottom:8px;font-size:13px}
+.econ-pair {background:var(--panel);padding:14px;border-radius:12px;margin:13px 0;font-size:13px}
+.econ-pair > div {display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.econ-pair b {color:var(--bad)}
+.econ-pair [data-result=Passed] {color:var(--good)}
+.econ-pair [data-result=Held] {color:var(--warn)}
+.econ-pair p {margin-bottom:0}
+@media(max-width:680px) {
+  .econ-dialog.atlas-modal {margin:auto;width:calc(100vw - 32px);max-width:none;max-height:86dvh}
+  .econ-dialog .modal-heading {padding:14px 14px 16px}
+  .econ-dialog .modal-inner {padding:0 14px 14px}
+  .econ-dialog .field :is(input:not([type=checkbox],[type=range]),select,textarea) {font-size:16px}
+  .econ-tabs button {font-size:12px;padding:5px;flex:1}
+  .econ-dialog .econ-tabs {border:none}
+  .econ-dialog .btn.primary {min-height:44px}
+}
+@media(max-width:350px) {
+  .econ-dialog.atlas-modal {width:calc(100vw - 16px)}
+  .econ-dialog .econ-tabs button {font-size:11px;padding-inline:3px}
+  .econ-calc {padding:10px}
+  .econ-fields {gap:7px}
+}

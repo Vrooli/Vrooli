@@ -1,0 +1,101 @@
+{
+  "schema_version": 1,
+  "units": "inches unless a field says otherwise",
+  "printers": [
+    {
+      "id": "ingramspark-print-book",
+      "name": "IngramSpark print book",
+      "binding_options": ["perfect-bound paperback", "case laminate hardcover"],
+      "bleed_in": {
+        "interior_trim_edges": "0.125",
+        "interior_bind_edge": "0",
+        "paperback_cover_edges": "0.125",
+        "case_laminate_cover_wrap": "0.625"
+      },
+      "trim_sizes_in": [
+        {"size": ["5", "7"], "bindings": ["perfect-bound paperback"]},
+        {"size": ["5", "8"], "bindings": ["perfect-bound paperback", "case laminate hardcover"]},
+        {"size": ["5.5", "8.5"], "bindings": ["perfect-bound paperback", "case laminate hardcover"]},
+        {"size": ["6", "9"], "bindings": ["perfect-bound paperback", "case laminate hardcover"]},
+        {"size": ["8.5", "11"], "bindings": ["perfect-bound paperback", "case laminate hardcover"]}
+      ],
+      "trim_catalog_scope": "Selected standard sizes from the published trim matrix; confirm paper/binding availability in the live template generator.",
+      "margin_bands_by_page_count": [
+        {"from": null, "through": null, "outer_and_inside_recommended_minimum_in": "0.5", "bind_side_additional_white_strip_in": "0.125", "scope": "One recommendation; the guide does not publish page-count bands."}
+      ],
+      "gutter_in": "0.5",
+      "spine_factor_in_per_page_by_paper": null,
+      "spine_dimensions_method": "Use the IngramSpark Weight and Spine Width Calculator or the ISBN-specific cover template; no paper-specific factor is published in the checked file guide.",
+      "minimum_font_pt": null,
+      "barcode_box": {
+        "size_in": ["1.75", "1"],
+        "placement": "keep clear on back cover; IngramSpark places barcode if publisher does not supply it"
+      },
+      "tac_limit_percent": 240,
+      "tac_limit_kind": "maximum recommended; files above this may be rejected or require correction",
+      "pdf_standard": ["PDF/X-1a:2001", "PDF/X-3:2002"],
+      "safe_zone_in": {
+        "cover_type_safety_from_trim": "0.25",
+        "text_block_margin_recommended": "0.5",
+        "hardcover_edge_safety_from_board_edge": "0.25"
+      },
+      "checked_on": "2026-12-11",
+      "source": "https://www.ingramspark.com/hubfs/downloads/file-creation-guide.pdf",
+      "source_urls": [
+        "https://www.ingramspark.com/hubfs/downloads/Print-Book-File-Guidelines.pdf",
+        "https://www.ingramspark.com/blog/file-requirements-for-print-books",
+        "https://www.ingramspark.com/master-your-book-cover-design",
+        "https://myaccount.ingramspark.com/Portal/Tools/CoverTemplateGenerator"
+      ],
+      "unspecified_specs": {
+        "minimum_font_pt": "The checked IngramSpark file guide does not set a numeric minimum font size.",
+        "spine_factor_in_per_page_by_paper": "The checked guide directs publishers to a paper- and job-specific weight/spine calculator or cover template."
+      }
+    },
+    {
+      "id": "mixam-short-run-saddle-stitch-5x7",
+      "name": "Mixam 5 × 7 in saddle-stitched booklet",
+      "binding_options": ["saddle stitch (staple)"],
+      "profile_scope": "Selected short-run default for the exact 5 × 7 in stapled booklet. Use only when this trim and binding fit the job; confirm product options in Mixam's live quote/template.",
+      "selection_rationale": "Mixam's official public product documentation names 5 × 7 in, describes saddle-stitch binding, and publishes paper-specific page ranges plus bleed and safe-area guidance. This is the best sourced default for the existing short-run use case; unpublished fields stay null with an explicit reason.",
+      "bleed_in": {"interior_all_trim_edges": "0.125", "cover_all_trim_edges": "0.125"},
+      "trim_sizes_in": [["5", "7"]],
+      "page_count_bands_by_paper": [
+        {"paper": "satin", "weights_lb_text": [70, 80, 100], "from": 4, "through": 96},
+        {"paper": "gloss", "weights_lb_text": [70, 80, 100], "from": 4, "through": 96},
+        {"paper": "uncoated", "weights_lb_text": [50, 60, 70, 80, 100], "from": 4, "through": 96},
+        {"paper": "recycled-uncoated", "weights_lb_text": [60], "from": 4, "through": 96},
+        {"paper": "recycled-uncoated", "weights_lb_text": [70, 80], "from": 4, "through": 68},
+        {"paper": "recycled-uncoated", "weights_lb_text": [100], "from": 4, "through": 48}
+      ],
+      "margin_bands_by_page_count": [
+        {"from": null, "through": null, "minimum_safe_area_from_trim_in": "0.2", "recommended_outer_margin_in": "0.25", "recommended_bind_side_margin_in": "0.5", "scope": "Mixam's API sets a 5 mm minimum safe area; the current file setup guide recommends 0.25 in from trim and 0.5 in from binding. Confirm the product template for each job."}
+      ],
+      "gutter_in": null,
+      "spine_factor_in_per_page_by_paper": null,
+      "minimum_font_pt": null,
+      "barcode_box": null,
+      "tac_limit_percent": null,
+      "pdf_standard": null,
+      "safe_zone_in": {"minimum_from_trim": "0.2", "recommended_from_trim": "0.25", "recommended_from_binding": "0.5", "scope": "API minimum and current file-setup recommendations; product template may require more"},
+      "color_space": "CMYK",
+      "pdf_input": "Mixam accepts other file types and converts them to PDF; use its order-specific template for production.",
+      "cover_page_count": 4,
+      "checked_on": "2026-12-11",
+      "source": "https://mixam.com/documentation/api/public",
+      "source_urls": [
+        "https://mixam.com/documentation/api/public",
+        "https://mixam.com/saddle-stitch",
+        "https://mixam.com/support/filesetup"
+      ],
+      "unspecified_specs": {
+        "gutter_in": "The public guide does not publish a numeric gutter for this saddle-stitched product; confirm the exact job template.",
+        "spine_factor_in_per_page_by_paper": "Saddle stitching has no adhesive spine, so a spine-width factor does not apply.",
+        "minimum_font_pt": "The linked public book and product guides do not publish a minimum font size.",
+        "barcode_box": "The linked public guides do not publish barcode dimensions or placement for this product.",
+        "tac_limit_percent": "The linked public guides specify CMYK but publish no numeric total-area-coverage limit.",
+        "pdf_standard": "The linked public guides describe PDF output and file conversion but do not require a PDF/X standard."
+      }
+    }
+  ]
+}

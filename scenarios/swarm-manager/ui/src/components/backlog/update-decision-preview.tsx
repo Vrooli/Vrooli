@@ -53,7 +53,7 @@ export function UpdateDecisionPreview({
           type="button"
           onClick={onCancel}
           disabled={isApplying}
-          className="rounded p-0.5 text-slate-400 transition-colors hover:bg-slate-700 hover:text-slate-200 disabled:opacity-50"
+          className="rounded p-0.5 text-app-muted-foreground transition-colors hover:bg-slate-700 hover:text-slate-200 disabled:opacity-50"
           title="Back"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
@@ -128,7 +128,7 @@ export function UpdateDecisionPreview({
           type="button"
           onClick={onCancel}
           disabled={isApplying}
-          className="rounded-md border border-slate-600 bg-slate-800/50 px-3 py-1.5 text-xs font-medium text-slate-400 transition-colors hover:border-slate-500 hover:text-slate-300 disabled:opacity-50"
+          className="rounded-md border border-slate-600 bg-app-surface-muted/50 px-3 py-1.5 text-xs font-medium text-app-muted-foreground transition-colors hover:border-slate-500 hover:text-slate-300 disabled:opacity-50"
         >
           Cancel
         </button>

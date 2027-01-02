@@ -1,0 +1,7 @@
+{
+  "caseId": "hooks-prose-plan-audit",
+  "source": "aud8",
+  "version": 1,
+  "text": "Option 1: A Direct Answer\n\nHook: How can you compare your current draft against a pre-defined plan? \nReveal: Use the Check against a plan feature in Prose Studio. It provides an advisory comparison of your manuscript and plan excerpts, highlighting specific locations and limitations. Note that the plan chapter title must match your piece title, and results clear automatically if either changes.\n\nOption 2: A Technical Specificity\n\nHook: Need to identify discrepancies between your draft and your project's roadmap? \nReveal: Prose Studio’s Check against a plan feature identifies differences by aligning manuscript and plan excerpts. This advisory tool does not score or accept your work; it simply highlights specific locations and limitations. To function, the plan chapter title must match your current piece title.",
+  "expectedAccepted": true
+}

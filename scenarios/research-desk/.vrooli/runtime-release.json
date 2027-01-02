@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "state_contract": "research-desk-external-research-and-desk-state-v1",
+  "paths": [
+    "api/research-desk-api",
+    "ui/dist",
+    "ui/server.js",
+    "ui/package.json",
+    "ui/node_modules"
+  ],
+  "interpreters": ["node"]
+}

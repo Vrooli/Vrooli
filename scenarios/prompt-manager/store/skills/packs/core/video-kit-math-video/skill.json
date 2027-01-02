@@ -1,0 +1,35 @@
+{
+  "createdAt": "2026-12-16T00:00:00Z",
+  "description": "Production kit: Math Video Kit. Produce a mathematics video at 3Blue1Brown-level clarity where the idea is seen before it is named and proof-based claims are checked.",
+  "entry": "SKILL.md",
+  "icon": "boxes",
+  "id": "video-kit-math-video",
+  "kind": "skill",
+  "license": "CC-BY-4.0",
+  "modes": [
+    "practice"
+  ],
+  "name": "video-kit-math-video",
+  "origin": {
+    "kind": "authored"
+  },
+  "requires": {
+    "commands": [
+      "python3 tools/media-production/video_registry.py kits show",
+      "python3 tools/media-production/video_capabilities.py plan"
+    ],
+    "scenarios": [
+      "prompt-manager",
+      "video-studio"
+    ]
+  },
+  "revision": 1,
+  "schemaVersion": 1,
+  "status": "active",
+  "tags": [
+    "video",
+    "kit",
+    "educational"
+  ],
+  "updatedAt": "2026-12-16T00:00:00Z"
+}

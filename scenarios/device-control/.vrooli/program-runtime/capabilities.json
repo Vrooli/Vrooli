@@ -1,0 +1,97 @@
+{
+  "$schema": "../../../program-runtime/schemas/program-contract.schema.json",
+  "name": "device-control.capabilities",
+  "version": "1",
+  "helpers": {
+    "program": "1"
+  },
+  "purpose": "Read one device's whole operational surface in a single call: what it can do, what it can observe, every gap with its fix, and the live channels it can follow now.",
+  "inputs": {
+    "device": {
+      "type": "string",
+      "required": true,
+      "description": "Exact device id or unique display name"
+    },
+    "state": {
+      "type": "boolean",
+      "default": false,
+      "description": "Also perform one bounded live state read"
+    }
+  },
+  "assumptions": [
+    "Device Control owns identity resolution, transport probing and the observation catalog; this program only projects them"
+  ],
+  "invariants": [
+    "Read-only: it never takes a lease and never actuates",
+    "Every transport reports its own status and gaps; an unavailable capability keeps its reason and next action",
+    "The result is bounded so it fits one envelope"
+  ],
+  "bindings": [
+    {
+      "id": "device-control/device/surface",
+      "effect": "read",
+      "via": "binding"
+    }
+  ],
+  "outputs": {
+    "status": {
+      "enum": [
+        "ok",
+        "unavailable",
+        "failed"
+      ]
+    },
+    "phase": {
+      "enum": [
+        "validate",
+        "act",
+        "report"
+      ]
+    },
+    "signals": {
+      "device_id": "Resolved device id",
+      "device_name": "Resolved display name",
+      "transports": "Per-transport status, executable steps, available observation modalities and gap count",
+      "live_cdp_endpoint": "Present when a debug-enabled WebView is attached, so console and network are followable now",
+      "next_actions": "Exact commands that resolve a gap",
+      "learning": "Durable feedback_ref identifies this task."
+    },
+    "errors": {
+      "classes": [
+        "invalid_input",
+        "device_not_found",
+        "binding_error",
+        "kernel_runtime",
+        "remote_error",
+        "no_governed_binding"
+      ]
+    },
+    "evidence": "No artifacts: this is a read-only projection"
+  },
+  "budget": {
+    "wall_ms": 60000,
+    "inference_calls": 0,
+    "delegated_runs": 0,
+    "materialize_limit": 1
+  },
+  "fixtures": [
+    {
+      "id": "missing-input",
+      "inputs": {},
+      "expect": {
+        "admission_error": "invalid_argument"
+      },
+      "requires": [
+        "device-control"
+      ]
+    }
+  ],
+  "rung": "S3",
+  "owner_skill": "device-control",
+  "verbs": [
+    "learn.note",
+    "learn.outcome",
+    "learn.result",
+    "learn.task"
+  ]
+}

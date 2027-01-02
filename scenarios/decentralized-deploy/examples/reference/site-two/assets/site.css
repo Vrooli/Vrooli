@@ -1,0 +1,4 @@
+:root { color-scheme: dark; font-family: system-ui, sans-serif; }
+body { margin: 0; color: #e7eef7; background: #142338; }
+main { max-width: 48rem; margin: 4rem auto; padding: 2rem; background: #1d314b; }
+a { color: #9fceff; }

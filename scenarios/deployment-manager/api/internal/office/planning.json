@@ -1,0 +1,37 @@
+{
+  "play":{"cutoff":"2023-11-13","days":14,"minimum":12,"permission":7},
+  "papers":{
+    "biz":{"days":30},
+    "site":{"days":1},
+    "bank":{"days":2},
+    "Apple Developer Program":{"days":4,"after":"biz"},
+    "Developer ID":{"days":1,"after":"Apple Developer Program"},
+    "applepay":{"days":3,"after":"Apple Developer Program"},
+    "Google Play Console":{"days":4,"after":"biz"},
+    "googlepay":{"days":3,"after":"Google Play Console"},
+    "Partner Center":{"days":5,"after":"biz"},
+    "Chrome Web Store developer":{"days":1},
+    "signature":{"days":30}
+  },
+  "shops":{
+    "website":{"build":1},
+    "linux":{"build":2},
+    "vrooli":{"build":1},
+    "mac":{"build":2},
+    "ios":{"build":2,"form":1,"review":3},
+    "win":{"build":2,"form":1,"review":3},
+    "play":{"build":2,"form":1,"review":7},
+    "chrome":{"build":2,"form":1,"review":5},
+    "dir":{"build":2,"review":5}
+  },
+  "changes":[
+    {
+      "shop":"ios","from":"2026-11-16","due":"2027-01-12",
+      "source":"https://developer.apple.com/news/?id=yxkh08us",
+      "questions":{
+        "apple_2027_location":"Can people share their location with other users?",
+        "apple_2027_dating":"Can people form dating or relationship connections with each other, or engage in romantic or sexual interactions with a virtual companion?"
+      }
+    }
+  ]
+}

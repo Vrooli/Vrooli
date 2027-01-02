@@ -1,6 +1,6 @@
 import { forwardRef } from "react";
 import { Search, X, Loader2 } from "lucide-react";
-import { Tooltip } from "../../ui/tooltip";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@vrooli/react-component-library/Tooltip/1";
 import type { ChatSearchMode } from "./types";
 
 export interface ContentSearchOptions {
@@ -98,7 +98,7 @@ export const SearchPanel = forwardRef<HTMLInputElement, SearchPanelProps>(functi
           {searchMode === "content" && (
             <>
               <div className="w-px h-4 bg-white/10 mx-0.5" />
-              <Tooltip content="Case sensitive">
+              <Tooltip placement="top" delay={300}><TooltipTrigger asChild>
                 <button
                   type="button"
                   onClick={() =>
@@ -116,8 +116,8 @@ export const SearchPanel = forwardRef<HTMLInputElement, SearchPanelProps>(functi
                 >
                   Aa
                 </button>
-              </Tooltip>
-              <Tooltip content="Whole word">
+              </TooltipTrigger><TooltipContent>Case sensitive</TooltipContent></Tooltip>
+              <Tooltip placement="top" delay={300}><TooltipTrigger asChild>
                 <button
                   type="button"
                   onClick={() =>
@@ -135,8 +135,8 @@ export const SearchPanel = forwardRef<HTMLInputElement, SearchPanelProps>(functi
                 >
                   W
                 </button>
-              </Tooltip>
-              <Tooltip content="Regex">
+              </TooltipTrigger><TooltipContent>Whole word</TooltipContent></Tooltip>
+              <Tooltip placement="top" delay={300}><TooltipTrigger asChild>
                 <button
                   type="button"
                   onClick={() =>
@@ -154,7 +154,7 @@ export const SearchPanel = forwardRef<HTMLInputElement, SearchPanelProps>(functi
                 >
                   .*
                 </button>
-              </Tooltip>
+              </TooltipTrigger><TooltipContent>Regex</TooltipContent></Tooltip>
             </>
           )}
         </div>

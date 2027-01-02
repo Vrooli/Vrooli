@@ -1,0 +1,85 @@
+.meal-composer .capture-heading {
+  max-inline-size: 43rem;
+}
+
+.meal-composer .capture-heading h1 {
+  margin-block-start: .45rem;
+}
+
+.meal-composer .recipe-back {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  min-block-size: 44px;
+}
+
+.meal-composer-form {
+  display: grid;
+  grid-template-columns: minmax(14rem, 2fr) minmax(0, 3fr);
+  align-items: start;
+  gap: clamp(.85rem, 2.5vw, 1.75rem);
+}
+
+.meal-composer-form h2 {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  margin-block-end: .4rem;
+}
+
+.meal-composer-form input,
+.meal-composer-form select,
+.meal-composer-form textarea {
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 44px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-foreground);
+  border-radius: .45rem;
+  padding: .55rem .7rem;
+}
+
+.meal-composer-choice {
+  min-inline-size: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(6rem, 18%, 9rem);
+  align-items: end;
+  gap: .4rem .7rem;
+  border: 1px solid var(--color-border);
+  border-radius: .55rem;
+  padding: .6rem .8rem .8rem;
+}
+
+.meal-composer-choice legend {
+  padding-inline: .4rem;
+  font-weight: 600;
+}
+
+.meal-composer-choice-field {
+  display: grid;
+  min-inline-size: 0;
+  gap: .35rem;
+}
+
+.meal-composer-choice-field label {
+  color: var(--color-muted-foreground);
+  font-size: .84rem;
+}
+
+.meal-composer-method {
+  grid-column: 1 / -1;
+}
+
+.meal-composer-form .meals-capture-actions {
+  margin-block-start: .55rem;
+}
+
+@media (max-width: 720px) {
+  .meal-composer-form {
+    grid-template-columns: 1fr;
+  }
+  .meal-composer-form .recipe-primary {
+    inline-size: 100%;
+  }
+}

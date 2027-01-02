@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "selectors": {
+    "capacity": {
+      "testId": "system-monitor-capacity",
+      "selector": "[data-testid=\"system-monitor-capacity\"]"
+    },
+    "cpu": {
+      "testId": "system-monitor-cpu",
+      "selector": "[data-testid=\"system-monitor-cpu\"]"
+    },
+    "cpu-detail-action": {
+      "testId": "metric-cpu-detail",
+      "selector": "[data-testid=\"metric-cpu-detail\"]"
+    },
+    "cpu-mode-breakdown": {
+      "testId": "cpu-mode-breakdown",
+      "selector": "[data-testid=\"cpu-mode-breakdown\"]"
+    },
+    "cpu-stall-panel": {
+      "testId": "cpu-stall-panel",
+      "selector": "[data-testid=\"cpu-stall-panel\"]"
+    },
+    "cpu-attribution-panel": {
+      "testId": "cpu-attribution-panel",
+      "selector": "[data-testid=\"cpu-attribution-panel\"]"
+    },
+    "dashboard": {
+      "testId": "system-monitor-dashboard",
+      "selector": "[data-testid=\"system-monitor-dashboard\"]"
+    },
+    "disk": {
+      "testId": "system-monitor-disk",
+      "selector": "[data-testid=\"system-monitor-disk\"]"
+    },
+    "forensics": {
+      "testId": "system-monitor-forensics",
+      "selector": "[data-testid=\"system-monitor-forensics\"]"
+    },
+    "gpu": {
+      "testId": "system-monitor-gpu",
+      "selector": "[data-testid=\"system-monitor-gpu\"]"
+    },
+    "gpu-detail-action": {
+      "testId": "metric-gpu-detail",
+      "selector": "[data-testid=\"metric-gpu-detail\"]"
+    },
+    "logs": {
+      "testId": "system-monitor-logs",
+      "selector": "[data-testid=\"system-monitor-logs\"]"
+    },
+    "memory": {
+      "testId": "system-monitor-memory",
+      "selector": "[data-testid=\"system-monitor-memory\"]"
+    },
+    "network": {
+      "testId": "system-monitor-network",
+      "selector": "[data-testid=\"system-monitor-network\"]"
+    },
+    "library.data-display.description-list.root": {
+      "testId": "data-display.description-list",
+      "selector": "[data-testid=\"data-display.description-list\"]"
+    }
+  },
+  "dynamicSelectors": {},
+  "sources": {
+    "ui/src/consts/selectors.library.ts": "ae3034100baace86500e10b88ed7e6985ab4bface149a5981be452674ee04442",
+    "ui/src/consts/selectors.ts": "e0da1d3bb288ba3bdec4fddf44ddae0e2641a19d227a05ca6b409a1ee937fee6"
+  }
+}

@@ -1,0 +1,202 @@
+{
+  "_metadata": {
+    "last_validated_at": "2026-12-13T11:04:32-05:00"
+  },
+  "requirements": [
+    {
+      "id": "INTEGRATION-HUB-P0-001",
+      "title": "Owner-scoped provider connection lifecycle",
+      "status": "complete",
+      "prd_ref": "OT-P0-001",
+      "category": "connections",
+      "description": "Manage connection metadata and opaque credential authority references with idempotent lifecycle operations.",
+      "tags": [
+        "ownership",
+        "credential-authority",
+        "idempotency"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/hub_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Connection lifecycle, owner isolation, metadata-only responses and idempotent requests."
+        },
+        {
+          "type": "test",
+          "ref": "api/key_lifecycle_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Create, rotation, revocation, deletion and interrupted authority operations."
+        },
+        {
+          "type": "test",
+          "ref": "api/credential_authority_store_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Credential Authority adapter behavior and failure mapping."
+        }
+      ]
+    },
+    {
+      "id": "INTEGRATION-HUB-P0-002",
+      "title": "Provider acceptance evidence",
+      "status": "complete",
+      "prd_ref": "OT-P0-002",
+      "category": "health",
+      "description": "Keep reviewed provider checks separate from credential storage and prevent arbitrary check destinations.",
+      "tags": [
+        "provider-check",
+        "trust-boundary"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/provider_check_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Reviewed destinations, accepted/quota states, authorization, redirects and stale-version protection."
+        }
+      ]
+    },
+    {
+      "id": "INTEGRATION-HUB-P0-003",
+      "title": "Task-first integration discovery",
+      "status": "complete",
+      "prd_ref": "OT-P0-003",
+      "category": "discovery",
+      "description": "Search managed connector and local MCP metadata offline; route unreviewed external discovery to API Library.",
+      "tags": [
+        "search",
+        "mcp",
+        "attribution"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "cli/find_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Managed connector and MCP tool matching, empty results and partial catalog availability."
+        }
+      ]
+    },
+    {
+      "id": "INTEGRATION-HUB-P0-004",
+      "title": "MCP health and call status",
+      "status": "complete",
+      "prd_ref": "OT-P0-004",
+      "category": "health",
+      "description": "Report local launcher and credential state, protocol receipts, tool-surface differences, direct call outcomes and actionable next steps.",
+      "tags": [
+        "mcp",
+        "freshness",
+        "status"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/mcp_checks_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Owner-scoped public checks, bounded requests, concurrency and tool-surface evidence."
+        },
+        {
+          "type": "test",
+          "ref": "cli/status_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Versioned status output, source availability, filters, attention and check exit codes."
+        },
+        {
+          "type": "test",
+          "ref": "cli/mcp_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Offline MCP discovery, schema access and call boundary."
+        }
+      ]
+    },
+    {
+      "id": "INTEGRATION-HUB-P0-005",
+      "title": "Verified Google identity and scoped Mail access",
+      "status": "complete",
+      "prd_ref": "OT-P0-005",
+      "category": "google-oauth",
+      "description": "Bind OAuth attempts and staged accounts to verified owners, then authorize Gmail operations using current Mail bindings and granted scopes.",
+      "tags": [
+        "oauth",
+        "mail",
+        "scopes"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/google_oauth_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Owner identity, OAuth callback and authorization lifecycle."
+        },
+        {
+          "type": "test",
+          "ref": "api/mail_hub_journey_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "End-to-end Hub Mail binding and Gmail operation boundaries."
+        },
+        {
+          "type": "test",
+          "ref": "api/gmail_read_proxy_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Gmail read proxy authorization and response validation."
+        }
+      ]
+    },
+    {
+      "id": "INTEGRATION-HUB-P1-001",
+      "title": "Owner-requested search through a saved connection",
+      "status": "complete",
+      "prd_ref": "OT-P1-001",
+      "category": "search",
+      "description": "Run one bounded search for the verified owner through the selected provider and exact live-search binding, without returning credentials or accepting caller destinations.",
+      "tags": [
+        "web-search",
+        "binding",
+        "bounded-operation"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/bound_search_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Owner, provider, binding, scope, destination and response constraints."
+        }
+      ]
+    },
+    {
+      "id": "INTEGRATION-HUB-P2-001",
+      "title": "Portfolio connector coverage",
+      "status": "complete",
+      "prd_ref": "OT-P2-001",
+      "category": "connector-coverage",
+      "description": "When a portfolio or research provider is adopted, the Hub shall expose its supported connection metadata and setup guidance, with provider-check capability or an honest unsupported state.",
+      "tags": [
+        "portfolio",
+        "research",
+        "provider-check"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/key_lifecycle_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Connector catalog lifecycle coverage exercises the supported provider metadata and check capabilities."
+        }
+      ]
+    }
+  ]
+}

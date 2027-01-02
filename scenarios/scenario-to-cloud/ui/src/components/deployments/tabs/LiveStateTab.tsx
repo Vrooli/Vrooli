@@ -1,3 +1,4 @@
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 import {
   RefreshCw,
   Loader2,
@@ -35,14 +36,14 @@ export function LiveStateTab({ deploymentId, deploymentName }: LiveStateTabProps
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-12">
-        <Loader2 className="h-8 w-8 animate-spin text-blue-400" />
+        <Loader2 className="h-8 w-8 animate-spin text-[color:var(--color-primary-blue-400)]" />
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="p-4 rounded-lg border border-red-500/30 bg-red-500/10 text-red-400">
+      <div className="p-4 rounded-lg border border-[color:var(--color-danger-red-500)]/30 bg-[color:var(--color-danger-red-500)]/10 text-[color:var(--color-danger-red-400)]">
         <div className="flex items-center gap-2">
           <AlertCircle className="h-5 w-5" />
           <span>Failed to load live state: {error.message}</span>
@@ -53,7 +54,7 @@ export function LiveStateTab({ deploymentId, deploymentName }: LiveStateTabProps
 
   if (!liveState?.ok) {
     return (
-      <div className="p-4 rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-400">
+      <div className="p-4 rounded-lg border border-[color:var(--color-warning-amber-500)]/30 bg-[color:var(--color-warning-amber-500)]/10 text-[color:var(--color-warning-amber-400)]">
         <div className="flex items-center gap-2">
           <AlertCircle className="h-5 w-5" />
           <span>{liveState?.error || "Unable to fetch live state from VPS"}</span>
@@ -74,17 +75,17 @@ export function LiveStateTab({ deploymentId, deploymentName }: LiveStateTabProps
     <div className="space-y-4">
       {/* Header with refresh and sync info */}
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2 text-sm text-slate-400">
+        <div className="flex items-center gap-2 text-sm text-[color:var(--color-neutral-slate-400)]">
           <span>Last synced: {getTimeSince(liveState.timestamp)}</span>
-          <span className="text-slate-600">|</span>
+          <span className="text-[color:var(--color-neutral-slate-600)]">|</span>
           <span>Took {liveState.sync_duration_ms}ms</span>
         </div>
-        <button
+        <RclButton
           onClick={handleRefresh}
           disabled={isFetching}
           className={cn(
-            "flex items-center gap-2 px-3 py-1.5 rounded-lg border border-white/10",
-            "hover:bg-white/5 transition-colors text-sm font-medium",
+            "flex items-center gap-2 px-3 py-1.5 rounded-lg border border-[color:var(--color-contrast-light)]/10",
+            "hover:bg-[color:var(--color-contrast-light)]/5 transition-colors text-sm font-medium",
             isFetching && "opacity-50 cursor-not-allowed"
           )}
         >
@@ -94,25 +95,25 @@ export function LiveStateTab({ deploymentId, deploymentName }: LiveStateTabProps
             <RefreshCw className="h-4 w-4" />
           )}
           Refresh
-        </button>
+        </RclButton>
       </div>
 
       {/* Section tabs */}
-      <div className="flex gap-1 border-b border-white/10 pb-px">
+      <div className="flex gap-1 border-b border-[color:var(--color-contrast-light)]/10 pb-px">
         {sections.map(({ id, label, icon: Icon }) => (
-          <button
+          <RclButton
             key={id}
             onClick={() => setSubtab(id)}
             className={cn(
               "flex items-center gap-2 px-4 py-2 text-sm font-medium transition-colors rounded-t-lg",
               activeSection === id
-                ? "bg-slate-800 text-white border-b-2 border-blue-500"
-                : "text-slate-400 hover:text-white hover:bg-slate-800/50"
+                ? "bg-[color:var(--color-neutral-slate-800)] text-[color:var(--color-contrast-light)] border-b-2 border-[color:var(--color-primary-blue-500)]"
+                : "text-[color:var(--color-neutral-slate-400)] hover:text-[color:var(--color-contrast-light)] hover:bg-[color:var(--color-neutral-slate-800)]/50"
             )}
           >
             <Icon className="h-4 w-4" />
             {label}
-          </button>
+          </RclButton>
         ))}
       </div>
 

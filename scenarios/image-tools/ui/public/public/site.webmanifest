@@ -1,0 +1,30 @@
+{
+  "background_color": "#17181a",
+  "description": "Browse your photos at home, edit a copy and keep the original.",
+  "display": "standalone",
+  "icons": [
+    {
+      "purpose": "any",
+      "sizes": "any",
+      "src": "tarazed.svg",
+      "type": "image/svg+xml"
+    },
+    {
+      "purpose": "any maskable",
+      "sizes": "192x192",
+      "src": "manifest-icon-192.maskable.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "any maskable",
+      "sizes": "512x512",
+      "src": "manifest-icon-512.maskable.png",
+      "type": "image/png"
+    }
+  ],
+  "name": "Tarazed",
+  "scope": "../",
+  "short_name": "Tarazed",
+  "start_url": "../",
+  "theme_color": "#17181a"
+}

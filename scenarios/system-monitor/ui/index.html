@@ -2,23 +2,71 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>System Monitor | Vrooli</title>
-    <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Vega</title>
+    <meta name="theme-color" content="#090f18" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="description" content="Live, durable system observability for Vrooli operators." />
+    <meta name="application-name" content="Vega" />
+
+    <!-- Installable PWA / iOS standalone: the home-screen title and icon come
+         from these metas and the brand-manager icon block below. -->
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Vega" />
+
+    <!-- Open Graph / Twitter link-preview cards. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Vega" />
+    <meta property="og:title" content="Vega" />
+    <meta property="og:description" content="Live, durable system observability for Vrooli operators." />
+    <meta property="og:image" content="/public/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Vega" />
+    <meta name="twitter:description" content="Live, durable system observability for Vrooli operators." />
+    <meta name="twitter:image" content="/public/og-image.png" />
+    <link rel="preload" href="./src/assets/fonts/Archivo-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <script>
+      (() => {
+        let theme;
+        try {
+          const requested = new URLSearchParams(location.search).get('theme');
+          const stored = localStorage.getItem('system-monitor-theme');
+          theme = requested === 'light' || requested === 'dark' ? requested
+            : stored === 'light' || stored === 'dark' ? stored
+              : 'dark';
+        } catch { theme = 'dark'; }
+        const root = document.documentElement;
+        root.dataset.theme = theme;
+        root.dataset.resolvedTheme = theme;
+        root.style.colorScheme = theme;
+        document.querySelector('meta[name="theme-color"]').content = theme === 'light' ? '#f6f7f8' : '#090f18';
+      })();
+    </script>
     <style>
-      /* Prevent flash of unstyled content */
+      /* Critical first paint mirrors the appearance tokens; tokens.css takes over. */
       body {
         margin: 0;
         padding: 0;
-        background: #000000;
-        color: #00ff00;
-        font-family: 'Share Tech Mono', 'Courier New', monospace;
+        background: #090f18;
+        color: #e2edff;
+        font-family: 'Archivo', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
       }
+      [data-theme="light"] body { background: #f6f7f8; color: #35464a; }
       #root {
         min-height: 100vh;
       }
     </style>
-  </head>
+  <!-- brand-manager:icons:start profile=web-public-v1 brand=vega version=6 -->
+<link rel="icon" type="image/svg+xml" href="public/logo.svg" />
+<link rel="icon" type="image/png" sizes="32x32" href="public/favicon-32.png" />
+<link rel="icon" type="image/png" sizes="16x16" href="public/favicon-16.png" />
+<link rel="apple-touch-icon" sizes="180x180" href="public/apple-touch-icon.png" />
+<link rel="manifest" href="public/site.webmanifest" crossorigin="use-credentials" />
+<!-- brand-manager:icons:end -->
+</head>
   <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>

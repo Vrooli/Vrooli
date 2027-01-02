@@ -1,0 +1,204 @@
+{
+  "schema": "vrooli.video.caption-families/v1",
+  "source": "docs/research/video/corpora/video-production-craft/lists/01-caption-styles.md",
+  "families": [
+    {
+      "id": "word-rise-fade",
+      "name": "Word rise fade",
+      "class": "word",
+      "when_to_use": "calm explainer, minimal brand, premium feel",
+      "placement": "lower-safe",
+      "default_reveal": "entry-slide-up-fade-12f",
+      "grammar": "1 word accelerates into a line; soft shadow; blur/blur out",
+      "max_chars": 30,
+      "max_lines": 1
+    },
+    {
+      "id": "pop-word-caps",
+      "name": "Pop word caps",
+      "class": "word",
+      "when_to_use": "high-energy talking head, hook sentences",
+      "placement": "center",
+      "default_reveal": "entry-pop-5f",
+      "grammar": "1-2 heavy caps words, scale 75-125-100 in 5-6 frames",
+      "max_chars": 24,
+      "max_lines": 1
+    },
+    {
+      "id": "fast-chunk-pop",
+      "name": "Fast chunk pop",
+      "class": "chunk",
+      "when_to_use": "default fast-pace short-form captions",
+      "placement": "lower-safe",
+      "default_reveal": "entry-pop-subtle",
+      "grammar": "chunks up to 20 chars, 1 line, min 1.2 s, gap 0 inside block",
+      "max_chars": 20,
+      "max_lines": 1
+    },
+    {
+      "id": "blur-slide-chunk",
+      "name": "Blur slide chunk",
+      "class": "chunk",
+      "when_to_use": "authority talking head (Hormozi family)",
+      "placement": "lower-safe",
+      "default_reveal": "entry-blur-in",
+      "grammar": "chunks up to 17 chars, 1 line, blur 35 to 0",
+      "max_chars": 17,
+      "max_lines": 1
+    },
+    {
+      "id": "resolve-word-highlight",
+      "name": "Resolve word highlight",
+      "class": "chunk",
+      "when_to_use": "quick Resolve Studio captions, exportable preset",
+      "placement": "lower-safe",
+      "default_reveal": "entry-slide-up-fade-12f",
+      "grammar": "18 chars, 1 line, flat highlight on key word",
+      "max_chars": 18,
+      "max_lines": 1
+    },
+    {
+      "id": "karaoke-flip",
+      "name": "Karaoke flip",
+      "class": "sentence",
+      "when_to_use": "music, listicle, fast speech",
+      "placement": "lower-safe",
+      "default_reveal": "entry-slide-up-fade-12f",
+      "grammar": "current word coloured, others white",
+      "max_chars": 42,
+      "max_lines": 2
+    },
+    {
+      "id": "karaoke-accumulate",
+      "name": "Karaoke accumulate",
+      "class": "sentence",
+      "when_to_use": "countdown, build-up lines",
+      "placement": "lower-safe",
+      "default_reveal": "entry-slide-up-fade-12f",
+      "grammar": "words turn colour and stay as spoken",
+      "max_chars": 42,
+      "max_lines": 2
+    },
+    {
+      "id": "word-build-caps",
+      "name": "Word build caps",
+      "class": "word",
+      "when_to_use": "punchline reveal",
+      "placement": "center",
+      "default_reveal": "entry-rise-resolve",
+      "grammar": "words appear one at a time, left-aligned then re-centred",
+      "max_chars": 30,
+      "max_lines": 1
+    },
+    {
+      "id": "word-art-block",
+      "name": "Word art block",
+      "class": "lockup",
+      "when_to_use": "hero phrase, quote card",
+      "placement": "center",
+      "default_reveal": "entry-pop-5f",
+      "grammar": "multi-line block with one much larger word",
+      "max_chars": 42,
+      "max_lines": 2
+    },
+    {
+      "id": "line-colour-switch",
+      "name": "Line colour switch",
+      "class": "sentence",
+      "when_to_use": "lists, two-voice lines",
+      "placement": "lower-safe",
+      "default_reveal": "entry-slide-up-fade-12f",
+      "grammar": "each line has its own colour at one size",
+      "max_chars": 42,
+      "max_lines": 2
+    },
+    {
+      "id": "highlight-box",
+      "name": "Highlight box",
+      "class": "sentence",
+      "when_to_use": "emphasis-by-plate, instructional",
+      "placement": "lower-safe",
+      "default_reveal": "entry-slide-up-fade-12f",
+      "grammar": "rounded highlight box behind active word",
+      "max_chars": 42,
+      "max_lines": 2
+    },
+    {
+      "id": "two-font-keyword",
+      "name": "Two font keyword",
+      "class": "chunk",
+      "when_to_use": "influencer talking head, listicle",
+      "placement": "face-band",
+      "default_reveal": "entry-movement-kit",
+      "grammar": "primary sans carries context; script key word carries emotion",
+      "max_chars": 24,
+      "max_lines": 1
+    },
+    {
+      "id": "big-small-minimal",
+      "name": "Big small minimal",
+      "class": "sentence",
+      "when_to_use": "podcast reels, minimal viral",
+      "placement": "lower-safe",
+      "default_reveal": "entry-slide-up-fade-12f",
+      "grammar": "key word huge, trailing word small and dim; bottom scrim",
+      "max_chars": 42,
+      "max_lines": 2
+    },
+    {
+      "id": "stacked-lockup",
+      "name": "Stacked lockup",
+      "class": "lockup",
+      "when_to_use": "hook word at 0-3 s only",
+      "placement": "center",
+      "default_reveal": "entry-movement-kit",
+      "grammar": "2-3 typefaces in one hook lockup; tight tracking, staggered layers",
+      "max_chars": 24,
+      "max_lines": 1
+    },
+    {
+      "id": "emoji-accent",
+      "name": "Emoji accent",
+      "class": "accent",
+      "when_to_use": "ads, Shorts, Reels",
+      "placement": "beside-keyword",
+      "default_reveal": "entry-pop-5f",
+      "grammar": "transparent PNG emoji pulses or pops beside key word",
+      "max_chars": 42,
+      "max_lines": 2
+    },
+    {
+      "id": "speaker-colour-subtitle",
+      "name": "Speaker colour subtitle",
+      "class": "sentence",
+      "when_to_use": "animation, multi-character dialogue",
+      "placement": "lower-safe",
+      "default_reveal": "none",
+      "grammar": "one colour per character, name tag top-left",
+      "max_chars": 42,
+      "max_lines": 2
+    },
+    {
+      "id": "broadcast-subtitle",
+      "name": "Broadcast subtitle",
+      "class": "sentence",
+      "when_to_use": "film, documentary, accessibility",
+      "placement": "lower-safe",
+      "default_reveal": "none",
+      "grammar": "white proportional sans, max 2 lines, reading-speed ceiling",
+      "max_chars": 42,
+      "max_lines": 2
+    },
+    {
+      "id": "creative-subtitle",
+      "name": "Creative subtitle",
+      "class": "sentence",
+      "when_to_use": "characterisation, jokes",
+      "placement": "lower-safe",
+      "default_reveal": "none",
+      "grammar": "caption formatting as story device; not a default",
+      "max_chars": 42,
+      "max_lines": 2
+    }
+  ]
+}

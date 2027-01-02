@@ -1,0 +1,225 @@
+{
+  "title": "The Load Rating",
+  "situation": "novel-chapter",
+  "audience": "Adult readers of contemporary literary fiction",
+  "purpose": "Follow a county bridge inspector as she uncovers what her father and her county buried under a painted steel patch, and decides what a truthful repair costs.",
+  "continuity": "Consistency ledger. Original adult literary fiction set in fictional Halloway Bend, Marrow County, in the American Midwest, from Tuesday September 29 through Friday November 13, 2026. Close third person past tense in Lena Voss's viewpoint throughout; no viewpoint shifts, flashbacks, dream sequences, supernatural events, graphic violence or on-page death. Start each chapter in a physical action, let behavior carry emotion, keep dialogue specific to each speaker, and do not recap prior chapters or explain symbols. Halloway Swing Bridge carries County Road 9 in two lanes over the Cedar River. Built 1911; posted load 16 tons. About 3,400 vehicles cross daily. Route 4 school bus crosses at 7:20 a.m. and 3:35 p.m. on school days with 31 children; the Station 2 fire engine weighs 19 tons; loaded Halloway Grain Cooperative trucks reach 26 tons. Gusset N-14 is on the north steel truss beneath a welded cover plate installed in November 1994 without design or permit. Original plate thickness 0.50 inch; ultrasonic readings September 30, 2026 are 0.32 to 0.34 inch, about one-third section loss. A crack at the weld toe measures seven-eighths inch on October 5 and one and one-eighth inches after cleaning on October 13. Owen Tate, former county engineer (died 2019), wrote a 1987 memo recommending a 12-ton posting and repainting; it was never adopted. In November 1994 Owen Tate verbally directed welder Walt Voss to weld the cover plate 'through one more winter'; it was never replaced. Owen Tate's 2011 visual rating called the plate good condition and supported 16 tons. Lena Voss's May 2024 visual inspection noted paint fair and cover plate sound without scraping or sounding; she discloses this error. Dr. Hannah Feld's October 20, 2026 lab report confirms trapped moisture, active corrosion and crack growth; first county estimate is $2.3 million and 12 months. On October 29 state inspectors find pack rust at north truss gusset N-9 and a frozen roller bearing at the north rest pier; final estimate is $4.1 million and 18 months, construction starting March 2027. On November 3 the board approves seeking $3.4 million state emergency aid plus a $700,000 county bond. The board votes 3-2 on October 22 to keep the bridge closed and 4-1 on November 3 to retain Lena with a written reprimand and require re-inspection of all 11 county bridges. Halloway Grain Cooperative manager Doug Sutter proposed a terminal expansion adding 28 trucks a day and 40 jobs, with a state grant application due October 23; Priya Raman's draft certified no known structural deficiency, which she corrects on October 7; the 2026 expansion is withdrawn November 3. Closure occurs at 6 p.m. Wednesday October 14. Alternate crossing is 17 miles away, adding 34 miles round trip. The county pursues a loaned single-lane modular bridge with a 12-ton limit and eight-week installation, usable by Route 4 and ambulances but not loaded grain trucks or the 19-ton fire engine; components are staged west of town by November 13. Characters and voices: Lena Voss, 44, county bridge inspector, returned to Halloway Bend in early 2024 to care for her father; clipped, exact, dry, notices surfaces and measurements, deflects feeling with technical detail; carries a brass plumb bob engraved W.V. 1968 in her jacket. Walt Voss, 74, her father, retired welder with right-side weakness from a stroke; writes on index cards in block capitals with a blue pen in his left hand; few spoken words, blunt, dry, guilty about the 1994 patch. Curtis Voss, 39, Lena's younger brother, owns Voss Haulage with two trucks and a bank loan; warm, fast-talking, jokes when frightened, calls Lena 'Lens'; sells one truck November 6. Priya Raman, Marrow County engineer, 34, Lena's supervisor; precise policy language, uses 'we' under pressure, owns her grant misstatement. Verna Pike, county board chair and retired school principal; short declaratives, procedural, weather metaphors, no caricature villain. Emmett Pryor, retired county bridge tender, keeps a handwritten 1979-2004 ledger; digressive about dates and weather, withheld Owen's memo until October 19, then testifies October 22. Bernie Osei, Route 4 bus driver and mother of Amara; direct, wry, asks who rides over the bridge; daughter needs specialist appointments across the river. Doug Sutter, Halloway Grain Cooperative manager; optimistic, numbers-driven, not dishonest. Martin Coyle, state bridge engineer; flat, cautious, refuses to certify paint. Dr. Hannah Feld, university materials engineer; precise, caveated. Nate Ibarra, 25, inspection technician; earnest, observant, dry. Keep all dates, numbers, names and knowledge sources consistent with this ledger. No real brands, real agencies or real places. The bridge does not collapse and no one dies.",
+  "chapters": [
+    {
+      "title": "Biennial",
+      "brief": "Open on the bridge deck at 7:05 a.m. as Lena clips a harness and directs Nate Ibarra through the biennial inspection of the Halloway Swing Bridge. Show the bridge's working parts, the 16-ton sign, Route 4 school bus crossing, and grain trucks waiting. While sounding the north truss with a hammer, Lena notices a blister in the paint on gusset N-14 beneath a welded cover plate. She scrapes it with a putty knife and a curl of paint lifts. Keep her professional, dry and unsentimental; do not reveal section loss yet. Nate photographs the blister and asks whether it is urgent. End at her decision to measure it tomorrow.",
+      "carry": "The paint curl and blister at N-14 are documented; Lena schedules a closer measurement with Nate for Wednesday.",
+      "ending": "The paint came away under her thumbnail in a curl the color of an old bruise.",
+      "minWords": 1950,
+      "maxWords": 2450,
+      "anchors": ["Halloway Swing Bridge", "Nate Ibarra", "N-14"]
+    },
+    {
+      "title": "Load Limits",
+      "brief": "Dinner at Walt Voss's kitchen that evening. Lena's brother Curtis arrives with a store pie and news that Halloway Grain Cooperative's terminal expansion could add twenty-eight trucks a day and forty jobs; his hauler's bank loan depends on the Route 9 shortcut. Walt has right-side weakness from a stroke and writes on index cards with his left hand. Show the three voices through specific talk about weather, pie, the bridge and money. Lena says nothing about the blister until Curtis mentions the county inspection report; she deflects. Walt writes a card and turns it toward her. Establish Lena's brass plumb bob, marked W.V. 1968, on the table.",
+      "carry": "Curtis needs the bridge open to grain traffic; Walt knows the identifier N-14 and signals that more lies behind it.",
+      "ending": "He turned the card around with one finger. In block capitals he had written: N-14.",
+      "minWords": 1950,
+      "maxWords": 2450,
+      "anchors": ["Walt", "Curtis", "N-14"]
+    },
+    {
+      "title": "Good Condition",
+      "brief": "At the county garage and under the north truss, Lena uses an ultrasonic thickness gauge on gusset N-14, scraping to bare steel in three spots. Give exact readings: nominal half-inch plate, remaining readings between 0.32 and 0.34 inches, roughly one-third loss. Nate holds the ladder and records them. She compares the readings with Owen Tate's 2011 rating in the county file, which calls the plate 'good condition' and supports the 16-ton posting. In Priya Raman's office, Lena reports the loss and recommends an immediate engineering review and lower posting. Priya asks for a written memo by Friday and warns that the terminal grant and board hearing make timing delicate; she does not order Lena to hide anything. End on Priya filing the draft away.",
+      "carry": "Section loss of roughly one-third is measured at N-14; Priya has the draft memo and wants a written report before Friday's work session.",
+      "ending": "Priya closed the folder before Lena could add the second page to it.",
+      "minWords": 1950,
+      "maxWords": 2450,
+      "anchors": ["Priya Raman", "ultrasonic", "Owen Tate"]
+    },
+    {
+      "title": "The Carbon Copy",
+      "brief": "Lena drives county truck #14 to Emmett Pryor's garage, where he keeps a handwritten maintenance ledger from 1979 through 2004. Let Emmett talk around the subject with dates, weather and old grudges while Lena turns pages. He admits a cover plate was welded over N-14 in November 1994 after a bad inspection, without a design or permit, then painted over. The ledger entry has a margin note naming the welder W. Voss. Lena recognizes her father's name and asks who ordered the work. Emmett says Owen Tate did, and becomes evasive about a memo. He gives her the ledger page copy but not the memo. Keep the scene tense but courteous; no shouting.",
+      "carry": "Lena has proof that Walt welded the 1994 cover plate over N-14 at Owen Tate's direction; Emmett still withholds Owen's memo.",
+      "ending": "In the margin, in careful block capitals, Emmett had written the name of the welder: W. Voss.",
+      "minWords": 1950,
+      "maxWords": 2450,
+      "anchors": ["Emmett Pryor", "W. Voss", "1994"]
+    },
+    {
+      "title": "Work Session",
+      "brief": "Marrow County board work session in the cramped annex. Priya presents the section-loss finding as a monitoring concern; Verna Pike chairs and Doug Sutter speaks for the grain cooperative's expansion and forty jobs. A school bus driver, Bernie Osei, questions what closure would mean for Route 4's thirty-one children. Lena presents the ultrasonic readings and asks for a 12-ton posting and engineering review. The board votes to keep the 16-ton posting pending the state bridge office visit on October 13 and directs Lena to prepare a supplemental report, with no public alarm before the October 8 meeting. Show procedure, interruptions and the gap between evidence and a vote; do not make Verna or Doug a caricature. End with the motion passing.",
+      "carry": "The 16-ton posting stays in place until the state visit on October 13; Lena must write the supplemental report, and public concern is scheduled for October 8.",
+      "ending": "The motion passed before Lena finished writing the word 'crack' on her pad.",
+      "minWords": 1950,
+      "maxWords": 2450,
+      "anchors": ["Verna Pike", "Doug Sutter", "16-ton"]
+    },
+    {
+      "title": "Second Sounding",
+      "brief": "Early morning in a county bucket truck with Nate. Lena cleans the welded cover plate at N-14 with a wire brush and applies dye penetrant developer. A crack at the weld toe becomes visible, seven-eighths of an inch long, running into the original gusset. Do not exaggerate the finding; show careful technique, cold hands, traffic shaking the lift and the temptation to rush. Nate photographs it with a scale, then accidentally bumps the camera and retakes the shot. They also discover the cover plate is trapping moisture and rust is laminating beneath it. Report to Priya; she schedules the state visit for October 13 but does not close the bridge yet. End on the two photographs.",
+      "carry": "A seven-eighths-inch crack is documented at N-14; photographs and measurements go to Priya, but the bridge remains open until the state visit.",
+      "ending": "Nate took the photograph twice, and in both of them the crack looked smaller than it was.",
+      "minWords": 1950,
+      "maxWords": 2450,
+      "anchors": ["seven-eighths", "Nate", "bucket truck"]
+    },
+    {
+      "title": "Route Four",
+      "brief": "Lena rides Bernie Osei's Route 4 school bus to see what the bridge carries. Thirty-one children board; a boy forgets his trumpet; Bernie handles the route with dry authority. At the pull-off before the bridge, Bernie explains her daughter Amara's specialist appointments across the river and why 'come back next month' is not an answer. She challenges Lena to decide who takes the risk and asks whether Lena would ride the bus over the bridge. Lena counts six trucks crossing in twenty minutes from the bus shelter; none can be weighed. No accident occurs. Keep the children present in small concrete details, not as symbols. End as Bernie opens the bus door at the terminal stop.",
+      "carry": "Lena has seen the daily stakes of Route 4 and the regional detour through Bernie's eyes; she commits to attending the public meeting with facts.",
+      "ending": "Bernie pulled the lever and the bus door folded open like a held breath.",
+      "minWords": 1950,
+      "maxWords": 2450,
+      "anchors": ["Bernie Osei", "Route 4", "Amara"]
+    },
+    {
+      "title": "The Grant Application",
+      "brief": "In Priya's office, Lena finds the state infrastructure grant application for the terminal expansion that states the Halloway Swing Bridge has 'no known structural deficiency' and is signed by Priya. Priya admits she relied on Owen Tate's 2011 rating and copied the language before the inspection; the application is due October 23. They argue without a clean villain: Priya fears losing the town's only major grant and her new job; Lena refuses to leave false language uncorrected. Priya agrees to call the state bridge office and correct the record, but asks Lena not to discuss the grant in public. They also agree to request an emergency inspection on October 13. End on the signature line of the grant.",
+      "carry": "Priya will correct the grant statement and request a state inspection for October 13; the application deadline remains October 23, and the conflict between them is unresolved.",
+      "ending": "Priya's signature was on the bottom line, small and firm, like a knot in a board.",
+      "minWords": 1950,
+      "maxWords": 2450,
+      "anchors": ["Priya", "grant", "October 23"]
+    },
+    {
+      "title": "Public Comment",
+      "brief": "Public meeting in the high school gym. Verna Pike runs a sign-in sheet and a two-minute timer. Doug Sutter lays out the terminal's forty jobs and twenty-eight trucks; a retired teacher asks about the school bus; Curtis Voss stays silent until asked whether haulers will obey a lower posting, then says his drivers follow the sign and his loan does not care about politics. Bernie speaks about Route 4 and Amara, drawing applause. Emmett tries to explain the 1994 repair but loses the room in dates until Lena clarifies. Lena presents only what is measured: the blister and one-third section loss, while saying the crack test is pending. The board schedules its vote after the state visit. End as the gym empties.",
+      "carry": "The town has heard the section loss and the competing stakes; the board waits for the October 13 state visit, and Curtis has publicly promised his drivers will obey the posted sign.",
+      "ending": "The gym emptied slowly, leaving the smell of coffee and wet coats and a row of folding chairs no one put away.",
+      "minWords": 1950,
+      "maxWords": 2450,
+      "anchors": ["Verna Pike", "Bernie", "Curtis"]
+    },
+    {
+      "title": "Voss Haulage",
+      "brief": "At the Voss Haulage yard at dusk, Curtis washes a grain truck while he and Lena argue. He has heard the crack exists and that the board may post 12 tons; his loan is current only if the terminal contract starts in November. He calls Lena 'Lens' and jokes that she always liked being right more than being home. Lena says she will not hide a crack for his loan. Curtis admits he put his own house up for the loan and asks for one week to find alternate hauling before she signs anything. Lena refuses to trade safety for a week. No physical fight. End with truck wash water running to the drain.",
+      "carry": "Curtis knows the crack is real and that closure may cost him the terminal contract and his house; the siblings are divided but neither has lied about the facts.",
+      "ending": "Soap water ran down the yard and into the gutter, carrying the color of the road away.",
+      "minWords": 1950,
+      "maxWords": 2450,
+      "anchors": ["Voss Haulage", "Curtis", "Lens"]
+    },
+    {
+      "title": "Nineteen Tons",
+      "brief": "State bridge engineer Martin Coyle meets Lena, Nate and Priya under the bridge. He is flat and cautious, refuses to certify paint, and measures the crack. While they are on the catwalk, a fire engine from Station 2 crosses on an emergency call; the truss rings and loose rust falls from the cover plate. After cleaning, Coyle measures the crack at one and one-eighth inches, a quarter-inch longer than Monday's reading, and recommends immediate closure to Priya in writing. Show the fire engine's weight as a real operational fact, not a stunt. Priya asks for until tomorrow morning to arrange school and emergency routes. End on the siren fading.",
+      "carry": "Martin Coyle confirms the crack extends to one and one-eighth inches and recommends immediate closure; the fire engine's 19 tons has made the risk concrete.",
+      "ending": "The fire engine's siren faded west, and the bridge kept humming under Lena's boots.",
+      "minWords": 1950,
+      "maxWords": 2450,
+      "anchors": ["Martin Coyle", "Station 2", "19 tons"]
+    },
+    {
+      "title": "The Barricade",
+      "brief": "Priya issues the closure order with the board chair's concurrence; county crews place barricades at both ends of the Halloway Swing Bridge at 6 p.m. Show the practical scramble: Route 4 school bus, emergency services, grain trucks, a driver who moves a barricade and is stopped by a sheriff's deputy. Lena spends the day answering calls and taping signs; Verna arrives to help and tells her the county pays for what it forgets. Priya notifies the state and the grain cooperative pauses its expansion. Curtis drives up in a loaded truck, sees the barricade, and turns around without speaking to Lena. End on the town gathering.",
+      "carry": "The bridge is closed to all vehicles; the terminal expansion is paused, emergency and school routes shift, and the town's anger is mixed with relief.",
+      "ending": "At six that evening, the barricade went up, and the whole town came out to look at it.",
+      "minWords": 1950,
+      "maxWords": 2450,
+      "anchors": ["barricade", "Priya", "Curtis"]
+    },
+    {
+      "title": "The Long Way Round",
+      "brief": "Lena drives the detour with Bernie on Route 4: seventeen miles each way, thirty-four round trip, railroad crossing, stoplights and a long hill. The bus reaches school late; a child gets sick; Bernie stays calm and tells Lena the real cost is fifteen minutes each direction for a child who needs a nurse. On the west side, Lena sees a grain truck from Voss Haulage take the detour and pass a transfer lot where trucks wait. She speaks with Doug Sutter, who says the cooperative cannot commit to the expansion without a bridge and will decide after the state funding picture is clear. End with the detour sign.",
+      "carry": "The human and economic cost of the 34-mile detour is visible; the grain cooperative is reconsidering the expansion while waiting for repair funding.",
+      "ending": "The detour sign said 34 MILES, as if distance were the only thing the bridge had carried.",
+      "minWords": 1950,
+      "maxWords": 2450,
+      "anchors": ["detour", "Bernie", "Doug Sutter"]
+    },
+    {
+      "title": "Walt's Hands",
+      "brief": "Lena confronts Walt at his kitchen table with the ledger page. He cannot speak easily; he writes on index cards. Through short answers, written notes and gestures, he admits he welded the cover plate over N-14 in November 1994 because Owen Tate told him to 'get it through one more winter,' and they never came back to it. He knew the posting stayed at 16 tons and said nothing. Lena is angry and careful; she brings him water when his hand shakes. Walt writes about the weld, not his feelings. Emmett arrives with Owen Tate's 1987 carbon-copy memo recommending a 12-ton posting and repaint, which the board never adopted. Walt agrees that Lena must put his name in the record. End on the card.",
+      "carry": "Walt admits welding the patch and knowing it was temporary; Emmett produces Owen Tate's buried 1987 memo recommending a 12-ton posting. Lena will include Walt's role in the record.",
+      "ending": "He wrote slowly, and when he was done, he turned the card so the letters faced her: I MADE IT HOLD.",
+      "minWords": 1950,
+      "maxWords": 2450,
+      "anchors": ["Walt", "Owen Tate", "1987"]
+    },
+    {
+      "title": "Section Loss",
+      "brief": "In Priya's office, materials engineer Dr. Hannah Feld presents lab results from paint and steel samples taken at N-14. She found active corrosion, trapped moisture and a weld notch; cyclic load explains crack growth, though she states her conclusions with scientific caution. The first county repair estimate is $2.3 million and twelve months; construction cannot start until spring. Priya has corrected the grant record and must disclose her earlier certification. Lena tells Priya that Walt welded the plate; Priya says the truthful record includes him, but that will hurt Lena. They disagree about whether a lower posting could keep the bridge open; Priya says active crack growth makes posting unsafe. End on the lab sheet.",
+      "carry": "Lab results confirm active corrosion and crack growth at N-14; initial repair estimate is $2.3 million and 12 months, and Priya must report her own earlier certification error.",
+      "ending": "The lab sheet lay between them, and neither of them reached for it first.",
+      "minWords": 1950,
+      "maxWords": 2450,
+      "anchors": ["Hannah Feld", "crack growth", "$2.3 million"]
+    },
+    {
+      "title": "The Ledger in Public",
+      "brief": "The county board hearing in the annex, packed with residents. Emmett Pryor reads from his ledger and apologizes for waiting thirty years. Lena reads Walt's written statement aloud, including that he installed the 1994 patch and knew its limit; she answers questions without excusing him or herself. Verna Pike acknowledges the buried 1987 memo and says the county will not pretend the bridge was safe. Doug Sutter asks whether any option exists to reopen with a lower posting; Martin Coyle's written report, read into the record, says closure is required until repair. The board votes three to two to keep the bridge closed, apply for emergency state repair funds, and begin a county review of all bridge files. No one cheers. End on the vote.",
+      "carry": "The board votes 3-2 to keep the bridge closed, seek emergency repair funds, and audit all county bridge files; the 1987 memo and Walt's role are now public.",
+      "ending": "The vote was three to two, and the room did not cheer.",
+      "minWords": 1950,
+      "maxWords": 2450,
+      "anchors": ["Verna Pike", "Martin Coyle", "three to two"]
+    },
+    {
+      "title": "May 2024",
+      "brief": "Lena reviews her own May 2024 inspection report while state inspectors re-check the bridge. Her report says 'paint system fair; cover plate sound; no section loss visible' and she realizes she never scraped or sounded N-14 because the cover plate looked repainted and the bridge was scheduled for painting that summer. She tells Priya and asks that the supplemental record name her miss; she also stops Nate from taking blame for not knowing to question her old report. Priya supports the disclosure but warns the county board may use it to distract from Owen Tate's memo and the 1994 patch. Lena calls Verna and requests to testify at the next meeting. End on the old report with her signature.",
+      "carry": "Lena discloses that her own May 2024 visual inspection missed the N-14 blister and cover-plate corrosion; she insists the record show her error alongside Walt's and Owen Tate's.",
+      "ending": "The words 'visual only' sat in the middle of her own report like a stone in a shoe.",
+      "minWords": 1950,
+      "maxWords": 2450,
+      "anchors": ["May 2024", "Nate", "N-14"]
+    },
+    {
+      "title": "Second Opinion",
+      "brief": "During the state re-inspection, Nate spots pack rust at gusset N-9 on the north truss and a frozen roller bearing at the north rest pier. Martin Coyle confirms both after cleaning; the total repair estimate rises to $4.1 million and eighteen months, with construction starting in March 2027. Show the team working in cold rain, taking measurements, arguing over scope; Hannah Feld warns that the frozen bearing changes load distribution. Priya calls the board; Verna arrives in a barn coat and asks the real question: how will people cross the river before spring? Lena has no easy answer. Do not end on a new disaster; end on the expanded scope and the question of temporary access.",
+      "carry": "State inspectors find pack rust at N-9 and a frozen north rest pier bearing, raising the repair estimate to $4.1 million and 18 months; the town needs a temporary crossing before spring.",
+      "ending": "The second gusset was worse, and Lena felt something close to relief that it had not been only her.",
+      "minWords": 1950,
+      "maxWords": 2450,
+      "anchors": ["N-9", "frozen bearing", "$4.1 million"]
+    },
+    {
+      "title": "The Written Reprimand",
+      "brief": "Board meeting focused on accountability and funding. Verna calls for Lena's resignation; Priya defends the technical process but does not excuse the 2024 miss; Nate tells the board how Lena retrained the inspection procedure after finding the blister. The board votes four to one to retain Lena under a written reprimand and require independent re-inspection of all eleven county bridges by March; Lena accepts without argument. The board authorizes a funding request of $3.4 million in emergency state aid and a $700,000 county bond for the $4.1 million repair. The grain cooperative withdraws the 2026 terminal expansion but says it may reapply later. Curtis watches from the back and leaves before Lena can speak to him. End on the reprimand.",
+      "carry": "Lena is retained with a written reprimand and must re-inspect all eleven county bridges; the board seeks $3.4 million state aid plus a $700,000 county bond, and the 2026 terminal expansion is withdrawn.",
+      "ending": "The reprimand went into her file, and the motion to keep her passed on a four-to-one vote.",
+      "minWords": 1950,
+      "maxWords": 2450,
+      "anchors": ["Verna", "written reprimand", "$3.4 million"]
+    },
+    {
+      "title": "Selling a Truck",
+      "brief": "At Voss Haulage, Curtis is washing and photographing one of his two trucks for sale; the terminal contract is gone and he must reduce debt. Lena arrives with sandwiches and finds him blaming himself. They talk concretely about the loan, the truck's mileage, the listing price and their father. Curtis says he will keep one truck hauling local loads and asks Lena whether she would have closed the bridge if it had been his truck alone on it. She answers honestly: yes, and she would have hated it. He gives her their father's old socket wrench to return to Walt. The siblings do not fully reconcile but stop fighting. He asks her to come Sunday for dinner with Walt. End on the truck listing.",
+      "carry": "Curtis sells one truck to cover debt and keeps one for local work; he and Lena reach a tense truce and agree to Sunday dinner with Walt.",
+      "ending": "He typed the price into the listing, deleted it, and typed a lower one.",
+      "minWords": 1950,
+      "maxWords": 2450,
+      "anchors": ["Voss Haulage", "Curtis", "truck"]
+    },
+    {
+      "title": "Reinspection",
+      "brief": "Lena and Nate re-inspect the other ten county bridges under the new protocol. At the Cedar Creek bridge, a short concrete beam bridge, Lena finds a cracked pier cap and exposed rebar by scraping and sounding; she posts it at 10 tons, which hurts a nearby farm. The farmer protests; Lena explains the alternate route and listens instead of citing policy. Nate asks why she stays after the reprimand; she says because the work is still there. Keep the inspection concrete and show the new protocol: scrape, photograph, record. End with Nate writing the new posting.",
+      "carry": "The new inspection protocol finds a cracked pier cap on the Cedar Creek bridge, posted at 10 tons; Nate is learning to record evidence and question paint.",
+      "ending": "He wrote the new posting in the same block letters she had used, and she let him.",
+      "minWords": 1950,
+      "maxWords": 2450,
+      "anchors": ["Cedar Creek", "Nate", "10 tons"]
+    },
+    {
+      "title": "The Temporary Crossing",
+      "brief": "State bridge office offers a surplus modular steel bridge on loan: single lane with signals, twelve-ton limit, eight weeks to install on the west approach, usable by school buses, cars and ambulances but not by loaded grain trucks or the 19-ton fire engine. Lena, Nate and Priya inspect the staging site. Verna runs a meeting where Doug Sutter objects that it helps everyone but haulers, and Bernie asks whether Route 4 can use it. Lena checks the approach grade and drainage, then recommends accepting with clear limits and a written load plan; the board agrees to pursue it. Show careful engineering and a partial, unsatisfying solution. End on the load plan.",
+      "carry": "The county will accept a loaned single-lane modular bridge with a 12-ton limit and eight-week installation, restoring school and ambulance access but not grain trucks or the fire engine.",
+      "ending": "It was not the bridge they had lost, and Lena signed the load plan anyway.",
+      "minWords": 1950,
+      "maxWords": 2450,
+      "anchors": ["twelve-ton", "Priya", "Bernie"]
+    },
+    {
+      "title": "The Field Book",
+      "brief": "Lena, Nate, Emmett and Priya assemble the permanent record: Owen Tate's 1987 memo, Emmett's ledger pages, Walt's signed statement, the lab report, the 2024 inspection error and the new protocol. They send certified copies to the state bridge office and county counsel; Emmett corrects an entry date and Lena lets him. At the county clerk's office, Verna tells Lena the funding request was approved in part: $3.4 million state aid and a $700,000 bond are moving to the county, with construction scheduled for March 2027. It is not a victory; the repair is eighteen months and the terminal is gone for now. Lena picks up Walt for a doctor's appointment; he writes a card thanking her for putting his name in the record. End on the field book entry.",
+      "carry": "The full evidence record is filed with the state and county; partial funding of $3.4 million state aid plus $700,000 bond is approved, with repair scheduled for March 2027.",
+      "ending": "She wrote the entry in the new field book and dated it twice, the way her father had taught her.",
+      "minWords": 1950,
+      "maxWords": 2450,
+      "anchors": ["Emmett", "$3.4 million", "March 2027"]
+    },
+    {
+      "title": "First Snow",
+      "brief": "First snow in Halloway Bend. Lena drives to the closed bridge with the new permanent sign reading BRIDGE CLOSED — NO VEHICLES and hangs it straight while Nate holds the ladder. Route 4's bus takes the detour; the modular bridge components sit staged in the west lot; Curtis's one truck passes with a wave; Bernie honks. Lena measures the crack at N-14 one last time this season, records the reading, and leaves the barricade lights on. At Walt's kitchen that evening, the family eats soup; Walt writes a card, Curtis talks about a local haul; no grand reconciliation. Lena looks at the river and the closed span; the repair is long, and the town is still crossing by other ways. End with the exact line.",
+      "carry": "The bridge is closed for a long repair; a temporary 12-ton crossing is coming, Route 4 runs the detour, Curtis keeps one truck, and Lena leaves the bridge to its repair with the record intact.",
+      "ending": "She wrote the date in the field book, closed it, and left the bridge to its long repair.",
+      "minWords": 1950,
+      "maxWords": 2450,
+      "anchors": ["BRIDGE CLOSED", "Route 4", "N-14"]
+    }
+  ]
+}

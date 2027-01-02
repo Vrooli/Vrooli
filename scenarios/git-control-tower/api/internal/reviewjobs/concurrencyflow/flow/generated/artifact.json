@@ -1,0 +1,484 @@
+{
+  "schemaVersion": 6,
+  "flowId": "git-control-tower.queue-admission-commit.concurrent.api",
+  "source": {
+    "contractPath": "api/internal/reviewjobs/concurrencyflow/flow/flow.json",
+    "contractSha256": "befdff2778feb5b0e6fabb698aff41ab25dfdce2ea92385c1be8fa82fae477ac",
+    "generatorPath": "flow-verifier",
+    "generatorSha256": "1737e2a389135a2c6b6ee2dcfa653680a67b7d237f2d701cc60af362864e3090",
+    "generatorVersion": 7,
+    "modelPath": "api/internal/reviewjobs/concurrencyflow/flow/generated/model.qnt",
+    "modelSha256": "0981303cd97513d61375979d1c4aea2cde6dc087d566ce8b582e79ad1077ec97",
+    "quintVersion": "0.32.0",
+    "verificationBackend": "apalache"
+  },
+  "commands": {
+    "run": [
+      "quint",
+      "run",
+      "api/internal/reviewjobs/concurrencyflow/flow/generated/model.qnt",
+      "--mbt",
+      "--seed",
+      "2026121001",
+      "--max-samples",
+      "4",
+      "--n-traces",
+      "4",
+      "--max-steps",
+      "5",
+      "--out-itf",
+      "<temp-itf-pattern>"
+    ],
+    "test": [
+      "quint",
+      "test",
+      "api/internal/reviewjobs/concurrencyflow/flow/generated/model.qnt",
+      "--seed",
+      "2026121001"
+    ],
+    "typecheck": [
+      "quint",
+      "typecheck",
+      "api/internal/reviewjobs/concurrencyflow/flow/generated/model.qnt"
+    ],
+    "verify": [
+      "quint",
+      "verify",
+      "api/internal/reviewjobs/concurrencyflow/flow/generated/model.qnt",
+      "--invariants",
+      "TypeOK",
+      "IllegalTransitionsPreserveState",
+      "SingleCommitHead",
+      "SuggestionAdmissionIndependent",
+      "--max-steps",
+      "5"
+    ]
+  },
+  "states": [
+    "ready",
+    "tail_queued",
+    "tail_admitting",
+    "tail_job_queued",
+    "head_reserved",
+    "head_retired"
+  ],
+  "events": [
+    "enqueue_tail",
+    "admit_tail",
+    "attach_job",
+    "reserve_head",
+    "retire_head"
+  ],
+  "transitions": [
+    {
+      "from": "ready",
+      "event": "enqueue_tail",
+      "to": "tail_queued",
+      "wantError": false
+    },
+    {
+      "from": "ready",
+      "event": "admit_tail",
+      "to": "ready",
+      "wantError": true
+    },
+    {
+      "from": "ready",
+      "event": "attach_job",
+      "to": "ready",
+      "wantError": true
+    },
+    {
+      "from": "ready",
+      "event": "reserve_head",
+      "to": "ready",
+      "wantError": true
+    },
+    {
+      "from": "ready",
+      "event": "retire_head",
+      "to": "ready",
+      "wantError": true
+    },
+    {
+      "from": "tail_queued",
+      "event": "enqueue_tail",
+      "to": "tail_queued",
+      "wantError": true
+    },
+    {
+      "from": "tail_queued",
+      "event": "admit_tail",
+      "to": "tail_admitting",
+      "wantError": false
+    },
+    {
+      "from": "tail_queued",
+      "event": "attach_job",
+      "to": "tail_queued",
+      "wantError": true
+    },
+    {
+      "from": "tail_queued",
+      "event": "reserve_head",
+      "to": "tail_queued",
+      "wantError": true
+    },
+    {
+      "from": "tail_queued",
+      "event": "retire_head",
+      "to": "tail_queued",
+      "wantError": true
+    },
+    {
+      "from": "tail_admitting",
+      "event": "enqueue_tail",
+      "to": "tail_admitting",
+      "wantError": true
+    },
+    {
+      "from": "tail_admitting",
+      "event": "admit_tail",
+      "to": "tail_admitting",
+      "wantError": true
+    },
+    {
+      "from": "tail_admitting",
+      "event": "attach_job",
+      "to": "tail_job_queued",
+      "wantError": false
+    },
+    {
+      "from": "tail_admitting",
+      "event": "reserve_head",
+      "to": "tail_admitting",
+      "wantError": true
+    },
+    {
+      "from": "tail_admitting",
+      "event": "retire_head",
+      "to": "tail_admitting",
+      "wantError": true
+    },
+    {
+      "from": "tail_job_queued",
+      "event": "enqueue_tail",
+      "to": "tail_job_queued",
+      "wantError": true
+    },
+    {
+      "from": "tail_job_queued",
+      "event": "admit_tail",
+      "to": "tail_job_queued",
+      "wantError": true
+    },
+    {
+      "from": "tail_job_queued",
+      "event": "attach_job",
+      "to": "tail_job_queued",
+      "wantError": true
+    },
+    {
+      "from": "tail_job_queued",
+      "event": "reserve_head",
+      "to": "head_reserved",
+      "wantError": false
+    },
+    {
+      "from": "tail_job_queued",
+      "event": "retire_head",
+      "to": "tail_job_queued",
+      "wantError": true
+    },
+    {
+      "from": "head_reserved",
+      "event": "enqueue_tail",
+      "to": "head_reserved",
+      "wantError": true
+    },
+    {
+      "from": "head_reserved",
+      "event": "admit_tail",
+      "to": "head_reserved",
+      "wantError": true
+    },
+    {
+      "from": "head_reserved",
+      "event": "attach_job",
+      "to": "head_reserved",
+      "wantError": true
+    },
+    {
+      "from": "head_reserved",
+      "event": "reserve_head",
+      "to": "head_reserved",
+      "wantError": true
+    },
+    {
+      "from": "head_reserved",
+      "event": "retire_head",
+      "to": "head_retired",
+      "wantError": false
+    },
+    {
+      "from": "head_retired",
+      "event": "enqueue_tail",
+      "to": "head_retired",
+      "wantError": true
+    },
+    {
+      "from": "head_retired",
+      "event": "admit_tail",
+      "to": "head_retired",
+      "wantError": true
+    },
+    {
+      "from": "head_retired",
+      "event": "attach_job",
+      "to": "head_retired",
+      "wantError": true
+    },
+    {
+      "from": "head_retired",
+      "event": "reserve_head",
+      "to": "head_retired",
+      "wantError": true
+    },
+    {
+      "from": "head_retired",
+      "event": "retire_head",
+      "to": "head_retired",
+      "wantError": true
+    }
+  ],
+  "namedTraces": [
+    {
+      "name": "later_suggestion_does_not_block_current_commit",
+      "initial": "ready",
+      "steps": [
+        {
+          "event": "enqueue_tail",
+          "want": "tail_queued",
+          "wantError": false
+        },
+        {
+          "event": "admit_tail",
+          "want": "tail_admitting",
+          "wantError": false
+        },
+        {
+          "event": "attach_job",
+          "want": "tail_job_queued",
+          "wantError": false
+        },
+        {
+          "event": "reserve_head",
+          "want": "head_reserved",
+          "wantError": false
+        },
+        {
+          "event": "retire_head",
+          "want": "head_retired",
+          "wantError": false
+        }
+      ]
+    }
+  ],
+  "generatedTraces": [
+    {
+      "name": "generated_model_001",
+      "initial": "ready",
+      "steps": [
+        {
+          "event": "enqueue_tail",
+          "want": "tail_queued",
+          "wantError": false
+        },
+        {
+          "event": "attach_job",
+          "want": "tail_queued",
+          "wantError": true
+        },
+        {
+          "event": "admit_tail",
+          "want": "tail_admitting",
+          "wantError": false
+        },
+        {
+          "event": "attach_job",
+          "want": "tail_job_queued",
+          "wantError": false
+        },
+        {
+          "event": "admit_tail",
+          "want": "tail_job_queued",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_002",
+      "initial": "ready",
+      "steps": [
+        {
+          "event": "enqueue_tail",
+          "want": "tail_queued",
+          "wantError": false
+        },
+        {
+          "event": "admit_tail",
+          "want": "tail_admitting",
+          "wantError": false
+        },
+        {
+          "event": "retire_head",
+          "want": "tail_admitting",
+          "wantError": true
+        },
+        {
+          "event": "admit_tail",
+          "want": "tail_admitting",
+          "wantError": true
+        },
+        {
+          "event": "enqueue_tail",
+          "want": "tail_admitting",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_003",
+      "initial": "ready",
+      "steps": [
+        {
+          "event": "retire_head",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "admit_tail",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "retire_head",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "enqueue_tail",
+          "want": "tail_queued",
+          "wantError": false
+        },
+        {
+          "event": "reserve_head",
+          "want": "tail_queued",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_004",
+      "initial": "ready",
+      "steps": [
+        {
+          "event": "reserve_head",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "admit_tail",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "admit_tail",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "admit_tail",
+          "want": "ready",
+          "wantError": true
+        },
+        {
+          "event": "reserve_head",
+          "want": "ready",
+          "wantError": true
+        }
+      ]
+    }
+  ],
+  "invariants": [
+    "TypeOK",
+    "IllegalTransitionsPreserveState",
+    "SingleCommitHead",
+    "SuggestionAdmissionIndependent"
+  ],
+  "generatedChecks": [
+    "transitionTable"
+  ],
+  "coverage": {
+    "transitionMatrixComplete": true,
+    "terminalTransitionsChecked": true,
+    "namedTraces": {
+      "allStatesCovered": true,
+      "allEventsCovered": true,
+      "coveredStates": [
+        "ready",
+        "tail_queued",
+        "tail_admitting",
+        "tail_job_queued",
+        "head_reserved",
+        "head_retired"
+      ],
+      "coveredEvents": [
+        "enqueue_tail",
+        "admit_tail",
+        "attach_job",
+        "reserve_head",
+        "retire_head"
+      ]
+    },
+    "generatedTraces": {
+      "allStatesCovered": false,
+      "allEventsCovered": true,
+      "coveredStates": [
+        "ready",
+        "tail_queued",
+        "tail_admitting",
+        "tail_job_queued"
+      ],
+      "coveredEvents": [
+        "enqueue_tail",
+        "admit_tail",
+        "attach_job",
+        "reserve_head",
+        "retire_head"
+      ],
+      "coveredPairs": [
+        "ready/enqueue_tail",
+        "ready/admit_tail",
+        "ready/reserve_head",
+        "ready/retire_head",
+        "tail_queued/admit_tail",
+        "tail_queued/attach_job",
+        "tail_queued/reserve_head",
+        "tail_admitting/enqueue_tail",
+        "tail_admitting/admit_tail",
+        "tail_admitting/attach_job",
+        "tail_admitting/retire_head",
+        "tail_job_queued/admit_tail"
+      ],
+      "allPairsCovered": false
+    }
+  },
+  "checks": {
+    "typechecked": true,
+    "tested": true,
+    "verified": true,
+    "generatedFromContract": true,
+    "generatedFromModel": true
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "_metadata": {
+    "schema_version": "1.0.0",
+    "module": "model-management"
+  },
+  "requirements": [
+    {
+      "id": "IMG-P0-007",
+      "title": "Model management",
+      "status": "complete",
+      "prd_ref": "OT-P0-007",
+      "category": "core",
+      "description": "Check rights, space and artifact integrity. Prepare Python only on a request that needs it. Keep installed models until an owner asks to remove them.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/provision/provision_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/modelstorage/service_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/main_e2e_test.go",
+          "phase": "integration",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "scripts/browser/model_setup.py",
+          "phase": "integration",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/house/Models.test.tsx",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ],
+      "criticality": "P0"
+    }
+  ]
+}

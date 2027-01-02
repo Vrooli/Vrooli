@@ -1,0 +1,30 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-journey",
+  "schemaVersion": "1.0.0",
+  "journey": {
+    "id": "reexpose-expired-route",
+    "title": "Resume access",
+    "purpose": "Use a saved address after access ends."
+  },
+  "steps": [
+    {
+      "page": "apps",
+      "state": "ready",
+      "intent": "Select a stopped app and choose a new duration."
+    },
+    {
+      "page": "overview",
+      "state": "ready",
+      "intent": "Check the active app summary after confirmation."
+    }
+  ],
+  "claims": [
+    {
+      "id": "reexpose-expired-route",
+      "type": "custom",
+      "tier": "manual",
+      "statement": "A stopped address requires a new decision to resume."
+    }
+  ]
+}

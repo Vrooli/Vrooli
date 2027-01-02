@@ -1,0 +1,433 @@
+<Rive version="1" kind="fragment">
+  <!--
+    Seal: a registration-style seal, 160 x 160, transparent background.
+    Play it with Fit.Contain. `size` is the rendered CSS size in px: stroke
+    widths follow it so hairlines stay about one CSS px at any size, and the
+    fine ticks and inner ring fade out below ~45 px so the seal reads at 24 px.
+    Everything is drawn in `ink`. `glyph`: 0 = check, 1 = star.
+    `press` stamps it (14 frames, 233 ms) and leaves `stamped` true;
+    `stamped` = true on load (or set later without a press) shows the resting
+    seal with no motion; `stamped` = false clears it at once.
+    Draw order: the first sibling draws on top.
+  -->
+  <Artboard defaultStateMachineId="6:900" viewModelId="7:1" viewModelInstanceId="7:50" styleId="6:2" clip="false" x="0" y="0" width="160" height="160" name="Seal" id="6:1">
+    <LayoutComponentStyle name="Seal Style" id="6:2"/>
+    <Node name="Centre" x="80" y="80" id="6:10">
+      <!-- Ink spread: a ring that leaves the edge on impact and fades. -->
+      <Node name="Spread" opacity="0" id="6:11">
+        <Shape name="SpreadRing" id="6:12">
+          <Ellipse width="112" height="112" name="E"/>
+          <Stroke thickness="1.5" name="S">
+            <DataBindContext sourcePathIds="7:1-7:5" propertyKey="47" converterId="8:2"/>
+            <SolidColor colorValue="FF141414" name="C"><DataBindContext sourcePathIds="7:1-7:4" propertyKey="37"/></SolidColor>
+          </Stroke>
+        </Shape>
+      </Node>
+
+      <!-- Stamp: the seal itself; the press keys its scale, rotation and opacity. -->
+      <Node name="Stamp" opacity="0" id="6:20">
+        <!-- Glyph grows a little at small sizes so it still reads at 24 px. -->
+        <Node name="GlyphSize" id="6:30">
+          <DataBindContext sourcePathIds="7:1-7:5" propertyKey="16" converterId="8:13"/>
+          <DataBindContext sourcePathIds="7:1-7:5" propertyKey="17" converterId="8:13"/>
+        <Node name="Check" id="6:31">
+          <DataBindContext sourcePathIds="7:1-7:3" propertyKey="18" converterId="8:10"/>
+          <Shape name="CheckMark" id="6:32">
+            <PointsPath isClosed="false" name="P">
+              <StraightVertex x="-21" y="2"/>
+              <StraightVertex x="-7" y="16"/>
+              <StraightVertex x="22" y="-15"/>
+            </PointsPath>
+            <Stroke thickness="6" cap="round" join="round" name="S">
+            <DataBindContext sourcePathIds="7:1-7:5" propertyKey="47" converterId="8:3"/>
+            <SolidColor colorValue="FF141414" name="C"><DataBindContext sourcePathIds="7:1-7:4" propertyKey="37"/></SolidColor>
+          </Stroke>
+          </Shape>
+        </Node>
+        <Node name="Star" id="6:33">
+          <DataBindContext sourcePathIds="7:1-7:3" propertyKey="18" converterId="8:11"/>
+          <Shape name="StarMark" id="6:34">
+            <PointsPath isClosed="true" name="P">
+                <StraightVertex x="0.00" y="-23.00"/>
+                <StraightVertex x="6.17" y="-6.49"/>
+                <StraightVertex x="23.78" y="-5.73"/>
+                <StraightVertex x="9.99" y="5.24"/>
+                <StraightVertex x="14.69" y="22.23"/>
+                <StraightVertex x="0.00" y="12.50"/>
+                <StraightVertex x="-14.69" y="22.23"/>
+                <StraightVertex x="-9.99" y="5.24"/>
+                <StraightVertex x="-23.78" y="-5.73"/>
+                <StraightVertex x="-6.17" y="-6.49"/>
+            </PointsPath>
+            <Fill name="F"><SolidColor colorValue="FF141414" name="C"><DataBindContext sourcePathIds="7:1-7:4" propertyKey="37"/></SolidColor></Fill>
+          </Shape>
+        </Node>
+        </Node>
+
+        <!-- Fine detail: inner ring and ticks; fades out at small sizes. -->
+        <Node name="Fine" id="6:40">
+          <DataBindContext sourcePathIds="7:1-7:5" propertyKey="18" converterId="8:12"/>
+          <Shape name="InnerRing" id="6:41">
+            <Ellipse width="84" height="84" name="E"/>
+            <Stroke thickness="1" name="S">
+            <DataBindContext sourcePathIds="7:1-7:5" propertyKey="47" converterId="8:1"/>
+            <SolidColor colorValue="FF141414" name="C"><DataBindContext sourcePathIds="7:1-7:4" propertyKey="37"/></SolidColor>
+          </Stroke>
+          </Shape>
+          <Shape name="Ticks" id="6:42">
+            <PointsPath isClosed="false" name="T1">
+              <StraightVertex x="48.26" y="8.51"/>
+              <StraightVertex x="52.19" y="9.20"/>
+            </PointsPath>
+            <PointsPath isClosed="false" name="T2">
+              <StraightVertex x="46.04" y="16.76"/>
+              <StraightVertex x="49.80" y="18.13"/>
+            </PointsPath>
+            <PointsPath isClosed="false" name="T3">
+              <StraightVertex x="40.27" y="23.25"/>
+              <StraightVertex x="45.90" y="26.50"/>
+            </PointsPath>
+            <PointsPath isClosed="false" name="T4">
+              <StraightVertex x="37.54" y="31.50"/>
+              <StraightVertex x="40.60" y="34.07"/>
+            </PointsPath>
+            <PointsPath isClosed="false" name="T5">
+              <StraightVertex x="31.50" y="37.54"/>
+              <StraightVertex x="34.07" y="40.60"/>
+            </PointsPath>
+            <PointsPath isClosed="false" name="T6">
+              <StraightVertex x="23.25" y="40.27"/>
+              <StraightVertex x="26.50" y="45.90"/>
+            </PointsPath>
+            <PointsPath isClosed="false" name="T7">
+              <StraightVertex x="16.76" y="46.04"/>
+              <StraightVertex x="18.13" y="49.80"/>
+            </PointsPath>
+            <PointsPath isClosed="false" name="T8">
+              <StraightVertex x="8.51" y="48.26"/>
+              <StraightVertex x="9.20" y="52.19"/>
+            </PointsPath>
+            <PointsPath isClosed="false" name="T10">
+              <StraightVertex x="-8.51" y="48.26"/>
+              <StraightVertex x="-9.20" y="52.19"/>
+            </PointsPath>
+            <PointsPath isClosed="false" name="T11">
+              <StraightVertex x="-16.76" y="46.04"/>
+              <StraightVertex x="-18.13" y="49.80"/>
+            </PointsPath>
+            <PointsPath isClosed="false" name="T12">
+              <StraightVertex x="-23.25" y="40.27"/>
+              <StraightVertex x="-26.50" y="45.90"/>
+            </PointsPath>
+            <PointsPath isClosed="false" name="T13">
+              <StraightVertex x="-31.50" y="37.54"/>
+              <StraightVertex x="-34.07" y="40.60"/>
+            </PointsPath>
+            <PointsPath isClosed="false" name="T14">
+              <StraightVertex x="-37.54" y="31.50"/>
+              <StraightVertex x="-40.60" y="34.07"/>
+            </PointsPath>
+            <PointsPath isClosed="false" name="T15">
+              <StraightVertex x="-40.27" y="23.25"/>
+              <StraightVertex x="-45.90" y="26.50"/>
+            </PointsPath>
+            <PointsPath isClosed="false" name="T16">
+              <StraightVertex x="-46.04" y="16.76"/>
+              <StraightVertex x="-49.80" y="18.13"/>
+            </PointsPath>
+            <PointsPath isClosed="false" name="T17">
+              <StraightVertex x="-48.26" y="8.51"/>
+              <StraightVertex x="-52.19" y="9.20"/>
+            </PointsPath>
+            <PointsPath isClosed="false" name="T19">
+              <StraightVertex x="-48.26" y="-8.51"/>
+              <StraightVertex x="-52.19" y="-9.20"/>
+            </PointsPath>
+            <PointsPath isClosed="false" name="T20">
+              <StraightVertex x="-46.04" y="-16.76"/>
+              <StraightVertex x="-49.80" y="-18.13"/>
+            </PointsPath>
+            <PointsPath isClosed="false" name="T21">
+              <StraightVertex x="-40.27" y="-23.25"/>
+              <StraightVertex x="-45.90" y="-26.50"/>
+            </PointsPath>
+            <PointsPath isClosed="false" name="T22">
+              <StraightVertex x="-37.54" y="-31.50"/>
+              <StraightVertex x="-40.60" y="-34.07"/>
+            </PointsPath>
+            <PointsPath isClosed="false" name="T23">
+              <StraightVertex x="-31.50" y="-37.54"/>
+              <StraightVertex x="-34.07" y="-40.60"/>
+            </PointsPath>
+            <PointsPath isClosed="false" name="T24">
+              <StraightVertex x="-23.25" y="-40.27"/>
+              <StraightVertex x="-26.50" y="-45.90"/>
+            </PointsPath>
+            <PointsPath isClosed="false" name="T25">
+              <StraightVertex x="-16.76" y="-46.04"/>
+              <StraightVertex x="-18.13" y="-49.80"/>
+            </PointsPath>
+            <PointsPath isClosed="false" name="T26">
+              <StraightVertex x="-8.51" y="-48.26"/>
+              <StraightVertex x="-9.20" y="-52.19"/>
+            </PointsPath>
+            <PointsPath isClosed="false" name="T28">
+              <StraightVertex x="8.51" y="-48.26"/>
+              <StraightVertex x="9.20" y="-52.19"/>
+            </PointsPath>
+            <PointsPath isClosed="false" name="T29">
+              <StraightVertex x="16.76" y="-46.04"/>
+              <StraightVertex x="18.13" y="-49.80"/>
+            </PointsPath>
+            <PointsPath isClosed="false" name="T30">
+              <StraightVertex x="23.25" y="-40.27"/>
+              <StraightVertex x="26.50" y="-45.90"/>
+            </PointsPath>
+            <PointsPath isClosed="false" name="T31">
+              <StraightVertex x="31.50" y="-37.54"/>
+              <StraightVertex x="34.07" y="-40.60"/>
+            </PointsPath>
+            <PointsPath isClosed="false" name="T32">
+              <StraightVertex x="37.54" y="-31.50"/>
+              <StraightVertex x="40.60" y="-34.07"/>
+            </PointsPath>
+            <PointsPath isClosed="false" name="T33">
+              <StraightVertex x="40.27" y="-23.25"/>
+              <StraightVertex x="45.90" y="-26.50"/>
+            </PointsPath>
+            <PointsPath isClosed="false" name="T34">
+              <StraightVertex x="46.04" y="-16.76"/>
+              <StraightVertex x="49.80" y="-18.13"/>
+            </PointsPath>
+            <PointsPath isClosed="false" name="T35">
+              <StraightVertex x="48.26" y="-8.51"/>
+              <StraightVertex x="52.19" y="-9.20"/>
+            </PointsPath>
+            <Stroke thickness="1" name="S">
+            <DataBindContext sourcePathIds="7:1-7:5" propertyKey="47" converterId="8:1"/>
+            <SolidColor colorValue="FF141414" name="C"><DataBindContext sourcePathIds="7:1-7:4" propertyKey="37"/></SolidColor>
+          </Stroke>
+          </Shape>
+        </Node>
+
+        <!-- Registration crosshair: four ticks crossing the outer ring. -->
+        <Shape name="Cross" id="6:50">
+          <PointsPath isClosed="false" name="N"><StraightVertex x="0" y="-47"/><StraightVertex x="0" y="-64"/></PointsPath>
+          <PointsPath isClosed="false" name="S"><StraightVertex x="0" y="47"/><StraightVertex x="0" y="64"/></PointsPath>
+          <PointsPath isClosed="false" name="E"><StraightVertex x="47" y="0"/><StraightVertex x="64" y="0"/></PointsPath>
+          <PointsPath isClosed="false" name="W"><StraightVertex x="-47" y="0"/><StraightVertex x="-64" y="0"/></PointsPath>
+          <Stroke thickness="1.5" name="S">
+            <DataBindContext sourcePathIds="7:1-7:5" propertyKey="47" converterId="8:2"/>
+            <SolidColor colorValue="FF141414" name="C"><DataBindContext sourcePathIds="7:1-7:4" propertyKey="37"/></SolidColor>
+          </Stroke>
+        </Shape>
+
+        <!-- Outer ring. -->
+        <Shape name="Ring" id="6:51">
+          <Ellipse width="112" height="112" name="E"/>
+          <Stroke thickness="1.5" name="S">
+            <DataBindContext sourcePathIds="7:1-7:5" propertyKey="47" converterId="8:2"/>
+            <SolidColor colorValue="FF141414" name="C"><DataBindContext sourcePathIds="7:1-7:4" propertyKey="37"/></SolidColor>
+          </Stroke>
+        </Shape>
+      </Node>
+    </Node>
+
+    <StateMachine name="Seal" id="6:900">
+      <!-- A press always leaves the seal stamped. -->
+      <StateMachineListener targetId="6:1" name="Pressed" id="6:901">
+        <ListenerInputTypeViewModel viewModelPathIds="7:1-7:2" listenerTypeValue="viewModel"/>
+        <ListenerViewModelChange>
+          <BindablePropertyBoolean propertyValue="true">
+            <DataBindContext sourcePathIds="7:1-7:6" propertyKey="634" direction="true"/>
+          </BindablePropertyBoolean>
+        </ListenerViewModelChange>
+      </StateMachineListener>
+
+      <StateMachineLayer name="Stamp" id="6:910">
+        <AnyState x="560" y="-120"/>
+        <ExitState x="720" y="-120"/>
+        <EntryState x="0" y="0">
+          <StateTransition stateToId="6:912">
+            <TransitionViewModelCondition>
+              <TransitionPropertyViewModelComparator>
+                <BindablePropertyBoolean><DataBindContext sourcePathIds="7:1-7:6" propertyKey="634"/></BindablePropertyBoolean>
+              </TransitionPropertyViewModelComparator>
+              <TransitionValueBooleanComparator value="true"/>
+            </TransitionViewModelCondition>
+          </StateTransition>
+          <StateTransition stateToId="6:911">
+            <TransitionViewModelCondition>
+              <TransitionPropertyViewModelComparator>
+                <BindablePropertyBoolean><DataBindContext sourcePathIds="7:1-7:6" propertyKey="634"/></BindablePropertyBoolean>
+              </TransitionPropertyViewModelComparator>
+              <TransitionValueBooleanComparator value="false"/>
+            </TransitionViewModelCondition>
+          </StateTransition>
+        </EntryState>
+        <AnimationState animationId="6:950" x="200" y="120" id="6:911">
+          <StateTransition stateToId="6:913">
+            <TransitionViewModelCondition>
+              <TransitionPropertyViewModelComparator>
+                <BindablePropertyTrigger><DataBindContext sourcePathIds="7:1-7:2" propertyKey="686"/></BindablePropertyTrigger>
+              </TransitionPropertyViewModelComparator>
+              <TransitionValueTriggerComparator/>
+            </TransitionViewModelCondition>
+          </StateTransition>
+          <StateTransition stateToId="6:912">
+            <TransitionViewModelCondition>
+              <TransitionPropertyViewModelComparator>
+                <BindablePropertyBoolean><DataBindContext sourcePathIds="7:1-7:6" propertyKey="634"/></BindablePropertyBoolean>
+              </TransitionPropertyViewModelComparator>
+              <TransitionValueBooleanComparator value="true"/>
+            </TransitionViewModelCondition>
+          </StateTransition>
+        </AnimationState>
+        <AnimationState animationId="6:951" x="200" y="-120" id="6:912">
+          <StateTransition stateToId="6:913">
+            <TransitionViewModelCondition>
+              <TransitionPropertyViewModelComparator>
+                <BindablePropertyTrigger><DataBindContext sourcePathIds="7:1-7:2" propertyKey="686"/></BindablePropertyTrigger>
+              </TransitionPropertyViewModelComparator>
+              <TransitionValueTriggerComparator/>
+            </TransitionViewModelCondition>
+          </StateTransition>
+          <StateTransition stateToId="6:911">
+            <TransitionViewModelCondition>
+              <TransitionPropertyViewModelComparator>
+                <BindablePropertyBoolean><DataBindContext sourcePathIds="7:1-7:6" propertyKey="634"/></BindablePropertyBoolean>
+              </TransitionPropertyViewModelComparator>
+              <TransitionValueBooleanComparator value="false"/>
+            </TransitionViewModelCondition>
+          </StateTransition>
+        </AnimationState>
+        <AnimationState animationId="6:952" reset="true" x="440" y="0" id="6:913">
+          <StateTransition stateToId="6:911">
+            <TransitionViewModelCondition>
+              <TransitionPropertyViewModelComparator>
+                <BindablePropertyBoolean><DataBindContext sourcePathIds="7:1-7:6" propertyKey="634"/></BindablePropertyBoolean>
+              </TransitionPropertyViewModelComparator>
+              <TransitionValueBooleanComparator value="false"/>
+            </TransitionViewModelCondition>
+          </StateTransition>
+          <StateTransition stateToId="6:912" enableExitTime="true" exitTimeIsPercetange="true" exitTime="100"/>
+        </AnimationState>
+      </StateMachineLayer>
+    </StateMachine>
+
+    <!-- Blank: nothing shown. -->
+    <LinearAnimation duration="1" name="Blank" id="6:950">
+      <KeyedObject objectId="6:20"><KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0"/></KeyedProperty></KeyedObject>
+      <KeyedObject objectId="6:11"><KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0"/></KeyedProperty></KeyedObject>
+    </LinearAnimation>
+
+    <!-- Held: the resting seal. -->
+    <LinearAnimation duration="1" name="Held" id="6:951">
+      <KeyedObject objectId="6:20"><KeyedProperty property="opacity"><KeyFrameDouble value="1" frame="0"/></KeyedProperty><KeyedProperty property="scaleX"><KeyFrameDouble value="1" frame="0"/></KeyedProperty><KeyedProperty property="scaleY"><KeyFrameDouble value="1" frame="0"/></KeyedProperty><KeyedProperty property="rotation"><KeyFrameDouble value="0" frame="0"/></KeyedProperty></KeyedObject>
+      <KeyedObject objectId="6:11"><KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0"/></KeyedProperty></KeyedObject>
+    </LinearAnimation>
+
+    <!-- Press: 14 frames = 233 ms. Drops from 1.25 with a slight turn,
+         presses to 0.97 as the ink spreads, settles at 1.0 with no bounce. -->
+    <LinearAnimation duration="14" name="Press" id="6:952">
+      <KeyedObject objectId="6:20">
+        <KeyedProperty property="opacity">
+          <KeyFrameDouble value="0" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0" y1="0" x2="0.4" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble value="1" frame="4"/>
+        </KeyedProperty>
+        <KeyedProperty property="scaleX">
+          <KeyFrameDouble value="1.25" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.5" y1="0" x2="0.9" y2="0.6"/></KeyFrameDouble>
+          <KeyFrameDouble value="0.97" frame="7" interpolationType="cubic"><CubicEaseInterpolator x1="0.2" y1="0" x2="0.3" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble value="1" frame="14"/>
+        </KeyedProperty>
+        <KeyedProperty property="scaleY">
+          <KeyFrameDouble value="1.25" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.5" y1="0" x2="0.9" y2="0.6"/></KeyFrameDouble>
+          <KeyFrameDouble value="0.97" frame="7" interpolationType="cubic"><CubicEaseInterpolator x1="0.2" y1="0" x2="0.3" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble value="1" frame="14"/>
+        </KeyedProperty>
+        <KeyedProperty property="rotation">
+          <KeyFrameDouble value="-0.12" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.3" y1="0" x2="0.3" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble value="0" frame="9"/>
+        </KeyedProperty>
+      </KeyedObject>
+      <KeyedObject objectId="6:11">
+        <KeyedProperty property="opacity">
+          <KeyFrameDouble value="0" frame="6"/>
+          <KeyFrameDouble value="0.5" frame="7" interpolationType="cubic"><CubicEaseInterpolator x1="0" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble value="0" frame="14"/>
+        </KeyedProperty>
+        <KeyedProperty property="scaleX">
+          <KeyFrameDouble value="0.97" frame="7" interpolationType="cubic"><CubicEaseInterpolator x1="0" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble value="1.1" frame="14"/>
+        </KeyedProperty>
+        <KeyedProperty property="scaleY">
+          <KeyFrameDouble value="0.97" frame="7" interpolationType="cubic"><CubicEaseInterpolator x1="0" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble value="1.1" frame="14"/>
+        </KeyedProperty>
+      </KeyedObject>
+    </LinearAnimation>
+  </Artboard>
+
+  <!-- ===== View model ===== -->
+  <ViewModel name="Seal" id="7:1">
+    <ViewModelPropertyTrigger name="press" id="7:2"/>
+    <ViewModelPropertyNumber name="glyph" id="7:3"/>
+    <ViewModelPropertyColor name="ink" id="7:4"/>
+    <ViewModelPropertyNumber name="size" id="7:5"/>
+    <ViewModelPropertyBoolean name="stamped" id="7:6"/>
+    <ViewModelInstance exports="true" name="Default" id="7:50">
+      <ViewModelInstanceTrigger viewModelPropertyId="7:2"/>
+      <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="7:3"/>
+      <ViewModelInstanceColor propertyValue="FF141414" viewModelPropertyId="7:4"/>
+      <ViewModelInstanceNumber propertyValue="160" viewModelPropertyId="7:5"/>
+      <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="7:6"/>
+    </ViewModelInstance>
+  </ViewModel>
+
+  <!-- ===== Converters ===== -->
+  <!-- Stroke widths: max(floor, k / size) artboard units. Fit.Contain draws
+       160 units at `size` px, so k / size units render as k / 160 px. -->
+  <DataConverterFormula name="Hairline 0.9 px" id="8:1">
+    <FormulaTokenFunction functionType="max"/>
+    <FormulaTokenValue operationValue="1.0"/>
+    <FormulaTokenArgumentSeparator/>
+    <FormulaTokenValue operationValue="144"/>
+    <FormulaTokenOperation operationType="divide"/>
+    <FormulaTokenFunction functionType="max"/>
+    <FormulaTokenValue operationValue="1"/>
+    <FormulaTokenArgumentSeparator/>
+    <FormulaTokenInput/>
+    <FormulaTokenParenthesisClose/>
+    <FormulaTokenParenthesisClose/>
+  </DataConverterFormula>
+  <DataConverterFormula name="Rule 1.25 px" id="8:2">
+    <FormulaTokenFunction functionType="max"/>
+    <FormulaTokenValue operationValue="1.5"/>
+    <FormulaTokenArgumentSeparator/>
+    <FormulaTokenValue operationValue="200"/>
+    <FormulaTokenOperation operationType="divide"/>
+    <FormulaTokenFunction functionType="max"/>
+    <FormulaTokenValue operationValue="1"/>
+    <FormulaTokenArgumentSeparator/>
+    <FormulaTokenInput/>
+    <FormulaTokenParenthesisClose/>
+    <FormulaTokenParenthesisClose/>
+  </DataConverterFormula>
+  <DataConverterFormula name="Glyph 2 px" id="8:3">
+    <FormulaTokenFunction functionType="max"/>
+    <FormulaTokenValue operationValue="6"/>
+    <FormulaTokenArgumentSeparator/>
+    <FormulaTokenValue operationValue="320"/>
+    <FormulaTokenOperation operationType="divide"/>
+    <FormulaTokenFunction functionType="max"/>
+    <FormulaTokenValue operationValue="1"/>
+    <FormulaTokenArgumentSeparator/>
+    <FormulaTokenInput/>
+    <FormulaTokenParenthesisClose/>
+    <FormulaTokenParenthesisClose/>
+  </DataConverterFormula>
+  <DataConverterRangeMapper minInput="0" maxInput="1" minOutput="1" maxOutput="0" clampLower="true" clampUpper="true" name="Check when 0" id="8:10"/>
+  <DataConverterRangeMapper minInput="0" maxInput="1" minOutput="0" maxOutput="1" clampLower="true" clampUpper="true" name="Star when 1" id="8:11"/>
+  <DataConverterRangeMapper minInput="24" maxInput="64" minOutput="1.3" maxOutput="1" clampLower="true" clampUpper="true" name="Glyph optical size" id="8:13"/>
+  <DataConverterRangeMapper minInput="36" maxInput="56" minOutput="0" maxOutput="1" clampLower="true" clampUpper="true" name="Fine above 45 px" id="8:12"/>
+</Rive>

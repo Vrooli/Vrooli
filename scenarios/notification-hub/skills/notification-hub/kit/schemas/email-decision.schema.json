@@ -1,0 +1,349 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Outbound email decision",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "question",
+    "sender",
+    "recipients",
+    "subject",
+    "body",
+    "context",
+    "verification",
+    "reviewFiles",
+    "attachments",
+    "followUp",
+    "revision",
+    "options"
+  ],
+  "properties": {
+    "question": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600,
+      "description": "Exact decision question."
+    },
+    "sender": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 320,
+      "description": "Exact sender identity."
+    },
+    "recipients": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100,
+      "items": {
+        "$ref": "#/$defs/recipient"
+      },
+      "description": "All To, Cc and Bcc recipients of the proposed message."
+    },
+    "subject": {
+      "type": "string",
+      "minLength": 0,
+      "maxLength": 998,
+      "description": "Exact subject of the proposed message."
+    },
+    "body": {
+      "type": "string",
+      "minLength": 0,
+      "maxLength": 100000,
+      "description": "Exact plain-text body of the proposed message."
+    },
+    "context": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4000,
+      "description": "Why this recipient and why now, including the relevant opportunity."
+    },
+    "verification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "details"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "verified",
+            "partial",
+            "unverified"
+          ],
+          "description": "Recipient verification status."
+        },
+        "details": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "description": "What was checked and what remains uncertain."
+        },
+        "checkedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Time of the latest recorded check."
+        }
+      },
+      "description": "Evidence and limitations of the recipient check.",
+      "anyOf": [
+        {
+          "properties": {
+            "status": {
+              "const": "unverified",
+              "description": "Verification status for this branch."
+            }
+          }
+        },
+        {
+          "required": [
+            "checkedAt"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "verified",
+                "partial"
+              ],
+              "description": "Verification status for this branch."
+            }
+          }
+        }
+      ]
+    },
+    "reviewFiles": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "$ref": "#/$defs/file"
+      },
+      "description": "Files for the operator only."
+    },
+    "attachments": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "$ref": "#/$defs/file"
+      },
+      "description": "Files proposed for the recipient."
+    },
+    "followUp": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "owner",
+        "onReply",
+        "onSilence"
+      ],
+      "properties": {
+        "owner": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Owner responsible for replies and follow-up."
+        },
+        "onReply": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "description": "What happens when a reply arrives."
+        },
+        "onSilence": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "description": "What happens if no reply arrives."
+        },
+        "notifyAccountOwner": {
+          "type": "boolean",
+          "description": "Notify the verified account owner when a possible reply is captured."
+        },
+        "agentRunId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "description": "Optional agent run associated with follow-up; it is not automatically woken or granted mailbox access."
+        }
+      },
+      "description": "Owner and intended reply and silence handling."
+    },
+    "revision": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$",
+      "description": "Digest of the complete proposed send snapshot."
+    },
+    "options": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "key",
+          "label",
+          "effect"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]{1,32}$",
+            "description": "Exact answer key used by the decision cover."
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "description": "Operator-facing choice label."
+          },
+          "effect": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 700,
+            "description": "What choosing this option authorizes."
+          }
+        }
+      },
+      "description": "Choices that prefill the decision answer."
+    },
+    "sampleNotice": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120,
+      "description": "Notice identifying illustrative data."
+    },
+    "htmlBody": {
+      "type": "string",
+      "maxLength": 100000,
+      "description": "Exact HTML source proposed for delivery; displayed as text for review."
+    },
+    "threadId": {
+      "type": "string",
+      "maxLength": 1000,
+      "description": "Provider thread identifier when this is a reply or forward."
+    },
+    "inReplyTo": {
+      "type": "string",
+      "maxLength": 1000,
+      "description": "Exact In-Reply-To header if present."
+    },
+    "references": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "type": "string",
+        "maxLength": 1000
+      },
+      "description": "Exact References header values."
+    },
+    "accountId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000,
+      "description": "Mail account identifier."
+    },
+    "providerId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000,
+      "description": "Mail provider identifier."
+    },
+    "providerAccountId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000,
+      "description": "Provider account identifier."
+    },
+    "bindingId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000,
+      "description": "Connection binding identifier."
+    }
+  },
+  "$defs": {
+    "recipient": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "address"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "to",
+            "cc",
+            "bcc"
+          ],
+          "description": "Recipient role."
+        },
+        "address": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 320,
+          "description": "Exact recipient address."
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Display name shown to the operator."
+        }
+      },
+      "description": "A proposed recipient."
+    },
+    "file": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "ref",
+        "sha256"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240,
+          "description": "Display name shown to the operator."
+        },
+        "ref": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "description": "Hub attachment reference used to open the file."
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "SHA-256 digest of the referenced file."
+        },
+        "mediaType": {
+          "type": "string",
+          "maxLength": 255,
+          "description": "Declared media type of an outgoing attachment."
+        },
+        "disposition": {
+          "enum": [
+            "attachment",
+            "inline"
+          ],
+          "description": "Whether the recipient receives this file as an attachment or inline part."
+        },
+        "contentId": {
+          "type": "string",
+          "maxLength": 998,
+          "description": "Content ID for an inline part when present."
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Expected size of the attached bytes."
+        }
+      },
+      "description": "A referenced file with its digest."
+    }
+  },
+  "description": "Review the exact proposed message, recipient evidence, files and follow-up before an outbound email decision."
+}

@@ -1,33 +1,39 @@
 import { useParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Filter, AlertCircle, CheckCircle2, FolderOpen, X, XCircle, Ban, Info, Terminal, Download, Copy } from "lucide-react";
-import { fetchAllIssues, updateIssueStatus, type Issue } from "../lib/api";
-import { useToast } from "../components/ui/toast";
-import { PageHeader } from "../components/layout/PageHeader";
-import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
-import { Badge } from "../components/ui/badge";
-import { Select } from "../components/ui/select";
-import { Button } from "../components/ui/button";
-import { Spinner } from "../components/ui/spinner";
-import { Alert, AlertDescription } from "../components/ui/alert";
+import { Filter, AlertCircle, CheckCircle2, FolderOpen, X, Ban, Info, Terminal, Download, Copy } from "lucide-react";
+import { fetchAllIssues, updateIssueStatus } from "../lib/api";
+import { useToastActions } from "@vrooli/react-component-library/ToastManager/1";
+import { PageHeader } from "@vrooli/react-component-library/PageHeader/2";
+import { PageBackLink } from "../components/layout/PageBackLink";
+import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
+import { Select } from "@vrooli/react-component-library/Select/2";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Spinner } from "@vrooli/react-component-library/Spinner/1";
+import { Alert } from "@vrooli/react-component-library/Alert/1";
 import { cn } from "../lib/utils";
 
 export default function IssuesView() {
   const { scenarioName } = useParams<{ scenarioName: string }>();
   const queryClient = useQueryClient();
-  const { showToast } = useToast();
+  const toast = useToastActions();
   const [statusFilter, setStatusFilter] = useState<string>("open");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [severityFilter, setSeverityFilter] = useState<string>("all");
 
   const { data: issues = [], isLoading, error } = useQuery({
     queryKey: ["all-issues", scenarioName, statusFilter, categoryFilter, severityFilter],
-    queryFn: () => fetchAllIssues(scenarioName!, {
-      status: statusFilter !== "all" ? statusFilter : undefined,
-      category: categoryFilter !== "all" ? categoryFilter : undefined,
-      severity: severityFilter !== "all" ? severityFilter : undefined,
-    }),
+    queryFn: () => {
+      if (!scenarioName) {
+        throw new Error("Scenario name is required");
+      }
+      return fetchAllIssues(scenarioName, {
+        status: statusFilter !== "all" ? statusFilter : undefined,
+        category: categoryFilter !== "all" ? categoryFilter : undefined,
+        severity: severityFilter !== "all" ? severityFilter : undefined,
+      });
+    },
     enabled: !!scenarioName,
   });
 
@@ -90,7 +96,7 @@ export default function IssuesView() {
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    showToast(`Exported ${issues.length} issues to JSON file`, "success");
+    toast.push({ title: `Exported ${issues.length} issues to JSON file`, tone: "success" });
   };
 
   const copyJSONToClipboard = async () => {
@@ -118,19 +124,17 @@ export default function IssuesView() {
 
     try {
       await navigator.clipboard.writeText(JSON.stringify(exportData, null, 2));
-      showToast(`Copied ${issues.length} issues as JSON to clipboard`, "success");
+      toast.push({ title: `Copied ${issues.length} issues as JSON to clipboard`, tone: "success" });
     } catch (err) {
-      showToast("Failed to copy to clipboard", "error");
+      toast.push({ title: "Failed to copy to clipboard", tone: "error" });
     }
   };
 
   if (error) {
     return (
       <div>
-        <PageHeader title="Issues" backTo={`/scenario/${scenarioName}`} />
-        <Alert variant="destructive">
-          <AlertDescription>Failed to load issues: {(error as Error).message}</AlertDescription>
-        </Alert>
+        <PageHeader title="Issues" eyebrow={<PageBackLink to={`/scenario/${scenarioName}`} />} />
+        <Alert tone="danger" title="Failed to load issues" description={(error as Error).message} />
       </div>
     );
   }
@@ -140,7 +144,7 @@ export default function IssuesView() {
       <PageHeader
         title={`Issues - ${scenarioName}`}
         description="All code tidiness issues detected by light scanning (lint/type) and smart scanning (AI)"
-        backTo={`/scenario/${scenarioName}`}
+        eyebrow={<PageBackLink to={`/scenario/${scenarioName}`} />}
         actions={
           <div className="flex items-center gap-2 flex-wrap">
             <div className="bg-slate-900/50 border border-slate-800 rounded px-3 py-2 text-xs text-slate-400 flex items-center gap-2">
@@ -162,7 +166,7 @@ export default function IssuesView() {
           <div className="flex items-center justify-between flex-wrap gap-2">
             <div className="flex items-center gap-2 flex-wrap">
               <Filter className="h-4 w-4" />
-              <CardTitle className="text-sm sm:text-base">Filter Issues</CardTitle>
+              <CardTitle as="h2" className="text-sm sm:text-base">Filter Issues</CardTitle>
               {hasActiveFilters && (
                 <Badge variant="ghost" size="sm">
                   {issues.length} {issues.length === 1 ? 'result' : 'results'}
@@ -191,16 +195,17 @@ export default function IssuesView() {
                 <Info className="h-3 w-3 text-slate-500 group-hover:text-slate-300 transition-colors" />
               </label>
               <Select
+                options={[
+                  { value: "all", label: "All Statuses" },
+                  { value: "open", label: "Open" },
+                  { value: "resolved", label: "Resolved" },
+                  { value: "ignored", label: "Ignored" },
+                ]}
                 id="status-filter"
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
                 aria-label="Filter by issue status"
-              >
-                <option value="all">All Statuses</option>
-                <option value="open">Open</option>
-                <option value="resolved">Resolved</option>
-                <option value="ignored">Ignored</option>
-              </Select>
+              />
             </div>
             <div>
               <label htmlFor="category-filter" className="text-sm text-slate-400 mb-2 flex items-center gap-1 group cursor-help" title="Lint: ESLint/golangci-lint violations • Type: TypeScript/Go type errors • AI: Claude-detected code smells">
@@ -208,31 +213,33 @@ export default function IssuesView() {
                 <Info className="h-3 w-3 text-slate-500 group-hover:text-slate-300 transition-colors" />
               </label>
               <Select
+                options={[
+                  { value: "all", label: "All Categories" },
+                  { value: "lint", label: "Lint" },
+                  { value: "type", label: "Type" },
+                  { value: "ai", label: "AI" },
+                ]}
                 id="category-filter"
                 value={categoryFilter}
                 onChange={(e) => setCategoryFilter(e.target.value)}
                 aria-label="Filter by issue category"
-              >
-                <option value="all">All Categories</option>
-                <option value="lint">Lint</option>
-                <option value="type">Type</option>
-                <option value="ai">AI</option>
-              </Select>
+              />
             </div>
             <div>
               <label htmlFor="severity-filter" className="text-sm text-slate-400 mb-2 block">
                 Severity
               </label>
               <Select
+                options={[
+                  { value: "all", label: "All Severities" },
+                  { value: "error", label: "Error" },
+                  { value: "warning", label: "Warning" },
+                ]}
                 id="severity-filter"
                 value={severityFilter}
                 onChange={(e) => setSeverityFilter(e.target.value)}
                 aria-label="Filter by severity level"
-              >
-                <option value="all">All Severities</option>
-                <option value="error">Error</option>
-                <option value="warning">Warning</option>
-              </Select>
+              />
             </div>
           </div>
         </CardContent>
@@ -242,7 +249,7 @@ export default function IssuesView() {
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between gap-4 flex-wrap">
-            <CardTitle>
+            <CardTitle as="h2">
               {isLoading ? "Loading..." : `${issues.length} Issues Found`}
             </CardTitle>
             {!isLoading && issues.length > 0 && (
@@ -274,7 +281,7 @@ export default function IssuesView() {
         <CardContent>
           {isLoading ? (
             <div className="flex items-center justify-center p-12">
-              <Spinner size="lg" />
+              <Spinner className="!h-12 !w-12" />
             </div>
           ) : issues.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 px-4 text-center">

@@ -1,0 +1,157 @@
+{
+  "active": {
+    "cover": {
+      "art_asset": "assets/covers/BK3/bk3-dialogue-orbit-v1/art.svg",
+      "composition": "dialogue-orbit",
+      "family": "bk3-dialogue-orbit-v1",
+      "grid": {
+        "artSlot": [
+          92,
+          388,
+          416,
+          400
+        ],
+        "safeInset": 54,
+        "titleBand": [
+          56,
+          76,
+          488,
+          310
+        ],
+        "viewBox": "0 0 600 900"
+      },
+      "palette": {
+        "ink": "#172B45",
+        "paper": "#FFFFFF",
+        "teal": "#167C80",
+        "yellow": "#F0BE45"
+      },
+      "type_pairing": {
+        "body": "Arial, Helvetica, sans-serif; weight 400",
+        "display": "Arial, Helvetica, sans-serif; weight 800"
+      },
+      "variants": {
+        "decorated": false,
+        "low_ink": true,
+        "monochrome": true,
+        "plain": true
+      }
+    },
+    "id": "bk3-dialogue-orbit-v1",
+    "revision": 2,
+    "schema_version": 1,
+    "style": {
+      "accent": "#167C80",
+      "design_id": "BK3-workplace-dialogue",
+      "font_family": "Arial",
+      "ink_mode": "low_ink",
+      "ornament": "plain",
+      "paper": "#FFFFFF"
+    }
+  },
+  "saved": {
+    "low-ink": {
+      "cover": {
+        "art_asset": "assets/covers/BK3/bk3-dialogue-orbit-v1/art.svg",
+        "composition": "dialogue-orbit",
+        "family": "bk3-dialogue-orbit-v1",
+        "grid": {
+          "artSlot": [
+            92,
+            388,
+            416,
+            400
+          ],
+          "safeInset": 54,
+          "titleBand": [
+            56,
+            76,
+            488,
+            310
+          ],
+          "viewBox": "0 0 600 900"
+        },
+        "palette": {
+          "ink": "#172B45",
+          "paper": "#FFFFFF",
+          "teal": "#167C80",
+          "yellow": "#F0BE45"
+        },
+        "type_pairing": {
+          "body": "Arial, Helvetica, sans-serif; weight 400",
+          "display": "Arial, Helvetica, sans-serif; weight 800"
+        },
+        "variants": {
+          "decorated": false,
+          "low_ink": true,
+          "monochrome": true,
+          "plain": true
+        }
+      },
+      "id": "bk3-dialogue-orbit-v1",
+      "revision": 2,
+      "schema_version": 1,
+      "style": {
+        "accent": "#167C80",
+        "design_id": "BK3-workplace-dialogue",
+        "font_family": "Arial",
+        "ink_mode": "low_ink",
+        "ornament": "plain",
+        "paper": "#FFFFFF"
+      }
+    }
+  },
+  "schema_version": 1,
+  "undo": [
+    {
+      "cover": {
+        "art_asset": "assets/covers/BK3/bk3-dialogue-orbit-v1/art.svg",
+        "composition": "dialogue-orbit",
+        "family": "bk3-dialogue-orbit-v1",
+        "grid": {
+          "artSlot": [
+            92,
+            388,
+            416,
+            400
+          ],
+          "safeInset": 54,
+          "titleBand": [
+            56,
+            76,
+            488,
+            310
+          ],
+          "viewBox": "0 0 600 900"
+        },
+        "palette": {
+          "ink": "#172B45",
+          "paper": "#FFFFFF",
+          "teal": "#167C80",
+          "yellow": "#F0BE45"
+        },
+        "type_pairing": {
+          "body": "Arial, Helvetica, sans-serif; weight 400",
+          "display": "Arial, Helvetica, sans-serif; weight 800"
+        },
+        "variants": {
+          "decorated": true,
+          "low_ink": true,
+          "monochrome": true,
+          "plain": true
+        }
+      },
+      "id": "bk3-dialogue-orbit-v1",
+      "revision": 1,
+      "schema_version": 1,
+      "style": {
+        "accent": "#167C80",
+        "design_id": "BK3-workplace-dialogue",
+        "font_family": "Arial",
+        "ink_mode": "standard",
+        "ornament": "decorated",
+        "paper": "#FFFFFF"
+      }
+    }
+  ]
+}

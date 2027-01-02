@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>One Idea. Four Decisions. Zero Cameras.</title>
+<style>
+  @font-face { font-family: "Archivo"; src: url("../../../../../packages/design-fonts/fonts/Archivo-variable.ttf") format("truetype"); font-weight: 100 900; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #f1ece1; }
+  #stage { position: fixed; inset: 0; overflow: hidden; background: #f1ece1; }
+  svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .headline { position: absolute; margin: 0; color: #111214; font-family: "Archivo", sans-serif; font-weight: 790; line-height: .86; letter-spacing: -0.045em; white-space: pre-line; opacity: 0; transform-origin: 0 50%; will-change: opacity, transform; }
+  #h1 { left: 86px; top: 760px; font-size: 196px; }
+  #h2 { left: 86px; top: 430px; font-size: 152px; color: #f1ece1; }
+  #h3 { left: 86px; top: 680px; font-size: 164px; }
+  #h4 { left: 86px; top: 520px; font-size: 168px; color: #f1ece1; }
+  #h5 { left: 86px; top: 660px; font-size: 136px; }
+  #grain { position: absolute; inset: 0; pointer-events: none; opacity: .08; mix-blend-mode: multiply; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)' opacity='.7'/%3E%3C/svg%3E"); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <svg id="art" viewBox="0 0 1080 1920" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <pattern id="dotPattern" width="18" height="18" patternUnits="userSpaceOnUse">
+        <circle cx="2" cy="2" r="1.6" fill="#111214" opacity=".26"/>
+      </pattern>
+    </defs>
+    <rect id="ground" x="0" y="0" width="1080" height="1920" fill="#f1ece1"/>
+    <g id="grid" opacity=".2"></g>
+    <rect id="panel" x="0" y="0" width="1080" height="1920" fill="#111214"/>
+    <rect id="dotField" x="0" y="0" width="1080" height="1920" fill="url(#dotPattern)" opacity="0"/>
+    <g id="beat1Shapes">
+      <rect id="redBlock1" x="0" y="0" width="560" height="720" fill="#f04a2a"/>
+      <rect id="blackBar1" x="0" y="0" width="1080" height="16" fill="#111214"/>
+      <circle id="blackDisc1" cx="0" cy="0" r="190" fill="#111214"/>
+    </g>
+    <g id="beat2Shapes">
+      <rect id="redBlock2" x="0" y="0" width="520" height="360" fill="#f04a2a"/>
+      <rect id="creamRule2" x="0" y="0" width="1080" height="12" fill="#f1ece1"/>
+      <circle id="creamDisc2" cx="0" cy="0" r="130" fill="none" stroke="#f1ece1" stroke-width="14"/>
+    </g>
+    <g id="beat3Shapes">
+      <circle id="redDisc3" cx="0" cy="0" r="390" fill="#f04a2a"/>
+      <rect id="blackBlock3" x="0" y="0" width="260" height="1040" fill="#111214"/>
+      <rect id="redBar3" x="0" y="0" width="760" height="26" fill="#f04a2a"/>
+    </g>
+    <g id="beat4Shapes">
+      <rect id="redBlock4" x="0" y="0" width="1080" height="360" fill="#f04a2a"/>
+      <polygon id="creamWedge4" points="0,0 600,0 0,460" fill="#f1ece1"/>
+      <rect id="creamBar4" x="0" y="0" width="1080" height="14" fill="#f1ece1"/>
+    </g>
+    <g id="beat5Shapes">
+      <rect id="redBlock5" x="0" y="0" width="520" height="1920" fill="#f04a2a"/>
+      <rect id="blackBlock5" x="0" y="0" width="1080" height="120" fill="#111214"/>
+      <rect id="dotField5" x="700" y="1180" width="380" height="740" fill="url(#dotPattern)" opacity=".7"/>
+    </g>
+  </svg>
+  <div id="grain"></div>
+  <p class="headline" id="h1">ONE
+IDEA.</p>
+  <p class="headline" id="h2">HUNDREDS
+OF
+FRAMES.</p>
+  <p class="headline" id="h3">ZERO
+CAMERAS.</p>
+  <p class="headline" id="h4">MADE
+FROM
+CODE.</p>
+  <p class="headline" id="h5">FORM
+FOLLOWS
+FRAME.</p>
+</div>
+<script>
+(() => {
+  const params = new URLSearchParams(location.search);
+  const DURATION = Number(params.get("duration") || 12);
+  const W = window.innerWidth || 1080;
+  const H = window.innerHeight || 1920;
+  const stage = document.getElementById("stage");
+  stage.style.width = W + "px";
+  stage.style.height = H + "px";
+  const art = document.getElementById("art");
+  art.setAttribute("viewBox", `0 0 1080 1920`);
+
+  const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+  const span = (t, a, b) => clamp((t - a) / (b - a));
+  const outCubic = (x) => 1 - Math.pow(1 - clamp(x), 3);
+  const inOutCubic = (x) => { x = clamp(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+  const easeOut = (t, a, b) => outCubic(span(t, a, b));
+  const easeInOut = (t, a, b) => inOutCubic(span(t, a, b));
+  const exit = (t, a, b) => 1 - inOutCubic(span(t, a, b));
+  const n = (id) => document.getElementById(id);
+
+  // Build the Swiss grid once.
+  const grid = n("grid");
+  const ns = "http://www.w3.org/2000/svg";
+  const addLine = (x1, y1, x2, y2, width = 2) => {
+    const el = document.createElementNS(ns, "line");
+    el.setAttribute("x1", x1); el.setAttribute("y1", y1);
+    el.setAttribute("x2", x2); el.setAttribute("y2", y2);
+    el.setAttribute("stroke", "#111214"); el.setAttribute("stroke-width", width);
+    grid.appendChild(el);
+  };
+  for (const x of [86, 304, 522, 740, 958, 994]) addLine(x, 70, x, 1850, 2);
+  for (const y of [174, 500, 826, 1152, 1478, 1804]) addLine(70, y, 1010, y, 2);
+
+  const el = {
+    panel: n("panel"), dotField: n("dotField"), dotField5: n("dotField5"),
+    redBlock1: n("redBlock1"), blackBar1: n("blackBar1"), blackDisc1: n("blackDisc1"),
+    redBlock2: n("redBlock2"), creamRule2: n("creamRule2"), creamDisc2: n("creamDisc2"),
+    redDisc3: n("redDisc3"), blackBlock3: n("blackBlock3"), redBar3: n("redBar3"),
+    redBlock4: n("redBlock4"), creamWedge4: n("creamWedge4"), creamBar4: n("creamBar4"),
+    redBlock5: n("redBlock5"), blackBlock5: n("blackBlock5"),
+    h1: n("h1"), h2: n("h2"), h3: n("h3"), h4: n("h4"), h5: n("h5"),
+  };
+
+  // Beat windows: hard switches with a short exit gap so only one headline is ever visible.
+  const BEATS = [
+    { start: 0.0, end: 2.36, el: el.h1 },
+    { start: 2.44, end: 4.84, el: el.h2 },
+    { start: 4.92, end: 7.28, el: el.h3 },
+    { start: 7.36, end: 9.72, el: el.h4 },
+    { start: 9.80, end: 12.2, el: el.h5 },
+  ];
+
+  function setHeadline(node, opacity, x, y, scaleX, scaleY, clip) {
+    node.style.opacity = clamp(opacity).toFixed(3);
+    node.style.transform = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) scale(${scaleX.toFixed(4)}, ${scaleY.toFixed(4)})`;
+    node.style.clipPath = clip;
+  }
+
+  window.__renderAt = (t) => {
+    t = Math.max(0, Math.min(DURATION, Number(t) || 0));
+
+    // ---------- ground transitions: panel wipes in for beats 2 and 4 ----------
+    const panelIn2 = easeInOut(t, 2.36, 2.72);
+    const panelOut2 = easeInOut(t, 4.84, 5.12);
+    const panelIn4 = easeInOut(t, 7.28, 7.64);
+    const panelOut4 = easeInOut(t, 9.72, 10.04);
+    const panelCover = Math.max(
+      panelIn2 * (1 - panelOut2),
+      panelIn4 * (1 - panelOut4)
+    );
+    // wipe from the left with a hard edge
+    const wipeX = 1080 * (1 - panelCover);
+    el.panel.setAttribute("x", wipeX.toFixed(1));
+    el.panel.setAttribute("width", (1080 - Math.min(1080, wipeX) + 2).toFixed(1));
+
+    // ---------- beat 1: ONE IDEA ----------
+    const b1 = t < 2.4 ? 1 : 0;
+    const blk1In = easeOut(t, 0.08, 0.72);
+    const blk1Out = exit(t, 2.18, 2.4);
+    el.redBlock1.setAttribute("transform", `translate(${780 - (1 - blk1In) * 620 + 80 * easeInOut(t, 0, 2.4)} ${760 - (1 - blk1In) * 900 - 120 * easeInOut(t, 0, 2.4)}) rotate(-8)`);
+    el.redBlock1.setAttribute("opacity", b1 ? 1 : 0);
+    const bar1In = easeOut(t, 0.55, 1.15);
+    el.blackBar1.setAttribute("x", (86 + (1 - bar1In) * 1080).toFixed(1));
+    el.blackBar1.setAttribute("y", "640");
+    el.blackBar1.setAttribute("opacity", b1 ? 1 : 0);
+    const disc1 = easeOut(t, 1.15, 1.65);
+    el.blackDisc1.setAttribute("cx", (910 + (1 - disc1) * 260).toFixed(1));
+    el.blackDisc1.setAttribute("cy", (1340 + 26 * Math.sin(t * 2.2)).toFixed(1));
+    el.blackDisc1.setAttribute("r", (190 * disc1).toFixed(1));
+    el.blackDisc1.setAttribute("opacity", b1 ? 1 : 0);
+    const h1in = easeOut(t, 0.16, 0.66);
+    const h1out = exit(t, 2.18, 2.38);
+    setHeadline(el.h1, b1 ? h1in * h1out : 0, (1 - h1in) * -90, (1 - h1in) * 70, 0.985 + .015 * h1in, 1, "inset(0 0 0 0)");
+
+    // ---------- beat 2: HUNDREDS OF FRAMES ----------
+    const b2 = t >= 2.44 && t < 4.9 ? 1 : 0;
+    const blk2In = easeOut(t, 2.42, 2.8);
+    el.redBlock2.setAttribute("transform", `translate(${640 - (1 - blk2In) * 620} ${120} )`);
+    el.redBlock2.setAttribute("opacity", b2 ? 1 : 0);
+    const rule2In = easeOut(t, 2.52, 3.05);
+    el.creamRule2.setAttribute("x", "-");
+    el.creamRule2.setAttribute("y", "1058");
+    el.creamRule2.setAttribute("x", (86 + (1 - rule2In) * 910).toFixed(1));
+    el.creamRule2.setAttribute("width", (910 * rule2In).toFixed(1));
+    el.creamRule2.setAttribute("opacity", b2 ? 1 : 0);
+    const disc2In = easeOut(t, 2.75, 3.3);
+    el.creamDisc2.setAttribute("cx", "760");
+    el.creamDisc2.setAttribute("cy", (1300 + 16 * Math.sin(t * 1.9)).toFixed(1));
+    el.creamDisc2.setAttribute("r", (130 * disc2In).toFixed(1));
+    el.creamDisc2.setAttribute("opacity", b2 ? 1 : 0);
+    const h2in = easeOut(t, 2.48, 2.92);
+    const h2out = exit(t, 4.64, 4.84);
+    setHeadline(el.h2, b2 ? h2in * h2out : 0, (1 - h2in) * 70, (1 - h2in) * 26, 1, 1, "inset(0 0 0 0)");
+
+    // ---------- beat 3: ZERO CAMERAS ----------
+    const b3 = t >= 4.92 && t < 7.34 ? 1 : 0;
+    const disc3In = easeOut(t, 4.9, 5.45);
+    el.redDisc3.setAttribute("cx", "830");
+    el.redDisc3.setAttribute("cy", (1410 + 16 * Math.sin(t * 1.7)).toFixed(1));
+    el.redDisc3.setAttribute("r", (330 * disc3In).toFixed(1));
+    el.redDisc3.setAttribute("opacity", b3 ? 1 : 0);
+    const blk3In = easeOut(t, 4.94, 5.5);
+    el.blackBlock3.setAttribute("transform", `translate(${946 - (1 - blk3In) * 260} ${700 - (1 - blk3In) * 360})`);
+    el.blackBlock3.setAttribute("width", "134");
+    el.blackBlock3.setAttribute("opacity", b3 ? 1 : 0);
+    const bar3In = easeOut(t, 5.15, 5.75);
+    el.redBar3.setAttribute("x", (86 + (1 - bar3In) * 730).toFixed(1));
+    el.redBar3.setAttribute("y", "1548");
+    el.redBar3.setAttribute("opacity", b3 ? 1 : 0);
+    const h3in = easeOut(t, 4.94, 5.38);
+    const h3out = exit(t, 7.08, 7.28);
+    setHeadline(el.h3, b3 ? h3in * h3out : 0, (1 - h3in) * 90, (1 - h3in) * 40, 1.04 - .04 * h3in, 1, "inset(0 0 0 0)");
+
+    // ---------- beat 4: MADE FROM CODE ----------
+    const b4 = t >= 7.36 && t < 9.8 ? 1 : 0;
+    const blk4In = easeOut(t, 7.34, 7.78);
+    el.redBlock4.setAttribute("y", (620 - (1 - blk4In) * 450).toFixed(1));
+    el.redBlock4.setAttribute("height", (360).toFixed(1));
+    el.redBlock4.setAttribute("opacity", b4 ? 1 : 0);
+    const wedgeIn = easeOut(t, 7.5, 8.15);
+    el.creamWedge4.setAttribute("transform", `translate(${(1 - wedgeIn) * -660} 0)`);
+    el.creamWedge4.setAttribute("opacity", b4 ? 1 : 0);
+    const bar4In = easeOut(t, 7.55, 8.05);
+    el.creamBar4.setAttribute("y", "1520");
+    el.creamBar4.setAttribute("width", (910 * bar4In).toFixed(1));
+    el.creamBar4.setAttribute("x", "86");
+    el.creamBar4.setAttribute("opacity", b4 ? 1 : 0);
+    const h4in = easeOut(t, 7.42, 7.86);
+    const h4out = exit(t, 9.52, 9.72);
+    setHeadline(el.h4, b4 ? h4in * h4out : 0, (1 - h4in) * -80, (1 - h4in) * 26, 1, 1, "inset(0 0 0 0)");
+
+    // ---------- beat 5: FORM FOLLOWS FRAME ----------
+    const b5 = t >= 9.8 ? 1 : 0;
+    const red5In = easeOut(t, 9.78, 10.35);
+    el.redBlock5.setAttribute("x", (742 - (1 - red5In) * 520).toFixed(1));
+    el.redBlock5.setAttribute("width", "338");
+    el.redBlock5.setAttribute("y", "0");
+    el.redBlock5.setAttribute("height", "1920");
+    el.redBlock5.setAttribute("opacity", b5 ? 1 : 0);
+    const blk5In = easeOut(t, 9.9, 10.45);
+    el.blackBlock5.setAttribute("y", (1790 + (1 - blk5In) * 130).toFixed(1));
+    el.blackBlock5.setAttribute("opacity", b5 ? 1 : 0);
+    el.dotField5.setAttribute("x", "760");
+    el.dotField5.setAttribute("width", "320");
+    el.dotField5.setAttribute("opacity", b5 ? (0.55 * easeOut(t, 10.3, 11.0)).toFixed(2) : 0);
+    const h5in = easeOut(t, 9.86, 10.42);
+    setHeadline(el.h5, b5 ? h5in : 0, (1 - h5in) * -60, (1 - h5in) * 48, 1, 1, "inset(0 0 0 0)");
+
+    // subtle paper grain shimmer; deterministic
+    const grain = document.getElementById("grain");
+    grain.style.transform = `translate(${(Math.sin(t * 0.6) * 12).toFixed(2)}px, ${(Math.cos(t * 0.45) * 12).toFixed(2)}px) scale(1.06)`;
+
+    // hide shape groups that are not active to keep the frame crisp
+    for (const id of ["beat1Shapes", "beat2Shapes", "beat3Shapes", "beat4Shapes", "beat5Shapes"]) {
+      const activeIndex = Number(id.charAt(4)) - 1;
+      const active = [b1, b2, b3, b4, b5][activeIndex];
+      document.getElementById(id).setAttribute("opacity", active ? 1 : 0);
+    }
+  };
+
+  window.__renderAt(0);
+})();
+</script>
+</body>
+</html>

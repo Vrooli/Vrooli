@@ -44,10 +44,10 @@
         "WINDOW_WIDTH": 1200,
         "WINDOW_HEIGHT": 800,
         "WINDOW_BACKGROUND": "#f5f5f5",
-        "SPLASH_BACKGROUND_START": "#4a90e2",
-        "SPLASH_BACKGROUND_END": "#357abd",
-        "SPLASH_TEXT_COLOR": "#ffffff",
-        "SPLASH_ACCENT_COLOR": "#64b5f6"
+        "SPLASH_BACKGROUND_START": "#17162f",
+        "SPLASH_BACKGROUND_END": "#242043",
+        "SPLASH_TEXT_COLOR": "#f8f6ff",
+        "SPLASH_ACCENT_COLOR": "#ffcf70"
     },
     "supported_server_types": [
         "node",

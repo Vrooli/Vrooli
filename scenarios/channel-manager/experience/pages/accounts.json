@@ -1,0 +1,22 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "accounts",
+    "title": "Accounts",
+    "purpose": "Check the public destination and review the original source of imported work.",
+    "routes": [
+      "/#/accounts"
+    ],
+    "prd_refs": [
+      "OT-P0-027"
+    ]
+  },
+  "states": [
+    {
+      "id": "default",
+      "description": "Check the public destination and review the original source of imported work."
+    }
+  ]
+}

@@ -21,8 +21,7 @@ func TestAddMessage(t *testing.T) {
 	body := bytes.NewBuffer([]byte(`{"role": "user", "content": "Hello, world!"}`))
 	req := httptest.NewRequest("POST", "/api/v1/chats/"+chat.ID+"/messages", body)
 	req.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusCreated {
 		t.Errorf("Expected status 201, got %d: %s", w.Code, w.Body.String())
@@ -53,8 +52,7 @@ func TestAddMessageRoleValidation(t *testing.T) {
 	body := bytes.NewBuffer([]byte(`{"role": "invalid", "content": "Hello"}`))
 	req := httptest.NewRequest("POST", "/api/v1/chats/"+chat.ID+"/messages", body)
 	req.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusBadRequest {
 		t.Errorf("Expected status 400, got %d", w.Code)
@@ -73,8 +71,7 @@ func TestAddMessageValidRoles(t *testing.T) {
 		body := bytes.NewBuffer([]byte(`{"role": "` + role + `", "content": "Test message"}`))
 		req := httptest.NewRequest("POST", "/api/v1/chats/"+chat.ID+"/messages", body)
 		req.Header.Set("Content-Type", "application/json")
-		w := httptest.NewRecorder()
-		ts.router.ServeHTTP(w, req)
+		w := dispatchTestRequest(t, ts, req)
 
 		if w.Code != http.StatusCreated {
 			t.Errorf("Expected status 201 for role '%s', got %d", role, w.Code)
@@ -93,8 +90,7 @@ func TestAddMessageContentRequired(t *testing.T) {
 	body := bytes.NewBuffer([]byte(`{"role": "user"}`))
 	req := httptest.NewRequest("POST", "/api/v1/chats/"+chat.ID+"/messages", body)
 	req.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusBadRequest {
 		t.Errorf("Expected status 400, got %d", w.Code)
@@ -112,8 +108,7 @@ func TestAddMessageRoleRequired(t *testing.T) {
 	body := bytes.NewBuffer([]byte(`{"content": "Hello"}`))
 	req := httptest.NewRequest("POST", "/api/v1/chats/"+chat.ID+"/messages", body)
 	req.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusBadRequest {
 		t.Errorf("Expected status 400, got %d", w.Code)
@@ -128,8 +123,7 @@ func TestAddMessageToNonexistentChat(t *testing.T) {
 	body := bytes.NewBuffer([]byte(`{"role": "user", "content": "Hello"}`))
 	req := httptest.NewRequest("POST", "/api/v1/chats/00000000-0000-0000-0000-000000000000/messages", body)
 	req.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusNotFound {
 		t.Errorf("Expected status 404, got %d", w.Code)
@@ -146,8 +140,7 @@ func TestAddMessageWithTokenCount(t *testing.T) {
 	body := bytes.NewBuffer([]byte(`{"role": "assistant", "content": "Hello!", "token_count": 5}`))
 	req := httptest.NewRequest("POST", "/api/v1/chats/"+chat.ID+"/messages", body)
 	req.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusCreated {
 		t.Errorf("Expected status 201, got %d: %s", w.Code, w.Body.String())
@@ -176,8 +169,7 @@ func TestGetChatWithMessages(t *testing.T) {
 
 	// Get chat with messages
 	req := httptest.NewRequest("GET", "/api/v1/chats/"+chat.ID, nil)
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusOK {
 		t.Errorf("Expected status 200, got %d", w.Code)

@@ -1,0 +1,147 @@
+{
+  "variant": 1,
+  "role": "cover",
+  "title": "Clear Notes at Work",
+  "subject": "a bold red four-step arrow built from clean geometric blocks on deep navy and warm cream paper, with a single small yellow envelope accent",
+  "style_id": "swiss-editorial-cover",
+  "style_name": "Swiss Editorial Cover",
+  "summary": "Type-led grid discipline, restrained colour and one precise image or mark.",
+  "medium": "either",
+  "aesthetic_refs": [
+    "historic-movements#historic-movements-swiss-international-typographic-style-1945-1985",
+    "poster-looks-tested-recipes#neo-swiss",
+    "surfaces-materials-finishes#surfaces-materials-finishes-blueprint-grid"
+  ],
+  "form": {
+    "palette": {
+      "option": "red-black-cream",
+      "prompt": "signal red, near-black and warm paper white",
+      "source": "random"
+    },
+    "composition": {
+      "option": "grid-poster",
+      "prompt": "a structured grid of a few simple shapes with one dominant element",
+      "source": "random"
+    },
+    "surface": {
+      "option": "offset-paper",
+      "prompt": "gentle offset print grain and ink-absorbed paper edge",
+      "source": "random"
+    }
+  },
+  "form_axis_sources": {
+    "palette": "random",
+    "composition": "random",
+    "surface": "random"
+  },
+  "prompt": "Standalone illustration artwork only: one visual scene, never a poster, mockup or typographic layout. Do not draw any writing, lettering, signage, labels, banners or letter-like marks anywhere. Wordless illustration of a bold red four-step arrow built from clean geometric blocks on deep navy and warm cream paper, with a single small yellow envelope accent. Swiss International Typographic Style graphic discipline: strict asymmetric grid, one precise geometric or photographic motif, restrained paper ground, strong red/black or blue/cream accent, generous white space, crisp edges and subtle offset-print texture. signal red, near-black and warm paper white a structured grid of a few simple shapes with one dominant element gentle offset print grain and ink-absorbed paper edge Keep a clean empty calm field for open calm space; do not render any letters or numbers. Design the art as one disciplined composition with a clear calm open area that can carry large live type; keep only one accent gesture and no decorative noise. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type.",
+  "negative": "ornamental flourish, vintage texture overload, multiple competing images, gradients, 3d render, typography, letters, numbers, logo, watermark, signature, border, words, letters, title text, author name, typography",
+  "route": {
+    "id": "image-tools-ai",
+    "name": "Image Tools (local AI image generation)",
+    "why": "One command; hardware-aware selection picks the best installed fitting model; durable recipe generates, upscales and print_preps in one route; provenance and prompt/seed are retained.",
+    "owner": "scenarios/image-tools",
+    "model_policy": {
+      "operation": "text_to_image",
+      "selection": "installed_best_fit",
+      "rationale": "image-tools selector ranks GPU-fit quality-tier models above CPU fallbacks; query the live selector rather than hardcoding a checkpoint. Presets use model:auto so they inherit this choice.",
+      "reference_defaults": [
+        {
+          "when": "16GB NVIDIA GPU + installed quality tier",
+          "expected": "flux-2-klein-4b",
+          "why": "Apache-2.0, installed, recommended verdict, 4-step generation"
+        },
+        {
+          "when": "no GPU / CPU fallback",
+          "expected": "sd-1.5",
+          "why": "CPU-capable seeded default"
+        }
+      ],
+      "verify_command": "image-tools models select text_to_image --json"
+    },
+    "fallback_route": "programmatic-vector"
+  },
+  "post_routes": [
+    "live-type-composition",
+    "deterministic-ops"
+  ],
+  "image_tools": {
+    "preset_id": "book_art_cover",
+    "command": [
+      "image-tools",
+      "ai",
+      "book-art-cover",
+      "--prompt",
+      "Standalone illustration artwork only: one visual scene, never a poster, mockup or typographic layout. Do not draw any writing, lettering, signage, labels, banners or letter-like marks anywhere. Wordless illustration of a bold red four-step arrow built from clean geometric blocks on deep navy and warm cream paper, with a single small yellow envelope accent. Swiss International Typographic Style graphic discipline: strict asymmetric grid, one precise geometric or photographic motif, restrained paper ground, strong red/black or blue/cream accent, generous white space, crisp edges and subtle offset-print texture. signal red, near-black and warm paper white a structured grid of a few simple shapes with one dominant element gentle offset print grain and ink-absorbed paper edge Keep a clean empty calm field for open calm space; do not render any letters or numbers. Design the art as one disciplined composition with a clear calm open area that can carry large live type; keep only one accent gesture and no decorative noise. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type.",
+      "--negative",
+      "ornamental flourish, vintage texture overload, multiple competing images, gradients, 3d render, typography, letters, numbers, logo, watermark, signature, border, words, letters, title text, author name, typography",
+      "--width",
+      "1184",
+      "--height",
+      "1536",
+      "--seed",
+      "794292500",
+      "--width-in",
+      "8.5",
+      "--height-in",
+      "11",
+      "--wait",
+      "--out",
+      "out/swiss-editorial-cover-v1.png"
+    ],
+    "shell_preview": "image-tools ai book-art-cover --prompt \"Standalone illustration artwork only: one visual scene, never a poster, mockup or typographic layout. Do not draw any writing, lettering, signage, labels, banners or letter-like marks anywhere. Wordless illustration of a bold red four-step arrow built from clean geometric blocks on deep navy and warm cream paper, with a single small yellow envelope accent. Swiss International Typographic Style graphic discipline: strict asymmetric grid, one precise geometric or photographic motif, restrained paper ground, strong red/black or blue/cream accent, generous white space, crisp edges and subtle offset-print texture. signal red, near-black and warm paper white a structured grid of a few simple shapes with one dominant element gentle offset print grain and ink-absorbed paper edge Keep a clean empty calm field for open calm space; do not render any letters or numbers. Design the art as one disciplined composition with a clear calm open area that can carry large live type; keep only one accent gesture and no decorative noise. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type.\" --negative \"ornamental flourish, vintage texture overload, multiple competing images, gradients, 3d render, typography, letters, numbers, logo, watermark, signature, border, words, letters, title text, author name, typography\" --width 1184 --height 1536 --seed 794292500 --width-in 8.5 --height-in 11 --wait --out out/swiss-editorial-cover-v1.png",
+    "model_selection": "auto (resolved by image-tools models select text_to_image)"
+  },
+  "output": {
+    "width_px": 1184,
+    "height_px": 1536,
+    "dpi": 300,
+    "print_box_in": {
+      "width": 8.5,
+      "height": 11
+    },
+    "placement": "cover",
+    "live_type": "compose separately with book-studio live-type-composition using packages/design-fonts"
+  },
+  "provenance": {
+    "style_source": "packages/asset-generation/styles",
+    "prompt_sha256": "57f9c87facc1312a8981ebbe0209d1a46e831037060acccd7f3ab6555ce9504d",
+    "negative_sha256": "62f9924f49eebf516d46b8d6ade84d74098d17498d5b882b7aff86fae12059bd",
+    "seed": 794292500,
+    "aesthetic_refs": [
+      "historic-movements#historic-movements-swiss-international-typographic-style-1945-1985",
+      "poster-looks-tested-recipes#neo-swiss",
+      "surfaces-materials-finishes#surfaces-materials-finishes-blueprint-grid"
+    ],
+    "retain": [
+      "prompt",
+      "negative",
+      "model",
+      "seed",
+      "width_px",
+      "height_px",
+      "output_sha256",
+      "rights"
+    ]
+  },
+  "checks": [
+    "thumbnail-title-legibility",
+    "live-type-field-clear",
+    "no-lettering-in-art"
+  ],
+  "evidence": [
+    "design-intelligence L12 poster-looks-tested-recipes#neo-swiss",
+    "book-interiors 01/cover-title-is-art",
+    "design-intelligence L14 cover calm-zone"
+  ],
+  "defaults_why": "Generate multiple complete cover directions by default using distinct styles; art route follows the style medium and tool availability, and live type is always composed separately.",
+  "kind": "cover",
+  "group": "clear-notes",
+  "job_name": "clear-notes-cover-2-swiss-editorial-cover",
+  "dest": "assets/covers/clear-notes/swiss-editorial-cover.png",
+  "print_box_in": {
+    "width": 8.5,
+    "height": 11.0
+  },
+  "upscale_scale": 3
+}

@@ -8,13 +8,22 @@
  */
 
 import * as fs from 'fs/promises';
+import { existsSync } from 'fs';
 import * as path from 'path';
 import { execSync } from 'child_process';
+import { NativeExtension, validateNativeExtension } from './native-extension';
+
+import {
+    DEFAULT_SPLASH_PALETTE,
+    normalizeSplashColor,
+    splashPaletteErrors,
+} from './config-validator';
 
 interface DesktopConfig {
     // Application identity (matching Go JSON tags)
     app_name: string;
     app_display_name: string;
+    customer_display_name?: string;
     app_description: string;
     version: string;
     author: string;
@@ -22,6 +31,13 @@ interface DesktopConfig {
     homepage?: string;
     icon?: string;
     license: string;
+    license_text?: string;
+    license_provenance?: {
+        status?: 'matched' | 'missing' | 'ambiguous' | 'invalid';
+        reason?: string;
+        notice?: { origin?: string; sha256?: string; bytes?: number };
+        declarations?: Array<{ source?: string; value?: string }>;
+    };
     app_id: string;
     app_url?: string;
 
@@ -32,6 +48,7 @@ interface DesktopConfig {
     api_endpoint: string;
     scenario_dist_path?: string;
     deployment_mode?: 'external-server' | 'cloud-api' | 'bundled';
+    distribution_channel?: 'direct' | 'apple-store' | 'google-play' | 'microsoft-store';
     scenario_name?: string;
     auto_manage_vrooli?: boolean;
     auto_manage_tier1?: boolean; // Legacy alias from early builds
@@ -51,8 +68,17 @@ interface DesktopConfig {
     lpbs_url?: string; // Vrooli platform URL for auth (defaults to https://vrooli.com)
 
     // Template configuration
-    framework: 'electron' | 'tauri' | 'neutralino';
+    framework: 'electron';
+    strategy_id?: string;
+    optimization_profile?: {
+        shared_runtime_readiness: boolean;
+        secure_custom_scheme_ui: boolean;
+        v8_snapshot_code_cache: boolean;
+        electron_fuses: boolean;
+    };
     template_type: 'basic' | 'universal' | 'advanced' | 'kiosk' | 'multi_window';
+
+    native_extension?: NativeExtension;
 
     // Features
     features: {
@@ -73,13 +99,15 @@ interface DesktopConfig {
     };
 
     // Platform targets
-    platforms: ('win' | 'mac' | 'linux')[];
+    platforms: string[]; // OS names or concrete targets, e.g. darwin-arm64.
 
     // Output configuration
     output_path: string;
     
     // Styling (for splash, etc.)
     styling?: {
+        // Derived from the assets staged by the generation service.
+        splashArtwork?: boolean;
         splashBackgroundStart?: string;
         splashBackgroundEnd?: string;
         splashTextColor?: string;
@@ -109,6 +137,17 @@ interface DesktopConfig {
         auto_check?: boolean;
     };
 
+    // Signing configuration is prepared by the Go signing owner. The Linux
+    // hook is referenced here so electron-builder actually executes the
+    // generated detached-signature step.
+    code_signing?: {
+        enabled?: boolean;
+        windows?: Record<string, unknown>;
+        linux?: {
+            gpg_key_id?: string;
+        };
+    };
+
     // Port configuration for all service ports
     // Key is the port name (e.g., "api", "ui", "websocket")
     // Value includes env_var and default port
@@ -125,17 +164,52 @@ interface TemplateFile {
     isTemplate: boolean;
 }
 
+function nsisString(value: string): string {
+    return value
+        .replace(/\r\n?/g, '\n')
+        .split('$').join('$$')
+        .split('"').join('$\\"')
+        .split('\n').join('$\\r$\\n');
+}
+
+function sanitizeWindowsFileStem(value: string): string {
+    const sanitized = value
+        .replace(/[\/?<>\\:*|"]/g, '')
+        .replace(/[\u0000-\u001f\u0080-\u009f]/g, '')
+        .replace(/^\.+$/, '')
+        .replace(/^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$/i, '')
+        .replace(/[. ]+$/g, '');
+    return sanitized || 'app';
+}
+
 class DesktopTemplateGenerator {
     private config: DesktopConfig;
     private templateBasePath: string;
     private outputPath: string;
     
     constructor(config: DesktopConfig) {
+        const strategyID = config.strategy_id || 'electron-sidecar';
+        if (strategyID !== 'electron-sidecar' && strategyID !== 'electron-optimized') {
+            throw new Error(`Unsupported packaging strategy: ${strategyID}`);
+        }
+        if (strategyID === 'electron-optimized' && (!config.optimization_profile || !Object.values(config.optimization_profile).some(Boolean))) {
+            throw new Error('electron-optimized requires at least one explicit optimization toggle');
+        }
+        if (strategyID === 'electron-sidecar' && config.optimization_profile && Object.values(config.optimization_profile).some(Boolean)) {
+            throw new Error('optimization toggles require the electron-optimized strategy');
+        }
+        config.strategy_id = strategyID;
+        validateNativeExtension(config.native_extension, config.framework, config.platforms);
         this.config = config;
-        // SECURITY: __dirname is controlled by the build system (not user input).
-        // This path traversal is safe as it navigates from build-tools/dist/ to templates/.
-        // The path.resolve() ensures this becomes an absolute path without traversal.
-        this.templateBasePath = path.resolve(__dirname, '../../');
+        this.resolveCustomerDisplayName();
+        // Source tests run from build-tools/, while packaged invocations run
+        // from build-tools/dist/. Resolve the canonical template root in both.
+        const templateRoots = [path.resolve(__dirname, '..'), path.resolve(__dirname, '../..')];
+        const templateRoot = templateRoots.find((candidate) => existsSync(path.join(candidate, 'vanilla', 'main.ts')));
+        if (!templateRoot) {
+            throw new Error(`Unable to locate canonical desktop templates from ${__dirname}`);
+        }
+        this.templateBasePath = templateRoot;
 
         // Determine output path - default to standard platforms/electron/ location
         let outputPath: string;
@@ -148,7 +222,7 @@ class DesktopTemplateGenerator {
                 'scenarios',
                 config.app_name,
                 'platforms',
-                'electron'
+                (strategyID === 'electron-sidecar' ? 'electron' : strategyID)
             );
             console.log(`📁 Using standard location: ${outputPath}`);
         } else {
@@ -166,6 +240,81 @@ class DesktopTemplateGenerator {
 
         this.outputPath = outputPath;
     }
+
+    private hasCustomerDisplayName(): boolean {
+        return typeof this.config.customer_display_name === 'string' && this.config.customer_display_name.trim() !== '';
+    }
+
+    private targetsWindows(): boolean {
+        const platforms = this.config.platforms;
+        if (!platforms || platforms.length === 0) return true;
+        return platforms.some(platform => /^(?:win|windows)(?:32|64)?(?:[-_]|$)/i.test(platform));
+    }
+
+    private resolveWindowsCustomerBrand(): { productName: string; fileStem: string } | null {
+        if (!this.hasCustomerDisplayName() || !this.targetsWindows()) return null;
+        const productName = this.resolveCustomerDisplayName();
+        return { productName, fileStem: sanitizeWindowsFileStem(productName) };
+    }
+
+    private resolveCustomerDisplayName(): string {
+        const raw = this.config.customer_display_name;
+        if (raw === undefined || raw === '') {
+            return this.config.app_display_name;
+        }
+        if (typeof raw !== 'string') {
+            throw new Error('customer_display_name must be a string');
+        }
+        const trimmed = raw.trim();
+        if (!trimmed) {
+            throw new Error('customer_display_name must not be blank');
+        }
+        if ([...trimmed].length > 64) {
+            throw new Error('customer_display_name must be at most 64 characters');
+        }
+        if (/[\u0000-\u001f\u007f"\\{}]/.test(trimmed)) {
+            throw new Error('customer_display_name must be a single line without quotes, backslashes or braces');
+        }
+        return trimmed;
+    }
+
+    private approvedLicenseNotice(): string | null {
+        return typeof this.config.license_text === 'string' && this.config.license_text.length > 0
+            ? this.config.license_text
+            : null;
+    }
+
+    private licenseEvidenceFailure(): string | null {
+        const notice = this.approvedLicenseNotice();
+        const provenance = this.config.license_provenance;
+        const status = typeof provenance?.status === 'string' ? provenance.status : '';
+        if (status === 'matched' && !notice) {
+            return 'Matched license provenance requires approved license notice bytes.';
+        }
+        if (status && status !== 'matched' && notice) {
+            return `License provenance is ${status}; refusing to present unmatched notice bytes as approved.`;
+        }
+        if (!notice) {
+            if (this.config.code_signing?.enabled === true) {
+                return 'Signing requires matched license provenance and an approved license notice.';
+            }
+            const channel = this.config.distribution_channel;
+            if (channel && channel !== 'direct') {
+                return `${channel} distribution requires matched license provenance and an approved license notice.`;
+            }
+        }
+        return null;
+    }
+
+    private buildLicenseIntroBody(): string {
+        const scenario = this.config.scenario_name || this.config.app_name || 'this scenario';
+        const lines = [
+            'Unsigned local test build',
+            `This test build was prepared from the ${scenario} scenario for local testing only. No approved license notice is included, and it is not a public release.`,
+            'Continue to select who can use the app and where to install it.',
+        ];
+        return lines.join('\n\n');
+    }
     
     async generate(): Promise<void> {
         console.log(`🚀 Generating desktop application: ${this.config.app_display_name}`);
@@ -174,6 +323,10 @@ class DesktopTemplateGenerator {
         console.log(`⚡ Framework: ${this.config.framework}`);
         
         try {
+            const licenseFailure = this.licenseEvidenceFailure();
+            if (licenseFailure) {
+                throw new Error(licenseFailure);
+            }
             // Load template configuration
             const templateConfig = await this.loadTemplateConfig();
             
@@ -229,7 +382,15 @@ class DesktopTemplateGenerator {
 
         try {
             const configContent = await fs.readFile(templateConfigPath, 'utf-8');
-            return JSON.parse(configContent);
+            const config = JSON.parse(configContent);
+            config.strategy_id = this.config.strategy_id;
+            config.optimization_profile = this.config.optimization_profile || {
+                shared_runtime_readiness: false,
+                secure_custom_scheme_ui: false,
+                v8_snapshot_code_cache: false,
+                electron_fuses: false,
+            };
+            return config;
         } catch (error) {
             throw new Error(`Failed to load template configuration: ${templateConfigPath}`);
         }
@@ -246,23 +407,48 @@ class DesktopTemplateGenerator {
     }
     
     private async processTemplateFiles(templateConfig: any): Promise<void> {
-        const vanillaPath = path.join(this.templateBasePath, 'vanilla');
-        const files = await this.getTemplateFiles(vanillaPath);
+        const strategyPath = path.join(this.templateBasePath, 'strategies', templateConfig.strategy_id || 'electron-sidecar');
+        const canonicalPath = path.join(this.templateBasePath, 'vanilla');
+        const files = await this.getTemplateFiles(canonicalPath, canonicalPath);
+        if (existsSync(strategyPath)) {
+            files.push(...await this.getTemplateFiles(strategyPath, strategyPath));
+        }
         
         for (const file of files) {
             await this.processTemplateFile(file, templateConfig);
         }
+
+        await fs.rm(path.join(
+            this.outputPath,
+            'scripts',
+            this.approvedLicenseNotice() !== null ? 'setup-intro.nsh' : 'setup-license.nsh',
+        ), { force: true });
+
+        if (this.config.optimization_profile?.v8_snapshot_code_cache !== true) {
+            // These outputs are conditional generated files. Remove them when a
+            // destination is regenerated with the snapshot toggle disabled.
+            await fs.rm(path.join(this.outputPath, 'scripts/build-v8-snapshot.js'), { force: true });
+            await fs.rm(path.join(this.outputPath, 'scripts/v8-startup-snapshot.js'), { force: true });
+            await fs.rm(path.join(this.outputPath, 'snapshot-output'), { recursive: true, force: true });
+        }
     }
     
-    private async getTemplateFiles(dirPath: string): Promise<TemplateFile[]> {
+    private async getTemplateFiles(dirPath: string, strategyRoot: string = dirPath): Promise<TemplateFile[]> {
         const files: TemplateFile[] = [];
-        const entries = await fs.readdir(dirPath, { withFileTypes: true });
+        let entries;
+        try {
+            entries = await fs.readdir(dirPath, { withFileTypes: true });
+        } catch (error) {
+            if ((error as NodeJS.ErrnoException).code === 'ENOENT') return files;
+            throw error;
+        }
 
         // Files that are dev-only and should NOT be copied to generated projects.
         // These files exist in templates/vanilla/ for developing and testing the template itself,
         // but generated desktop apps don't need them - they get their own configs via generation.
         const devOnlyFiles = new Set([
             'package.json',        // Dev-only package (distinct from package.json.template)
+            'package-lock.json',   // npm owns the app's lock for the rendered manifest.
             'tsconfig.dev.json',   // Dev-only tsconfig for template development (uses rootDir: ".")
             'vitest.config.ts',    // Dev-only test config for template module unit tests
             'eslint.config.js',    // Dev-only ESLint config
@@ -286,12 +472,19 @@ class DesktopTemplateGenerator {
                 if (devOnlyDirs.has(entry.name)) {
                     continue;
                 }
-                const subFiles = await this.getTemplateFiles(fullPath);
+                const subFiles = await this.getTemplateFiles(fullPath, strategyRoot);
                 files.push(...subFiles);
             } else {
                 // Skip dev-only files at the root of vanilla/
-                const relativePath = path.relative(path.join(this.templateBasePath, 'vanilla'), fullPath);
+                const relativePath = path.relative(strategyRoot, fullPath);
                 if (devOnlyFiles.has(entry.name) && !relativePath.includes(path.sep)) {
+                    continue;
+                }
+
+                const normalizedRelative = relativePath.split(path.sep).join('/');
+                const approvedNotice = this.approvedLicenseNotice() !== null;
+                if ((normalizedRelative === 'scripts/setup-license.nsh' && !approvedNotice)
+                    || (normalizedRelative === 'scripts/setup-intro.nsh' && approvedNotice)) {
                     continue;
                 }
 
@@ -310,10 +503,12 @@ class DesktopTemplateGenerator {
 
                 // Determine if file should be processed as template
                 // Always process: .template files, and common code/config files that may contain variables
-                const templateExtensions = ['.ts', '.js', '.json', '.html', '.md', '.yml', '.yaml', '.xml', '.sh'];
+                const templateExtensions = ['.ts', '.js', '.json', '.html', '.md', '.yml', '.yaml', '.xml', '.sh', '.nsh'];
                 const isTemplateByExtension = templateExtensions.some(ext => entry.name.endsWith(ext));
                 const isTemplateByName = entry.name.includes('.template') || entry.name.includes('{{');
 
+                const isSnapshotAsset = ['scripts/build-v8-snapshot.js', 'scripts/v8-startup-snapshot.js'].includes(targetPath);
+                if (isSnapshotAsset && this.config.optimization_profile?.v8_snapshot_code_cache !== true) continue;
                 files.push({
                     sourcePath: fullPath,
                     targetPath,
@@ -337,6 +532,18 @@ class DesktopTemplateGenerator {
         if (file.isTemplate) {
             content = await this.processTemplateContent(content, templateConfig);
         }
+
+        const unresolved = [...content.matchAll(/\{\{[A-Z0-9_]+\}\}/g)].map(match => match[0]);
+        if (unresolved.length > 0) {
+            throw new Error(`unresolved template token(s) in ${file.targetPath}: ${[...new Set(unresolved)].join(', ')}`);
+        }
+        if (file.targetPath.endsWith('.json')) {
+            try {
+                JSON.parse(content);
+            } catch (error) {
+                throw new Error(`invalid JSON generated for ${file.targetPath}: ${error instanceof Error ? error.message : String(error)}`);
+            }
+        }
         
         await fs.writeFile(targetPath, content);
         console.log(`📄 Processed: ${file.targetPath}`);
@@ -345,30 +552,118 @@ class DesktopTemplateGenerator {
     private async processTemplateContent(content: string, templateConfig: any): Promise<string> {
         const variables = this.buildTemplateVariables(templateConfig);
         
-        let processedContent = content;
-        
-        // Replace template variables
-        for (const [key, value] of Object.entries(variables)) {
-            const regex = new RegExp(`{{${key}}}`, 'g');
-            processedContent = processedContent.replace(regex, String(value));
-        }
-        
-        return processedContent;
+        // Substitute once. A product name is data, even if it includes $& or a token.
+        return content.replace(/\{\{([A-Z0-9_]+)\}\}/g, (token, key) =>
+            Object.prototype.hasOwnProperty.call(variables, key) ? String(variables[key]) : token);
     }
     
     private buildTemplateVariables(templateConfig: any): Record<string, any> {
         const currentYear = new Date().getFullYear();
+        // A cross-build must not claim a second architecture whose service
+        // binaries were never staged. Keep both for unspecified Mac targets.
+        const mac = new Set((this.config.platforms ?? []).flatMap(target => {
+            const match = /^(?:darwin|mac|macos)-(arm64|amd64|x64)$/.exec(target);
+            return match ? [match[1] === 'arm64' ? 'arm64' : 'x64'] : [];
+        }));
+        const templateVariables = templateConfig.template_variables ?? {};
+        const channel = this.config.distribution_channel === undefined ? 'direct' : this.config.distribution_channel;
+        if (!['direct', 'apple-store', 'google-play', 'microsoft-store'].includes(channel)) {
+            throw new Error('Unsupported desktop distribution channel');
+        }
         
+        const color = (explicit: unknown, fromTemplate: unknown, fallback: string) =>
+            normalizeSplashColor(explicit) ?? normalizeSplashColor(fromTemplate) ?? fallback;
+        const candidatePalette = {
+            splashBackgroundStart: color(this.config.styling?.splashBackgroundStart, templateVariables.SPLASH_BACKGROUND_START, DEFAULT_SPLASH_PALETTE.splashBackgroundStart),
+            splashBackgroundEnd: color(this.config.styling?.splashBackgroundEnd, templateVariables.SPLASH_BACKGROUND_END, DEFAULT_SPLASH_PALETTE.splashBackgroundEnd),
+            splashTextColor: color(this.config.styling?.splashTextColor, templateVariables.SPLASH_TEXT_COLOR, DEFAULT_SPLASH_PALETTE.splashTextColor),
+            splashAccentColor: color(this.config.styling?.splashAccentColor, templateVariables.SPLASH_ACCENT_COLOR, DEFAULT_SPLASH_PALETTE.splashAccentColor),
+        };
+        const templatePalette = {
+            splashBackgroundStart: color(undefined, templateVariables.SPLASH_BACKGROUND_START, DEFAULT_SPLASH_PALETTE.splashBackgroundStart),
+            splashBackgroundEnd: color(undefined, templateVariables.SPLASH_BACKGROUND_END, DEFAULT_SPLASH_PALETTE.splashBackgroundEnd),
+            splashTextColor: color(undefined, templateVariables.SPLASH_TEXT_COLOR, DEFAULT_SPLASH_PALETTE.splashTextColor),
+            splashAccentColor: color(undefined, templateVariables.SPLASH_ACCENT_COLOR, DEFAULT_SPLASH_PALETTE.splashAccentColor),
+        };
+        const candidateErrors = splashPaletteErrors(candidatePalette);
+        const palette = candidateErrors.length === 0
+            ? candidatePalette
+            : splashPaletteErrors(templatePalette).length === 0
+                ? templatePalette
+                : { ...DEFAULT_SPLASH_PALETTE };
+        if (candidateErrors.length > 0) {
+            console.warn(`[template-generator] WARNING: splash styling is not readable: ${candidateErrors.join('; ')}. Using the shared palette.`);
+        }
+        const artwork = this.config.styling?.splashArtwork === true;
+        const customerDisplayName = this.resolveCustomerDisplayName();
+        const hasCustomerDisplayName = this.hasCustomerDisplayName();
+        const windowsBrand = this.resolveWindowsCustomerBrand();
+        const snapshotBeforePack = this.config.optimization_profile?.v8_snapshot_code_cache === true
+            ? 'scripts/build-v8-snapshot.js'
+            : null;
+        const beforePackHook = windowsBrand ? 'scripts/windows-branding.cjs' : snapshotBeforePack;
+        const nsisCustomerDisplayName = customerDisplayName && String(customerDisplayName).trim() !== ''
+            ? String(customerDisplayName)
+            : String(this.config.app_name || 'this app');
+        const nsisCustomerLabel = [
+            '!ifdef APP_CUSTOMER_NAME',
+            '!undef APP_CUSTOMER_NAME',
+            '!endif',
+            `!define APP_CUSTOMER_NAME "${nsisString(nsisCustomerDisplayName)}"`,
+        ].join('\n');
+        const nsisDisplayNameDefine = hasCustomerDisplayName
+            ? [
+                nsisCustomerLabel,
+                '!ifdef PRODUCT_NAME',
+                '!undef PRODUCT_NAME',
+                '!endif',
+                '!define PRODUCT_NAME "${APP_CUSTOMER_NAME}"',
+            ].join('\n')
+            : nsisCustomerLabel;
         const variables: Record<string, any> = {
-            // Basic app info
+            // Keep template-only capabilities, while derived identity/security
+            // values below remain authoritative. Configurable presentation
+            // fields use explicit caller > selected template > safe fallback.
+            ...templateVariables,
+            MAC_ARCHITECTURES: JSON.stringify(mac.size ? [...mac] : ['x64', 'arm64']),
+            MAC_USAGE_DESCRIPTIONS: JSON.stringify(this.config.features?.microphone === true || this.config.scenario_name === 'portal'
+                ? { NSMicrophoneUsageDescription: 'Use the microphone for voice commands and dictation when you start voice input.' }
+                : {}),
+            NATIVE_EXTENSION_CONFIG: JSON.stringify(JSON.stringify(this.config.native_extension ?? null)).slice(1, -1),
+            // Basic app info. APP_PRODUCT_NAME is the stable internal identity;
+            // APP_DISPLAY_NAME is the customer-facing name.
             APP_NAME: this.config.app_name,
-            APP_DISPLAY_NAME: this.config.app_display_name,
+            APP_PRODUCT_NAME: this.config.app_display_name,
+            APP_DISPLAY_NAME: customerDisplayName,
+            // One generated, escaped NSIS label for every customer-facing
+            // heading. PRODUCT_NAME is only aliased when a scenario display
+            // name differs, preserving the legacy no-displayName default.
+            NSIS_DISPLAY_NAME_DEFINE: nsisDisplayNameDefine,
+            NSIS_DISPLAY_PROPERTIES: hasCustomerDisplayName
+                ? `,\n      "shortcutName": ${JSON.stringify(customerDisplayName)},\n      "uninstallDisplayName": ${JSON.stringify(customerDisplayName)}`
+                : '',
+            NSIS_ARTIFACT_PROPERTY: windowsBrand
+                ? `,\n      "artifactName": ${JSON.stringify(`${windowsBrand.fileStem} Setup \${version}.\${ext}`)}`
+                : '',
             APP_DESCRIPTION: this.config.app_description,
             VERSION: this.config.version,
+            PACKAGING_STRATEGY: this.config.strategy_id || 'electron-sidecar',
             AUTHOR: this.config.author,
             AUTHOR_EMAIL: this.config.author_email || 'noreply@vrooli.com',
             HOMEPAGE: this.config.homepage || this.config.app_url || 'https://vrooli.com',
-            LICENSE: this.config.license,
+            LICENSE: this.config.license || '',
+            PACKAGE_LICENSE_PROPERTY: this.approvedLicenseNotice() !== null && this.config.license
+                ? `\n  "license": ${JSON.stringify(this.config.license)},`
+                : '',
+            NSIS_LICENSE_PROPERTY: this.approvedLicenseNotice() !== null
+                ? ',\n      "license": "assets/license.txt"'
+                : ',\n      "license": null',
+            INSTALLER_PRESENTATION_INCLUDE: this.approvedLicenseNotice() !== null
+                ? '!include "${__FILEDIR__}/setup-license.nsh"'
+                : '!include "${__FILEDIR__}/setup-intro.nsh"',
+            INSTALLER_INTRO_BODY: this.approvedLicenseNotice() !== null
+                ? ''
+                : nsisString(this.buildLicenseIntroBody()),
             APP_ID: this.config.app_id,
             APP_URL: this.config.app_url || '',
             YEAR: currentYear,
@@ -380,6 +675,7 @@ class DesktopTemplateGenerator {
             API_ENDPOINT: this.config.api_endpoint,
             SCENARIO_DIST_PATH: this.config.scenario_dist_path || '../ui/dist',
             DEPLOYMENT_MODE: this.config.deployment_mode || 'external-server',
+            DISTRIBUTION_CHANNEL: channel,
             SCENARIO_NAME: this.config.scenario_name || this.config.app_name,
             AUTO_MANAGE_VROOLI: this.config.auto_manage_vrooli === true || this.config.auto_manage_tier1 === true,
             VROOLI_BINARY_PATH: this.config.vrooli_binary_path || 'vrooli',
@@ -388,7 +684,9 @@ class DesktopTemplateGenerator {
             BUNDLED_RUNTIME_SUPPORTED: this.config.deployment_mode === 'bundled',
             BUNDLED_RUNTIME_ROOT: this.config.bundle_runtime_root || 'bundle',
             BUNDLED_RUNTIME_IPC_HOST: this.config.bundle_ipc?.host || '127.0.0.1',
-            BUNDLED_RUNTIME_IPC_PORT: this.config.bundle_ipc?.port || 47710,
+            // No BUNDLED_RUNTIME_IPC_PORT: baking a port here turned a bundle's
+            // "0 = allocate" declaration into a fixed number. The staged bundle
+            // manifest carries the declaration; the runtime publishes the result.
             // CRITICAL: Token path must match bundle.json exactly!
             // If bundle_ipc.auth_token_path is not provided, we use a default.
             // This default MUST match what the runtime creates, or the desktop app will timeout.
@@ -406,25 +704,51 @@ class DesktopTemplateGenerator {
             BUNDLED_RUNTIME_UI_SERVICE: this.config.bundle_ui_service_id || '',
             BUNDLED_RUNTIME_UI_PORT_NAME: this.config.bundle_ui_port_name || 'http',
             BUNDLED_RUNTIME_TELEMETRY_UPLOAD_URL: this.config.bundle_telemetry_upload_url || '',
+            OPT_SHARED_RUNTIME_READINESS: this.config.optimization_profile?.shared_runtime_readiness === true,
+            OPT_SECURE_CUSTOM_SCHEME_UI: this.config.optimization_profile?.secure_custom_scheme_ui === true,
+            OPT_V8_SNAPSHOT_CODE_CACHE: this.config.optimization_profile?.v8_snapshot_code_cache === true,
+            OPT_ELECTRON_FUSES: this.config.optimization_profile?.electron_fuses === true,
+            ELECTRON_FUSES: JSON.stringify(this.config.optimization_profile?.electron_fuses === true || this.config.optimization_profile?.v8_snapshot_code_cache === true ? {
+                runAsNode: false,
+                enableNodeOptionsEnvironmentVariable: false,
+                enableNodeCliInspectArguments: false,
+                enableEmbeddedAsarIntegrityValidation: true,
+                onlyLoadAppFromAsar: true,
+                grantFileProtocolExtraPrivileges: false,
+                ...(this.config.optimization_profile?.v8_snapshot_code_cache === true ? { loadBrowserProcessSpecificV8Snapshot: true } : {}),
+            } : null),
+            ELECTRON_MKSNAPSHOT_DEPENDENCY: this.config.optimization_profile?.v8_snapshot_code_cache === true
+                ? '"electron-mksnapshot": "44.7.2",'
+                : '',
+            BEFORE_PACK_HOOK: JSON.stringify(beforePackHook),
+            EXTRA_RESOURCES: JSON.stringify([
+                { from: this.config.scenario_dist_path || '../ui/dist', to: this.config.scenario_dist_path || '../ui/dist', filter: ['**/*'] },
+                ...(this.config.optimization_profile?.v8_snapshot_code_cache === true ? [{ from: 'snapshot-output/browser_v8_context_snapshot.bin', to: 'browser_v8_context_snapshot.bin' }] : []),
+            ], null, 2),
             
             // Window config (use optional chaining for safety)
-            WINDOW_WIDTH: this.config.window?.width || 1200,
-            WINDOW_HEIGHT: this.config.window?.height || 800,
-            WINDOW_BACKGROUND: this.config.window?.background || '#f5f5f5',
+            WINDOW_WIDTH: this.config.window?.width || templateVariables.WINDOW_WIDTH || 1200,
+            WINDOW_HEIGHT: this.config.window?.height || templateVariables.WINDOW_HEIGHT || 800,
+            WINDOW_BACKGROUND: this.config.window?.background || templateVariables.WINDOW_BACKGROUND || '#f5f5f5',
 
             // Features (boolean values) (use optional chaining for safety)
-            ENABLE_SPLASH: this.config.features?.splash ?? true,
-            ENABLE_MENU: this.config.features?.menu ?? true,
-            ENABLE_SYSTEM_TRAY: this.config.features?.systemTray ?? false,
-            ENABLE_AUTO_UPDATER: this.config.features?.autoUpdater ?? true,
-            ENABLE_SINGLE_INSTANCE: this.config.features?.singleInstance ?? true,
-            ENABLE_DEV_TOOLS: this.config.features?.devTools ?? true,
+            ENABLE_SPLASH: this.config.features?.splash ?? templateVariables.ENABLE_SPLASH ?? true,
+            ENABLE_MENU: this.config.features?.menu ?? templateVariables.ENABLE_MENU ?? true,
+            ENABLE_SYSTEM_TRAY: this.config.features?.systemTray ?? templateVariables.ENABLE_SYSTEM_TRAY ?? false,
+            ENABLE_AUTO_UPDATER: this.config.features?.autoUpdater ?? templateVariables.ENABLE_AUTO_UPDATER ?? true,
+            ENABLE_SINGLE_INSTANCE: this.config.features?.singleInstance ?? templateVariables.ENABLE_SINGLE_INSTANCE ?? true,
+            ENABLE_DEV_TOOLS: this.config.features?.devTools ?? templateVariables.ENABLE_DEV_TOOLS ?? true,
             
             // Styling
-            SPLASH_BACKGROUND_START: this.config.styling?.splashBackgroundStart || '#4a90e2',
-            SPLASH_BACKGROUND_END: this.config.styling?.splashBackgroundEnd || '#357abd',
-            SPLASH_TEXT_COLOR: this.config.styling?.splashTextColor || '#ffffff',
-            SPLASH_ACCENT_COLOR: this.config.styling?.splashAccentColor || '#64b5f6',
+            SPLASH_TITLE: (customerDisplayName || this.config.app_name || 'App').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'),
+            SPLASH_ART: artwork ? 'illustrated' : 'standard',
+            SPLASH_IMAGE: artwork ? '../assets/splash.png' : '../assets/icon.png',
+            // Resource editing belongs to electron-builder even on unsigned test builds.
+            WIN_SIGN_EXECUTABLE: Boolean(this.config.code_signing?.enabled && this.config.code_signing.windows),
+            SPLASH_BACKGROUND_START: palette.splashBackgroundStart,
+            SPLASH_BACKGROUND_END: palette.splashBackgroundEnd,
+            SPLASH_TEXT_COLOR: palette.splashTextColor,
+            SPLASH_ACCENT_COLOR: palette.splashAccentColor,
             APP_ICON_PATH: 'assets/icon.png',
             
             // Distribution
@@ -440,6 +764,12 @@ class DesktopTemplateGenerator {
             UPDATE_AUTO_CHECK: this.config.update_config?.auto_check ?? false,
             UPDATE_SERVER_URL: this.getUpdateServerUrl(),
 
+            LINUX_ARTIFACT_SIGNER_HOOK: JSON.stringify(
+                this.config.code_signing?.enabled && this.config.code_signing.linux
+                    ? 'scripts/sign-linux-artifacts.js'
+                    : null
+            ),
+
             // Auth configuration
             LPBS_URL: this.config.lpbs_url || 'https://vrooli.com',
 
@@ -451,11 +781,6 @@ class DesktopTemplateGenerator {
                 0  // No indentation for minimal output
             ),
         };
-
-        // Merge template-specific variables
-        if (templateConfig.template_variables) {
-            Object.assign(variables, templateConfig.template_variables);
-        }
 
         return variables;
     }
@@ -469,8 +794,9 @@ class DesktopTemplateGenerator {
         const ports = this.config.ports || {};
         const result: Record<string, { envVar: string; port: number }> = {};
 
-        for (const [portKey, portDef] of Object.entries(ports)) {
-            if (portDef.env_var) {
+        for (const portKey of Object.keys(ports).sort()) {
+            const portDef = ports[portKey];
+            if (portDef?.env_var) {
                 result[portKey] = {
                     envVar: portDef.env_var,
                     port: portDef.port || 0,
@@ -500,6 +826,7 @@ class DesktopTemplateGenerator {
                 owner: github?.owner || "your-organization",
                 repo: github?.repo || `${this.config.app_name}-desktop`,
                 releaseType: channel === 'stable' ? 'release' : 'prerelease',
+                channel,
             };
 
             // Add private repo support if needed
@@ -536,6 +863,8 @@ class DesktopTemplateGenerator {
             return {
                 provider: "generic",
                 url: fullUrl,
+                // Stable uses electron-updater's default latest-<platform>.yml.
+                ...(channel === "stable" ? {} : { channel }),
                 useMultipleRangeRequest: false, // Better compatibility
             };
         }
@@ -611,6 +940,15 @@ class DesktopTemplateGenerator {
     }
     
     private async generateAdditionalFiles(templateConfig: any): Promise<void> {
+        if (this.config.native_extension) {
+            await fs.writeFile(path.join(this.outputPath, 'native-extension.json'), JSON.stringify({
+                ...this.config.native_extension,
+                main_entrypoint: 'dist/native/presentation.js',
+                renderer_bridge: 'desktopPresentation',
+                helper_providers: this.config.native_extension.helper_providers ?? [],
+                native_dependencies: [],
+            }, null, 2) + '\n');
+        }
         // Generate README.md
         await this.generateReadme();
         
@@ -679,12 +1017,10 @@ ${this.config.app_name}-desktop/
 
 - **Main Process**: Edit \`src/main.ts\` for window management and native features
 - **Preload Script**: Edit \`src/preload.ts\` for secure renderer APIs
-- **Splash Screen**: Edit \`src/splash.html\` for startup branding
+- **Startup and installer appearance**: Keep optional desktop.json, splash.png, installerHeader.bmp and installerSidebar.bmp in the scenario's ui/desktop folder. Regenerate through Scenario to Desktop.
 - **Build Config**: Edit \`package.json\` build section for distribution settings
 
-## 📝 License
-
-${this.config.license}
+${this.licenseReadmeSection()}
 
 ---
 
@@ -695,6 +1031,17 @@ Generated by [scenario-to-desktop](https://github.com/vrooli/vrooli) v1.0.0
         console.log('📄 Generated: README.md');
     }
     
+    private licenseReadmeSection(): string {
+        const notice = this.approvedLicenseNotice();
+        if (!notice) {
+            return '## 📝 License\n\nNo approved license notice is included in this private unsigned local test build.';
+        }
+        const declared = typeof this.config.license === 'string' && this.config.license.trim()
+            ? this.config.license.trim()
+            : 'Approved publisher notice';
+        return `## 📝 License\n\n${declared}\n\nFull approved notice: \`assets/license.txt\`.`;
+    }
+
     private async generateGitIgnore(): Promise<void> {
         const gitignore = `# Dependencies
 node_modules/
@@ -754,13 +1101,53 @@ exports.default = async function notarizing(context) {
         appBundleId: '${this.config.app_id}',
         appPath: \`\${appOutDir}/\${appName}.app\`,
         appleId: process.env.APPLE_ID,
-        appleIdPassword: process.env.APPLE_ID_PASSWORD,
+        // Keep the template generator aligned with the shared desktop
+        // credential declaration. The API generator accepts a custom env
+        // binding, while this legacy template uses the canonical default.
+        appleIdPassword: process.env.APPLE_APP_SPECIFIC_PASSWORD,
         teamId: process.env.APPLE_TEAM_ID,
     });
 };`;
 
         await fs.writeFile(path.join(scriptsDir, 'notarize.js'), notarizeScript);
         console.log('📄 Generated: scripts/notarize.js');
+
+        const windowsBrand = this.resolveWindowsCustomerBrand();
+        const brandingHookPath = path.join(scriptsDir, 'windows-branding.cjs');
+        if (windowsBrand) {
+            await fs.writeFile(brandingHookPath, this.windowsBrandingHook(windowsBrand));
+            console.log('📄 Generated: scripts/windows-branding.cjs');
+        } else {
+            await fs.rm(brandingHookPath, { force: true });
+        }
+    }
+
+    private windowsBrandingHook(brand: { productName: string; fileStem: string }): string {
+        return `'use strict';
+
+// electron-builder has one global productName. Apply the validated customer
+// brand only to the Windows packager so executable ProductName/FileDescription,
+// installer ProductName and the NSIS installer filename use it. productFilename
+// stays the legacy value, preserving the installed executable, install root,
+// uninstaller name, appId, NSIS GUID, app data profile and upgrade path.
+const CUSTOMER_PRODUCT_NAME = ${JSON.stringify(brand.productName)};
+const CUSTOMER_FILE_STEM = ${JSON.stringify(brand.fileStem)};
+
+exports.default = async function beforePack(context) {
+    ${this.config.optimization_profile?.v8_snapshot_code_cache === true
+        ? "await require('./build-v8-snapshot.js').default(context);"
+        : ''}
+    if (!context || context.electronPlatformName !== 'win32') return;
+    const appInfo = context.packager && context.packager.appInfo;
+    if (!appInfo || typeof appInfo !== 'object') {
+        throw new Error('Windows customer branding requires an electron-builder packager appInfo');
+    }
+    appInfo.productName = CUSTOMER_PRODUCT_NAME;
+    // NSIS takes FileDescription from description, the app executable from productName.
+    appInfo.description = CUSTOMER_PRODUCT_NAME;
+    appInfo.sanitizedProductName = CUSTOMER_FILE_STEM;
+};
+`;
     }
     
     private async createSourceStructure(): Promise<void> {
@@ -796,6 +1183,7 @@ exports.default = async function notarizing(context) {
         const dirsToMove = [
             'auth',          // Authentication (magic link, token management)
             // 'bundle' intentionally excluded - see comment above
+            'native',        // Governed built-in native extensions
             'ipc',           // Inter-process communication handlers
             'runtime',       // Bundled runtime process management
             'splash',        // Splash screen lifecycle
@@ -852,196 +1240,37 @@ exports.default = async function notarizing(context) {
 
         await fs.mkdir(assetsDir, { recursive: true });
 
-        // Create placeholder icon files (fixed size list prevents injection)
-        const iconSizes = [16, 32, 48, 128, 256, 512, 1024];
-        let usedCustomIcon = false;
-
-        // Attempt to use a custom icon if provided
-        if (this.config.icon) {
-            const customIconPath = path.resolve(this.config.icon);
-            try {
-                const stat = await fs.stat(customIconPath);
-                if (!stat.isFile()) {
-                    throw new Error('Custom icon is not a file');
-                }
-                if (!customIconPath.toLowerCase().endsWith('.png')) {
-                    throw new Error('Custom icon must be a .png file');
-                }
-
-                for (const size of iconSizes) {
-                    const targetPath = path.join(assetsDir, `icon-${size}x${size}.png`);
-                    if (!targetPath.startsWith(assetsDir)) {
-                        throw new Error('Invalid icon path detected');
-                    }
-                    if (path.resolve(customIconPath) !== path.resolve(targetPath)) {
-                        await fs.copyFile(customIconPath, targetPath);
-                    }
-                }
-
-                const mainIconPath = path.join(assetsDir, 'icon.png');
-                if (!mainIconPath.startsWith(assetsDir)) {
-                    throw new Error('Invalid platform icon path detected');
-                }
-                if (path.resolve(customIconPath) !== path.resolve(mainIconPath)) {
-                    await fs.copyFile(customIconPath, mainIconPath);
-                }
-
-                usedCustomIcon = true;
-                console.log(`🎨 Copied custom icon from ${customIconPath}`);
-            } catch (error) {
-                console.log(`⚠️  Custom icon unusable, falling back to placeholder icons (${error})`);
-            }
+        // Brand Manager owns existing artwork. Go generation handles custom
+        // sources and missing sizes before handing the wrapper to the builder.
+        // Preserve only approved notice bytes. A declared identifier is not
+        // license terms, and a private test build without notice gets no
+        // synthetic license file or agreement text.
+        const licensePath = path.join(assetsDir, 'license.txt');
+        const notice = this.approvedLicenseNotice();
+        if (notice) {
+            await fs.writeFile(licensePath, notice);
+            console.log('🎨 Prepared assets directory and approved license notice');
+        } else {
+            await fs.rm(licensePath, { force: true });
+            console.log('🎨 Prepared assets directory without a license notice');
         }
-
-        if (!usedCustomIcon) {
-            for (const size of iconSizes) {
-                const iconData = this.generatePlaceholderIcon(size);
-                const iconPath = path.join(assetsDir, `icon-${size}x${size}.png`);
-
-                // Verify the icon path is still within assetsDir
-                if (!iconPath.startsWith(assetsDir)) {
-                    throw new Error('Invalid icon path detected');
-                }
-
-                await fs.writeFile(iconPath, iconData);
-            }
-
-            // Create main icon.png (512x512) - electron-builder will convert to ICO/ICNS as needed
-            // We don't generate .ico or .icns placeholders because electron-builder requires
-            // specific multi-resolution formats that are complex to generate properly
-            const mainIconPath = path.join(assetsDir, 'icon.png');
-            if (!mainIconPath.startsWith(assetsDir)) {
-                throw new Error('Invalid platform icon path detected');
-            }
-            await fs.writeFile(mainIconPath, this.generatePlaceholderIcon(512));
-        }
-        
-        // Create license file
-        const licenseContent = `${this.config.app_display_name}
-Copyright (c) ${new Date().getFullYear()} ${this.config.author}
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.`;
-
-        await fs.writeFile(path.join(assetsDir, 'license.txt'), licenseContent);
-        
-        console.log('🎨 Generated assets and icons');
     }
     
-    private generatePlaceholderIcon(size: number): Buffer {
-        // Generate a minimal valid 256x256 PNG (minimum size for electron-builder)
-        // This creates a simple gray square that electron-builder can process and convert
-
-        // For sizes < 256, we still generate 256x256 (electron-builder minimum)
-        // For sizes >= 256, we generate the requested size
-        const actualSize = Math.max(size, 256);
-
-        // Create a simple PNG with a solid color
-        // We'll create the smallest valid PNG possible for the requested dimensions
-        const png = this.createMinimalPNG(actualSize, actualSize);
-        return png;
-    }
-
-    private createMinimalPNG(width: number, height: number): Buffer {
-        // Create a minimal PNG file with specified dimensions
-        // This generates a solid gray image that's valid for electron-builder
-
-        // PNG uses scanlines with a filter byte, so each row is (width * 4 + 1) bytes for RGBA
-        const bytesPerPixel = 4; // RGBA
-        const bytesPerRow = width * bytesPerPixel + 1; // +1 for filter byte
-        const rawData = Buffer.alloc(height * bytesPerRow);
-
-        // Fill with filter byte 0 (None) and gray pixels (0x80808080 = medium gray, opaque)
-        for (let y = 0; y < height; y++) {
-            const rowStart = y * bytesPerRow;
-            rawData[rowStart] = 0; // Filter byte: None
-
-            for (let x = 0; x < width; x++) {
-                const pixelStart = rowStart + 1 + x * bytesPerPixel;
-                rawData[pixelStart] = 0x80;     // R: medium gray
-                rawData[pixelStart + 1] = 0x80; // G: medium gray
-                rawData[pixelStart + 2] = 0x80; // B: medium gray
-                rawData[pixelStart + 3] = 0xFF; // A: fully opaque
-            }
-        }
-
-        // Compress the raw data using deflate (zlib)
-        const zlib = require('zlib');
-        const compressedData = zlib.deflateSync(rawData, { level: 9 });
-
-        // Build PNG file structure
-        const chunks: Buffer[] = [];
-
-        // PNG signature
-        chunks.push(Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]));
-
-        // IHDR chunk
-        chunks.push(this.createPNGChunk('IHDR', this.createIHDR(width, height)));
-
-        // IDAT chunk (compressed image data)
-        chunks.push(this.createPNGChunk('IDAT', compressedData));
-
-        // IEND chunk
-        chunks.push(this.createPNGChunk('IEND', Buffer.alloc(0)));
-
-        return Buffer.concat(chunks);
-    }
-
-    private createIHDR(width: number, height: number): Buffer {
-        const ihdr = Buffer.alloc(13);
-        ihdr.writeUInt32BE(width, 0);       // Width
-        ihdr.writeUInt32BE(height, 4);      // Height
-        ihdr.writeUInt8(8, 8);              // Bit depth
-        ihdr.writeUInt8(6, 9);              // Color type: RGBA
-        ihdr.writeUInt8(0, 10);             // Compression method
-        ihdr.writeUInt8(0, 11);             // Filter method
-        ihdr.writeUInt8(0, 12);             // Interlace method
-        return ihdr;
-    }
-
-    private createPNGChunk(type: string, data: Buffer): Buffer {
-        const length = Buffer.alloc(4);
-        length.writeUInt32BE(data.length, 0);
-
-        const typeBuffer = Buffer.from(type, 'ascii');
-        const crc = this.crc32(Buffer.concat([typeBuffer, data]));
-        const crcBuffer = Buffer.alloc(4);
-        crcBuffer.writeUInt32BE(crc >>> 0, 0);
-
-        return Buffer.concat([length, typeBuffer, data, crcBuffer]);
-    }
-
-    private crc32(data: Buffer): number {
-        let crc = 0xFFFFFFFF;
-        for (let i = 0; i < data.length; i++) {
-            crc = crc ^ data[i];
-            for (let j = 0; j < 8; j++) {
-                crc = (crc >>> 1) ^ (0xEDB88320 & -(crc & 1));
-            }
-        }
-        return crc ^ 0xFFFFFFFF;
-    }
-
     private async copyUIDistFiles(): Promise<void> {
         // Check if scenario_dist_path is provided and valid
-        const distPath = this.config.scenario_dist_path;
-        if (!distPath || distPath === '../ui/dist') {
+        const configured = this.config.scenario_dist_path;
+        if (!configured || configured === '../ui/dist') {
             console.log('ℹ️  No UI dist path provided - desktop app will load from external server');
+            return;
+        }
+        // A relative dist path is relative to the generated shell, which is
+        // how electron-builder's extraResources reads it. Resolving it against
+        // the generator's working directory copied whatever happened to sit
+        // there (the API's own Go "bundle" package) into renderer/.
+        const distPath = path.resolve(this.outputPath, configured);
+        const fromShell = path.relative(path.resolve(this.outputPath), distPath);
+        if (fromShell === '' || (!fromShell.startsWith('..') && !path.isAbsolute(fromShell))) {
+            console.log(`ℹ️  UI dist path ${configured} already ships inside the desktop shell - nothing to copy`);
             return;
         }
 

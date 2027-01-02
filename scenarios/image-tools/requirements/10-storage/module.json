@@ -1,0 +1,31 @@
+{
+  "_metadata": {
+    "schema_version": "1.0.0",
+    "module": "storage"
+  },
+  "requirements": [
+    {
+      "id": "IMG-P0-010",
+      "title": "Output retention",
+      "status": "complete",
+      "prd_ref": "OT-P0-010",
+      "category": "core",
+      "description": "Protect originals, pinned outputs and every result reachable from history during cleanup.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/cleanup/retention_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/steps/engine_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ],
+      "criticality": "P0"
+    }
+  ]
+}

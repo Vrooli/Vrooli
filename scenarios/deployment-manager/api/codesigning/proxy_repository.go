@@ -10,7 +10,13 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"strings"
 	"time"
+
+	"connectrpc.com/connect"
+	"deployment-manager/shared"
+	desktop "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-desktop/v1/domain"
+	"github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-desktop/v1/domain/domainconnect"
 )
 
 // ScenarioLookup provides the ability to get scenario name from profile ID.
@@ -25,6 +31,7 @@ type ScenarioLookup interface {
 type ProxyRepository struct {
 	scenarioLookup ScenarioLookup
 	baseURL        string
+	resolveBaseURL func(context.Context) (string, error)
 	httpClient     *http.Client
 }
 
@@ -42,15 +49,36 @@ func WithHTTPClient(client *http.Client) ProxyRepositoryOption {
 func WithBaseURL(url string) ProxyRepositoryOption {
 	return func(r *ProxyRepository) {
 		r.baseURL = url
+		r.resolveBaseURL = nil
+	}
+}
+
+// WithBaseURLResolver resolves the scenario-to-desktop address for each call.
+func WithBaseURLResolver(resolve func(context.Context) (string, error)) ProxyRepositoryOption {
+	return func(r *ProxyRepository) {
+		r.baseURL = ""
+		r.resolveBaseURL = resolve
 	}
 }
 
 // NewProxyRepository creates a new proxy repository.
 // The scenarioLookup is used to translate profile IDs to scenario names.
 func NewProxyRepository(scenarioLookup ScenarioLookup, opts ...ProxyRepositoryOption) *ProxyRepository {
+	baseURL := strings.TrimSpace(os.Getenv("SCENARIO_TO_DESKTOP_URL"))
+	var resolveBaseURL func(context.Context) (string, error)
+	if baseURL != "" {
+		if validated, err := shared.ValidateServiceURL(baseURL); err == nil {
+			baseURL = validated
+		}
+	} else {
+		resolveBaseURL = func(context.Context) (string, error) {
+			return shared.NewEnvConfigResolver().ResolveDesktopPackagerURL()
+		}
+	}
 	r := &ProxyRepository{
 		scenarioLookup: scenarioLookup,
-		baseURL:        getDefaultSigningAPIURL(),
+		baseURL:        baseURL,
+		resolveBaseURL: resolveBaseURL,
 		httpClient: &http.Client{
 			Timeout: 30 * time.Second,
 		},
@@ -63,20 +91,20 @@ func NewProxyRepository(scenarioLookup ScenarioLookup, opts ...ProxyRepositoryOp
 	return r
 }
 
-// getDefaultSigningAPIURL returns the default URL for the scenario-to-desktop signing API.
-func getDefaultSigningAPIURL() string {
-	// Check for explicit environment variable first
-	if url := os.Getenv("SCENARIO_TO_DESKTOP_URL"); url != "" {
-		return url
+func (r *ProxyRepository) endpoint(ctx context.Context, path string) (string, error) {
+	base := r.baseURL
+	if r.resolveBaseURL != nil {
+		var err error
+		base, err = r.resolveBaseURL(ctx)
+		if err != nil {
+			return "", fmt.Errorf("resolve scenario-to-desktop: %w", err)
+		}
 	}
-
-	// Default to localhost with standard port
-	port := os.Getenv("SCENARIO_TO_DESKTOP_PORT")
-	if port == "" {
-		port = "7800" // Default scenario-to-desktop API port
+	validated, err := shared.ValidateServiceURL(base)
+	if err != nil {
+		return "", fmt.Errorf("scenario-to-desktop URL: %w", err)
 	}
-
-	return fmt.Sprintf("http://localhost:%s", port)
+	return validated + path, nil
 }
 
 // getScenarioName looks up the scenario name for a profile ID.
@@ -91,53 +119,44 @@ func (r *ProxyRepository) getScenarioName(ctx context.Context, profileID string)
 	return scenario, nil
 }
 
-// signingConfigResponse is the response format from scenario-to-desktop's signing API.
-type signingConfigResponse struct {
-	Scenario   string         `json:"scenario"`
-	Config     *SigningConfig `json:"config"`
-	ConfigPath string         `json:"config_path"`
-}
-
-// Get retrieves the signing config for a profile by calling scenario-to-desktop's API.
+// Get reads the same signing configuration used by the desktop owner.
+// The configuration is scenario-scoped. A profile never owns a copy of a key.
 func (r *ProxyRepository) Get(ctx context.Context, profileID string) (*SigningConfig, error) {
 	scenario, err := r.getScenarioName(ctx, profileID)
 	if err != nil {
-		// Translate scenario lookup errors to profile not found
 		return nil, ErrProfileNotFound
 	}
-
-	url := fmt.Sprintf("%s/api/v1/signing/%s", r.baseURL, scenario)
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	base, err := r.endpoint(ctx, "")
 	if err != nil {
-		return nil, fmt.Errorf("create request: %w", err)
+		return nil, err
 	}
-
-	resp, err := r.httpClient.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("call signing API: %w", err)
-	}
-	defer resp.Body.Close()
-
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, fmt.Errorf("read response: %w", err)
-	}
-
-	if resp.StatusCode == http.StatusNotFound {
-		// No signing config exists for this scenario
+	client := domainconnect.NewSigningServiceClient(r.httpClient, base)
+	response, err := client.GetSigningConfig(ctx, connect.NewRequest(&desktop.SigningScenarioRequest{ScenarioName: scenario}))
+	if connect.CodeOf(err) == connect.CodeNotFound {
 		return nil, nil
 	}
-
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("signing API returned status %d: %s", resp.StatusCode, string(body))
+	if err != nil {
+		return nil, fmt.Errorf("read signing status: %w", err)
 	}
-
-	var result signingConfigResponse
-	if err := json.Unmarshal(body, &result); err != nil {
-		return nil, fmt.Errorf("parse response: %w", err)
+	config := response.Msg.GetConfig()
+	if config == nil {
+		return nil, nil
 	}
-
-	return result.Config, nil
+	result := &SigningConfig{Enabled: config.GetEnabled()}
+	if linux := config.GetLinux(); linux != nil {
+		result.Linux = &LinuxSigningConfig{Managed: strings.TrimSpace(linux.GetManagedKey().GetLogicalId()) != "", GPGKeyID: linux.GetGpgKeyId(), GPGPassphraseEnv: linux.GetPassphraseEnv(), GPGHomedir: linux.GetKeyringPath()}
+	}
+	if w := config.GetWindows(); w != nil {
+		result.Windows = &WindowsSigningConfig{
+			CertificateSource: strings.ToLower(strings.TrimPrefix(w.GetCertificateSource().String(), "CERTIFICATE_SOURCE_")),
+			CertificateFile:   w.GetCertificatePath(), CertificatePasswordEnv: w.GetPasswordEnv(), CertificateThumbprint: w.GetCertificateThumbprint(), TimestampServer: w.GetTimestampServer(),
+			SignAlgorithm: strings.ToLower(strings.TrimPrefix(w.GetSignAlgorithm().String(), "SIGN_ALGORITHM_")),
+		}
+	}
+	if m := config.GetMacos(); m != nil {
+		result.MacOS = &MacOSSigningConfig{Identity: m.GetIdentity(), TeamID: m.GetTeamId(), HardenedRuntime: m.GetHardenedRuntime(), Notarize: m.GetNotarize(), EntitlementsFile: m.GetEntitlementsPath(), ProvisioningProfile: m.GetProvisioningProfile()}
+	}
+	return result, nil
 }
 
 // Save stores the signing config for a profile by calling scenario-to-desktop's API.
@@ -152,14 +171,17 @@ func (r *ProxyRepository) Save(ctx context.Context, profileID string, config *Si
 		return fmt.Errorf("serialize config: %w", err)
 	}
 
-	url := fmt.Sprintf("%s/api/v1/signing/%s", r.baseURL, scenario)
-	req, err := http.NewRequestWithContext(ctx, http.MethodPut, url, bytes.NewReader(configJSON))
+	endpoint, err := r.endpoint(ctx, fmt.Sprintf("/api/v1/signing/%s", scenario))
+	if err != nil {
+		return err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPut, endpoint, bytes.NewReader(configJSON)) //nolint:gosec // baseURL is validated at discovery/override boundaries
 	if err != nil {
 		return fmt.Errorf("create request: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
 
-	resp, err := r.httpClient.Do(req)
+	resp, err := r.httpClient.Do(req) //nolint:gosec // request target was built from the validated service base URL
 	if err != nil {
 		return fmt.Errorf("call signing API: %w", err)
 	}
@@ -184,20 +206,26 @@ func (r *ProxyRepository) Delete(ctx context.Context, profileID string) error {
 		return ErrProfileNotFound
 	}
 
-	url := fmt.Sprintf("%s/api/v1/signing/%s", r.baseURL, scenario)
-	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, url, nil)
+	endpoint, err := r.endpoint(ctx, fmt.Sprintf("/api/v1/signing/%s", scenario))
+	if err != nil {
+		return err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, endpoint, nil) //nolint:gosec // baseURL is validated at discovery/override boundaries
 	if err != nil {
 		return fmt.Errorf("create request: %w", err)
 	}
 
-	resp, err := r.httpClient.Do(req)
+	resp, err := r.httpClient.Do(req) //nolint:gosec // request target was built from the validated service base URL
 	if err != nil {
 		return fmt.Errorf("call signing API: %w", err)
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusNotFound {
-		body, _ := io.ReadAll(resp.Body)
+		body, err := io.ReadAll(resp.Body)
+		if err != nil {
+			return fmt.Errorf("read signing API error response: %w", err)
+		}
 		return fmt.Errorf("signing API returned status %d: %s", resp.StatusCode, string(body))
 	}
 
@@ -238,14 +266,17 @@ func (r *ProxyRepository) SaveForPlatform(ctx context.Context, profileID string,
 		return fmt.Errorf("serialize config: %w", err)
 	}
 
-	url := fmt.Sprintf("%s/api/v1/signing/%s/%s", r.baseURL, scenario, platform)
-	req, err := http.NewRequestWithContext(ctx, http.MethodPatch, url, bytes.NewReader(configJSON))
+	endpoint, err := r.endpoint(ctx, fmt.Sprintf("/api/v1/signing/%s/%s", scenario, platform))
+	if err != nil {
+		return err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPatch, endpoint, bytes.NewReader(configJSON)) //nolint:gosec // baseURL is validated at discovery/override boundaries
 	if err != nil {
 		return fmt.Errorf("create request: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
 
-	resp, err := r.httpClient.Do(req)
+	resp, err := r.httpClient.Do(req) //nolint:gosec // request target was built from the validated service base URL
 	if err != nil {
 		return fmt.Errorf("call signing API: %w", err)
 	}
@@ -270,20 +301,26 @@ func (r *ProxyRepository) DeleteForPlatform(ctx context.Context, profileID strin
 		return ErrProfileNotFound
 	}
 
-	url := fmt.Sprintf("%s/api/v1/signing/%s/%s", r.baseURL, scenario, platform)
-	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, url, nil)
+	endpoint, err := r.endpoint(ctx, fmt.Sprintf("/api/v1/signing/%s/%s", scenario, platform))
+	if err != nil {
+		return err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, endpoint, nil) //nolint:gosec // baseURL is validated at discovery/override boundaries
 	if err != nil {
 		return fmt.Errorf("create request: %w", err)
 	}
 
-	resp, err := r.httpClient.Do(req)
+	resp, err := r.httpClient.Do(req) //nolint:gosec // request target was built from the validated service base URL
 	if err != nil {
 		return fmt.Errorf("call signing API: %w", err)
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusNotFound {
-		body, _ := io.ReadAll(resp.Body)
+		body, err := io.ReadAll(resp.Body)
+		if err != nil {
+			return fmt.Errorf("read signing API error response: %w", err)
+		}
 		return fmt.Errorf("signing API returned status %d: %s", resp.StatusCode, string(body))
 	}
 
@@ -299,8 +336,11 @@ func (r *ProxyRepository) Validate(ctx context.Context, profileID string) (*Vali
 		return nil, ErrProfileNotFound
 	}
 
-	url := fmt.Sprintf("%s/api/v1/signing/%s/validate", r.baseURL, scenario)
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, nil)
+	endpoint, err := r.endpoint(ctx, fmt.Sprintf("/api/v1/signing/%s/validate", scenario))
+	if err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, nil)
 	if err != nil {
 		return nil, fmt.Errorf("create request: %w", err)
 	}
@@ -335,8 +375,11 @@ func (r *ProxyRepository) CheckReady(ctx context.Context, profileID string) (boo
 		return false, nil, ErrProfileNotFound
 	}
 
-	url := fmt.Sprintf("%s/api/v1/signing/%s/ready", r.baseURL, scenario)
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	endpoint, err := r.endpoint(ctx, fmt.Sprintf("/api/v1/signing/%s/ready", scenario))
+	if err != nil {
+		return false, nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
 		return false, nil, fmt.Errorf("create request: %w", err)
 	}
@@ -367,8 +410,11 @@ func (r *ProxyRepository) CheckReady(ctx context.Context, profileID string) (boo
 
 // DetectPrerequisites calls scenario-to-desktop's prerequisites endpoint.
 func (r *ProxyRepository) DetectPrerequisites(ctx context.Context) ([]ToolDetectionResult, error) {
-	url := fmt.Sprintf("%s/api/v1/signing/prerequisites", r.baseURL)
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	endpoint, err := r.endpoint(ctx, "/api/v1/signing/prerequisites")
+	if err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
 		return nil, fmt.Errorf("create request: %w", err)
 	}
@@ -400,8 +446,11 @@ func (r *ProxyRepository) DetectPrerequisites(ctx context.Context) ([]ToolDetect
 
 // DiscoverCertificates calls scenario-to-desktop's certificate discovery endpoint.
 func (r *ProxyRepository) DiscoverCertificates(ctx context.Context, platform string) ([]DiscoveredCertificate, error) {
-	url := fmt.Sprintf("%s/api/v1/signing/discover/%s", r.baseURL, platform)
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	endpoint, err := r.endpoint(ctx, fmt.Sprintf("/api/v1/signing/discover/%s", platform))
+	if err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
 		return nil, fmt.Errorf("create request: %w", err)
 	}
@@ -429,4 +478,39 @@ func (r *ProxyRepository) DiscoverCertificates(ctx context.Context, platform str
 	}
 
 	return result.Certificates, nil
+}
+
+// ManagedLinuxFingerprint is the same identity for store setup and release
+// preparation. The desktop owner retains the key and its passphrase.
+func ManagedLinuxFingerprint(signing *SigningConfig) (string, error) {
+	if signing == nil || !signing.Enabled || signing.Linux == nil || strings.TrimSpace(signing.Linux.GPGKeyID) == "" {
+		return "", fmt.Errorf("profile has no current enabled Linux signing identity")
+	}
+
+	if !signing.Linux.Managed {
+		return "", fmt.Errorf("configure a managed Linux signing key in Scenario to Desktop before preparing a release")
+	}
+	// The signer verifies the exact VALIDSIG fingerprint after signing.
+	// An abbreviated key ID cannot establish that identity.
+	key := strings.TrimSpace(signing.Linux.GPGKeyID)
+	if (len(key) != 40 && len(key) != 64) || strings.Trim(key, "0123456789abcdefABCDEF") != "" {
+		return "", fmt.Errorf("configure the full managed Linux signing fingerprint in Scenario to Desktop")
+	}
+	return key, nil
+}
+
+// EnsureLinuxKey only requests the scenario's default managed identity. It
+// cannot rotate a key or select an external keyring or credential path.
+func (r *ProxyRepository) EnsureLinuxKey(ctx context.Context, profileID, app, name, email string) error {
+	scenario, err := r.getScenarioName(ctx, profileID)
+	if err != nil || scenario != app {
+		return ErrProfileNotFound
+	}
+	base, err := r.endpoint(ctx, "")
+	if err != nil {
+		return err
+	}
+	client := domainconnect.NewSigningServiceClient(r.httpClient, base)
+	_, err = client.GenerateLinuxSigningKey(ctx, connect.NewRequest(&desktop.GenerateLinuxSigningKeyRequest{ScenarioName: scenario, Name: name, Email: email}))
+	return err
 }

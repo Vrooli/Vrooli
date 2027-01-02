@@ -1,0 +1,157 @@
+{
+  "active": {
+    "cover": {
+      "art_asset": "assets/covers/BK1/bk1-editorial-itinerary-v1/art.svg",
+      "composition": "editorial-itinerary",
+      "family": "bk1-editorial-itinerary-v1",
+      "grid": {
+        "artSlot": [
+          320,
+          500,
+          212,
+          282
+        ],
+        "safeInset": 54,
+        "titleBand": [
+          54,
+          76,
+          454,
+          360
+        ],
+        "viewBox": "0 0 600 900"
+      },
+      "palette": {
+        "accent": "#B84B31",
+        "ink": "#173D3A",
+        "paper": "#F2EBDD",
+        "rule": "#9DAB9E"
+      },
+      "type_pairing": {
+        "body": "Arial, sans-serif",
+        "display": "Georgia, serif"
+      },
+      "variants": {
+        "decorated": false,
+        "low_ink": true,
+        "monochrome": false,
+        "plain": true
+      }
+    },
+    "id": "bk1-editorial-itinerary-v1",
+    "revision": 2,
+    "schema_version": 1,
+    "style": {
+      "accent": "#B84B31",
+      "design_id": "BK1-season-coordination",
+      "font_family": "Georgia",
+      "ink_mode": "low_ink",
+      "ornament": "plain",
+      "paper": "#F2EBDD"
+    }
+  },
+  "saved": {
+    "low-ink": {
+      "cover": {
+        "art_asset": "assets/covers/BK1/bk1-editorial-itinerary-v1/art.svg",
+        "composition": "editorial-itinerary",
+        "family": "bk1-editorial-itinerary-v1",
+        "grid": {
+          "artSlot": [
+            320,
+            500,
+            212,
+            282
+          ],
+          "safeInset": 54,
+          "titleBand": [
+            54,
+            76,
+            454,
+            360
+          ],
+          "viewBox": "0 0 600 900"
+        },
+        "palette": {
+          "accent": "#B84B31",
+          "ink": "#173D3A",
+          "paper": "#F2EBDD",
+          "rule": "#9DAB9E"
+        },
+        "type_pairing": {
+          "body": "Arial, sans-serif",
+          "display": "Georgia, serif"
+        },
+        "variants": {
+          "decorated": false,
+          "low_ink": true,
+          "monochrome": false,
+          "plain": true
+        }
+      },
+      "id": "bk1-editorial-itinerary-v1",
+      "revision": 2,
+      "schema_version": 1,
+      "style": {
+        "accent": "#B84B31",
+        "design_id": "BK1-season-coordination",
+        "font_family": "Georgia",
+        "ink_mode": "low_ink",
+        "ornament": "plain",
+        "paper": "#F2EBDD"
+      }
+    }
+  },
+  "schema_version": 1,
+  "undo": [
+    {
+      "cover": {
+        "art_asset": "assets/covers/BK1/bk1-editorial-itinerary-v1/art.svg",
+        "composition": "editorial-itinerary",
+        "family": "bk1-editorial-itinerary-v1",
+        "grid": {
+          "artSlot": [
+            320,
+            500,
+            212,
+            282
+          ],
+          "safeInset": 54,
+          "titleBand": [
+            54,
+            76,
+            454,
+            360
+          ],
+          "viewBox": "0 0 600 900"
+        },
+        "palette": {
+          "accent": "#B84B31",
+          "ink": "#173D3A",
+          "paper": "#F2EBDD",
+          "rule": "#9DAB9E"
+        },
+        "type_pairing": {
+          "body": "Arial, sans-serif",
+          "display": "Georgia, serif"
+        },
+        "variants": {
+          "decorated": true,
+          "low_ink": false,
+          "monochrome": false,
+          "plain": false
+        }
+      },
+      "id": "bk1-editorial-itinerary-v1",
+      "revision": 1,
+      "schema_version": 1,
+      "style": {
+        "accent": "#B84B31",
+        "design_id": "BK1-season-coordination",
+        "font_family": "Georgia",
+        "ink_mode": "standard",
+        "ornament": "decorated",
+        "paper": "#F2EBDD"
+      }
+    }
+  ]
+}

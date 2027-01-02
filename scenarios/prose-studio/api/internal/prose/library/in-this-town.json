@@ -1,0 +1,19 @@
+{
+  "id": "in-this-town",
+  "title": "In This Town meme script",
+  "description": "Only for the named In This Town meme format. Write a Roblox script about a town rule and its reveal.",
+  "instructions": "Use the requested 'In this town' framing as a setup for one specific, escalating absurdity. Establish the town's unusual rule or condition immediately, show a small number of consequences that logically build on it, then land one clear punchline or reversal. Keep the premise understandable without relying on copied source footage or unexplained references. Make the text original; do not reproduce a creator's exact script, audio, or protected character material. Avoid targeting a real private person or vulnerable group. Fit the supplied runtime with a timed read, use only production cues requested by the caller, and do not present the meme as current platform policy or guarantee trend performance. For a Roblox short, stage the rule as something viewers can check in the opening frame. For suspense, repeat a familiar cue with one detail changed, bring a character within a gesture of breaking the rule, then reveal a contradiction already visible in the set. For comedy, invert the rule at the payoff. Write a timed cue sheet with start, end, speaker, playable line and acting direction. Leave silent reaction beats. Check that names, positions and the reveal remain legible in a narrow vertical frame.",
+  "skills": [
+    "launch-video",
+    "creative-pairs"
+  ],
+  "examples": [
+    "Write a 20-second 'In this town' parody about a fictional town where every road leads to the town meeting; escalate twice and end with a clean reversal.",
+    "Give two original variations of this town premise with different punchlines, preserving the same safe target and runtime."
+  ],
+  "sources": [
+    "scenarios/prompt-manager/store/skills/packs/core/launch-video/SKILL.md",
+    "Research library · The Third Knock, original timed script and production brief"
+  ],
+  "wordsPerMinute": 140
+}

@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "exceptions": [
+    {
+      "code": "proto.shared_type_misplaced",
+      "owner_domain": "channel",
+      "message_full_names": [
+        "vrooli.vrooli_bridge.v1.channel.DependencyClosure",
+        "vrooli.vrooli_bridge.v1.channel.ClosureFile"
+      ],
+      "reason": "The channel defines the dependency graph and file inventory sent to the target. ArtifactsService.StartClosureShipment accepts those exact V1 entries so the owner's selection and the node's verification use the same fields."
+    },
+    {
+      "code": "proto.shared_type_misplaced",
+      "owner_domain": "channel",
+      "message_full_names": [
+        "vrooli.vrooli_bridge.v1.channel.ClosureShipmentReceipt"
+      ],
+      "reason": "The node reports the channel's shipment receipt through PresenceService.ReportClosureShipmentReceipt. ArtifactsService.GetClosureShipment returns that same receipt type for the durable result."
+    },
+    {
+      "code": "proto.shared_type_misplaced",
+      "owner_domain": "channel",
+      "message_full_names": [
+        "vrooli.vrooli_bridge.v1.channel.InteractiveSignalResponse"
+      ],
+      "reason": "PresenceService.ReportInteractiveSignalResponse carries the NodeFrame reply. The channel's node, channel and lease fields let the signal broker match that reply to the pending request before it answers the caller."
+    },
+    {
+      "code": "proto.shared_type_misplaced",
+      "owner_domain": "companion",
+      "message_full_names": [
+        "vrooli.vrooli_bridge.v1.companion.CompanionResponse"
+      ],
+      "reason": "Companion owns the lifecycle observation for a pending program operation. NodeFrame and PresenceService.ReportCompanionResponse both carry that observation to the companion manager."
+    },
+    {
+      "code": "proto.shared_type_misplaced",
+      "owner_domain": "interactive",
+      "message_full_names": [
+        "vrooli.vrooli_bridge.v1.interactive.RouteCandidate"
+      ],
+      "reason": "Interactive admission supplies the route candidates for a channel grant. The channel's InteractiveSignal carries those same candidates to the target for the pending session."
+    }
+  ]
+}

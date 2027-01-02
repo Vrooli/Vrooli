@@ -1,0 +1,31 @@
+{
+  "_metadata": {
+    "schema_version": "1.0.0",
+    "module": "editor-layer"
+  },
+  "requirements": [
+    {
+      "id": "IMG-P1-008",
+      "title": "Reversible editing",
+      "status": "complete",
+      "prd_ref": "OT-P1-008",
+      "category": "feature",
+      "description": "Enable, undo, reorder or restore a step and compare versions without changing an original.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "ui/src/studio/editing.test.ts",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/steps/engine_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ],
+      "criticality": "P1"
+    }
+  ]
+}

@@ -84,6 +84,41 @@ type fakeAgent struct {
 	events []AgentRunEvent
 }
 
+type contextProbeKey struct{}
+
+type contextSnapshot struct {
+	value        any
+	err          error
+	hasDeadline  bool
+	deadlineLeft time.Duration
+}
+
+type contextProbeAgent struct{ observed chan contextSnapshot }
+
+func (a contextProbeAgent) EnsureProfile(context.Context) error { return nil }
+func (a contextProbeAgent) CreateRun(context.Context, AgentRunRequest) (string, error) {
+	return "run", nil
+}
+func (a contextProbeAgent) GetRun(ctx context.Context, _ string) (*AgentRun, error) {
+	deadline, hasDeadline := ctx.Deadline()
+	a.observed <- contextSnapshot{value: ctx.Value(contextProbeKey{}), err: ctx.Err(), hasDeadline: hasDeadline, deadlineLeft: time.Until(deadline)}
+	return &AgentRun{ID: "run", Status: RunStatusFailed}, nil
+}
+func (a contextProbeAgent) GetRunEvents(context.Context, string, int64) ([]AgentRunEvent, error) {
+	return nil, nil
+}
+
+type contextProbeStore struct {
+	*memoryJobStore
+	observed chan contextSnapshot
+}
+
+func (s contextProbeStore) FailJob(ctx context.Context, jobID, message string, completedAt time.Time) error {
+	deadline, hasDeadline := ctx.Deadline()
+	s.observed <- contextSnapshot{value: ctx.Value(contextProbeKey{}), err: ctx.Err(), hasDeadline: hasDeadline, deadlineLeft: time.Until(deadline)}
+	return s.memoryJobStore.FailJob(ctx, jobID, message, completedAt)
+}
+
 func (f *fakeAgent) EnsureProfile(_ context.Context) error { return nil }
 
 func (f *fakeAgent) CreateRun(_ context.Context, _ AgentRunRequest) (string, error) {
@@ -174,5 +209,52 @@ func TestDeepSearchValidation(t *testing.T) {
 	_, err = service.StartSearch(context.Background(), DeepSearchRequest{})
 	if err == nil {
 		t.Fatalf("expected validation error")
+	}
+}
+
+func TestTrackRunOutlivesRequestCancellationWithBoundedContext(t *testing.T) {
+	agentContexts := make(chan contextSnapshot, 1)
+	storeContexts := make(chan contextSnapshot, 1)
+	service := &Service{
+		agent:        contextProbeAgent{observed: agentContexts},
+		store:        contextProbeStore{memoryJobStore: newMemoryJobStore(), observed: storeContexts},
+		pollInterval: time.Millisecond,
+		now:          time.Now,
+	}
+	requestCtx, cancel := context.WithCancel(context.WithValue(context.Background(), contextProbeKey{}, "request-trace"))
+	cancel()
+
+	done := make(chan struct{})
+	go func() {
+		service.trackRun(requestCtx, "job", "run", time.Second, 10)
+		close(done)
+	}()
+
+	select {
+	case observed := <-agentContexts:
+		if got := observed.value; got != "request-trace" {
+			t.Fatalf("tracker lost request context value: got %v", got)
+		}
+		if observed.err != nil {
+			t.Fatalf("tracker inherited request cancellation: %v", observed.err)
+		}
+		if !observed.hasDeadline || observed.deadlineLeft <= 0 {
+			t.Fatalf("tracker context is not bounded by the job timeout: %+v", observed)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("tracker did not query the durable agent run")
+	}
+	select {
+	case observed := <-storeContexts:
+		if observed.err != nil {
+			t.Fatalf("failure persistence used canceled context: %v", observed.err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("tracker did not persist the failed run")
+	}
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("tracker did not finish after the agent run failed")
 	}
 }

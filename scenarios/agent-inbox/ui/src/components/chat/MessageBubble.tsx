@@ -5,7 +5,7 @@ import {
 import type { Message, ToolCallRecord } from "../../lib/api";
 import type { AsyncStatusUpdate } from "../../hooks/useAsyncStatus";
 import type { ViewMode } from "../settings/Settings";
-import { useToast } from "../ui/toast";
+import { useToastActions } from "@vrooli/react-component-library/ToastManager/1";
 import { VersionPicker } from "./VersionPicker";
 import { getPreviousSibling, getNextSibling } from "../../lib/messageTree";
 import { MarkdownRenderer } from "../markdown";
@@ -34,7 +34,7 @@ const MessageBubbleInner = forwardRef<HTMLDivElement, MessageBubbleProps>(functi
   { message, viewMode, allMessages, siblingInfo, toolCallRecordMap, asyncOperationMap, onRegenerate, onSelectBranch, onFork, onEdit, onOpenAsyncDrawer, isRegenerating = false, isForking = false, isHighlighted = false },
   ref
 ) {
-  const { addToast } = useToast();
+  const toast = useToastActions();
   const isUser = message.role === "user";
   const isAssistant = message.role === "assistant";
   const isSystem = message.role === "system";
@@ -48,11 +48,11 @@ const MessageBubbleInner = forwardRef<HTMLDivElement, MessageBubbleProps>(functi
   const handleCopy = useCallback(async () => {
     try {
       await navigator.clipboard.writeText(message.content);
-      addToast("Copied to clipboard", "success");
+      toast.push({ title: "Copied to clipboard", tone: "success" });
     } catch {
-      addToast("Failed to copy", "error");
+      toast.push({ title: "Failed to copy", tone: "error" });
     }
-  }, [message.content, addToast]);
+  }, [message.content, toast]);
 
   const handleReadAloud = useCallback(() => {
     if (isSpeaking) {
@@ -60,19 +60,19 @@ const MessageBubbleInner = forwardRef<HTMLDivElement, MessageBubbleProps>(functi
       setIsSpeaking(false);
       return;
     }
-    if (!window.speechSynthesis) {
-      addToast("Text-to-speech not supported in this browser", "error");
+    if (typeof window.speechSynthesis === "undefined") {
+      toast.push({ title: "Text-to-speech not supported in this browser", tone: "error" });
       return;
     }
     const utterance = new SpeechSynthesisUtterance(message.content);
     utterance.onend = () => setIsSpeaking(false);
     utterance.onerror = () => {
       setIsSpeaking(false);
-      addToast("Speech synthesis failed", "error");
+      toast.push({ title: "Speech synthesis failed", tone: "error" });
     };
     window.speechSynthesis.speak(utterance);
     setIsSpeaking(true);
-  }, [message.content, isSpeaking, addToast]);
+  }, [message.content, isSpeaking, toast]);
 
   useEffect(() => {
     return () => {
@@ -81,8 +81,8 @@ const MessageBubbleInner = forwardRef<HTMLDivElement, MessageBubbleProps>(functi
   }, [isSpeaking]);
 
   const handleComingSoon = useCallback((feature: string) => {
-    addToast(`${feature} coming soon`, "info");
-  }, [addToast]);
+    toast.push({ title: `${feature} coming soon`, tone: "info" });
+  }, [toast]);
 
   const handleRegenerate = useCallback(() => {
     if (onRegenerate && isAssistant) onRegenerate(message.id);
@@ -119,7 +119,7 @@ const MessageBubbleInner = forwardRef<HTMLDivElement, MessageBubbleProps>(functi
     if (position === "user") {
       return (
         <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
-          <ActionButton icon={<Copy className={iconSize} />} tooltip="Copy" onClick={handleCopy} />
+          <ActionButton icon={<Copy className={iconSize} />} tooltip="Copy" onClick={() => { void handleCopy(); }} />
           <ActionButton icon={<Pencil className={iconSize} />} tooltip="Edit" onClick={handleEdit} />
           <ActionButton icon={<Trash2 className={iconSize} />} tooltip="Delete" onClick={handleDelete} />
           <ActionButton
@@ -146,7 +146,7 @@ const MessageBubbleInner = forwardRef<HTMLDivElement, MessageBubbleProps>(functi
             />
           )}
           <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
-            <ActionButton icon={<Copy className={iconSize} />} tooltip="Copy" onClick={handleCopy} />
+            <ActionButton icon={<Copy className={iconSize} />} tooltip="Copy" onClick={() => { void handleCopy(); }} />
             <ActionButton
               icon={isSpeaking ? <VolumeX className={iconSize} /> : <Volume2 className={iconSize} />}
               tooltip={isSpeaking ? "Stop reading" : "Read aloud"}

@@ -29,11 +29,11 @@
           "notes": "Tests validate campaign storage and persistence: TestCampaignStorage, TestSaveCampaign, TestLoadCampaign, TestLoadAllCampaigns, TestDeleteCampaignFile [REQ:VT-REQ-001]"
         },
         {
-          "type": "automation",
-          "ref": "bas/cases/01-campaign-tracking/api/campaign-lifecycle.json",
-          "phase": "integration",
-          "status": "failing",
-          "notes": "E2E workflow validates complete campaign lifecycle: create, verify, visit files, query, and delete [REQ:VT-REQ-001]"
+          "type": "test",
+          "ref": "api/campaign_journey_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestCampaignFirstVisitJourney verifies discovery, first visit, prioritization, coverage and deletion through the real API router with isolated storage. [REQ:VT-REQ-001]"
         }
       ]
     },
@@ -55,11 +55,11 @@
           "notes": "Tests validate visit tracking: TestVisitHandler, TestAdjustVisitHandler, TestVisitHandlerErrorPaths, TestAdjustVisitHandlerErrorPaths [REQ:VT-REQ-002]"
         },
         {
-          "type": "automation",
-          "ref": "bas/cases/01-campaign-tracking/api/campaign-lifecycle.json",
-          "phase": "integration",
-          "status": "failing",
-          "notes": "E2E workflow validates visit recording and tracking through complete campaign lifecycle [REQ:VT-REQ-002]"
+          "type": "test",
+          "ref": "api/campaign_journey_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestCampaignFirstVisitJourney verifies discovery, first visit, prioritization, coverage and deletion through the real API router with isolated storage. [REQ:VT-REQ-002]"
         }
       ]
     },
@@ -81,18 +81,11 @@
           "notes": "Tests validate staleness algorithm and prioritization: TestCalculateStalenessScore, TestUpdateStalenessScores, TestLeastVisitedHandler, TestMostStaleHandler [REQ:VT-REQ-003]"
         },
         {
-          "type": "automation",
-          "ref": "bas/cases/01-campaign-tracking/api/campaign-lifecycle.json",
-          "phase": "integration",
-          "status": "failing",
-          "notes": "E2E workflow validates staleness queries (least-visited and most-stale prioritization) [REQ:VT-REQ-003]"
-        },
-        {
-          "type": "automation",
-          "ref": "bas/cases/01-campaign-tracking/api/staleness-scoring.json",
-          "phase": "integration",
-          "status": "failing",
-          "notes": "E2E workflow validates staleness score calculation and prioritization logic [REQ:VT-REQ-003]"
+          "type": "test",
+          "ref": "api/campaign_journey_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestCampaignFirstVisitJourney verifies discovery, first visit, prioritization, coverage and deletion through the real API router with isolated storage. [REQ:VT-REQ-003]"
         }
       ]
     },
@@ -114,18 +107,18 @@
           "notes": "Tests validate file sync: TestStructureSyncHandler, TestSyncCampaignFilesErrorPaths [REQ:VT-REQ-004]"
         },
         {
-          "type": "automation",
-          "ref": "bas/cases/01-campaign-tracking/api/staleness-scoring.json",
-          "phase": "integration",
-          "status": "failing",
-          "notes": "E2E workflow validates file sync through structure/sync endpoint [REQ:VT-REQ-004]"
+          "type": "test",
+          "ref": "api/campaign_journey_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestCampaignFirstVisitJourney verifies discovery, first visit, prioritization, coverage and deletion through the real API router with isolated storage. [REQ:VT-REQ-004]"
         },
         {
-          "type": "automation",
-          "ref": "bas/cases/01-campaign-tracking/cli/campaign-management.json",
-          "phase": "integration",
-          "status": "failing",
-          "notes": "E2E CLI workflow validates campaign file tracking and management [REQ:VT-REQ-004]"
+          "type": "test",
+          "ref": "cli/campaign_journey_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestCampaignManagementJourney verifies CLI commands and sync against an isolated HTTP fixture. [REQ:VT-REQ-004]"
         }
       ]
     },
@@ -147,11 +140,83 @@
           "notes": "Tests validate JSON persistence: TestInitFileStorage, TestSaveCampaign, TestLoadCampaign, TestLoadAllCampaigns [REQ:VT-REQ-005]"
         },
         {
-          "type": "automation",
-          "ref": "bas/cases/01-campaign-tracking/api/campaign-lifecycle.json",
-          "phase": "integration",
-          "status": "failing",
-          "notes": "E2E workflow implicitly validates JSON persistence across operations"
+          "type": "test",
+          "ref": "api/campaign_journey_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestCampaignFirstVisitJourney verifies discovery, first visit, prioritization, coverage and deletion through the real API router with isolated storage. [REQ:VT-REQ-005]"
+        }
+      ]
+    },
+    {
+      "id": "VT-REQ-024",
+      "category": "campaign-tracking.attention",
+      "operational_target_id": "OT-P0-007",
+      "prd_ref": "OT-P0-007",
+      "title": "Concurrent revision-aware claims",
+      "description": "The API shall grant at most one live claim per file, preserve retry identity, and reject expired, foreign, or changed-revision completion.",
+      "priority": "P0",
+      "status": "in_progress",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/attention_test.go",
+          "phase": "unit",
+          "status": "pending"
+        }
+      ]
+    },
+    {
+      "id": "VT-REQ-025",
+      "category": "campaign-tracking.attention",
+      "operational_target_id": "OT-P0-008",
+      "prd_ref": "OT-P0-008",
+      "title": "Governed attention composition",
+      "description": "The scenario shall expose typed attention bindings and bounded composable programs; preview shall not consume work.",
+      "priority": "P0",
+      "status": "in_progress",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/attention_test.go",
+          "phase": "unit",
+          "status": "pending"
+        }
+      ]
+    },
+    {
+      "id": "VT-REQ-026",
+      "category": "campaign-tracking.attention",
+      "operational_target_id": "OT-P0-009",
+      "prd_ref": "OT-P0-009",
+      "title": "Durable concurrent campaign updates",
+      "description": "The store shall serialize transactions and reject detached stale writes without losing committed mutations.",
+      "priority": "P0",
+      "status": "in_progress",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/attention_test.go",
+          "phase": "unit",
+          "status": "pending"
+        }
+      ]
+    },
+    {
+      "id": "VT-REQ-027",
+      "category": "campaign-tracking.attention",
+      "operational_target_id": "OT-P0-006",
+      "prd_ref": "OT-P0-006",
+      "title": "Complete revision snapshots",
+      "description": "Sync shall preserve unambiguous renames and review history, invalidate changed revisions, and reject incomplete scans without applying deletions.",
+      "priority": "P0",
+      "status": "in_progress",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/attention_test.go",
+          "phase": "unit",
+          "status": "pending"
         }
       ]
     }

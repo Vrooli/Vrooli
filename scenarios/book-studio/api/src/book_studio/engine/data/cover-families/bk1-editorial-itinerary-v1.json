@@ -1,0 +1,39 @@
+{
+  "family_id": "bk1-editorial-itinerary-v1",
+  "book_id": "BK1",
+  "composition": "editorial-itinerary",
+  "palette": {
+    "paper": "#F2EBDD",
+    "ink": "#173D3A",
+    "accent": "#B84B31",
+    "rule": "#9DAB9E"
+  },
+  "type_pairing": {
+    "display": "Georgia, serif",
+    "text": "Arial, sans-serif",
+    "audit": "System stacks only; no bundled font files. Font licensing and glyph coverage remain unaudited."
+  },
+  "grid": {
+    "viewBox": "0 0 600 900",
+    "safeInset": 54,
+    "titleBand": [
+      54,
+      88,
+      492,
+      232
+    ],
+    "artSlot": [
+      260,
+      450,
+      330,
+      405
+    ],
+    "artScale": 1.38,
+    "displaySize": 57,
+    "titleAlign": "left"
+  },
+  "art_asset": "assets/covers/nb7/BK1/bk1-editorial-itinerary-v1.svg",
+  "source_family": "families/BK1/editorial-itinerary/family.json",
+  "art_sha256": "0219d1bad379d97c66ec44635c4ab9e4129dfef6f80d12ed5e5fc392289f0123",
+  "rights": "Original SVG geometry authored for this family; no external assets."
+}

@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sample neighbourhood fence campaign — SCRYR proof preview</title>
+<style>
+  :root { --ink:#17231f; --muted:#5c6b64; --line:#dbe4df; --soft:#f4f8f6; --accent:#126b4b; --warn:#fff4dd; --postcard:#f7f1e3; }
+  body { font: 16px/1.55 system-ui, -apple-system, Segoe UI, sans-serif; color: var(--ink); max-width: 920px; margin: 32px auto; padding: 0 20px; }
+  h1 { line-height: 1.15; margin-bottom: .2em; }
+  h2 { font-size: 1.12rem; margin-top: 2em; border-bottom: 1px solid var(--line); padding-bottom: .25em; }
+  h3 { font-size: 1rem; margin-bottom: .3em; }
+  .kicker { font: 600 12px/1.4 system-ui; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
+  .meta { color: var(--muted); font-size: 13px; }
+  aside { padding: 13px 16px; background: var(--warn); border-left: 4px solid #a76800; margin: 18px 0; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin: 14px 0; }
+  .card { border: 1px solid var(--line); border-radius: 10px; padding: 15px; background: #fff; }
+  .postcard { background: var(--postcard); border: 1px dashed #b9a77f; padding: 18px; border-radius: 8px; }
+  .postcard .brand { font-weight: 700; letter-spacing: .02em; }
+  .frame { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; margin: 12px 0; }
+  .bar { background: var(--soft); padding: 7px 12px; font: 12px/1.4 ui-monospace, monospace; color: var(--muted); border-bottom: 1px solid var(--line); }
+  .page { padding: 20px; }
+  .btn { display: inline-block; background: var(--accent); color: #fff; padding: 9px 14px; border-radius: 6px; font-weight: 600; text-decoration: none; }
+  table { border-collapse: collapse; width: 100%; font-size: .9rem; margin: 10px 0; }
+  th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  th { background: var(--soft); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  code { font-size: .88em; background: var(--soft); padding: 1px 4px; border-radius: 3px; }
+  .flow li { margin: .5em 0; }
+  .note { background: var(--soft); border-left: 3px solid var(--accent); padding: 12px 15px; }
+</style>
+<main>
+  <p class="kicker">SCRYR · sample neighbourhood campaign preview</p>
+  <h1>One service. One small area. One measurable test.</h1>
+  <p class="meta">Fictional example for a buyer conversation · 2026-12-15 · no real contractor identity, no client results, no leads promised</p>
+
+  <aside><strong>Illustrative sample.</strong> The business, area and outcome are fictional. This shows the shape of the campaign a fence contractor could run: a postcard, a tracked response page, an inquiry handoff and a short source log. It does not claim any lead volume, booked jobs or return.</aside>
+
+  <h2>1. Test design</h2>
+  <div class="grid">
+    <div class="card"><h3>Service</h3><p>Vinyl privacy fence installation — one offer, not a full catalogue.</p></div>
+    <div class="card"><h3>Area</h3><p>One small cluster of three neighbourhoods inside the contractor's service area.</p></div>
+    <div class="card"><h3>Window</h3><p>Four weeks. One fixed budget cap set by the operator before launch.</p></div>
+    <div class="card"><h3>Measure</h3><p>Page visits from the campaign tag, calls, completed inquiry forms and how each inquiry heard about the company.</p></div>
+  </div>
+
+  <h2>2. Postcard (front and back copy)</h2>
+  <div class="grid">
+    <div class="postcard">
+      <p class="brand">Sample Fence Co. — fictional example</p>
+      <h3>Planning a vinyl privacy fence in Sample Town?</h3>
+      <p>Get a straightforward quote from a local fence crew.</p>
+      <p><strong>Scan the code</strong> to request an estimate, or call the number on the other side.</p>
+      <p class="meta">Sample creative — replace business name, number and offer with approved facts before any print order.</p>
+    </div>
+    <div class="postcard">
+      <p class="meta">Sample Fence Co. · Sample Town, NJ · fictional example</p>
+      <h3>What happens when you scan:</h3>
+      <ol>
+        <li>Choose “vinyl privacy fence”.</li>
+        <li>Share your town and the best way to reach you.</li>
+        <li>We pass the request to the crew with “postcard” noted as the source.</li>
+      </ol>
+      <p><strong>Call:</strong> dedicated campaign number (not shown in this sample)</p>
+      <p class="meta">This is an advertisement for a fictional example. No homeowner data is included in this preview.</p>
+    </div>
+  </div>
+
+  <h2>3. Tracked response page (sample layout)</h2>
+  <div class="frame">
+    <div class="bar">https://example-sample.invalid/fence?src=postcard-sample-area-a</div>
+    <div class="page">
+      <h3>Vinyl privacy fence estimate — Sample Town area</h3>
+      <p>Tell us where the fence is and how to reach you. A local crew will follow up.</p>
+      <p><label>Fence type<br><strong>Vinyl privacy fence</strong></label></p>
+      <p><label>Town<br>Sample Town</label></p>
+      <p><label>Name / phone / email<br>__ sample form fields __</label></p>
+      <p><label>How did you hear about us?<br>Postcard · Referral · Search · Other</label></p>
+      <a class="btn" href="#" aria-disabled="true">Request estimate (sample only)</a>
+      <p class="meta">The page carries the campaign tag in the URL and records the visitor's selected source. No tracking pixel or personal list is promised.</p>
+    </div>
+  </div>
+
+  <h2>4. Inquiry handoff flow</h2>
+  <ol class="flow">
+    <li><strong>Postcard arrives</strong> with a QR code or typed short link carrying the campaign tag.</li>
+    <li><strong>Visitor opens the page</strong> and submits a short request; the page stores the source tag.</li>
+    <li><strong>Owner receives one notification</strong> with name, contact, town, fence type and source.</li>
+    <li><strong>Calls are logged</strong> against the campaign number or the “how did you hear” question.</li>
+    <li><strong>After four weeks</strong> the owner sees counts: visits, calls, forms and source answers, with the denominator and any missing data stated.</li>
+  </ol>
+
+  <h2>5. One-page scope (what a pilot includes)</h2>
+  <table>
+    <tbody>
+      <tr><th>Included</th><td>One service, one small area, postcard creative and print quote, tracked page, one-source inquiry handoff, a simple source log and a four-week readout.</td></tr>
+      <tr><th>Excluded</th><td>Guaranteed leads or booked jobs, homeowner personal data, broad county-wide campaigns, ongoing ad spend, or a claim of repeatability before the test.</td></tr>
+      <tr><th>Owner decisions</th><td>Area, budget cap, exact offer, phone route, print quantity and what happens after a request arrives.</td></tr>
+      <tr><th>Price</th><td>Not set in this sample. A pilot fee and separately accounted media would require operator approval and a written scope.</td></tr>
+      <tr><th>Privacy</th><td>Contractor identity, exact contact details and prospect data stay in the private store; repository samples use fictional names and lead IDs only.</td></tr>
+    </tbody>
+  </table>
+
+  <p class="note"><strong>Why this is a sample-first conversation.</strong> The contractor can see exactly what would be sent and what would be measured before paying for print or committing to a campaign. No results are promised and the test is small enough to stop.</p>
+</main>
+</html>

@@ -5,7 +5,7 @@
   display: flex;
   flex-direction: column;
   gap: 24px;
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
 }
 
 .resource-detail.loading-state {
@@ -15,7 +15,7 @@
   align-items: center;
   justify-content: center;
   gap: 16px;
-  color: var(--app-text-muted);
+  color: var(--color-muted-foreground);
 }
 
 .loading-state .loading-spinner {
@@ -48,7 +48,7 @@
   border-radius: 14px;
   border: 1px solid rgba(122, 160, 255, 0.28);
   background: rgba(15, 20, 42, 0.64);
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
   cursor: pointer;
   transition: background 160ms ease, transform 160ms ease, border-color 160ms ease;
 }
@@ -130,7 +130,7 @@
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
-  color: var(--app-text-muted);
+  color: var(--color-muted-foreground);
   font-size: 0.92rem;
 }
 
@@ -165,7 +165,7 @@
   border-radius: 12px;
   border: 1px solid rgba(122, 160, 255, 0.28);
   background: rgba(15, 20, 42, 0.6);
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
   cursor: pointer;
   transition: background 160ms ease, transform 160ms ease, border-color 160ms ease;
 }
@@ -245,7 +245,7 @@
 .resource-description-text {
   margin: 0;
   font-size: 0.98rem;
-  color: var(--app-text-muted);
+  color: var(--color-muted-foreground);
   line-height: 1.5;
 }
 
@@ -289,7 +289,7 @@
 
 .kv-value {
   font-size: 0.95rem;
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
   min-width: 0;
   word-break: break-word;
 }
@@ -301,7 +301,7 @@
 
 .kv-number,
 .kv-string {
-  color: var(--app-text-primary);
+  color: var(--color-foreground);
 }
 
 .kv-boolean.true {
@@ -472,7 +472,7 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  color: var(--app-text-muted);
+  color: var(--color-muted-foreground);
 }
 
 .paths-list li {
@@ -512,7 +512,7 @@
 .resource-detail-empty {
   border-color: rgba(122, 160, 255, 0.22);
   background: rgba(14, 20, 44, 0.68);
-  color: var(--app-text-muted);
+  color: var(--color-muted-foreground);
 }
 
 .retry-button {

@@ -1,0 +1,31 @@
+{
+  "_metadata": {
+    "schema_version": "1.0.0",
+    "module": "send"
+  },
+  "requirements": [
+    {
+      "id": "IMG-P0-023",
+      "prd_ref": "OT-P0-023",
+      "title": "Send out",
+      "description": "Select size and intended audience. Strip private details by default. Check obligations on the actual delivered version and retain the decision ID.",
+      "status": "complete",
+      "criticality": "P0",
+      "category": "send",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/decision_wiring_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "scripts/browser/journeys.py",
+          "phase": "integration",
+          "status": "implemented"
+        }
+      ]
+    }
+  ]
+}

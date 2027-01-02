@@ -1,14 +1,16 @@
-import { afterEach, vi } from 'vitest'
+import { afterEach, beforeEach, vi } from 'vitest';
+import { installJsdomTestEnvironment } from '@vrooli/api-base/testing';
+import '@testing-library/jest-dom/vitest';
+
+beforeEach(() => {
+  if (typeof window !== 'undefined') {
+    window.localStorage.clear();
+  }
+});
 
 afterEach(() => {
-  vi.clearAllMocks()
-  vi.restoreAllMocks()
-})
+  vi.clearAllMocks();
+  vi.restoreAllMocks();
+});
 
-if (typeof globalThis.ResizeObserver === 'undefined') {
-  globalThis.ResizeObserver = class ResizeObserver {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  }
-}
+installJsdomTestEnvironment();

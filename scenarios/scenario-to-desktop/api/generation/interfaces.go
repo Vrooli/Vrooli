@@ -5,7 +5,8 @@ package generation
 
 // Service orchestrates desktop generation operations.
 type Service interface {
-	// Generate generates a desktop application from a config.
+	// Generate generates a desktop application from an owned copy of config;
+	// scenario-derived defaults do not mutate the caller's shared config.
 	Generate(buildID string, config *DesktopConfig)
 
 	// QueueBuild queues a desktop build and returns the initial status.
@@ -27,7 +28,7 @@ type ScenarioAnalyzer interface {
 // IconSyncer syncs scenario icons into desktop assets.
 type IconSyncer interface {
 	// SyncIcons copies the best-available scenario icon into the Electron assets.
-	SyncIcons(scenario, outputDir string, logf func(string, map[string]interface{})) error
+	SyncIcons(scenario, outputDir, custom string, logf func(string, map[string]interface{})) error
 }
 
 // TemplateExecutor executes the template generator.

@@ -1,0 +1,7 @@
+.claim-source-comparison { margin: 12px; padding: 12px; border: 1px solid #dbe7de; border-radius: 8px; font-size: 0.875rem; }
+.claim-source-comparison summary { cursor: pointer; font-weight: 600; }
+.claim-source-comparison > p, .claim-source-columns section > p { margin: 8px 0; }
+.claim-source-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.claim-source-columns h3, .claim-source-columns h4 { margin: 10px 0 4px; font-weight: 600; }
+.claim-source-text { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 20rem; overflow: auto; padding: 10px; background: #f5f8f5; border-radius: 6px; }
+@media (max-width: 700px) { .claim-source-columns { grid-template-columns: 1fr; } }

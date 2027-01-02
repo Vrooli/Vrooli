@@ -1,0 +1,97 @@
+{
+  "variant": 1,
+  "role": "cover",
+  "title": "How a Street Works",
+  "subject": "a quiet city street at night with lit street lamps, a leafy tree, a crossing and geometric shopfront shadows in deep blue and warm amber",
+  "style_id": "dark-deco-cover",
+  "style_name": "Dark Deco Cover",
+  "summary": "Jewel-toned Art Deco geometry, symmetry and restrained metallic glamour.",
+  "medium": "either",
+  "aesthetic_refs": [
+    "reference-seeds#reference-seeds-dark-deco",
+    "historic-movements#historic-movements-art-deco-1925-1940-dark-deco",
+    "surfaces-materials-finishes#surfaces-materials-finishes-fluted-reeded-glass"
+  ],
+  "form": {
+    "palette": {
+      "option": "emerald-brass",
+      "prompt": "deep emerald, near-black and brass gold on cream",
+      "source": "random"
+    },
+    "composition": {
+      "option": "radiant-sunburst",
+      "prompt": "a restrained geometric sunburst behind a central motif",
+      "source": "random"
+    },
+    "surface": {
+      "option": "reeded-glass",
+      "prompt": "soft fluted/reeded glass texture and fine print grain",
+      "source": "random"
+    }
+  },
+  "form_axis_sources": {
+    "palette": "random",
+    "composition": "random",
+    "surface": "random"
+  },
+  "prompt": "Standalone illustration artwork only: one visual scene, never a poster, mockup or typographic layout. Do not draw any writing, lettering, signage, labels, banners or letter-like marks anywhere. Wordless illustration of a quiet city street at night with lit street lamps, a leafy tree, a crossing and geometric shopfront shadows in deep blue and warm amber. Symmetrical stepped geometric composition, deep jewel-toned palette with restrained metallic gold or brass linework, subtle fluted/reeded glass or lacquer texture, elegant elongated shapes and dramatic chiaroscuro, sophisticated 1920s-30s print artwork. deep emerald, near-black and brass gold on cream a restrained geometric sunburst behind a central motif soft fluted/reeded glass texture and fine print grain Keep a quiet symmetrical panel for a calm open area; no typography, letters, numbers or monograms. Use symmetry, stepped arches/rays and one central motif; keep a calm open area panel unornamented and high contrast. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type.",
+  "negative": "modern neon cyberpunk, messy asymmetry, photo, 3d render, ornate Victorian floral, excessive noise, typography, letters, numbers, logo, watermark, signature, border, words, letters, title text, author name, typography",
+  "route": {
+    "id": "programmatic-vector",
+    "name": "Programmatic vector / code-rendered art",
+    "why": "Deterministic, sharp at any size, cheap, editable from source; requires a capable coding agent or graphics-studio's procedural surfaces; Chrome/SVG or graphics-studio supplies the raster/PDF.",
+    "owner": "scenarios/graphics-studio · scenarios/book-studio · capable coding agent",
+    "model_policy": null,
+    "fallback_route": "image-tools-ai"
+  },
+  "post_routes": [
+    "live-type-composition",
+    "deterministic-ops"
+  ],
+  "image_tools": null,
+  "output": {
+    "width_px": 1184,
+    "height_px": 1536,
+    "dpi": 300,
+    "print_box_in": {
+      "width": 8.5,
+      "height": 11
+    },
+    "placement": "cover",
+    "live_type": "compose separately with book-studio live-type-composition using packages/design-fonts"
+  },
+  "provenance": {
+    "style_source": "packages/asset-generation/styles",
+    "prompt_sha256": "e9495005e59a0fe12e124348fe6557e10e2910e19ecf673fe673cd2bf13d7f12",
+    "negative_sha256": "3b95df6fff47263756f8b24801a787d93e590e5753f8816c845ba7d20bfadcea",
+    "seed": 973810713,
+    "aesthetic_refs": [
+      "reference-seeds#reference-seeds-dark-deco",
+      "historic-movements#historic-movements-art-deco-1925-1940-dark-deco",
+      "surfaces-materials-finishes#surfaces-materials-finishes-fluted-reeded-glass"
+    ],
+    "retain": [
+      "prompt",
+      "negative",
+      "model",
+      "seed",
+      "width_px",
+      "height_px",
+      "output_sha256",
+      "rights"
+    ]
+  },
+  "checks": [
+    "thumbnail-title-legibility",
+    "title-contrast-on-art",
+    "no-lettering-in-art"
+  ],
+  "evidence": [
+    "design-intelligence L12 reference-seeds#dark-deco",
+    "book-interiors 01/cover-title-is-art",
+    "design-intelligence L14 cover hierarchy"
+  ],
+  "defaults_why": "Generate multiple complete cover directions by default using distinct styles; art route follows the style medium and tool availability, and live type is always composed separately.",
+  "book_type": "illustrated-nonfiction",
+  "job_name": "scover2"
+}

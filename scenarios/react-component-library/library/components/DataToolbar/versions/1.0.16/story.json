@@ -1,0 +1,833 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "density": "comfortable",
+        "filterOptions": [
+          {
+            "count": 12,
+            "id": "open",
+            "label": "Open"
+          },
+          {
+            "count": 4,
+            "id": "mine",
+            "label": "Assigned to me"
+          },
+          {
+            "count": 2,
+            "id": "stale",
+            "label": "Stale"
+          }
+        ],
+        "lastUpdatedLabel": "Updated 2 minutes ago",
+        "sortOptions": [
+          {
+            "id": "updated",
+            "label": "Recently updated"
+          },
+          {
+            "id": "name",
+            "label": "Name"
+          }
+        ],
+        "status": "idle",
+        "views": [
+          {
+            "count": 18,
+            "id": "all",
+            "label": "All work"
+          },
+          {
+            "count": 5,
+            "id": "review",
+            "label": "Needs review"
+          }
+        ]
+      },
+      "composition": {
+        "specimen": {
+          "export": "Toolbar",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Updated 2 minutes ago"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-data-toolbar] [data-rcl-data-toolbar-views] button",
+          "value": "2"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-data-toolbar] select option",
+          "value": "2"
+        },
+        {
+          "kind": "role",
+          "name": "Refresh",
+          "role": "button"
+        },
+        {
+          "kind": "role",
+          "name": "Export",
+          "role": "button"
+        },
+        {
+          "kind": "role",
+          "name": "Columns",
+          "role": "button"
+        },
+        {
+          "kind": "role",
+          "name": "Comfortable",
+          "role": "button"
+        }
+      ],
+      "id": "default",
+      "name": "Default",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "density": "comfortable",
+        "filterOptions": [
+          {
+            "count": 12,
+            "id": "open",
+            "label": "Open"
+          },
+          {
+            "count": 4,
+            "id": "mine",
+            "label": "Assigned to me"
+          },
+          {
+            "count": 2,
+            "id": "stale",
+            "label": "Stale"
+          }
+        ],
+        "lastUpdatedLabel": "Updated 2 minutes ago",
+        "sortOptions": [
+          {
+            "id": "updated",
+            "label": "Recently updated"
+          },
+          {
+            "id": "name",
+            "label": "Name"
+          }
+        ],
+        "status": "refreshing",
+        "views": [
+          {
+            "count": 18,
+            "id": "all",
+            "label": "All work"
+          },
+          {
+            "count": 5,
+            "id": "review",
+            "label": "Needs review"
+          }
+        ]
+      },
+      "axis": "status",
+      "composition": {
+        "specimen": {
+          "export": "Toolbar",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "refreshing"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "role": "status"
+        },
+        {
+          "kind": "text",
+          "value": "Updating results…"
+        }
+      ],
+      "id": "status-refreshing",
+      "name": "Refreshing",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "density": "comfortable",
+        "filterOptions": [
+          {
+            "count": 12,
+            "id": "open",
+            "label": "Open"
+          },
+          {
+            "count": 4,
+            "id": "mine",
+            "label": "Assigned to me"
+          },
+          {
+            "count": 2,
+            "id": "stale",
+            "label": "Stale"
+          }
+        ],
+        "lastUpdatedLabel": "Updated 2 minutes ago",
+        "sortOptions": [
+          {
+            "id": "updated",
+            "label": "Recently updated"
+          },
+          {
+            "id": "name",
+            "label": "Name"
+          }
+        ],
+        "status": "stale",
+        "views": [
+          {
+            "count": 18,
+            "id": "all",
+            "label": "All work"
+          },
+          {
+            "count": 5,
+            "id": "review",
+            "label": "Needs review"
+          }
+        ]
+      },
+      "axis": "status",
+      "composition": {
+        "specimen": {
+          "export": "Toolbar",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "stale"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Showing results from the last update"
+        }
+      ],
+      "id": "status-stale",
+      "name": "Stale",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "density": "comfortable",
+        "filterOptions": [
+          {
+            "count": 12,
+            "id": "open",
+            "label": "Open"
+          },
+          {
+            "count": 4,
+            "id": "mine",
+            "label": "Assigned to me"
+          },
+          {
+            "count": 2,
+            "id": "stale",
+            "label": "Stale"
+          }
+        ],
+        "lastUpdatedLabel": "Updated 2 minutes ago",
+        "sortOptions": [
+          {
+            "id": "updated",
+            "label": "Recently updated"
+          },
+          {
+            "id": "name",
+            "label": "Name"
+          }
+        ],
+        "status": "offline",
+        "views": [
+          {
+            "count": 18,
+            "id": "all",
+            "label": "All work"
+          },
+          {
+            "count": 5,
+            "id": "review",
+            "label": "Needs review"
+          }
+        ]
+      },
+      "axis": "status",
+      "composition": {
+        "specimen": {
+          "export": "Toolbar",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "offline"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Offline · showing saved results"
+        }
+      ],
+      "id": "status-offline",
+      "name": "Offline",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "density": "compact",
+        "filterOptions": [
+          {
+            "count": 12,
+            "id": "open",
+            "label": "Open"
+          },
+          {
+            "count": 4,
+            "id": "mine",
+            "label": "Assigned to me"
+          },
+          {
+            "count": 2,
+            "id": "stale",
+            "label": "Stale"
+          }
+        ],
+        "lastUpdatedLabel": "Updated 2 minutes ago",
+        "sortOptions": [
+          {
+            "id": "updated",
+            "label": "Recently updated"
+          },
+          {
+            "id": "name",
+            "label": "Name"
+          }
+        ],
+        "status": "idle",
+        "views": [
+          {
+            "count": 18,
+            "id": "all",
+            "label": "All work"
+          },
+          {
+            "count": 5,
+            "id": "review",
+            "label": "Needs review"
+          }
+        ]
+      },
+      "axis": "density",
+      "composition": {
+        "specimen": {
+          "export": "Toolbar",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "density": [
+          "compact"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "aria-pressed",
+          "kind": "attribute",
+          "selector": "[data-rcl-data-toolbar] [data-rcl-toolbar-item]:last-child \u003e button",
+          "value": "true"
+        },
+        {
+          "kind": "role",
+          "name": "Compact",
+          "role": "button"
+        }
+      ],
+      "id": "density-compact",
+      "name": "Compact density",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "density": "comfortable",
+        "filterOptions": [],
+        "sortOptions": [],
+        "status": "idle",
+        "views": []
+      },
+      "composition": {
+        "specimen": {
+          "export": "Toolbar",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-data-toolbar] [data-rcl-data-toolbar-views] button",
+          "value": "0"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-data-toolbar] select option",
+          "value": "0"
+        },
+        {
+          "kind": "role",
+          "name": "Refresh",
+          "role": "button"
+        }
+      ],
+      "id": "empty",
+      "name": "Bare toolbar",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "density": "comfortable",
+        "filterOptions": [
+          {
+            "count": 12,
+            "id": "open",
+            "label": "Open"
+          }
+        ],
+        "lastUpdatedLabel": "Updated 2 minutes ago",
+        "sortOptions": [
+          {
+            "id": "updated",
+            "label": "Recently updated"
+          }
+        ],
+        "status": "idle",
+        "views": [
+          {
+            "count": 18,
+            "id": "all",
+            "label": "All work"
+          }
+        ]
+      },
+      "composition": {
+        "specimen": {
+          "export": "Toolbar",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-data-toolbar] [data-rcl-data-toolbar-views] button",
+          "value": "1"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-data-toolbar] select option",
+          "value": "1"
+        }
+      ],
+      "id": "one",
+      "name": "One view and sort",
+      "role": "boundary",
+      "states": [
+        "one"
+      ]
+    },
+    {
+      "args": {
+        "density": "comfortable",
+        "filterOptions": [
+          {
+            "count": 12,
+            "id": "open",
+            "label": "Open"
+          },
+          {
+            "count": 4,
+            "id": "mine",
+            "label": "Assigned to me"
+          },
+          {
+            "count": 2,
+            "id": "stale",
+            "label": "Stale"
+          },
+          {
+            "id": "tag-1",
+            "label": "Tag 1"
+          },
+          {
+            "id": "tag-2",
+            "label": "Tag 2"
+          },
+          {
+            "id": "tag-3",
+            "label": "Tag 3"
+          },
+          {
+            "id": "tag-4",
+            "label": "Tag 4"
+          },
+          {
+            "id": "tag-5",
+            "label": "Tag 5"
+          }
+        ],
+        "lastUpdatedLabel": "Updated 2 minutes ago",
+        "sortOptions": [
+          {
+            "id": "updated",
+            "label": "Recently updated"
+          },
+          {
+            "id": "name",
+            "label": "Name"
+          },
+          {
+            "id": "sort-1",
+            "label": "Sort by field 1"
+          },
+          {
+            "id": "sort-2",
+            "label": "Sort by field 2"
+          },
+          {
+            "id": "sort-3",
+            "label": "Sort by field 3"
+          }
+        ],
+        "status": "idle",
+        "views": [
+          {
+            "count": 18,
+            "id": "all",
+            "label": "All work"
+          },
+          {
+            "count": 5,
+            "id": "review",
+            "label": "Needs review"
+          },
+          {
+            "count": 3,
+            "id": "view-1",
+            "label": "Saved view 1"
+          },
+          {
+            "count": 6,
+            "id": "view-2",
+            "label": "Saved view 2"
+          },
+          {
+            "count": 9,
+            "id": "view-3",
+            "label": "Saved view 3"
+          },
+          {
+            "count": 12,
+            "id": "view-4",
+            "label": "Saved view 4"
+          }
+        ]
+      },
+      "composition": {
+        "specimen": {
+          "export": "Toolbar",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-data-toolbar] [data-rcl-data-toolbar-views] button",
+          "value": "6"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-data-toolbar] select option",
+          "value": "5"
+        }
+      ],
+      "id": "many",
+      "name": "Many views and sorts",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    },
+    {
+      "args": {
+        "density": "comfortable",
+        "filterOptions": [
+          {
+            "count": 12,
+            "id": "open",
+            "label": "Open"
+          },
+          {
+            "count": 4,
+            "id": "mine",
+            "label": "Assigned to me"
+          },
+          {
+            "count": 2,
+            "id": "stale",
+            "label": "Stale"
+          }
+        ],
+        "lastUpdatedLabel": "Quarterly migration review for the shared design system across every workspace and connected deployment target",
+        "queryLabel": "Quarterly migration review for the shared design system across every workspace and connected deployment target",
+        "sortOptions": [
+          {
+            "id": "long",
+            "label": "Quarterly migration review for the shared design system across every workspace and connected deployment target"
+          }
+        ],
+        "status": "stale",
+        "statusMessage": "Quarterly migration review for the shared design system across every workspace and connected deployment target",
+        "views": [
+          {
+            "count": 1234,
+            "id": "long",
+            "label": "Quarterly migration review for the shared design system across every workspace and connected deployment target"
+          }
+        ]
+      },
+      "composition": {
+        "specimen": {
+          "export": "Toolbar",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Quarterly migration review"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-data-toolbar]"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long copy wraps",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    },
+    {
+      "args": {
+        "defaultDensity": "compact",
+        "filterOptions": [
+          {
+            "count": 12,
+            "id": "open",
+            "label": "Open"
+          },
+          {
+            "count": 4,
+            "id": "mine",
+            "label": "Assigned to me"
+          },
+          {
+            "count": 2,
+            "id": "stale",
+            "label": "Stale"
+          }
+        ],
+        "lastUpdatedLabel": "Updated 2 minutes ago",
+        "sortOptions": [
+          {
+            "id": "updated",
+            "label": "Recently updated"
+          },
+          {
+            "id": "name",
+            "label": "Name"
+          }
+        ],
+        "status": "idle",
+        "views": [
+          {
+            "count": 18,
+            "id": "all",
+            "label": "All work"
+          },
+          {
+            "count": 5,
+            "id": "review",
+            "label": "Needs review"
+          }
+        ]
+      },
+      "axis": "defaultDensity",
+      "composition": {
+        "specimen": {
+          "export": "Toolbar",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "defaultDensity": [
+          "compact"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "aria-pressed",
+          "kind": "attribute",
+          "selector": "[data-rcl-data-toolbar] [data-rcl-toolbar-item]:last-child \u003e button",
+          "value": "true"
+        },
+        {
+          "kind": "role",
+          "name": "Compact",
+          "role": "button"
+        }
+      ],
+      "id": "default-density-compact",
+      "inert": {
+        "reason": "defaultDensity only seeds the density the toolbar holds itself when density is not controlled, so it draws the same toolbar as the controlled compact density.",
+        "sameAs": "density-compact"
+      },
+      "name": "Starts compact",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "defaultDensity": "comfortable",
+        "filterOptions": [
+          {
+            "count": 12,
+            "id": "open",
+            "label": "Open"
+          },
+          {
+            "count": 4,
+            "id": "mine",
+            "label": "Assigned to me"
+          },
+          {
+            "count": 2,
+            "id": "stale",
+            "label": "Stale"
+          }
+        ],
+        "lastUpdatedLabel": "Updated 2 minutes ago",
+        "sortOptions": [
+          {
+            "id": "updated",
+            "label": "Recently updated"
+          },
+          {
+            "id": "name",
+            "label": "Name"
+          }
+        ],
+        "status": "idle",
+        "views": [
+          {
+            "count": 18,
+            "id": "all",
+            "label": "All work"
+          },
+          {
+            "count": 5,
+            "id": "review",
+            "label": "Needs review"
+          }
+        ]
+      },
+      "axis": "defaultDensity",
+      "composition": {
+        "specimen": {
+          "export": "Toolbar",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "defaultDensity": [
+          "comfortable"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Updated 2 minutes ago"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-data-toolbar] [data-rcl-data-toolbar-views] button",
+          "value": "2"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-data-toolbar] select option",
+          "value": "2"
+        },
+        {
+          "kind": "role",
+          "name": "Refresh",
+          "role": "button"
+        },
+        {
+          "kind": "role",
+          "name": "Export",
+          "role": "button"
+        },
+        {
+          "kind": "role",
+          "name": "Columns",
+          "role": "button"
+        },
+        {
+          "kind": "role",
+          "name": "Comfortable",
+          "role": "button"
+        }
+      ],
+      "id": "default-density-comfortable",
+      "inert": {
+        "reason": "defaultDensity only seeds the density the toolbar holds itself when density is not controlled, so it draws the same toolbar as the controlled comfortable density.",
+        "sameAs": "default"
+      },
+      "name": "Starts comfortable",
+      "role": "axis"
+    }
+  ],
+  "title": "DataToolbar"
+}

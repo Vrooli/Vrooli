@@ -1,0 +1,102 @@
+{
+  "rule": "poster-safe-margin",
+  "broken": {
+    "expected": "fail",
+    "input": {
+      "poster": {
+        "elements": [
+          {
+            "id": "headline",
+            "role": "headline",
+            "box": {
+              "x": 0.01,
+              "y": 0.18,
+              "w": 0.6,
+              "h": 0.16
+            }
+          },
+          {
+            "id": "endline",
+            "role": "endline",
+            "box": {
+              "x": 0.08,
+              "y": 0.82,
+              "w": 0.4,
+              "h": 0.05
+            }
+          }
+        ]
+      }
+    }
+  },
+  "clean": {
+    "expected": "pass",
+    "input": {
+      "poster": {
+        "headline_relation": "overprint",
+        "elements": [
+          {
+            "id": "headline",
+            "role": "headline",
+            "text": "Make It Remarkable",
+            "words": 3,
+            "size_share": 0.12,
+            "typeface": "archivo",
+            "box": {
+              "x": 0.08,
+              "y": 0.18,
+              "w": 0.6,
+              "h": 0.16
+            }
+          },
+          {
+            "id": "endline",
+            "role": "endline",
+            "text": "One fact",
+            "words": 2,
+            "size_share": 0.022,
+            "typeface": "archivo",
+            "box": {
+              "x": 0.08,
+              "y": 0.82,
+              "w": 0.4,
+              "h": 0.05
+            }
+          },
+          {
+            "id": "brand",
+            "role": "brand",
+            "text": "VROOLI",
+            "words": 1,
+            "size_share": 0.02,
+            "typeface": "archivo",
+            "box": {
+              "x": 0.08,
+              "y": 0.07,
+              "w": 0.2,
+              "h": 0.03
+            }
+          }
+        ],
+        "contrast_samples": [
+          {
+            "id": "headline",
+            "role": "headline",
+            "fg": "#f3f2e8",
+            "bg": "#111310",
+            "ratio": 15.2,
+            "size_share": 0.12
+          },
+          {
+            "id": "endline",
+            "role": "endline",
+            "fg": "#f3f2e8",
+            "bg": "#111310",
+            "ratio": 15.2,
+            "size_share": 0.022
+          }
+        ]
+      }
+    }
+  }
+}

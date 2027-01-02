@@ -1,0 +1,35 @@
+{
+  "createdAt": "2026-12-16T00:00:00Z",
+  "description": "Reference channel decomposition: OverSimplified. Retell a historical event as a funny, fast story of motives and mistakes, with an animated map.",
+  "entry": "SKILL.md",
+  "icon": "youtube",
+  "id": "video-channel-oversimplified",
+  "kind": "skill",
+  "license": "CC-BY-4.0",
+  "modes": [
+    "practice"
+  ],
+  "name": "video-channel-oversimplified",
+  "origin": {
+    "kind": "authored"
+  },
+  "requires": {
+    "commands": [
+      "python3 tools/media-production/video_registry.py channels show",
+      "python3 tools/media-production/video_capabilities.py plan"
+    ],
+    "scenarios": [
+      "prompt-manager",
+      "video-studio"
+    ]
+  },
+  "revision": 1,
+  "schemaVersion": 1,
+  "status": "active",
+  "tags": [
+    "video",
+    "channel",
+    "educational"
+  ],
+  "updatedAt": "2026-12-16T00:00:00Z"
+}

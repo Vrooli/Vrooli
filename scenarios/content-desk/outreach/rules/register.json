@@ -1,0 +1,466 @@
+{
+  "schema": "vrooli.outreach.rule-register/v1",
+  "workstream": "OE1",
+  "updated": "2026-12-22",
+  "platform_clauses": [
+    {
+      "id": "upwork-precontract-7-2",
+      "platform": "Upwork",
+      "source_title": "Upwork Terms of Service, section 7.2",
+      "source": "https://www.upwork.com/legal",
+      "source_revision": "Legal Center page observed 2026-12-22; section 7.2 text applies to Basic and Business Plus clients; Enterprise excluded",
+      "checked_on": "2026-12-22",
+      "clause": "Prior to entering into a Service Contract, you agree to communicate with other Users exclusively through Upwork.",
+      "application": "Marketplace-originated work stays on-platform before contract; classify uncertain origin as marketplace-originated.",
+      "route_gate": {
+        "source_markers": [
+          "upwork.com",
+          "upwork"
+        ],
+        "allowed_channels": [
+          "upwork"
+        ]
+      }
+    },
+    {
+      "id": "freelancer-communication-13",
+      "platform": "Freelancer.com",
+      "source_title": "User Agreement, section 13: Communication With Other Users",
+      "source": "https://www.freelancer.com/about/terms",
+      "source_revision": "Current page observed 2026-12-22",
+      "checked_on": "2026-12-22",
+      "clause": "Unless you have a prior relationship with a User, you must only communicate with Users via the Website.",
+      "application": "Do not route a marketplace-originated lead off-site before contract or a verified exception.",
+      "route_gate": {
+        "source_markers": [
+          "freelancer.com",
+          "freelancer"
+        ],
+        "allowed_channels": [
+          "freelancer"
+        ]
+      }
+    },
+    {
+      "id": "fiverr-off-platform-policy",
+      "platform": "Fiverr",
+      "source_title": "Stay protected: Fiverr’s off-platform policy",
+      "source": "https://help.fiverr.com/hc/en-us/articles/37333227794193-Stay-protected-Fiverr-s-off-platform-policy",
+      "source_revision": "Current Help Center article ID 37333227794193, observed 2026-12-22",
+      "checked_on": "2026-12-22",
+      "clause": "Communication through third-party tools is permitted only after an order has been placed.",
+      "application": "No external contact for a Fiverr-originated lead before an order; no unsolicited Fiverr messaging.",
+      "route_gate": {
+        "source_markers": [
+          "fiverr.com",
+          "fiverr"
+        ],
+        "allowed_channels": [
+          "fiverr"
+        ]
+      }
+    },
+    {
+      "id": "contra-automated-outreach",
+      "platform": "Contra",
+      "source_title": "Contra Terms of Service, Rate Limits and Automated Outreach",
+      "source": "https://contra.com/policies/terms",
+      "source_revision": "Terms state updated as of April 9, 2026; current page observed 2026-12-22",
+      "checked_on": "2026-12-22",
+      "clause": "Any attempt to circumvent such limits, including through the use of multiple accounts, automated tools, or coordinated activity, constitutes a violation of these Terms.",
+      "application": "Keep any Contra interaction manual and within its rules; do not automate platform outreach.",
+      "route_gate": {
+        "source_markers": [
+          "contra.com",
+          "contra"
+        ],
+        "allowed_channels": [
+          "contra"
+        ]
+      }
+    },
+    {
+      "id": "linkedin-automation-8-2",
+      "platform": "LinkedIn",
+      "source_title": "LinkedIn User Agreement, section 8.2",
+      "source": "https://www.linkedin.com/legal/user-agreement",
+      "source_revision": "Current User Agreement section observed 2026-12-22",
+      "checked_on": "2026-12-22",
+      "clause": "Use bots or other unauthorized automated methods to access the Services, add or download contacts, send or redirect messages.",
+      "application": "LinkedIn is handled by the operator by hand; no automation, scraping or contact harvesting.",
+      "route_gate": {
+        "source_markers": [
+          "linkedin.com",
+          "linkedin"
+        ],
+        "allowed_channels": [
+          "operator_manual"
+        ]
+      }
+    },
+    {
+      "id": "hacker-news-guidelines-promotion",
+      "platform": "HN",
+      "source_title": "Hacker News Guidelines",
+      "source": "https://news.ycombinator.com/newsguidelines.html",
+      "source_revision": "Current guidelines observed 2026-12-22",
+      "checked_on": "2026-12-22",
+      "clause": "Please don't use HN primarily for promotion. Please don't put generated text in HN posts.",
+      "application": "No agent-generated or AI-edited HN copy; any operator-written contribution must fit the thread and be useful on its own.",
+      "route_gate": {
+        "source_markers": [
+          "news.ycombinator.com",
+          "hackernews",
+          "hn"
+        ],
+        "allowed_channels": [
+          "operator_manual"
+        ]
+      }
+    },
+    {
+      "id": "reddit-automated-collection",
+      "platform": "Reddit",
+      "source_title": "Reddit User Agreement, section 7",
+      "source": "https://redditinc.com/policies/user-agreement",
+      "source_revision": "Current User Agreement revision dated December 15, 2026; observed 2026-12-22",
+      "checked_on": "2026-12-22",
+      "clause": "Scraping the Services without Reddit's prior written consent is prohibited.",
+      "application": "No scraping or automated collection; any public reply requires the subreddit’s current rules and exact operator approval.",
+      "route_gate": {
+        "source_markers": [
+          "reddit.com",
+          "reddit"
+        ],
+        "allowed_channels": [
+          "operator_manual"
+        ]
+      }
+    },
+    {
+      "id": "n8n-community-spam",
+      "platform": "n8n forum",
+      "source_title": "n8n Community Guidelines",
+      "source": "https://community.n8n.io/guidelines?tl=en",
+      "source_revision": "Current guidelines observed 2026-12-22",
+      "checked_on": "2026-12-22",
+      "clause": "Respect our forum. Don’t post spam or otherwise vandalize the forum.",
+      "application": "A public reply must contribute to the discussion; no unsolicited pitch, automated post or repetitive template.",
+      "route_gate": {
+        "source_markers": [
+          "community.n8n.io",
+          "n8n"
+        ],
+        "allowed_channels": [
+          "operator_manual"
+        ]
+      }
+    },
+    {
+      "id": "make-community-promotion",
+      "platform": "Make forum",
+      "source_title": "Mastering the Make Community: Get Started",
+      "source": "https://community.make.com/t/mastering-the-make-community-get-started/11682",
+      "source_revision": "Current pinned community guide observed 2026-12-22",
+      "checked_on": "2026-12-22",
+      "clause": "All contributions must be your own. Do not plagiarize, use AI to generate your answers, or post duplicate content.",
+      "application": "No AI-generated answers; service promotion is confined to the designated Hire a Pro category.",
+      "route_gate": {
+        "source_markers": [
+          "community.make.com",
+          "make"
+        ],
+        "allowed_channels": [
+          "make_hire_a_pro"
+        ]
+      }
+    },
+    {
+      "id": "wellfound-no-solicitation",
+      "platform": "Wellfound",
+      "source_title": "Code of Conduct for job seekers",
+      "source": "https://help.wellfound.com/article/765-what-is-the-code-of-conduct-for-job-seekers",
+      "source_revision": "Current Support page observed 2026-12-22",
+      "checked_on": "2026-12-22",
+      "clause": "You will be restricted from using Wellfound if you use the site for advertising or soliciting goods or services.",
+      "application": "Do not pitch services through job applications or hiring messages; use the platform only for job-related hiring.",
+      "route_gate": {
+        "source_markers": [
+          "wellfound.com",
+          "wellfound",
+          "angel.co"
+        ],
+        "allowed_channels": [
+          "wellfound"
+        ]
+      }
+    },
+    {
+      "id": "can-spam-ftc-guide",
+      "platform": "CAN-SPAM",
+      "source_title": "FTC CAN-SPAM Act: A Compliance Guide for Business",
+      "source": "https://www.ftc.gov/business-guidance/resources/can-spam-act-compliance-guide-business",
+      "source_revision": "Current FTC guide observed 2026-12-22",
+      "checked_on": "2026-12-22",
+      "clause": "The law makes no exception for business-to-business email.",
+      "application": "Commercial B2B email still requires accurate headers, truthful subject, ad identification, postal address and working opt-out; honor opt-out within 10 business days."
+    },
+    {
+      "id": "tcpa-us-code-227",
+      "platform": "TCPA",
+      "source_title": "47 U.S.C. § 227(b)(1)(A)",
+      "source": "https://docs.fcc.gov/public/attachments/FCC-24-24A1.pdf",
+      "source_revision": "FCC Order FCC 24-24 (2024), revocation guidance; current primary FCC order observed 2026-12-22",
+      "checked_on": "2026-12-22",
+      "clause": "callers honor company-specific do-not-call and revocation-of-consent requests within a reasonable time, not to exceed 10 business days after receipt of the request.",
+      "application": "This product slice blocks calls and SMS; no consent workflow or operator grant exists, so any call/text request remains held."
+    }
+  ],
+  "review_status": "operator_legal_review_required",
+  "scope_note": "Operational policy for this outreach system on 2026-12-15. It is not legal advice. Any new jurisdiction, channel or regulated vertical fails closed until the operator and appropriate legal review update this register. Vrooli Mail / Notification Hub owns exact-revision approval and the send grant; this register only lets agents and the local store check readiness.",
+  "allowed_origins": [
+    "public_business"
+  ],
+  "jurisdictions": {
+    "US": {
+      "status": "allowed_with_conditions",
+      "channels": [
+        "email",
+        "public_post"
+      ],
+      "conditions": [
+        "CAN-SPAM: accurate header/from information, honest subject line, commercial identification, physical postal address and a working opt-out in every commercial email",
+        "Honor opt-out promptly and permanently; a suppression hit stops every strategy",
+        "No calls, SMS, direct mail or automated dialing in this slice",
+        "Marketplace-originated leads stay on their original platform; uncertain origin fails closed"
+      ],
+      "references": [
+        {
+          "label": "FTC — CAN-SPAM Act: A Compliance Guide for Business",
+          "url": "https://www.ftc.gov/business-guidance/resources/can-spam-act-compliance-guide-business",
+          "review": "reference only; re-read before first live send"
+        }
+      ]
+    },
+    "EU": {
+      "status": "blocked",
+      "channels": [],
+      "conditions": [
+        "GDPR/ePrivacy not reviewed; do not process or contact EU recipients"
+      ],
+      "references": [
+        {
+          "label": "European Commission — Data protection",
+          "url": "https://commission.europa.eu/law/law-topic/data-protection_en",
+          "review": "reference only"
+        }
+      ]
+    },
+    "UK": {
+      "status": "blocked",
+      "channels": [],
+      "conditions": [
+        "UK GDPR/PECR not reviewed; do not contact UK recipients"
+      ],
+      "references": [
+        {
+          "label": "ICO — UK GDPR guidance",
+          "url": "https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/",
+          "review": "reference only"
+        }
+      ]
+    },
+    "CA": {
+      "status": "blocked",
+      "channels": [],
+      "conditions": [
+        "CASL not reviewed; do not contact Canadian recipients"
+      ],
+      "references": [
+        {
+          "label": "Government of Canada — Canada's anti-spam legislation",
+          "url": "https://ised-isde.canada.ca/site/canada-anti-spam-legislation/en",
+          "review": "reference only"
+        }
+      ]
+    },
+    "default": {
+      "status": "blocked",
+      "channels": [],
+      "conditions": [
+        "Unregistered jurisdiction fails closed"
+      ]
+    }
+  },
+  "channels": {
+    "email": {
+      "status": "allowed_with_conditions",
+      "operator_review_required": true,
+      "requires": [
+        "operator_setup_ready",
+        "footer_and_opt_out",
+        "public_recipient_route",
+        "lead_qualified",
+        "exact_revision_approval"
+      ],
+      "max_followups": 1,
+      "max_active_threads_per_domain": 1
+    },
+    "public_post": {
+      "status": "allowed_with_conditions",
+      "operator_review_required": true,
+      "operator_executes": true,
+      "requires": [
+        "operator_reads_platform_rules",
+        "no_automated_posting",
+        "exact_version_operator_approval"
+      ],
+      "note": "The agent may prepare public-post copy only. The operator reads the current platform/community rules and submits the post."
+    },
+    "call": {
+      "status": "blocked",
+      "reason": "No call grant or consent workflow; automated or agent calling is not supported in this slice."
+    },
+    "sms": {
+      "status": "blocked",
+      "reason": "TCPA consent and opt-in workflow not implemented."
+    },
+    "direct_mail": {
+      "status": "blocked",
+      "reason": "No print, postcard or mailing workflow approved in this slice."
+    },
+    "community_dm": {
+      "status": "blocked",
+      "reason": "No platform-DM automation or automation of private messages; use a permitted public post route only."
+    }
+  },
+  "rules": [
+    {
+      "id": "R-EXACT",
+      "name": "Exact-revision operator approval",
+      "status": "enforced",
+      "statement": "Only the operator can approve the exact draft revision in Vrooli Mail / Notification Hub. Agents never approve and never hold a send credential."
+    },
+    {
+      "id": "R-SUPPRESS",
+      "name": "Permanent suppression precedence",
+      "status": "enforced",
+      "statement": "An opt-out, no-mail request, complaint or operator suppression stops every strategy for that email/domain/lead/campaign. Root suppression never overrides."
+    },
+    {
+      "id": "R-ORIGIN",
+      "name": "Public business origin only",
+      "status": "enforced",
+      "statement": "Only public business information from permitted sources is used. No purchased lists, data brokers, guessed emails, mailbox probing, login-walled scraping, LinkedIn automation or personal profile data. Marketplace-originated leads stay on-platform."
+    },
+    {
+      "id": "R-AUTH",
+      "name": "Authenticated sender and footing",
+      "status": "enforced",
+      "statement": "Email requires a bound Vrooli Mail account, operator-approved sender identity and postal address, commercial disclosure and working opt-out. Missing operator setup blocks send readiness."
+    },
+    {
+      "id": "R-TOKENS",
+      "name": "No unverified personalization",
+      "status": "enforced",
+      "statement": "Every personalization token must be filled from verified public business information or the operator setup card. A missing token blocks send; generic fallbacks are forbidden."
+    },
+    {
+      "id": "R-CLAIMS",
+      "name": "No unsupported claims",
+      "status": "enforced",
+      "statement": "No client results, revenue, lead counts, case studies or comparisons without registered, dated evidence. 'I am testing' and 'I do not know yet' are allowed. SCRYR claims map to the SC1 claims register."
+    },
+    {
+      "id": "R-FRESH",
+      "name": "Fact freshness within 14 days",
+      "status": "enforced",
+      "statement": "Every fact used in a message is re-checked within 14 days of any send; stale facts are removed, not guessed."
+    },
+    {
+      "id": "R-FREQ",
+      "name": "One active thread and bounded follow-up",
+      "status": "enforced",
+      "statement": "One active thread per company/domain unless the operator assigns separate people; at most the sequence's follow-up count; no automatic follow-up and one no closes the thread permanently."
+    },
+    {
+      "id": "R-CHANNEL",
+      "name": "Channel and jurisdiction fail closed",
+      "status": "enforced",
+      "statement": "Only US English B2B email and operator-executed public posts are enabled. Calls, SMS, direct mail, DMs and other jurisdictions are blocked until the register clears them."
+    },
+    {
+      "id": "R-PRIVACY",
+      "name": "SCRYR private-data separation",
+      "status": "enforced",
+      "statement": "Repository campaign, proof, packet, store and response-draft data contain lead IDs only for SCRYR. Business names, addresses, public emails/phones and exact identity-bearing URLs stay in the private store."
+    }
+  ],
+  "claims_policy": {
+    "unsupported_claims_allowed": false,
+    "allowed_uncertainty_language": [
+      "I am testing this",
+      "I do not know yet",
+      "No leads are promised",
+      "The campaign has not been demonstrated"
+    ],
+    "require_registered_claim_for": [
+      "client results",
+      "revenue",
+      "lead counts",
+      "case studies",
+      "comparative performance claims",
+      "guarantees"
+    ]
+  },
+  "frequency": {
+    "max_active_threads_per_company": 1,
+    "max_followups_without_new_reply": 1,
+    "max_emails_per_contact_per_14_days": 4,
+    "followup_requires_separate_exact_revision": true
+  },
+  "privacy": {
+    "scryr": "lead IDs only in repository; identity-bearing data in private store",
+    "raw_reply_bodies_in_repo_store": false,
+    "operator_setup_path": "~/private/marketing/operator-setup.json (mode 0600)"
+  },
+  "references": [
+    {
+      "label": "FTC — CAN-SPAM Act: A Compliance Guide for Business",
+      "url": "https://www.ftc.gov/business-guidance/resources/can-spam-act-compliance-guide-business",
+      "review": "reference only; re-read before first live send"
+    },
+    {
+      "label": "European Commission — Data protection",
+      "url": "https://commission.europa.eu/law/law-topic/data-protection_en",
+      "review": "reference only; EU remains blocked"
+    },
+    {
+      "label": "ICO — UK GDPR guidance",
+      "url": "https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/",
+      "review": "reference only; UK remains blocked"
+    },
+    {
+      "label": "Government of Canada — Canada's anti-spam legislation",
+      "url": "https://ised-isde.canada.ca/site/canada-anti-spam-legislation/en",
+      "review": "reference only; Canada remains blocked"
+    }
+  ],
+  "history": [
+    {
+      "date": "2026-12-15",
+      "change": "Initial dated register: US English B2B email and operator-executed public posts only; all other jurisdictions and channels fail closed."
+    }
+  ],
+  "audience_gate": {
+    "enabled": true,
+    "allowed_languages": [
+      "en",
+      "en-US"
+    ],
+    "allowed_recipient_types": [
+      "business"
+    ],
+    "required_evidence": "lead gates_json must carry recipient_language, recipient_type and audience_evidence_ref; campaign description is not recipient proof"
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "createdAt": "2026-09-17T00:00:00Z",
+  "description": "Make one complete, source-grounded launch film for a sellable scenario: real product proof, approved claims, a full-runtime story and exact-version operator review, assembled from configurable capability routes rather than one prescribed approach or renderer.",
+  "entry": "SKILL.md",
+  "icon": "video",
+  "id": "launch-video",
+  "kind": "skill",
+  "license": "CC-BY-4.0",
+  "modes": [
+    "tools"
+  ],
+  "name": "launch-video",
+  "origin": {
+    "kind": "authored"
+  },
+  "requires": {
+    "commands": [
+      "prompt-manager skill read",
+      "python3 tools/media-production/video_capabilities.py plan",
+      "python3 tools/media-production/video_registry.py validate",
+      "python3 tools/media-production/launch_director.py new-approach",
+      "video-studio productions stage"
+    ],
+    "scenarios": [
+      "prompt-manager",
+      "brand-manager",
+      "video-studio",
+      "browser-automation-studio",
+      "device-studio",
+      "audio-tools",
+      "prose-studio"
+    ]
+  },
+  "revision": 54,
+  "schemaVersion": 1,
+  "status": "active",
+  "tags": [
+    "marketing",
+    "video",
+    "launch"
+  ],
+  "updatedAt": "2026-12-16T00:00:00Z"
+}

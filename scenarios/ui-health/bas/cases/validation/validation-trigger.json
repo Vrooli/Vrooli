@@ -1,0 +1,158 @@
+{
+  "metadata": {
+    "name": "validation-trigger",
+    "description": "Submits a scenario name to the Validation list page and verifies the detail page renders summary + findings (or empty findings).",
+    "labels": {
+      "requirements_json": "[\"REQ-P1-005\"]",
+      "requires_confirmation": "true",
+      "routed_isolation": "true",
+      "reset": "none",
+      "navigation_spec": "ui-health.app.ui"
+    },
+    "version": "1",
+    "execution_mode": "mutating"
+  },
+  "settings": {
+    "viewport_width": 1440,
+    "viewport_height": 900
+  },
+  "nodes": [
+    {
+      "id": "navigate-validation",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "ui-health",
+          "scenario_path": "/validation",
+          "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE",
+          "timeout_ms": 30000
+        },
+        "metadata": {
+          "label": "Navigate to /validation"
+        }
+      }
+    },
+    {
+      "id": "wait-validation-page",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/pages.validation",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 10000
+        },
+        "metadata": {
+          "label": "Validation list page visible"
+        }
+      }
+    },
+    {
+      "id": "type-scenario",
+      "action": {
+        "type": "ACTION_TYPE_INPUT",
+        "input": {
+          "selector": "@selector/validation.scenarioInput",
+          "value": "ui-health"
+        },
+        "metadata": {
+          "label": "Enter scenario to validate"
+        }
+      }
+    },
+    {
+      "id": "submit",
+      "action": {
+        "type": "ACTION_TYPE_CLICK",
+        "click": {
+          "selector": "@selector/validation.submit"
+        },
+        "metadata": {
+          "label": "Trigger validation"
+        }
+      }
+    },
+    {
+      "id": "wait-summary",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/validation.detail.summary",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 30000
+        },
+        "metadata": {
+          "label": "Detail page summary rendered"
+        }
+      }
+    },
+    {
+      "id": "verify-validation",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/pages.validationDetail",
+          "mode": "ASSERTION_MODE_TEXT_CONTAINS",
+          "expected": {
+            "string_value": "ui-health"
+          },
+          "timeout_ms": 8000,
+          "failure_message": "The validation summary must refer to UI Health."
+        },
+        "metadata": {
+          "label": "The validation summary must refer to UI Health."
+        }
+      }
+    },
+    {
+      "id": "capture-final",
+      "action": {
+        "type": "ACTION_TYPE_SCREENSHOT",
+        "screenshot": {
+          "full_page": true
+        },
+        "metadata": {
+          "label": "Capture validation result"
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-wait-validation-page",
+      "source": "navigate-validation",
+      "target": "wait-validation-page",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-type-scenario",
+      "source": "wait-validation-page",
+      "target": "type-scenario",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-submit",
+      "source": "type-scenario",
+      "target": "submit",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-wait-summary",
+      "source": "submit",
+      "target": "wait-summary",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-verify-validation",
+      "source": "wait-summary",
+      "target": "verify-validation",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-capture-final",
+      "source": "verify-validation",
+      "target": "capture-final",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    }
+  ]
+}

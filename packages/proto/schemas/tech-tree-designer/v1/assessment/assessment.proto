@@ -1,0 +1,77 @@
+syntax = "proto3";
+
+package vrooli.tech_tree_designer.v1.assessment;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/tech-tree-designer/v1/assessment;assessment_v1";
+
+// @stability beta
+// Evaluates a pinned body of evidence. No mutation, test execution or release authority.
+service AssessmentService {
+  rpc AssessRelease(AssessReleaseRequest) returns (AssessReleaseResponse);
+}
+
+message AssessReleaseRequest {
+  // With no world, read the bundled handler study. Otherwise read exactly
+  // one release-check document. There is no fallback to the study.
+  string world_id = 1;
+  uint32 revision = 2;
+  string target = 3;
+  string as_of = 4;
+}
+
+message Reader {
+  string id = 1;
+  string owner = 2;
+  string operation = 3;
+  string revision = 4;
+  bool joint = 5;
+}
+
+// Frozen at observation time. A joint test is meaningful only for its entire
+// declared reader set. A change to the participants requires fresh evidence.
+message EvidenceScope {
+  string target = 1;
+  string producer = 2;
+  string operation = 3;
+  repeated Reader readers = 4;
+}
+
+message Observation {
+  string reader_id = 1;
+  string revision = 2;
+  string subject = 3;
+  string environment = 4;
+  string source = 5;
+  string known_at = 6;
+  string expires_at = 7;
+  string result = 8;
+  string detail = 9;
+  EvidenceScope scope = 10;
+}
+
+message ReaderResult {
+  Reader reader = 1;
+  string state = 2;
+  repeated Observation considered = 3;
+  repeated Observation excluded = 4;
+}
+
+message AssessReleaseResponse {
+  string world_id = 1;
+  uint32 revision = 2;
+  string target = 3;
+  string subject = 4;
+  string producer = 5;
+  string operation = 6;
+  string environment = 7;
+  string as_of = 8;
+  string coverage = 9;
+  repeated ReaderResult readers = 10;
+  // blocked, disputed, unknown or supported. Never grants authorization.
+  string outcome = 11;
+  string next = 12;
+  repeated string limitations = 13;
+  string receipt_sha256 = 14;
+  // The recorded handler study additionally supplies the exact case controls.
+  string replay_json = 15;
+}

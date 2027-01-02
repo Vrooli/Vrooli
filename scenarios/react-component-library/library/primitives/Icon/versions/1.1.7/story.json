@@ -1,0 +1,521 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "label": "Check",
+        "name": "check",
+        "size": "md",
+        "tone": "default"
+      },
+      "description": "A meaningful icon exposes an image role and its label.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Check",
+          "role": "img"
+        },
+        {
+          "attribute": "data-icon",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.icon']",
+          "value": "check"
+        },
+        {
+          "attribute": "data-icon-size",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.icon']",
+          "value": "md"
+        },
+        {
+          "attribute": "data-icon-tone",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.icon']",
+          "value": "default"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Named icon",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "label": "Check",
+        "name": "check",
+        "size": "sm",
+        "tone": "default"
+      },
+      "axis": "size",
+      "covers": {
+        "size": [
+          "sm"
+        ]
+      },
+      "description": "The sm size rung.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Check",
+          "role": "img"
+        },
+        {
+          "attribute": "data-icon-size",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.icon']",
+          "value": "sm"
+        }
+      ],
+      "id": "size-sm",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "SM size",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "label": "Check",
+        "name": "check",
+        "size": "lg",
+        "tone": "default"
+      },
+      "axis": "size",
+      "covers": {
+        "size": [
+          "lg"
+        ]
+      },
+      "description": "The lg size rung.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Check",
+          "role": "img"
+        },
+        {
+          "attribute": "data-icon-size",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.icon']",
+          "value": "lg"
+        }
+      ],
+      "id": "size-lg",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "LG size",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "label": "Check",
+        "name": "check",
+        "size": "md",
+        "tone": "muted"
+      },
+      "axis": "tone",
+      "covers": {
+        "tone": [
+          "muted"
+        ]
+      },
+      "description": "The muted tone.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Check",
+          "role": "img"
+        },
+        {
+          "attribute": "data-icon-tone",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.icon']",
+          "value": "muted"
+        }
+      ],
+      "id": "tone-muted",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Muted tone",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "label": "Check",
+        "name": "check",
+        "size": "md",
+        "tone": "accent"
+      },
+      "axis": "tone",
+      "covers": {
+        "tone": [
+          "accent"
+        ]
+      },
+      "description": "The accent tone.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Check",
+          "role": "img"
+        },
+        {
+          "attribute": "data-icon-tone",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.icon']",
+          "value": "accent"
+        }
+      ],
+      "id": "tone-accent",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Accent tone",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "label": "Check",
+        "name": "check",
+        "size": "md",
+        "tone": "danger"
+      },
+      "axis": "tone",
+      "covers": {
+        "tone": [
+          "danger"
+        ]
+      },
+      "description": "The danger tone.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Check",
+          "role": "img"
+        },
+        {
+          "attribute": "data-icon-tone",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.icon']",
+          "value": "danger"
+        }
+      ],
+      "id": "tone-danger",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Danger tone",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "label": "Close",
+        "name": "close",
+        "size": "md",
+        "tone": "default"
+      },
+      "axis": "name",
+      "covers": {
+        "name": [
+          "close"
+        ]
+      },
+      "description": "The close glyph from the registry.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Close",
+          "role": "img"
+        },
+        {
+          "attribute": "data-icon",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.icon']",
+          "value": "close"
+        }
+      ],
+      "id": "name-close",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Close",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "label": "ChevronDown",
+        "name": "chevronDown",
+        "size": "md",
+        "tone": "default"
+      },
+      "axis": "name",
+      "covers": {
+        "name": [
+          "chevronDown"
+        ]
+      },
+      "description": "The chevronDown glyph from the registry.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "ChevronDown",
+          "role": "img"
+        },
+        {
+          "attribute": "data-icon",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.icon']",
+          "value": "chevronDown"
+        }
+      ],
+      "id": "name-chevron-down",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "ChevronDown",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "label": "ChevronRight",
+        "name": "chevronRight",
+        "size": "md",
+        "tone": "default"
+      },
+      "axis": "name",
+      "covers": {
+        "name": [
+          "chevronRight"
+        ]
+      },
+      "description": "The chevronRight glyph from the registry.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "ChevronRight",
+          "role": "img"
+        },
+        {
+          "attribute": "data-icon",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.icon']",
+          "value": "chevronRight"
+        }
+      ],
+      "id": "name-chevron-right",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "ChevronRight",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "label": "Menu",
+        "name": "menu",
+        "size": "md",
+        "tone": "default"
+      },
+      "axis": "name",
+      "covers": {
+        "name": [
+          "menu"
+        ]
+      },
+      "description": "The menu glyph from the registry.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Menu",
+          "role": "img"
+        },
+        {
+          "attribute": "data-icon",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.icon']",
+          "value": "menu"
+        }
+      ],
+      "id": "name-menu",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Menu",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "label": "Search",
+        "name": "search",
+        "size": "md",
+        "tone": "default"
+      },
+      "axis": "name",
+      "covers": {
+        "name": [
+          "search"
+        ]
+      },
+      "description": "The search glyph from the registry.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Search",
+          "role": "img"
+        },
+        {
+          "attribute": "data-icon",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.icon']",
+          "value": "search"
+        }
+      ],
+      "id": "name-search",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Search",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "label": "Plus",
+        "name": "plus",
+        "size": "md",
+        "tone": "default"
+      },
+      "axis": "name",
+      "covers": {
+        "name": [
+          "plus"
+        ]
+      },
+      "description": "The plus glyph from the registry.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Plus",
+          "role": "img"
+        },
+        {
+          "attribute": "data-icon",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.icon']",
+          "value": "plus"
+        }
+      ],
+      "id": "name-plus",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Plus",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "label": "ArrowStart",
+        "name": "arrowStart",
+        "size": "md",
+        "tone": "default"
+      },
+      "axis": "name",
+      "covers": {
+        "name": [
+          "arrowStart"
+        ]
+      },
+      "description": "The arrowStart glyph from the registry.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "ArrowStart",
+          "role": "img"
+        },
+        {
+          "attribute": "data-icon",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.icon']",
+          "value": "arrowStart"
+        }
+      ],
+      "id": "name-arrow-start",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "ArrowStart",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "label": "ArrowEnd",
+        "name": "arrowEnd",
+        "size": "md",
+        "tone": "default"
+      },
+      "axis": "name",
+      "covers": {
+        "name": [
+          "arrowEnd"
+        ]
+      },
+      "description": "The arrowEnd glyph from the registry.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "ArrowEnd",
+          "role": "img"
+        },
+        {
+          "attribute": "data-icon",
+          "kind": "attribute",
+          "selector": "[data-testid='primitives.icon']",
+          "value": "arrowEnd"
+        }
+      ],
+      "id": "name-arrow-end",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "ArrowEnd",
+      "role": "axis"
+    }
+  ],
+  "title": "Icon"
+}

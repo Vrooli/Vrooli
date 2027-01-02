@@ -1,0 +1,66 @@
+{
+  "schema": "device-control.pack/v1",
+  "id": "example-light",
+  "title": "Example light",
+  "description": "Small fixture pack showing the property and sensor modalities. Copy this shape for a real hand-built pack.",
+  "device_class": "appliance",
+  "transports": ["network"],
+  "version": "1.0.0",
+  "physical_policy": "ask",
+  "capabilities": [
+    {
+      "id": "light.power",
+      "name": "Power",
+      "kind": "property",
+      "modality": "property",
+      "safety": "free",
+      "actions": [
+        { "name": "get", "tool": "state", "args": { "property": "${name}" } },
+        { "name": "set", "tool": "state", "args": { "property": "${name}", "value": "${value}" } }
+      ],
+      "properties": [
+        { "name": "power", "value_type": "string", "writable": true, "enumeration": ["off", "on"], "state_class": "state-bearing", "state_domain": "physical_output" }
+      ]
+    },
+    {
+      "id": "environment.temperature",
+      "name": "Temperature",
+      "kind": "sensor",
+      "modality": "sensor",
+      "safety": "free",
+      "actions": [{ "name": "read", "tool": "sensor" }]
+    }
+  ],
+  "tools": [
+    {
+      "id": "state",
+      "description": "Read or write the fixture light's power state.",
+      "command": ["python3", "tools/tool.py", "state"],
+      "args_schema": {
+        "type": "object",
+        "properties": {
+          "property": { "type": "string", "enum": ["power"] },
+          "value": { "type": "string", "enum": ["off", "on"] }
+        },
+        "required": ["property"]
+      },
+      "output": "json",
+      "timeout_ms": 5000
+    },
+    {
+      "id": "sensor",
+      "description": "Read the fixture temperature sensor.",
+      "command": ["python3", "tools/tool.py", "sensor"],
+      "output": "json",
+      "timeout_ms": 5000
+    }
+  ],
+  "fixtures": [
+    { "id": "power-defaults-off", "tool": "state", "args": { "property": "power" }, "expect_stdout_contains": "\"value\": \"off\"" },
+    { "id": "temperature-reading", "tool": "sensor", "expect_stdout_contains": "\"name\": \"temperature\"" }
+  ],
+  "provenance": {
+    "notes": "Hand-built example; not a real device integration.",
+    "sources": ["examples/device-packs/example-light"]
+  }
+}

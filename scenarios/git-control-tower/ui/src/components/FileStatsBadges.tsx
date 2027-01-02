@@ -1,5 +1,5 @@
-import { Badge } from "./ui/badge";
-import { Popover } from "./ui/popover";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
+import { Popover, PopoverContent, PopoverTrigger } from "@vrooli/react-component-library/Popover/1";
 
 interface FileStatsBadgesProps {
   staged: number;
@@ -15,7 +15,7 @@ const DOT_COLORS = {
   staged: "bg-emerald-400",
   unstaged: "bg-amber-400",
   untracked: "bg-slate-400",
-  conflicts: "bg-red-400",
+  conflicts: "bg-app-danger",
 } as const;
 
 const LABELS: Record<string, string> = {
@@ -68,9 +68,11 @@ export function FileStatsBadges({
   const entries = all.filter((e) => e.count > 0);
 
   const compactDisplay = (
-    <span
-      className="inline-flex items-center gap-2 cursor-pointer rounded-md px-2 py-1 hover:bg-slate-800 transition-colors"
+    <button
+      type="button"
+      className="inline-flex items-center gap-2 cursor-pointer rounded-md px-2 py-1 hover:bg-app-surface-muted transition-colors"
       data-testid="file-stats"
+      aria-label="Show file change counts"
     >
       {entries.map((entry, i) => (
         <span key={entry.key} className="inline-flex items-center gap-1">
@@ -78,21 +80,23 @@ export function FileStatsBadges({
           <span className={`inline-block h-2 w-2 rounded-full ${DOT_COLORS[entry.key]}`} />
           <span
             className={`text-xs tabular-nums font-medium ${
-              entry.key === "conflicts" ? "text-red-400" : "text-slate-300"
+              entry.key === "conflicts" ? "text-app-danger" : "text-slate-300"
             }`}
           >
             {entry.count}
           </span>
           {entry.key === "conflicts" && (
-            <span className="text-[11px] text-red-400 font-medium">!</span>
+            <span className="text-[11px] text-app-danger font-medium">!</span>
           )}
         </span>
       ))}
-    </span>
+    </button>
   );
 
   return (
-    <Popover trigger={compactDisplay} align="end">
+    <Popover>
+      <PopoverTrigger asChild>{compactDisplay}</PopoverTrigger>
+      <PopoverContent placement="bottom-end" initialFocus="none">
       <div className="p-3 space-y-2" data-testid="file-stats-popover">
         <div className="text-[11px] uppercase tracking-wide text-slate-500 mb-1">Changes</div>
         {entries.map((entry) => (
@@ -101,7 +105,7 @@ export function FileStatsBadges({
             <span className="text-xs text-slate-300 flex-1">{LABELS[entry.key]}</span>
             <span
               className={`text-xs tabular-nums font-medium ${
-                entry.key === "conflicts" ? "text-red-400" : "text-slate-200"
+                entry.key === "conflicts" ? "text-app-danger" : "text-slate-200"
               }`}
             >
               {entry.count}
@@ -109,6 +113,7 @@ export function FileStatsBadges({
           </div>
         ))}
       </div>
+      </PopoverContent>
     </Popover>
   );
 }

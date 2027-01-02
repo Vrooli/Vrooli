@@ -1,210 +1,17 @@
-# Bundle Endpoints
+# Bundle export
 
-Endpoints for validating, assembling, and exporting bundle manifests.
-
-## POST /bundles/validate
-
-Validate a desktop bundle manifest against schema v0.1.
-
-**Request:**
-
-```bash
-curl -X POST "http://localhost:${API_PORT}/api/v1/bundles/validate" \
-  -H "Content-Type: application/json" \
-  -d @bundle.json
-```
-
-**Request Body:** Full bundle manifest (see [manifest schema](../examples/manifests/README.md))
-
-**Response (valid):**
+The desktop packager calls `POST /api/v1/bundles/export`. The exporter gets a skeleton from Scenario Dependency Analyzer, applies stored profile substitutions, merges [local secret plans](deployment-secrets.md) when requested, validates the manifest and computes its SHA256 checksum.
 
 ```json
 {
-  "status": "valid",
-  "schema": "desktop.v0.1"
-}
-```
-
-**Response (invalid):**
-
-```json
-{
-  "error": "bundle failed validation",
-  "details": "schema_version is required"
-}
-```
-
-**Validation Checks:**
-- `schema_version` must be "v0.1"
-- `target` must be "desktop"
-- `app.name` and `app.version` required
-- `ipc.mode` must be "loopback-http"
-- At least one service required
-- All secrets must have valid `class` values
-- All services must have valid `type` values
-
----
-
-## POST /bundles/merge-secrets
-
-Merge secret plans from secrets-manager into a bundle manifest.
-
-**Request:**
-
-```bash
-curl -X POST "http://localhost:${API_PORT}/api/v1/bundles/merge-secrets" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "scenario": "picker-wheel",
-    "tier": "tier-2-desktop",
-    "manifest": { ... }
-  }'
-```
-
-**Request Body:**
-
-| Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `scenario` | string | Yes | Scenario name |
-| `tier` | string | No | Target tier (default: "tier-2-desktop") |
-| `manifest` | object | Yes | Base manifest to merge into |
-
-**Response:** Updated manifest with secrets section populated:
-
-```json
-{
-  "schema_version": "v0.1",
-  "target": "desktop",
-  "app": { "name": "picker-wheel", "version": "1.0.0" },
-  "secrets": [
-    {
-      "id": "jwt_secret",
-      "class": "per_install_generated",
-      "generator": { "type": "random", "length": 32, "charset": "alnum" },
-      "target": { "type": "env", "name": "JWT_SECRET" }
-    },
-    {
-      "id": "session_secret",
-      "class": "user_prompt",
-      "prompt": { "label": "Session Secret", "description": "Enter a secret..." },
-      "target": { "type": "env", "name": "SESSION_SECRET" }
-    }
-  ],
-  "services": [ ... ]
-}
-```
-
-**Notes:**
-- Fetches secret plans from secrets-manager
-- Filters out infrastructure secrets
-- Validates manifest before and after merge
-
----
-
-## POST /bundles/assemble
-
-Assemble a complete bundle manifest for a scenario.
-
-**Request:**
-
-```bash
-curl -X POST "http://localhost:${API_PORT}/api/v1/bundles/assemble" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "scenario": "picker-wheel",
-    "tier": "tier-2-desktop",
-    "include_secrets": true
-  }'
-```
-
-**Request Body:**
-
-| Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `scenario` | string | Yes | Scenario name |
-| `tier` | string | No | Target tier (default: "tier-2-desktop") |
-| `include_secrets` | boolean | No | Include secrets section (default: true) |
-
-**Response:**
-
-```json
-{
-  "status": "assembled",
-  "schema": "desktop.v0.1",
-  "manifest": {
-    "schema_version": "v0.1",
-    "target": "desktop",
-    "app": {
-      "name": "picker-wheel",
-      "version": "1.2.3",
-      "description": "Picker wheel application"
-    },
-    "ipc": {
-      "mode": "loopback-http",
-      "host": "127.0.0.1",
-      "port": 47710,
-      "auth_token_path": "runtime/auth-token"
-    },
-    "telemetry": {
-      "file": "telemetry/deployment-telemetry.jsonl"
-    },
-    "ports": {
-      "default_range": { "min": 47000, "max": 47999 },
-      "reserved": []
-    },
-    "swaps": [],
-    "secrets": [ ... ],
-    "services": [ ... ]
-  }
-}
-```
-
-**Process:**
-1. Fetches skeleton bundle from scenario-dependency-analyzer
-2. Applies profile swaps (if any)
-3. Merges secrets from secrets-manager (if `include_secrets: true`)
-4. Validates final manifest against schema
-
----
-
-## POST /bundles/export
-
-Export a production-ready bundle manifest with checksum.
-
-**Request:**
-
-```bash
-curl -X POST "http://localhost:${API_PORT}/api/v1/bundles/export" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "scenario": "picker-wheel",
-    "tier": "tier-2-desktop",
-    "include_secrets": true
-  }'
-```
-
-**Request Body:** Same as `/bundles/assemble`
-
-**Response:**
-
-```json
-{
-  "status": "exported",
-  "schema": "desktop.v0.1",
   "scenario": "picker-wheel",
   "tier": "tier-2-desktop",
-  "manifest": { ... },
-  "checksum": "sha256:a1b2c3d4e5f6...",
-  "generated_at": "2025-01-15T12:00:00Z"
+  "include_secrets": true,
+  "stage_bundle": false
 }
 ```
 
-**Differences from /bundles/assemble:**
-- Includes SHA256 checksum of manifest content
-- Includes generation timestamp
-- Designed for production artifact creation
-
----
+Provide `profile_id` to load saved build configuration. Production exports that include secret plans require publisher authorization. The response carries the manifest, checksum and generation time. A checksum allows an integrity check. Publication requires separate approval and target evidence.
 
 ## Bundle Manifest Schema (v0.1)
 
@@ -303,6 +110,6 @@ curl -X POST "http://localhost:${API_PORT}/api/v1/bundles/export" \
 
 ## Related
 
-- [Example Manifests](../examples/manifests/README.md) - Complete bundle.json examples
+- [Example Manifests](../examples/manifests/desktop-happy.json) - Complete bundle.json example
 - [Desktop Workflow](../workflows/desktop-deployment.md) - How bundles are used
 - [CLI Reference](../cli/deployment-commands.md) - CLI commands for packaging

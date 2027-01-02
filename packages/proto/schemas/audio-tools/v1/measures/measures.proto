@@ -1,0 +1,61 @@
+syntax = "proto3";
+
+package vrooli.audio_tools.v1.measures;
+
+import "measures/v1/measures.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/measures;measures_v1";
+
+// MeasuresService exposes aggregate-only views over Audio Tools persisted
+// entities. Requests contain no identifiers or record payloads.
+service MeasuresService {
+  rpc CountBYOKCredentials(CountBYOKCredentialsRequest) returns (CountBYOKCredentialsResponse);
+  rpc CountCorpusClips(CountCorpusClipsRequest) returns (CountCorpusClipsResponse);
+  rpc CountExperimentRuns(CountExperimentRunsRequest) returns (CountExperimentRunsResponse);
+  rpc CountExperiments(CountExperimentsRequest) returns (CountExperimentsResponse);
+  rpc CountSpeakerProfiles(CountSpeakerProfilesRequest) returns (CountSpeakerProfilesResponse);
+  rpc CountWakewordTemplates(CountWakewordTemplatesRequest) returns (CountWakewordTemplatesResponse);
+  rpc CountDuplexAccountingOperations(CountDuplexAccountingOperationsRequest) returns (CountDuplexAccountingOperationsResponse);
+}
+
+message CountBYOKCredentialsRequest {
+  // Half-open creation-time window [from,to); omitted window defaults to this week.
+  vrooli.measures.v1.TimeWindow window = 1;
+}
+message CountBYOKCredentialsResponse { int64 count = 1; }
+
+message CountCorpusClipsRequest {
+  // Half-open creation-time window [from,to); omitted window defaults to this week.
+  vrooli.measures.v1.TimeWindow window = 1;
+}
+message CountCorpusClipsResponse { int64 count = 1; }
+
+message CountExperimentRunsRequest {
+  // Half-open creation-time window [from,to); omitted window defaults to this week.
+  vrooli.measures.v1.TimeWindow window = 1;
+}
+message CountExperimentRunsResponse { int64 count = 1; }
+
+message CountExperimentsRequest {
+  // Half-open creation-time window [from,to); omitted window defaults to this week.
+  vrooli.measures.v1.TimeWindow window = 1;
+}
+message CountExperimentsResponse { int64 count = 1; }
+
+message CountSpeakerProfilesRequest {
+  // Half-open creation-time window [from,to); omitted window defaults to this week.
+  vrooli.measures.v1.TimeWindow window = 1;
+}
+message CountSpeakerProfilesResponse { int64 count = 1; }
+
+message CountWakewordTemplatesRequest {
+  // Half-open creation-time window [from,to); omitted window defaults to this week.
+  vrooli.measures.v1.TimeWindow window = 1;
+}
+message CountWakewordTemplatesResponse { int64 count = 1; }
+
+message CountDuplexAccountingOperationsRequest {
+  // Half-open creation-time window [from,to); omitted window defaults to this week.
+  vrooli.measures.v1.TimeWindow window = 1;
+}
+message CountDuplexAccountingOperationsResponse { int64 count = 1; }

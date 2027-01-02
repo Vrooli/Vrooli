@@ -1,0 +1,81 @@
+{
+  "schemaVersion": 6,
+  "kind": "temporal",
+  "flowId": "gct.baseline.collection-diff-child.lifecycle.api",
+  "domain": "baseline",
+  "description": "GCT owns a durable collection-diff aggregate and projects each child from dispatch through awaiting, reconciliation, and a terminal outcome. Test Genie execution and verdict production remain external.",
+  "model": {
+    "module": "CollectionDiffChildLifecycle",
+    "seed": "2026121001",
+    "maxSteps": 6,
+    "traceCount": 6,
+    "verify": {
+      "invariants": [
+        "TypeOK",
+        "TerminalClosure",
+        "IllegalTransitionsPreserveState"
+      ]
+    }
+  },
+  "states": [
+    {"id":"dispatching","quint":"Dispatching","initial":true},
+    {"id":"awaiting_child","quint":"AwaitingChild"},
+    {"id":"reconciling","quint":"Reconciling"},
+    {"id":"passed","quint":"Passed","terminal":true},
+    {"id":"failed","quint":"Failed","terminal":true},
+    {"id":"not_comparable","quint":"NotComparable","terminal":true}
+  ],
+  "events": [
+    {"id":"child_attached","quint":"ChildAttached"},
+    {"id":"child_terminal","quint":"ChildTerminal"},
+    {"id":"reconcile_passed","quint":"ReconcilePassed"},
+    {"id":"reconcile_failed","quint":"ReconcileFailed"},
+    {"id":"reconcile_not_comparable","quint":"ReconcileNotComparable"},
+    {"id":"dispatch_exhausted","quint":"DispatchExhausted"}
+  ],
+  "transitionDefaults": {
+    "invalid": {"to":"self","wantError":true},
+    "terminal": {"to":"self","wantError":true}
+  },
+  "transitions": [
+    {"from":"dispatching","event":"child_attached","to":"awaiting_child"},
+    {"from":"dispatching","event":"dispatch_exhausted","to":"failed"},
+    {"from":"awaiting_child","event":"child_terminal","to":"reconciling"},
+    {"from":"reconciling","event":"reconcile_passed","to":"passed"},
+    {"from":"reconciling","event":"reconcile_failed","to":"failed"},
+    {"from":"reconciling","event":"reconcile_not_comparable","to":"not_comparable"}
+  ],
+  "invariants": [
+    {"id":"type_ok","quint":"TypeOK","description":"Child lifecycle states and modeled events are declared."},
+    {"id":"terminal_closure","quint":"TerminalClosure","description":"A settled child outcome cannot be replaced by a later projection."},
+    {"id":"illegal_transitions_preserve_state","quint":"IllegalTransitionsPreserveState","description":"An unsupported lifecycle observation leaves the modeled child state unchanged."}
+  ],
+  "traces": [
+    {"name":"successful_child_fan_in","initial":"dispatching","steps":[
+      {"event":"child_attached","want":"awaiting_child","wantError":false},
+      {"event":"child_terminal","want":"reconciling","wantError":false},
+      {"event":"reconcile_passed","want":"passed","wantError":false}
+    ]},
+    {"name":"incomparable_child_is_terminal_with_diagnostic","initial":"dispatching","steps":[
+      {"event":"child_attached","want":"awaiting_child","wantError":false},
+      {"event":"child_terminal","want":"reconciling","wantError":false},
+      {"event":"reconcile_not_comparable","want":"not_comparable","wantError":false}
+    ]},
+    {"name":"failed_child_reconciliation","initial":"dispatching","steps":[
+      {"event":"child_attached","want":"awaiting_child","wantError":false},
+      {"event":"child_terminal","want":"reconciling","wantError":false},
+      {"event":"reconcile_failed","want":"failed","wantError":false}
+    ]},
+    {"name":"lost_dispatch_exhausts_as_failure","initial":"dispatching","steps":[
+      {"event":"dispatch_exhausted","want":"failed","wantError":false}
+    ]},
+    {"name":"terminal_child_cannot_be_reopened","initial":"dispatching","steps":[
+      {"event":"child_attached","want":"awaiting_child","wantError":false},
+      {"event":"child_terminal","want":"reconciling","wantError":false},
+      {"event":"reconcile_passed","want":"passed","wantError":false},
+      {"event":"child_attached","want":"passed","wantError":true}
+    ]}
+  ],
+  "runtime": {"go":{"package":"flow","statusType":"Status","eventType":"Event","constantPrefix":"CollectionDiffChildLifecycle"}},
+  "replay": {"transition":{"function":"TransitionCollectionDiffChildLifecycle","stateType":"State","statusField":"Status"}}
+}

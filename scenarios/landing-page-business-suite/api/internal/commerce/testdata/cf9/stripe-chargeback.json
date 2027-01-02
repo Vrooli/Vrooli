@@ -1,0 +1,35 @@
+{
+  "case_id": "cf9-stripe-chargeback-local",
+  "rail": "stripe",
+  "livemode": false,
+  "source_event": {
+    "id": "evt_cf9_chargeback_001",
+    "type": "charge.dispute.created",
+    "object": {
+      "id": "dp_cf9_001",
+      "payment_intent": "pi_fixture",
+      "charge": "ch_fixture",
+      "status": "lost",
+      "amount": 1000
+    }
+  },
+  "origin_lot": {
+    "id": "00000000-0000-4000-8000-000000000091",
+    "provider": "stripe",
+    "provider_ref": "pi_fixture",
+    "provider_ref2": "ch_fixture",
+    "livemode": false,
+    "paid_amount_minor": 1000,
+    "paid_currency": "USD",
+    "granted": 10000000,
+    "remaining_before": 10000000
+  },
+  "expected": {
+    "lot_status": "frozen",
+    "remaining_after": 10000000,
+    "new_reservations_allowed": false,
+    "existing_holds_may_finalize": true,
+    "event_replay_effect": "none",
+    "changed_payload_replay": "reject"
+  }
+}

@@ -1,0 +1,118 @@
+{
+  "schema_version": "vrooli.video.format/v1",
+  "id": "engineering-breakdown",
+  "name": "Engineering Breakdown",
+  "category": "longform-education",
+  "description": "A first-principles explanation of how a real machine, structure or system works, with the trade-offs and the cost made explicit.",
+  "promise": "The viewer understands why it is built that way, not just that it works.",
+  "runtime_seconds": {
+    "min": 480,
+    "max": 1200,
+    "default": 720
+  },
+  "aspect_ratios": [
+    "16:9"
+  ],
+  "channels": [
+    "youtube"
+  ],
+  "hook": {
+    "archetype": "teacher",
+    "first_seconds": 8,
+    "guidance": "Open on the machine doing its job, then ask the hard problem the design had to solve."
+  },
+  "structure": [
+    {
+      "role": "the-hard-problem",
+      "seconds": [
+        0,
+        30
+      ],
+      "guidance": "The physical constraint the design had to beat, stated simply."
+    },
+    {
+      "role": "first-principles",
+      "seconds": [
+        30,
+        180
+      ],
+      "guidance": "Derive what physics allows with a diagram or simple maths."
+    },
+    {
+      "role": "tradeoffs",
+      "seconds": [
+        180,
+        480
+      ],
+      "guidance": "Walk the competing options and why one won; show the losing trade-offs honestly."
+    },
+    {
+      "role": "the-solution",
+      "seconds": [
+        480,
+        660
+      ],
+      "guidance": "The chosen design, torn down piece by piece with clean diagrams."
+    },
+    {
+      "role": "cost",
+      "seconds": [
+        660,
+        720
+      ],
+      "guidance": "What it cost and what it enables; one honest caveat."
+    }
+  ],
+  "visual_grammar": "Clean technical diagrams, real footage/photos of the system and simple animated derivations; blueprint discipline over decoration.",
+  "typography": "Technical sans for numbers and units; annotated callouts on diagrams; captions on.",
+  "motion": "Diagrams that build in the order the logic requires; exploded views; equations that transform; no gratuitous swoop.",
+  "sound": "Measured narration over a restrained score; the machine's own sound as texture; no over-hyped SFX.",
+  "design_aesthetics": [
+    "hard-tech",
+    "surfaces-materials-finishes-blueprint-grid"
+  ],
+  "quality_rules": [
+    "First frame is never black or a bare logo; the first seconds name the subject, artefact or question.",
+    "Every factual claim traces to a cited source or a captured artefact, or is explicitly marked as a gap or an intuition.",
+    "No page chrome: no section labels, slide numbers, headers, footers, counters or progress bars ever appear in frame.",
+    "One idea per beat; every beat resolves before the next begins.",
+    "Type is legible at phone width and stays inside platform masks; captions are timed to the mix."
+  ],
+  "technologies": [
+    "html-film",
+    "ffmpeg",
+    "blender",
+    "manim"
+  ],
+  "skills": [
+    "video-research",
+    "video-prose",
+    "video-edit",
+    "video-styles",
+    "video-review",
+    "video-channel-real-engineering"
+  ],
+  "workflow": [
+    "Research the real numbers and constraints; keep a source map for every figure.",
+    "Derive the core physics simply before showing the design.",
+    "Build the diagrams and exploded views; animate only where motion explains the mechanism.",
+    "Check units, scales and claims against the source map.",
+    "Register the master with cited figures."
+  ],
+  "failure_modes": [
+    "Hand-waving the physics",
+    "Diagrams with wrong proportions or units",
+    "Hype language instead of a trade-off",
+    "Uncited performance numbers",
+    "Decoration over mechanism"
+  ],
+  "skill_description": "Produce a first-principles engineering breakdown with honest trade-offs, correct units and cited performance figures.",
+  "disclosure": "Cite every figure; distinguish published performance from estimates; disclose any illustrated (rather than photographed) component.",
+  "sources": [
+    "templates/video/channels/real-engineering.json",
+    "docs/research/video/corpora/video-production-craft/lists/16-explainer-motion-design.md"
+  ],
+  "evidence_grade": "directional",
+  "status": "active",
+  "generate_skill": true
+}

@@ -1,0 +1,39 @@
+{
+  "createdAt": "2026-12-16T00:00:00Z",
+  "description": "Find, capture and clear the clips, stills, archive footage, screenshots and evidence a film needs, with provenance, licence notes and a rights decision for every asset, before it reaches the timeline.",
+  "entry": "SKILL.md",
+  "icon": "clapperboard",
+  "id": "video-sourcing",
+  "kind": "skill",
+  "license": "CC-BY-4.0",
+  "modes": [
+    "practice"
+  ],
+  "name": "video-sourcing",
+  "origin": {
+    "kind": "authored"
+  },
+  "requires": {
+    "scenarios": [
+      "prompt-manager",
+      "search-hub",
+      "asset-studio"
+    ],
+    "commands": [
+      "search-hub query",
+      "video-studio register-location",
+      "python3 tools/media-production/video_capabilities.py plan"
+    ]
+  },
+  "revision": 1,
+  "schemaVersion": 1,
+  "status": "active",
+  "tags": [
+    "video",
+    "capability",
+    "sourcing",
+    "video-research",
+    "video-broll"
+  ],
+  "updatedAt": "2026-12-16T00:00:00Z"
+}

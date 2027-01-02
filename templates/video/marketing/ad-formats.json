@@ -1,0 +1,3170 @@
+{
+  "schema": "vrooli.video.ad-formats/v1",
+  "source": "docs/research/video/corpora/marketing-creative/lists/05-ad-formats-and-hit-rates.md",
+  "note": "Complete 113-format Motion ad library imported from the durable research list. Hit-rate figures are Motion's 2026 Meta sample (directional, winner-selected); not guarantees. Confirm brand/policy constraints before using comparison or before/after formats.",
+  "families": [
+    {
+      "id": "offer-product",
+      "name": "Offer, product and static-promo"
+    },
+    {
+      "id": "proof-comparison",
+      "name": "Proof, social proof and comparison"
+    },
+    {
+      "id": "demo-teaching",
+      "name": "Demonstration, explanation and teaching"
+    },
+    {
+      "id": "creator-native",
+      "name": "Creator-voice and native-feed"
+    },
+    {
+      "id": "visual-craft",
+      "name": "Visual-craft and attention-grabbing"
+    },
+    {
+      "id": "interface-mockup",
+      "name": "Interface and mockup"
+    }
+  ],
+  "formats": [
+    {
+      "id": "asmr",
+      "name": "ASMR",
+      "family": "creator-native",
+      "medium": [
+        "video"
+      ],
+      "funnel": "top-mid",
+      "description": "Close-mic product sounds and textures (crackle, pour, brush) that sell the sensation before any claim.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#asmr",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "Food and beverage, skincare, cleaning products, supplements — any product where the texture, sound, or sensory experience is part of the appeal",
+      "mechanics": [
+        "implied-answer",
+        "sensory-proof"
+      ],
+      "vertical_signal": "Fashion & Apparel hit-rate rank 5",
+      "sample": {
+        "analysed": 20,
+        "timed": 20,
+        "median_length_s": 16.0,
+        "quartiles_s": [
+          9.0,
+          29.0
+        ],
+        "spoken_hook_pct": 40,
+        "no_cta_pct": 60
+      },
+      "evidence": "20 analysed ads, 20 timed, median 16 s, spoken hook 40%, no stated CTA 60%"
+    },
+    {
+      "id": "behind-the-scenes",
+      "name": "Behind The Scenes",
+      "family": "creator-native",
+      "medium": [
+        "video"
+      ],
+      "funnel": "top-mid",
+      "description": "Shows what normally stays hidden (warehouse, packing, founder at the sample table) to build trust with cold audiences.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#behind-the-scenes",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "Brands where quality, craftsmanship, or ethics are part of the value proposition. Works well for founder-story brands and DTC brands competing on trust",
+      "mechanics": [
+        "trojan-horse",
+        "social-witness"
+      ],
+      "leaderboard_rank": 19,
+      "vertical_signal": "Health & Wellness spend-use rank 6",
+      "sample": {
+        "analysed": 20,
+        "timed": 20,
+        "median_length_s": 24.0,
+        "quartiles_s": [
+          16.0,
+          48.0
+        ],
+        "spoken_hook_pct": 95,
+        "no_cta_pct": 55
+      },
+      "evidence": "leaderboard #19 of 25; 20 analysed ads, 20 timed, median 24 s, spoken hook 95%, no stated CTA 55%"
+    },
+    {
+      "id": "founder",
+      "name": "Founder",
+      "family": "creator-native",
+      "medium": [
+        "video"
+      ],
+      "funnel": "top-mid",
+      "description": "The founder to camera on why they built it, what they believe, who made this.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#founder",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "Mission-driven brands, bootstrapped DTC, brands with a strong origin story, categories where \"who made this and why\" matters (food, wellness, pet care)",
+      "mechanics": [
+        "trojan-horse",
+        "social-witness"
+      ],
+      "leaderboard_rank": 20,
+      "vertical_signal": "Health & Wellness hit-rate rank 5 and spend-use rank 8",
+      "sample": {
+        "analysed": 20,
+        "timed": 20,
+        "median_length_s": 38.0,
+        "quartiles_s": [
+          29.0,
+          55.0
+        ],
+        "spoken_hook_pct": 100,
+        "no_cta_pct": 55
+      },
+      "evidence": "leaderboard #20 of 25; 20 analysed ads, 20 timed, median 38 s, spoken hook 100%, no stated CTA 55%"
+    },
+    {
+      "id": "gamification",
+      "name": "Gamification",
+      "family": "creator-native",
+      "medium": [
+        "video"
+      ],
+      "funnel": "unspecified",
+      "description": "Game mechanics (8-bit characters, choose-your-option prompts, coins and power-ups) in saturated, fast-cut video.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#gamification",
+      "tags": [
+        "style"
+      ],
+      "medium_stated": true,
+      "use_when": "",
+      "mechanics": [],
+      "evidence": "Corpus entry; no performance sample recorded (directional)."
+    },
+    {
+      "id": "humor",
+      "name": "Humor",
+      "family": "creator-native",
+      "medium": [
+        "video"
+      ],
+      "funnel": "unspecified",
+      "description": "Light, self-aware gag or relatable gripe wrapping a pain point or benefit.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#humor",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "",
+      "mechanics": [],
+      "sample": {
+        "analysed": 20,
+        "timed": 20,
+        "median_length_s": 31.0,
+        "quartiles_s": [
+          14.0,
+          52.0
+        ],
+        "spoken_hook_pct": 85,
+        "no_cta_pct": 55
+      },
+      "evidence": "20 analysed ads, 20 timed, median 31 s, spoken hook 85%, no stated CTA 55%"
+    },
+    {
+      "id": "meme",
+      "name": "Meme",
+      "family": "creator-native",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "top",
+      "description": "Known meme template with the brand message swapped in.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#meme",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "Brands with a personality, younger audiences, categories where self-aware humor is appropriate. Best when the product naturally maps onto the meme's existing meaning",
+      "mechanics": [
+        "trojan-horse"
+      ],
+      "vertical_signal": "Fashion & Apparel hit-rate rank 4",
+      "sample": {
+        "analysed": 20,
+        "timed": 7,
+        "median_length_s": 11.0,
+        "quartiles_s": [
+          6.0,
+          41.0
+        ],
+        "spoken_hook_pct": 57,
+        "no_cta_pct": 70
+      },
+      "evidence": "20 analysed ads, 7 timed, median 11 s, spoken hook 57%, no stated CTA 70%"
+    },
+    {
+      "id": "nostalgia",
+      "name": "Nostalgia",
+      "family": "creator-native",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "top",
+      "description": "VHS grain, throwback fonts or a specific decade look to borrow warmth before the product.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#nostalgia",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "Brands whose audience grew up in a specific era, products with a heritage angle, or categories where \"the old way vs. the new way\" is part of the brand story",
+      "mechanics": [
+        "implied-answer",
+        "reframe"
+      ],
+      "sample": {
+        "analysed": 20,
+        "timed": 4,
+        "no_cta_pct": 85
+      },
+      "evidence": "20 analysed ads, 4 timed, no stated CTA 85%"
+    },
+    {
+      "id": "pov",
+      "name": "POV",
+      "family": "creator-native",
+      "medium": [
+        "video"
+      ],
+      "funnel": "unspecified",
+      "description": "Camera as the viewer's eyes walking through an experience (store, beach path, party).",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#pov",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "",
+      "mechanics": [],
+      "leaderboard_rank": 18,
+      "vertical_signal": "Health & Wellness hit-rate rank 9",
+      "sample": {
+        "analysed": 20,
+        "timed": 20,
+        "median_length_s": 20.0,
+        "quartiles_s": [
+          14.0,
+          26.0
+        ],
+        "spoken_hook_pct": 70,
+        "no_cta_pct": 75
+      },
+      "evidence": "leaderboard #18 of 25; 20 analysed ads, 20 timed, median 20 s, spoken hook 70%, no stated CTA 75%"
+    },
+    {
+      "id": "problem-agitation",
+      "name": "Problem Agitation",
+      "family": "creator-native",
+      "medium": [
+        "video"
+      ],
+      "funnel": "unspecified",
+      "description": "Spotlights a frustration the audience already feels, validating tone, then positions the product as the fix.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#problem-agitation",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "An acute, recognizable pain point exists.",
+      "mechanics": [
+        "pain-agitation"
+      ],
+      "leaderboard_rank": 15,
+      "sample": {
+        "analysed": 19,
+        "timed": 19,
+        "median_length_s": 37.0,
+        "quartiles_s": [
+          21.0,
+          47.0
+        ],
+        "spoken_hook_pct": 89,
+        "no_cta_pct": 31
+      },
+      "evidence": "leaderboard #15 of 25; 19 analysed ads, 19 timed, median 37 s, spoken hook 89%, no stated CTA 31%"
+    },
+    {
+      "id": "reaction-video",
+      "name": "Reaction Video",
+      "family": "creator-native",
+      "medium": [
+        "video"
+      ],
+      "funnel": "unspecified",
+      "description": "Unscripted first-discovery moment of surprise or delight in natural light.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#reaction-video",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "",
+      "mechanics": [],
+      "vertical_signal": "Health & Wellness hit-rate rank 2",
+      "sample": {
+        "analysed": 8,
+        "timed": 7,
+        "median_length_s": 18.0,
+        "quartiles_s": [
+          7.0,
+          40.0
+        ],
+        "spoken_hook_pct": 85,
+        "no_cta_pct": 87
+      },
+      "evidence": "8 analysed ads, 7 timed, median 18 s, spoken hook 85%, no stated CTA 87%"
+    },
+    {
+      "id": "skit",
+      "name": "Skit",
+      "family": "creator-native",
+      "medium": [
+        "video"
+      ],
+      "funnel": "top-mid",
+      "description": "Short comedy sketch or dramatised scene where the product is the solution or punchline.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#skit",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "Relatable problem scenarios, pain-point-first storytelling, humor-forward brands. Works especially well when the product is the hero of the resolution",
+      "mechanics": [],
+      "sample": {
+        "analysed": 20,
+        "timed": 20,
+        "median_length_s": 29.0,
+        "quartiles_s": [
+          15.0,
+          48.0
+        ],
+        "spoken_hook_pct": 95,
+        "no_cta_pct": 40
+      },
+      "evidence": "20 analysed ads, 20 timed, median 29 s, spoken hook 95%, no stated CTA 40%"
+    },
+    {
+      "id": "spokesperson",
+      "name": "Spokesperson",
+      "family": "creator-native",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "unspecified",
+      "description": "One person to camera, often holding or using the product, simplest paid-social format.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#spokesperson",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "",
+      "mechanics": [],
+      "sample": {
+        "analysed": 16,
+        "timed": 15,
+        "median_length_s": 53.0,
+        "quartiles_s": [
+          23.0,
+          60.0
+        ],
+        "spoken_hook_pct": 100,
+        "no_cta_pct": 56
+      },
+      "evidence": "16 analysed ads, 15 timed, median 53 s, spoken hook 100%, no stated CTA 56%"
+    },
+    {
+      "id": "storytime",
+      "name": "Storytime",
+      "family": "creator-native",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "unspecified",
+      "description": "Creator tells a personal story (\"So this one time...\") that leads naturally to the product.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#storytime",
+      "tags": [
+        "style"
+      ],
+      "medium_stated": false,
+      "use_when": "A real story connects to the product without forcing it.",
+      "mechanics": [
+        "trojan-horse"
+      ],
+      "evidence": "Corpus entry; no performance sample recorded (directional)."
+    },
+    {
+      "id": "trend",
+      "name": "Trend",
+      "family": "creator-native",
+      "medium": [
+        "video"
+      ],
+      "funnel": "top",
+      "description": "Rides a currently hot sound, dance, meme structure or joke format before the moment passes.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#trend",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "Brands with fast creative pipelines and audiences who live on TikTok/Reels. Most effective with younger demographics or culture-adjacent products",
+      "mechanics": [
+        "trojan-horse"
+      ],
+      "sample": {
+        "analysed": 20,
+        "timed": 20,
+        "median_length_s": 10.0,
+        "quartiles_s": [
+          9.0,
+          16.0
+        ],
+        "spoken_hook_pct": 75,
+        "no_cta_pct": 80
+      },
+      "evidence": "20 analysed ads, 20 timed, median 10 s, spoken hook 75%, no stated CTA 80%"
+    },
+    {
+      "id": "try-on",
+      "name": "Try-On",
+      "family": "creator-native",
+      "medium": [
+        "video"
+      ],
+      "funnel": "mid-bottom",
+      "description": "Creator wears the product, turns and moves, showing fit and look from several angles.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#try-on",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "Apparel, footwear, jewelry, accessories, eyewear — any product where the visual of it worn is the primary purchase driver",
+      "mechanics": [
+        "implied-answer",
+        "social-witness"
+      ],
+      "sample": {
+        "analysed": 20,
+        "timed": 20,
+        "median_length_s": 20.0,
+        "quartiles_s": [
+          12.0,
+          36.0
+        ],
+        "spoken_hook_pct": 60,
+        "no_cta_pct": 65
+      },
+      "evidence": "20 analysed ads, 20 timed, median 20 s, spoken hook 60%, no stated CTA 65%"
+    },
+    {
+      "id": "unboxing",
+      "name": "Unboxing",
+      "family": "creator-native",
+      "medium": [
+        "video"
+      ],
+      "funnel": "top-mid",
+      "description": "Package opened step by step on camera, with the anticipation and reaction.",
+      "evidence_grade": "primary",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#unboxing",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "Products where the packaging or unboxing experience is part of the product's value. Also effective for new product launches",
+      "mechanics": [
+        "implied-answer",
+        "social-witness"
+      ],
+      "hit_rate_pct": 9.8,
+      "leaderboard_rank": 10,
+      "spend_use": 1.3,
+      "vertical_signal": "Health & Wellness hit-rate rank 3",
+      "sample": {
+        "analysed": 20,
+        "timed": 20,
+        "median_length_s": 38.0,
+        "quartiles_s": [
+          23.0,
+          52.0
+        ],
+        "spoken_hook_pct": 90,
+        "no_cta_pct": 50
+      },
+      "evidence": "Motion 2026 Meta: 9.8% hit rate; leaderboard #10 of 25; spend use 1.3; 20 analysed ads, 20 timed, median 38 s, spoken hook 90%, no stated CTA 50%"
+    },
+    {
+      "id": "vlog",
+      "name": "Vlog",
+      "family": "creator-native",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "unspecified",
+      "description": "Handheld personal video-diary style following a creator through a day or experience.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#vlog",
+      "tags": [
+        "style"
+      ],
+      "medium_stated": false,
+      "use_when": "",
+      "mechanics": [],
+      "evidence": "Corpus entry; no performance sample recorded (directional)."
+    },
+    {
+      "id": "yapper",
+      "name": "Yapper",
+      "family": "creator-native",
+      "medium": [
+        "video"
+      ],
+      "funnel": "full",
+      "description": "One continuous take to camera with no B-roll or product shots, personality over production.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#yapper",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "Brands with a strong creator or founder voice. Categories where authentic, personality-led storytelling converts — wellness, beauty, lifestyle, food, pet",
+      "mechanics": [
+        "trojan-horse",
+        "social-witness",
+        "reframe"
+      ],
+      "sample": {
+        "analysed": 20,
+        "timed": 20,
+        "median_length_s": 44.0,
+        "quartiles_s": [
+          25.0,
+          62.0
+        ],
+        "spoken_hook_pct": 100,
+        "no_cta_pct": 50
+      },
+      "evidence": "20 analysed ads, 20 timed, median 44 s, spoken hook 100%, no stated CTA 50%"
+    },
+    {
+      "id": "chalkboard",
+      "name": "Chalkboard",
+      "family": "demo-teaching",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "unspecified",
+      "description": "Chalkboard writing for an approachable, old-school, step-by-step explanation.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#chalkboard",
+      "tags": [
+        "style"
+      ],
+      "medium_stated": false,
+      "use_when": "",
+      "mechanics": [],
+      "evidence": "Corpus entry; no performance sample recorded (directional)."
+    },
+    {
+      "id": "demo",
+      "name": "Demo",
+      "family": "demo-teaching",
+      "medium": [
+        "video"
+      ],
+      "funnel": "mid-bottom",
+      "description": "Product doing its core job on camera, camera held on the performance moment.",
+      "evidence_grade": "primary",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#demo",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "Any product with a visible or measurable performance moment — cleaning products, tools, tech accessories, fitness equipment, food prep",
+      "mechanics": [
+        "proof-stack",
+        "reframe"
+      ],
+      "hit_rate_pct": 8.1,
+      "leaderboard_rank": 2,
+      "spend_use": 1.0,
+      "vertical_signal": "Fashion & Apparel spend-use rank 10",
+      "sample": {
+        "analysed": 20,
+        "timed": 20,
+        "median_length_s": 27.0,
+        "quartiles_s": [
+          16.0,
+          44.0
+        ],
+        "spoken_hook_pct": 85,
+        "no_cta_pct": 40
+      },
+      "evidence": "Motion 2026 Meta: 8.1% hit rate; leaderboard #2 of 25; spend use 1; 20 analysed ads, 20 timed, median 27 s, spoken hook 85%, no stated CTA 40%"
+    },
+    {
+      "id": "duet",
+      "name": "Duet",
+      "family": "demo-teaching",
+      "medium": [
+        "video"
+      ],
+      "funnel": "unspecified",
+      "description": "Two videos side by side, one person reacting to or riffing on another clip.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#duet",
+      "tags": [
+        "style"
+      ],
+      "medium_stated": true,
+      "use_when": "",
+      "mechanics": [],
+      "evidence": "Corpus entry; no performance sample recorded (directional)."
+    },
+    {
+      "id": "educational",
+      "name": "Educational",
+      "family": "demo-teaching",
+      "medium": [
+        "video"
+      ],
+      "funnel": "unspecified",
+      "description": "Teaches something useful (explanation with a \"here is what you did not know\" payoff) before asking for the sale.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#educational",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "A genuinely useful insight earns attention.",
+      "mechanics": [
+        "useful-payoff"
+      ],
+      "sample": {
+        "analysed": 20,
+        "timed": 20,
+        "median_length_s": 38.0,
+        "quartiles_s": [
+          15.0,
+          54.0
+        ],
+        "spoken_hook_pct": 95,
+        "no_cta_pct": 50
+      },
+      "evidence": "20 analysed ads, 20 timed, median 38 s, spoken hook 95%, no stated CTA 50%"
+    },
+    {
+      "id": "expert-explainer",
+      "name": "Expert Explainer",
+      "family": "demo-teaching",
+      "medium": [
+        "video"
+      ],
+      "funnel": "top-mid",
+      "description": "Credentialed professional (dermatologist, PT, nutritionist) reframes a problem before the product appears.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#expert-explainer",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "Health, wellness, supplements, skincare, and any category where scientific or professional validation reduces purchase risk",
+      "mechanics": [
+        "reframe",
+        "proof-stack"
+      ],
+      "leaderboard_rank": 25,
+      "sample": {
+        "analysed": 20,
+        "timed": 20,
+        "median_length_s": 44.0,
+        "quartiles_s": [
+          30.0,
+          64.0
+        ],
+        "spoken_hook_pct": 100,
+        "no_cta_pct": 35
+      },
+      "evidence": "leaderboard #25 of 25; 20 analysed ads, 20 timed, median 44 s, spoken hook 100%, no stated CTA 35%"
+    },
+    {
+      "id": "faq",
+      "name": "FAQ",
+      "family": "demo-teaching",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "unspecified",
+      "description": "Talking head answering the questions people ask before buying (video version of a product-page FAQ).",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#faq",
+      "tags": [
+        "style"
+      ],
+      "medium_stated": false,
+      "use_when": "",
+      "mechanics": [],
+      "evidence": "Corpus entry; no performance sample recorded (directional)."
+    },
+    {
+      "id": "greenscreen",
+      "name": "Greenscreen",
+      "family": "demo-teaching",
+      "medium": [
+        "video"
+      ],
+      "funnel": "full",
+      "description": "Speaker keyed over a website, review, screenshot or competitor claim so the evidence is visible while they talk.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#greenscreen",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "Reacting to reviews, walking through a product page, responding to competitor claims, showing social proof while speaking to camera",
+      "mechanics": [
+        "social-witness",
+        "proof-stack",
+        "reframe"
+      ],
+      "sample": {
+        "analysed": 20,
+        "timed": 20,
+        "median_length_s": 34.0,
+        "quartiles_s": [
+          20.0,
+          54.0
+        ],
+        "spoken_hook_pct": 100,
+        "no_cta_pct": 50
+      },
+      "evidence": "20 analysed ads, 20 timed, median 34 s, spoken hook 100%, no stated CTA 50%"
+    },
+    {
+      "id": "hand-drawn",
+      "name": "Hand-Drawn",
+      "family": "demo-teaching",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "unspecified",
+      "description": "Sketches and doodles appearing on a notepad or whiteboard for informal walkthroughs.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#hand-drawn",
+      "tags": [
+        "style"
+      ],
+      "medium_stated": false,
+      "use_when": "",
+      "mechanics": [],
+      "evidence": "Corpus entry; no performance sample recorded (directional)."
+    },
+    {
+      "id": "how-to",
+      "name": "How To",
+      "family": "demo-teaching",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "mid",
+      "description": "Step-by-step instruction (assemble, use a feature, apply) where learning curve or \"easy to do yourself\" is the pitch.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#how-to",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "Products with a learning curve, complex setup, or ritual-based use (skincare routines, food prep, supplements with protocols, tools)",
+      "mechanics": [
+        "reframe"
+      ],
+      "leaderboard_rank": 17,
+      "sample": {
+        "analysed": 20,
+        "timed": 16,
+        "median_length_s": 36.0,
+        "quartiles_s": [
+          24.0,
+          43.0
+        ],
+        "spoken_hook_pct": 87,
+        "no_cta_pct": 40
+      },
+      "evidence": "leaderboard #17 of 25; 20 analysed ads, 16 timed, median 36 s, spoken hook 87%, no stated CTA 40%"
+    },
+    {
+      "id": "infographic",
+      "name": "Infographic",
+      "family": "demo-teaching",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "unspecified",
+      "description": "Designed motion graphics that grow a data point or feature into visible proof.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#infographic",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "Complex data or a mechanism benefits from motion graphics.",
+      "mechanics": [
+        "proof-stack"
+      ],
+      "sample": {
+        "analysed": 20,
+        "timed": 15,
+        "median_length_s": 24.0,
+        "quartiles_s": [
+          14.0,
+          55.0
+        ],
+        "spoken_hook_pct": 86,
+        "no_cta_pct": 40
+      },
+      "evidence": "20 analysed ads, 15 timed, median 24 s, spoken hook 86%, no stated CTA 40%"
+    },
+    {
+      "id": "listicle",
+      "name": "Listicle",
+      "family": "demo-teaching",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "mid",
+      "description": "Message split into numbered or bulleted reasons (\"5 reasons...\", \"3 ways it beats...\").",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#listicle",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "Products with 3+ distinct benefits, comparison-heavy categories, or audiences who respond to structured information",
+      "mechanics": [
+        "proof-stack"
+      ],
+      "leaderboard_rank": 7,
+      "sample": {
+        "analysed": 20,
+        "timed": 12,
+        "median_length_s": 36.0,
+        "quartiles_s": [
+          14.0,
+          55.0
+        ],
+        "spoken_hook_pct": 75,
+        "no_cta_pct": 45
+      },
+      "evidence": "leaderboard #7 of 25; 20 analysed ads, 12 timed, median 36 s, spoken hook 75%, no stated CTA 45%"
+    },
+    {
+      "id": "podcast",
+      "name": "Podcast",
+      "family": "demo-teaching",
+      "medium": [
+        "video"
+      ],
+      "funnel": "top-mid",
+      "description": "Two or more people at microphones in a conversational set to explain something complex.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#podcast",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "High-consideration products, thought leadership brands, categories where education or nuance is required before purchase (wellness, health, finance-adjacent DTC)",
+      "mechanics": [
+        "reframe",
+        "trojan-horse"
+      ],
+      "vertical_signal": "Fashion & Apparel hit-rate rank 8 and spend-use rank 1",
+      "sample": {
+        "analysed": 20,
+        "timed": 20,
+        "median_length_s": 44.0,
+        "quartiles_s": [
+          29.0,
+          70.0
+        ],
+        "spoken_hook_pct": 100,
+        "no_cta_pct": 55
+      },
+      "evidence": "20 analysed ads, 20 timed, median 44 s, spoken hook 100%, no stated CTA 55%"
+    },
+    {
+      "id": "quiz",
+      "name": "Quiz",
+      "family": "demo-teaching",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "unspecified",
+      "description": "Poses a question and invites a \"find out\" or \"take the quiz\" click to diagnose a need.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#quiz",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "",
+      "mechanics": [],
+      "vertical_signal": "Fashion & Apparel hit-rate rank 2",
+      "sample": {
+        "analysed": 18,
+        "timed": 7,
+        "median_length_s": 33.0,
+        "quartiles_s": [
+          19.0,
+          52.0
+        ],
+        "spoken_hook_pct": 100,
+        "no_cta_pct": 44
+      },
+      "evidence": "18 analysed ads, 7 timed, median 33 s, spoken hook 100%, no stated CTA 44%"
+    },
+    {
+      "id": "screen-recording",
+      "name": "Screen Recording",
+      "family": "demo-teaching",
+      "medium": [
+        "video"
+      ],
+      "funnel": "unspecified",
+      "description": "Literal interface footage with cursor and clicks, for software where the UI is the selling point.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#screen-recording",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "The interface itself proves the value.",
+      "mechanics": [
+        "demo"
+      ],
+      "leaderboard_rank": 14,
+      "sample": {
+        "analysed": 20,
+        "timed": 20,
+        "median_length_s": 30.0,
+        "quartiles_s": [
+          15.0,
+          45.0
+        ],
+        "spoken_hook_pct": 85,
+        "no_cta_pct": 20
+      },
+      "evidence": "leaderboard #14 of 25; 20 analysed ads, 20 timed, median 30 s, spoken hook 85%, no stated CTA 20%"
+    },
+    {
+      "id": "split-screen",
+      "name": "Split Screen",
+      "family": "demo-teaching",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "full",
+      "description": "Frame divided so video sits beside text, graphics or a contrasting visual, giving two pieces of information at once.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#split-screen",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "Concepts that need visual and verbal information delivered simultaneously. Works well for objection handling",
+      "mechanics": [
+        "reframe",
+        "proof-stack"
+      ],
+      "leaderboard_rank": 8,
+      "sample": {
+        "analysed": 20,
+        "timed": 12,
+        "median_length_s": 20.0,
+        "quartiles_s": [
+          6.0,
+          52.0
+        ],
+        "spoken_hook_pct": 75,
+        "no_cta_pct": 65
+      },
+      "evidence": "leaderboard #8 of 25; 20 analysed ads, 12 timed, median 20 s, spoken hook 75%, no stated CTA 65%"
+    },
+    {
+      "id": "stitch",
+      "name": "Stitch",
+      "family": "demo-teaching",
+      "medium": [
+        "video"
+      ],
+      "funnel": "unspecified",
+      "description": "Creator response played under someone else's TikTok clip as a rebuttal, reaction or expert addition.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#stitch",
+      "tags": [
+        "style"
+      ],
+      "medium_stated": true,
+      "use_when": "",
+      "mechanics": [],
+      "vertical_signal": "Health & Wellness hit-rate rank 1",
+      "evidence": "Corpus entry; no performance sample recorded (directional)."
+    },
+    {
+      "id": "video-sales-letter",
+      "name": "Video Sales Letter",
+      "family": "demo-teaching",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "unspecified",
+      "description": "Motion framework entry with no description on the page.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#video-sales-letter",
+      "tags": [
+        "style"
+      ],
+      "medium_stated": false,
+      "use_when": "",
+      "mechanics": [],
+      "evidence": "Corpus entry; no performance sample recorded (directional)."
+    },
+    {
+      "id": "vsl",
+      "name": "VSL",
+      "family": "demo-teaching",
+      "medium": [
+        "video"
+      ],
+      "funnel": "bottom",
+      "description": "Talking-head sales presentation built to educate, overcome objections and close within one video.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#vsl",
+      "tags": [
+        "style"
+      ],
+      "medium_stated": true,
+      "use_when": "High-AOV products, supplements, health and wellness, any category where the purchase requires significant trust-building before checkout",
+      "mechanics": [
+        "reframe",
+        "proof-stack"
+      ],
+      "evidence": "Corpus entry; no performance sample recorded (directional)."
+    },
+    {
+      "id": "whiteboard",
+      "name": "Whiteboard",
+      "family": "demo-teaching",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "unspecified",
+      "description": "Person draws diagrams and arrows on a whiteboard with hand and marker in frame to explain how something works.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#whiteboard",
+      "tags": [
+        "style"
+      ],
+      "medium_stated": false,
+      "use_when": "",
+      "mechanics": [],
+      "evidence": "Corpus entry; no performance sample recorded (directional)."
+    },
+    {
+      "id": "airdrop-mockup",
+      "name": "AirDrop Mockup",
+      "family": "interface-mockup",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "unspecified",
+      "description": "Fake iOS AirDrop accept/decline prompt used as a native-looking pattern interrupt.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#airdrop-mockup",
+      "tags": [
+        "style"
+      ],
+      "medium_stated": false,
+      "use_when": "",
+      "mechanics": [],
+      "evidence": "Corpus entry; no performance sample recorded (directional)."
+    },
+    {
+      "id": "alarm-app-mockup",
+      "name": "Alarm App Mockup",
+      "family": "interface-mockup",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "unspecified",
+      "description": "Phone alarm or clock screen that anchors the message in the morning routine.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#alarm-app-mockup",
+      "tags": [
+        "style"
+      ],
+      "medium_stated": false,
+      "use_when": "",
+      "mechanics": [],
+      "evidence": "Corpus entry; no performance sample recorded (directional)."
+    },
+    {
+      "id": "app-mockup",
+      "name": "App Mockup",
+      "family": "interface-mockup",
+      "medium": [
+        "static"
+      ],
+      "funnel": "unspecified",
+      "description": "Clean static phone screen showing the real app interface as hero.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#app-mockup",
+      "tags": [
+        "style"
+      ],
+      "medium_stated": true,
+      "use_when": "",
+      "mechanics": [],
+      "evidence": "Corpus entry; no performance sample recorded (directional)."
+    },
+    {
+      "id": "calendar-app-mockup",
+      "name": "Calendar App Mockup",
+      "family": "interface-mockup",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "unspecified",
+      "description": "Calendar grid or appointment slots that make a scheduling or time-saving claim concrete.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#calendar-app-mockup",
+      "tags": [
+        "style"
+      ],
+      "medium_stated": false,
+      "use_when": "",
+      "mechanics": [],
+      "evidence": "Corpus entry; no performance sample recorded (directional)."
+    },
+    {
+      "id": "chatgpt",
+      "name": "ChatGPT",
+      "family": "interface-mockup",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "top-mid",
+      "description": "Faux ChatGPT conversation in which the AI recommends the product, read as third-party validation.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#chatgpt",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "Products that solve a problem that could plausibly be Googled or researched. Works well when the \"question\" in the ChatGPT mockup mirrors the customer's actual consideration",
+      "mechanics": [
+        "trojan-horse",
+        "implied-answer"
+      ],
+      "sample": {
+        "analysed": 14,
+        "timed": 7,
+        "median_length_s": 28.0,
+        "quartiles_s": [
+          14.0,
+          51.0
+        ],
+        "spoken_hook_pct": 85,
+        "no_cta_pct": 57
+      },
+      "evidence": "14 analysed ads, 7 timed, median 28 s, spoken hook 85%, no stated CTA 57%"
+    },
+    {
+      "id": "checkout-mockup",
+      "name": "Checkout Mockup",
+      "family": "interface-mockup",
+      "medium": [
+        "static"
+      ],
+      "funnel": "unspecified",
+      "description": "Cart or checkout screenshot showing bundles, codes and the price breakdown to push straight to conversion.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#checkout-mockup",
+      "tags": [
+        "style"
+      ],
+      "medium_stated": true,
+      "use_when": "",
+      "mechanics": [],
+      "evidence": "Corpus entry; no performance sample recorded (directional)."
+    },
+    {
+      "id": "document-mockup",
+      "name": "Document Mockup",
+      "family": "interface-mockup",
+      "medium": [
+        "static"
+      ],
+      "funnel": "unspecified",
+      "description": "Receipt, lab report or filled form that makes a claim feel documented.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#document-mockup",
+      "tags": [
+        "style"
+      ],
+      "medium_stated": true,
+      "use_when": "",
+      "mechanics": [],
+      "evidence": "Corpus entry; no performance sample recorded (directional)."
+    },
+    {
+      "id": "email-mockup",
+      "name": "Email Mockup",
+      "family": "interface-mockup",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "unspecified",
+      "description": "Fake inbox or confirmation email used as simulated proof of value.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#email-mockup",
+      "tags": [
+        "style"
+      ],
+      "medium_stated": false,
+      "use_when": "",
+      "mechanics": [],
+      "evidence": "Corpus entry; no performance sample recorded (directional)."
+    },
+    {
+      "id": "music-player-mockup",
+      "name": "Music Player Mockup",
+      "family": "interface-mockup",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "unspecified",
+      "description": "Screen recording of a streaming app with album art and controls to promote audio products.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#music-player-mockup",
+      "tags": [
+        "style"
+      ],
+      "medium_stated": false,
+      "use_when": "",
+      "mechanics": [],
+      "evidence": "Corpus entry; no performance sample recorded (directional)."
+    },
+    {
+      "id": "native-search",
+      "name": "Native Search",
+      "family": "interface-mockup",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "unspecified",
+      "description": "Fake search bar or app-search screenshot mimicking someone typing a query.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#native-search",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "",
+      "mechanics": [],
+      "sample": {
+        "analysed": 14,
+        "timed": 2,
+        "no_cta_pct": 78
+      },
+      "evidence": "14 analysed ads, 2 timed, no stated CTA 78%"
+    },
+    {
+      "id": "news-broadcast",
+      "name": "News Broadcast",
+      "family": "interface-mockup",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "unspecified",
+      "description": "TV-news chyrons or article layout that make the announcement feel newsworthy.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#news-broadcast",
+      "tags": [
+        "style"
+      ],
+      "medium_stated": false,
+      "use_when": "",
+      "mechanics": [],
+      "evidence": "Corpus entry; no performance sample recorded (directional)."
+    },
+    {
+      "id": "phone-call-mockup",
+      "name": "Phone Call Mockup",
+      "family": "interface-mockup",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "unspecified",
+      "description": "Incoming-call screen simulating a direct personal contact.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#phone-call-mockup",
+      "tags": [
+        "style"
+      ],
+      "medium_stated": false,
+      "use_when": "",
+      "mechanics": [],
+      "evidence": "Corpus entry; no performance sample recorded (directional)."
+    },
+    {
+      "id": "social-media-mockup",
+      "name": "Social Media Mockup",
+      "family": "interface-mockup",
+      "medium": [
+        "static"
+      ],
+      "funnel": "unspecified",
+      "description": "Fake feed post with username, likes and comment buttons delivering the message peer-to-peer.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#social-media-mockup",
+      "tags": [
+        "style"
+      ],
+      "medium_stated": true,
+      "use_when": "",
+      "mechanics": [],
+      "vertical_signal": "Health & Wellness spend-use rank 1",
+      "evidence": "Corpus entry; no performance sample recorded (directional)."
+    },
+    {
+      "id": "text-message",
+      "name": "Text Message",
+      "family": "interface-mockup",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "top-mid",
+      "description": "IMessage or WhatsApp style screenshot of a friend recommending the product.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#text-message",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "Concepts framed as a friend recommending a product, or a \"did you see this?\" style referral dynamic",
+      "mechanics": [
+        "trojan-horse",
+        "social-witness"
+      ],
+      "vertical_signal": "Fashion & Apparel spend-use rank 4",
+      "sample": {
+        "analysed": 20,
+        "timed": 7,
+        "median_length_s": 19.0,
+        "quartiles_s": [
+          12.0,
+          34.0
+        ],
+        "spoken_hook_pct": 100,
+        "no_cta_pct": 70
+      },
+      "evidence": "20 analysed ads, 7 timed, median 19 s, spoken hook 100%, no stated CTA 70%"
+    },
+    {
+      "id": "ui-mockup",
+      "name": "UI Mockup",
+      "family": "interface-mockup",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "unspecified",
+      "description": "Fake phone screen with notifications or incoming messages making the product look already on the device.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#ui-mockup",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "",
+      "mechanics": [],
+      "sample": {
+        "analysed": 10,
+        "timed": 2,
+        "no_cta_pct": 70
+      },
+      "evidence": "10 analysed ads, 2 timed, no stated CTA 70%"
+    },
+    {
+      "id": "warning-screen",
+      "name": "Warning Screen",
+      "family": "interface-mockup",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "unspecified",
+      "description": "Fake emergency or system-warning screen to jolt viewers out of autopilot.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#warning-screen",
+      "tags": [
+        "style"
+      ],
+      "medium_stated": false,
+      "use_when": "",
+      "mechanics": [],
+      "evidence": "Corpus entry; no performance sample recorded (directional)."
+    },
+    {
+      "id": "weather-app-mockup",
+      "name": "Weather App Mockup",
+      "family": "interface-mockup",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "unspecified",
+      "description": "Weather app UI used to anchor a product in a daily high-intent habit.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#weather-app-mockup",
+      "tags": [
+        "style"
+      ],
+      "medium_stated": false,
+      "use_when": "",
+      "mechanics": [],
+      "evidence": "Corpus entry; no performance sample recorded (directional)."
+    },
+    {
+      "id": "website-mockup",
+      "name": "Website Mockup",
+      "family": "interface-mockup",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "unspecified",
+      "description": "Snapshot of the real site or product page as proof the offering is real before the click.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#website-mockup",
+      "tags": [
+        "style"
+      ],
+      "medium_stated": false,
+      "use_when": "",
+      "mechanics": [],
+      "evidence": "Corpus entry; no performance sample recorded (directional)."
+    },
+    {
+      "id": "youtube-mockup",
+      "name": "YouTube Mockup",
+      "family": "interface-mockup",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "unspecified",
+      "description": "Fake YouTube thumbnail or player UI that disguises the ad as organic content.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#youtube-mockup",
+      "tags": [
+        "style"
+      ],
+      "medium_stated": false,
+      "use_when": "",
+      "mechanics": [],
+      "evidence": "Corpus entry; no performance sample recorded (directional)."
+    },
+    {
+      "id": "advent-calendar",
+      "name": "Advent Calendar",
+      "family": "offer-product",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "unspecified",
+      "description": "Daily-unlock tiles, each door a new offer or sneak peek, for holiday countdowns and launches.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#advent-calendar",
+      "tags": [
+        "style"
+      ],
+      "medium_stated": false,
+      "use_when": "",
+      "mechanics": [],
+      "evidence": "Corpus entry; no performance sample recorded (directional)."
+    },
+    {
+      "id": "billboard",
+      "name": "Billboard",
+      "family": "offer-product",
+      "medium": [
+        "static"
+      ],
+      "funnel": "top-mid",
+      "description": "Ad designed to look like out-of-home media; a borrowed legitimacy play for newer brands.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#billboard",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "Brands making a status or legitimacy play. Useful for newer DTC brands trying to signal \"we're a real brand.\"",
+      "mechanics": [
+        "implied-answer",
+        "social-witness"
+      ],
+      "vertical_signal": "Health & Wellness spend-use rank 10; Fashion & Apparel spend-use rank 3",
+      "sample": {
+        "analysed": 5,
+        "no_cta_pct": 60
+      },
+      "evidence": "5 analysed ads, no stated CTA 60%"
+    },
+    {
+      "id": "branded-asset",
+      "name": "Branded Asset",
+      "family": "offer-product",
+      "medium": [
+        "static"
+      ],
+      "funnel": "unspecified",
+      "description": "Classic hero shot with studio light, clean backdrop and logo or packaging front and centre.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#branded-asset",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "",
+      "mechanics": [],
+      "sample": {
+        "analysed": 9,
+        "no_cta_pct": 77
+      },
+      "evidence": "9 analysed ads, no stated CTA 77%"
+    },
+    {
+      "id": "cartoon",
+      "name": "Cartoon",
+      "family": "offer-product",
+      "medium": [
+        "static"
+      ],
+      "funnel": "unspecified",
+      "description": "Illustrated characters in flat warm artwork for products that are hard to photograph or need softening.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#cartoon",
+      "tags": [
+        "style"
+      ],
+      "medium_stated": true,
+      "use_when": "",
+      "mechanics": [],
+      "evidence": "Corpus entry; no performance sample recorded (directional)."
+    },
+    {
+      "id": "certification-badge",
+      "name": "Certification Badge",
+      "family": "offer-product",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "unspecified",
+      "description": "Static graphic that borrows credibility from a third-party mark (B Corp, Organic, awards).",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#certification-badge",
+      "tags": [
+        "style"
+      ],
+      "medium_stated": false,
+      "use_when": "",
+      "mechanics": [],
+      "evidence": "Corpus entry; no performance sample recorded (directional)."
+    },
+    {
+      "id": "collage",
+      "name": "Collage",
+      "family": "offer-product",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "unspecified",
+      "description": "Several shots, colourways or textures arranged in one frame, curated rather than templated.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#collage",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "",
+      "mechanics": [],
+      "leaderboard_rank": 23,
+      "sample": {
+        "analysed": 20,
+        "timed": 6,
+        "median_length_s": 34.0,
+        "quartiles_s": [
+          26.0,
+          58.0
+        ],
+        "spoken_hook_pct": 100,
+        "no_cta_pct": 85
+      },
+      "evidence": "leaderboard #23 of 25; 20 analysed ads, 6 timed, median 34 s, spoken hook 100%, no stated CTA 85%"
+    },
+    {
+      "id": "contest",
+      "name": "Contest",
+      "family": "offer-product",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "unspecified",
+      "description": "Competition entry ad with the prize, entry steps and a deadline.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#contest",
+      "tags": [
+        "style"
+      ],
+      "medium_stated": false,
+      "use_when": "",
+      "mechanics": [],
+      "evidence": "Corpus entry; no performance sample recorded (directional)."
+    },
+    {
+      "id": "countdown",
+      "name": "Countdown",
+      "family": "offer-product",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "unspecified",
+      "description": "Visible timer for flash sales, drops and limited offers.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#countdown",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "",
+      "mechanics": [],
+      "sample": {
+        "analysed": 7,
+        "timed": 3,
+        "no_cta_pct": 85
+      },
+      "evidence": "7 analysed ads, 3 timed, no stated CTA 85%"
+    },
+    {
+      "id": "editorial",
+      "name": "Editorial",
+      "family": "offer-product",
+      "medium": [
+        "static"
+      ],
+      "funnel": "unspecified",
+      "description": "Art-directed fashion-magazine studio shot with dramatic light and muted or striking palette.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#editorial",
+      "tags": [
+        "style"
+      ],
+      "medium_stated": true,
+      "use_when": "",
+      "mechanics": [],
+      "evidence": "Corpus entry; no performance sample recorded (directional)."
+    },
+    {
+      "id": "event-announcement",
+      "name": "Event Announcement",
+      "family": "offer-product",
+      "medium": [
+        "static"
+      ],
+      "funnel": "unspecified",
+      "description": "Branded graphic with who, what, when and where spelled out in bold, scannable type.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#event-announcement",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "",
+      "mechanics": [],
+      "sample": {
+        "analysed": 5,
+        "no_cta_pct": 80
+      },
+      "evidence": "5 analysed ads, no stated CTA 80%"
+    },
+    {
+      "id": "feature-benefit-pointout",
+      "name": "Feature Benefit Pointout",
+      "family": "offer-product",
+      "medium": [
+        "static"
+      ],
+      "funnel": "unspecified",
+      "description": "Product photo with arrows, circles or labels pointing at specific features and why they matter.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#feature-benefit-pointout",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "Two or three visible features map to concrete user benefits.",
+      "mechanics": [
+        "labels",
+        "proof"
+      ],
+      "leaderboard_rank": 11,
+      "sample": {
+        "analysed": 20,
+        "no_cta_pct": 90
+      },
+      "evidence": "leaderboard #11 of 25; 20 analysed ads, no stated CTA 90%"
+    },
+    {
+      "id": "flatlay",
+      "name": "Flatlay",
+      "family": "offer-product",
+      "medium": [
+        "static"
+      ],
+      "funnel": "unspecified",
+      "description": "Bird's-eye styled surface arranging several items to suggest a lifestyle without a person in frame.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#flatlay",
+      "tags": [
+        "style"
+      ],
+      "medium_stated": true,
+      "use_when": "",
+      "mechanics": [],
+      "evidence": "Corpus entry; no performance sample recorded (directional)."
+    },
+    {
+      "id": "frame",
+      "name": "Frame",
+      "family": "offer-product",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "unspecified",
+      "description": "Content inside a visible border (story template, polaroid edge) to brand UGC and stand out in the feed.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#frame",
+      "tags": [
+        "style"
+      ],
+      "medium_stated": false,
+      "use_when": "",
+      "mechanics": [],
+      "evidence": "Corpus entry; no performance sample recorded (directional)."
+    },
+    {
+      "id": "giveaway",
+      "name": "Giveaway",
+      "family": "offer-product",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "unspecified",
+      "description": "Prize shown with entry steps (follow, tag, share) for a quick attention spike, usually shallow engagement.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#giveaway",
+      "tags": [
+        "style"
+      ],
+      "medium_stated": false,
+      "use_when": "",
+      "mechanics": [],
+      "evidence": "Corpus entry; no performance sample recorded (directional)."
+    },
+    {
+      "id": "graphic-overlay",
+      "name": "Graphic Overlay",
+      "family": "offer-product",
+      "medium": [
+        "static"
+      ],
+      "funnel": "unspecified",
+      "description": "Text boxes, arrows or discount badges floating over existing footage to repurpose content.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#graphic-overlay",
+      "tags": [
+        "style"
+      ],
+      "medium_stated": true,
+      "use_when": "",
+      "mechanics": [],
+      "evidence": "Corpus entry; no performance sample recorded (directional)."
+    },
+    {
+      "id": "headline",
+      "name": "Headline",
+      "family": "offer-product",
+      "medium": [
+        "static"
+      ],
+      "funnel": "unspecified",
+      "description": "Single lifestyle image with a bold overlay stating the value proposition or product name.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#headline",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "One value proposition can carry the frame.",
+      "mechanics": [
+        "one-claim"
+      ],
+      "leaderboard_rank": 4,
+      "sample": {
+        "analysed": 20,
+        "no_cta_pct": 85
+      },
+      "evidence": "leaderboard #4 of 25; 20 analysed ads, no stated CTA 85%"
+    },
+    {
+      "id": "illustration",
+      "name": "Illustration",
+      "family": "offer-product",
+      "medium": [
+        "static"
+      ],
+      "funnel": "unspecified",
+      "description": "Hand-drawn or vector artwork instead of photography, conveying craft or premium storytelling.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#illustration",
+      "tags": [
+        "style"
+      ],
+      "medium_stated": true,
+      "use_when": "",
+      "mechanics": [],
+      "evidence": "Corpus entry; no performance sample recorded (directional)."
+    },
+    {
+      "id": "lifestyle-image",
+      "name": "Lifestyle Image",
+      "family": "offer-product",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "unspecified",
+      "description": "Product in the wild (worn, used, in a room) so context shows fit, scale and aspiration.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#lifestyle-image",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "",
+      "mechanics": [],
+      "sample": {
+        "analysed": 17,
+        "timed": 1,
+        "no_cta_pct": 94
+      },
+      "evidence": "17 analysed ads, 1 timed, no stated CTA 94%"
+    },
+    {
+      "id": "model-shot",
+      "name": "Model Shot",
+      "family": "offer-product",
+      "medium": [
+        "video"
+      ],
+      "funnel": "unspecified",
+      "description": "Professional model in a high-production, editorial-style scene to lift perceived premium.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#model-shot",
+      "tags": [
+        "style"
+      ],
+      "medium_stated": true,
+      "use_when": "",
+      "mechanics": [],
+      "evidence": "Corpus entry; no performance sample recorded (directional)."
+    },
+    {
+      "id": "none",
+      "name": "None",
+      "family": "offer-product",
+      "medium": [
+        "video"
+      ],
+      "funnel": "unspecified",
+      "description": "Motion placeholder tag for uncategorised ads, not a creative format.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#none",
+      "tags": [
+        "judgment"
+      ],
+      "medium_stated": true,
+      "use_when": "",
+      "mechanics": [],
+      "evidence": "Corpus entry; no performance sample recorded (directional)."
+    },
+    {
+      "id": "offer-first-banner",
+      "name": "Offer-First Banner",
+      "family": "offer-product",
+      "medium": [
+        "static"
+      ],
+      "funnel": "unspecified",
+      "description": "Clean product or lifestyle image with the discount or offer as the dominant element (\"20% off\", \"Free shipping\").",
+      "evidence_grade": "primary",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#offer-first-banner",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "A clear, truthful offer exists and the offer is the call.",
+      "mechanics": [
+        "offer-is-the-call"
+      ],
+      "hit_rate_pct": 8.6,
+      "leaderboard_rank": 1,
+      "spend_use": 1.3,
+      "vertical_signal": "Health & Wellness spend-use rank 5; Fashion & Apparel spend-use rank 9",
+      "sample": {
+        "analysed": 20,
+        "no_cta_pct": 95
+      },
+      "evidence": "Motion 2026 Meta: 8.6% hit rate; leaderboard #1 of 25; spend use 1.3; 20 analysed ads, no stated CTA 95%"
+    },
+    {
+      "id": "other",
+      "name": "Other",
+      "family": "offer-product",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "unspecified",
+      "description": "Motion catch-all for static ads that fit no other tag (close-ups, mood photography, metaphors).",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#other",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "",
+      "mechanics": [],
+      "sample": {
+        "analysed": 20,
+        "timed": 2,
+        "no_cta_pct": 90
+      },
+      "evidence": "20 analysed ads, 2 timed, no stated CTA 90%"
+    },
+    {
+      "id": "product-image",
+      "name": "Product Image",
+      "family": "offer-product",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "unspecified",
+      "description": "Catalogue-style product shot centred on a clean backdrop, product as the hero.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#product-image",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "The product itself is distinctive and recognisable.",
+      "mechanics": [
+        "product-as-hero"
+      ],
+      "sample": {
+        "analysed": 20,
+        "timed": 1,
+        "no_cta_pct": 90
+      },
+      "evidence": "20 analysed ads, 1 timed, no stated CTA 90%"
+    },
+    {
+      "id": "studio-shot",
+      "name": "Studio Shot",
+      "family": "offer-product",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "unspecified",
+      "description": "Controlled, evenly lit premium product photography showing texture and craft.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#studio-shot",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "",
+      "mechanics": [],
+      "sample": {
+        "analysed": 5,
+        "timed": 1,
+        "no_cta_pct": 100
+      },
+      "evidence": "5 analysed ads, 1 timed, no stated CTA 100%"
+    },
+    {
+      "id": "text-overlay",
+      "name": "Text Overlay",
+      "family": "offer-product",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "unspecified",
+      "description": "On-screen words are the main carrier of the offer or message over a product-led visual.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#text-overlay",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "",
+      "mechanics": [],
+      "sample": {
+        "analysed": 8,
+        "timed": 1,
+        "no_cta_pct": 75
+      },
+      "evidence": "8 analysed ads, 1 timed, no stated CTA 75%"
+    },
+    {
+      "id": "ugc-overlay",
+      "name": "UGC Overlay",
+      "family": "offer-product",
+      "medium": [
+        "static"
+      ],
+      "funnel": "unspecified",
+      "description": "Phone-photo look (person holding or wearing the product) with overlay text for a code or claim.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#ugc-overlay",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "",
+      "mechanics": [],
+      "vertical_signal": "Health & Wellness spend-use rank 7",
+      "sample": {
+        "analysed": 20,
+        "no_cta_pct": 100
+      },
+      "evidence": "20 analysed ads, no stated CTA 100%"
+    },
+    {
+      "id": "ugc-selfie",
+      "name": "UGC Selfie",
+      "family": "offer-product",
+      "medium": [
+        "static"
+      ],
+      "funnel": "unspecified",
+      "description": "Deliberately unpolished self-taken photo (grain, casual angle) of a person with the product.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#ugc-selfie",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "Authenticity and 'someone like me' matter.",
+      "mechanics": [
+        "social-witness",
+        "native-feed"
+      ],
+      "sample": {
+        "analysed": 17,
+        "no_cta_pct": 88
+      },
+      "evidence": "17 analysed ads, no stated CTA 88%"
+    },
+    {
+      "id": "before-and-after",
+      "name": "Before and After",
+      "family": "proof-comparison",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "mid-bottom",
+      "description": "Two states side by side or in sequence with the change visible, not claimed.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#before-and-after",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "Skincare, cleaning, fitness, hair care, home improvement — any category where visible transformation is the core promise",
+      "mechanics": [
+        "social-witness",
+        "proof-stack"
+      ],
+      "policy_note": "This format is subject to Meta restrictions in health and skincare categories. Confirm with brand constraints before using.",
+      "leaderboard_rank": 6,
+      "sample": {
+        "analysed": 20,
+        "timed": 17,
+        "median_length_s": 31.0,
+        "quartiles_s": [
+          16.0,
+          46.0
+        ],
+        "spoken_hook_pct": 82,
+        "no_cta_pct": 45
+      },
+      "evidence": "leaderboard #6 of 25; 20 analysed ads, 17 timed, median 31 s, spoken hook 82%, no stated CTA 45%"
+    },
+    {
+      "id": "case-study",
+      "name": "Case Study",
+      "family": "proof-comparison",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "mid-bottom",
+      "description": "Real customer numbers, percentage gains or chart snapshots as heavier proof than a testimonial.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#case-study",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "B2B-adjacent DTC, high-AOV products, supplement or wellness brands with clinical backing, SaaS",
+      "mechanics": [
+        "proof-stack",
+        "reframe",
+        "data-reframes-skepticism"
+      ],
+      "vertical_signal": "Health & Wellness spend-use rank 4",
+      "sample": {
+        "analysed": 20,
+        "timed": 3,
+        "no_cta_pct": 70
+      },
+      "evidence": "20 analysed ads, 3 timed, no stated CTA 70%"
+    },
+    {
+      "id": "celebrity",
+      "name": "Celebrity",
+      "family": "proof-comparison",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "unspecified",
+      "description": "Recognisable athlete, chef, musician or TV face endorsing the product in polished production.",
+      "evidence_grade": "primary",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#celebrity",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "",
+      "mechanics": [],
+      "hit_rate_pct": 5.9,
+      "spend_use": 2.1,
+      "vertical_signal": "Health & Wellness hit-rate rank 4 and spend-use rank 3; Fashion & Apparel spend-use rank 6",
+      "sample": {
+        "analysed": 20,
+        "timed": 8,
+        "median_length_s": 20.0,
+        "quartiles_s": [
+          8.0,
+          32.0
+        ],
+        "spoken_hook_pct": 100,
+        "no_cta_pct": 85
+      },
+      "evidence": "Motion 2026 Meta: 5.9% hit rate; spend use 2.1; 20 analysed ads, 8 timed, median 20 s, spoken hook 100%, no stated CTA 85%"
+    },
+    {
+      "id": "comment-response",
+      "name": "Comment Response",
+      "family": "proof-comparison",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "mid-bottom",
+      "description": "Creator replies on video to a real comment kept visible on screen, answering an objection natively.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#comment-response",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "Brands with active communities or common objections that appear in comments. Also useful for addressing FAQ-style hesitations in a native way",
+      "mechanics": [
+        "reframe",
+        "trojan-horse"
+      ],
+      "sample": {
+        "analysed": 20,
+        "timed": 17,
+        "median_length_s": 42.0,
+        "quartiles_s": [
+          30.0,
+          55.0
+        ],
+        "spoken_hook_pct": 94,
+        "no_cta_pct": 45
+      },
+      "evidence": "20 analysed ads, 17 timed, median 42 s, spoken hook 94%, no stated CTA 45%"
+    },
+    {
+      "id": "influencer-endorsement",
+      "name": "Influencer Endorsement",
+      "family": "proof-comparison",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "unspecified",
+      "description": "Athlete, creator or industry figure with the product, from polished studio to casual phone clip.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#influencer-endorsement",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "",
+      "mechanics": [],
+      "leaderboard_rank": 22,
+      "vertical_signal": "Health & Wellness hit-rate rank 8",
+      "sample": {
+        "analysed": 20,
+        "timed": 12,
+        "median_length_s": 40.0,
+        "quartiles_s": [
+          32.0,
+          49.0
+        ],
+        "spoken_hook_pct": 100,
+        "no_cta_pct": 55
+      },
+      "evidence": "leaderboard #22 of 25; 20 analysed ads, 12 timed, median 40 s, spoken hook 100%, no stated CTA 55%"
+    },
+    {
+      "id": "press",
+      "name": "Press",
+      "family": "proof-comparison",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "mid-bottom",
+      "description": "Logos, headlines or quotes from outlets such as Forbes or TechCrunch as vetting receipts.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#press",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "Brands with legitimate press coverage. High-AOV products, premium positioning, or any category where authority validation reduces purchase risk",
+      "mechanics": [
+        "proof-stack",
+        "social-witness"
+      ],
+      "sample": {
+        "analysed": 20,
+        "timed": 5,
+        "median_length_s": 17.0,
+        "quartiles_s": [
+          12.0,
+          43.0
+        ],
+        "spoken_hook_pct": 80,
+        "no_cta_pct": 75
+      },
+      "evidence": "20 analysed ads, 5 timed, median 17 s, spoken hook 80%, no stated CTA 75%"
+    },
+    {
+      "id": "review",
+      "name": "Review",
+      "family": "proof-comparison",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "bottom",
+      "description": "Actual customer review text front and centre, pulled quotes that name a specific problem or outcome.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#review",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "Products with strong review velocity and language-rich reviews. Pull reviews that speak to specific pain points, not just \"love this product.\"",
+      "mechanics": [
+        "proof-stack",
+        "social-witness"
+      ],
+      "leaderboard_rank": 16,
+      "sample": {
+        "analysed": 20,
+        "timed": 4,
+        "no_cta_pct": 75
+      },
+      "evidence": "leaderboard #16 of 25; 20 analysed ads, 4 timed, no stated CTA 75%"
+    },
+    {
+      "id": "social-comments",
+      "name": "Social Comments",
+      "family": "proof-comparison",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "unspecified",
+      "description": "Screenshot of a real post praising the product (Reddit, Instagram, TikTok) run as the creative.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#social-comments",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "",
+      "mechanics": [],
+      "vertical_signal": "Fashion & Apparel hit-rate rank 7",
+      "sample": {
+        "analysed": 20,
+        "timed": 12,
+        "median_length_s": 26.0,
+        "quartiles_s": [
+          20.0,
+          37.0
+        ],
+        "spoken_hook_pct": 83,
+        "no_cta_pct": 65
+      },
+      "evidence": "20 analysed ads, 12 timed, median 26 s, spoken hook 83%, no stated CTA 65%"
+    },
+    {
+      "id": "social-proof-mashup",
+      "name": "Social Proof Mashup",
+      "family": "proof-comparison",
+      "medium": [
+        "video"
+      ],
+      "funnel": "mid-bottom",
+      "description": "Snippets from five to twenty people saying variations of the same praise for a bandwagon effect.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#social-proof-mashup",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "Products with strong UGC libraries. Most effective in retargeting",
+      "mechanics": [
+        "proof-stack",
+        "social-witness"
+      ],
+      "sample": {
+        "analysed": 20,
+        "timed": 20,
+        "median_length_s": 39.0,
+        "quartiles_s": [
+          14.0,
+          58.0
+        ],
+        "spoken_hook_pct": 95,
+        "no_cta_pct": 30
+      },
+      "evidence": "20 analysed ads, 20 timed, median 39 s, spoken hook 95%, no stated CTA 30%"
+    },
+    {
+      "id": "statistic",
+      "name": "Statistic",
+      "family": "proof-comparison",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "mid-bottom",
+      "description": "One big bold number (97%, 10,000 units) dominating the visual with minimal context.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#statistic",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "Brands with strong clinical, sales, or satisfaction data. Works best when the number is specific enough to be credible and large enough to impress",
+      "mechanics": [
+        "proof-stack"
+      ],
+      "leaderboard_rank": 21,
+      "sample": {
+        "analysed": 20,
+        "timed": 5,
+        "median_length_s": 29.0,
+        "quartiles_s": [
+          18.0,
+          50.0
+        ],
+        "spoken_hook_pct": 80,
+        "no_cta_pct": 65
+      },
+      "evidence": "leaderboard #21 of 25; 20 analysed ads, 5 timed, median 29 s, spoken hook 80%, no stated CTA 65%"
+    },
+    {
+      "id": "street-interview",
+      "name": "Street Interview",
+      "family": "proof-comparison",
+      "medium": [
+        "video"
+      ],
+      "funnel": "top-mid",
+      "description": "Mic on a sidewalk or in store, strangers answering a quick question, unscripted.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#street-interview",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "Categories where social proof from strangers is persuasive — food, beverages, beauty, wellness. Works especially well when the question surfaces a common objection or pain point",
+      "mechanics": [
+        "social-witness",
+        "reframe"
+      ],
+      "sample": {
+        "analysed": 18,
+        "timed": 18,
+        "median_length_s": 54.0,
+        "quartiles_s": [
+          27.0,
+          62.0
+        ],
+        "spoken_hook_pct": 100,
+        "no_cta_pct": 66
+      },
+      "evidence": "18 analysed ads, 18 timed, median 54 s, spoken hook 100%, no stated CTA 66%"
+    },
+    {
+      "id": "testimonial",
+      "name": "Testimonial",
+      "family": "proof-comparison",
+      "medium": [
+        "video"
+      ],
+      "funnel": "mid-bottom",
+      "description": "Real customer to camera on problem, why they tried it and what changed, in their own words.",
+      "evidence_grade": "primary",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#testimonial",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "Products with meaningful before/after stories, high consideration purchases, or categories where \"did this actually work for someone like me\" is the conversion question",
+      "mechanics": [
+        "social-witness",
+        "proof-stack"
+      ],
+      "hit_rate_pct": 6.5,
+      "leaderboard_rank": 3,
+      "spend_use": 1.0,
+      "sample": {
+        "analysed": 20,
+        "timed": 20,
+        "median_length_s": 40.0,
+        "quartiles_s": [
+          29.0,
+          55.0
+        ],
+        "spoken_hook_pct": 100,
+        "no_cta_pct": 40
+      },
+      "evidence": "Motion 2026 Meta: 6.5% hit rate; leaderboard #3 of 25; spend use 1; 20 analysed ads, 20 timed, median 40 s, spoken hook 100%, no stated CTA 40%"
+    },
+    {
+      "id": "time-lapse",
+      "name": "Time Lapse",
+      "family": "proof-comparison",
+      "medium": [
+        "video"
+      ],
+      "funnel": "top-mid",
+      "description": "Hours, days or weeks compressed into seconds so the visible progression is the proof.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#time-lapse",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "Products where visible change over time is the proof — skincare results, plant growth, home transformation, physical fitness",
+      "mechanics": [
+        "proof-stack",
+        "implied-answer"
+      ],
+      "sample": {
+        "analysed": 8,
+        "timed": 8,
+        "median_length_s": 10.0,
+        "quartiles_s": [
+          9.0,
+          22.0
+        ],
+        "spoken_hook_pct": 62,
+        "no_cta_pct": 62
+      },
+      "evidence": "8 analysed ads, 8 timed, median 10 s, spoken hook 62%, no stated CTA 62%"
+    },
+    {
+      "id": "transformation",
+      "name": "Transformation",
+      "family": "proof-comparison",
+      "medium": [
+        "video"
+      ],
+      "funnel": "unspecified",
+      "description": "Visible before-and-after change walked through in under fifteen seconds with quick cuts or side-by-side.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#transformation",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "",
+      "mechanics": [],
+      "vertical_signal": "Health & Wellness hit-rate rank 10 and spend-use rank 9",
+      "sample": {
+        "analysed": 20,
+        "timed": 20,
+        "median_length_s": 27.0,
+        "quartiles_s": [
+          16.0,
+          42.0
+        ],
+        "spoken_hook_pct": 65,
+        "no_cta_pct": 65
+      },
+      "evidence": "20 analysed ads, 20 timed, median 27 s, spoken hook 65%, no stated CTA 65%"
+    },
+    {
+      "id": "us-vs-them",
+      "name": "Us Vs Them",
+      "family": "proof-comparison",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "mid",
+      "description": "Product shown beside a competitor or the old alternative with the differences demonstrated.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#us-vs-them",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "Brands with a clear, demonstrable advantage over a named competitor or a well-known alternative. Requires the brand to win the comparison obviously and honestly",
+      "mechanics": [
+        "reframe",
+        "proof-stack"
+      ],
+      "policy_note": "Use carefully — attacking named competitors can trigger Meta policy flags and may not be allowed by all brands. Confirm with brand constraints.",
+      "leaderboard_rank": 9,
+      "sample": {
+        "analysed": 20,
+        "timed": 13,
+        "median_length_s": 30.0,
+        "quartiles_s": [
+          21.0,
+          54.0
+        ],
+        "spoken_hook_pct": 76,
+        "no_cta_pct": 60
+      },
+      "evidence": "leaderboard #9 of 25; 20 analysed ads, 13 timed, median 30 s, spoken hook 76%, no stated CTA 60%"
+    },
+    {
+      "id": "animation",
+      "name": "Animation",
+      "family": "visual-craft",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "unspecified",
+      "description": "Built-world animation (diorama, hand-drawn, motion graphics) for abstract ideas or stylised product moments.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#animation",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "",
+      "mechanics": [],
+      "sample": {
+        "analysed": 16,
+        "timed": 15,
+        "median_length_s": 21.0,
+        "quartiles_s": [
+          12.0,
+          50.0
+        ],
+        "spoken_hook_pct": 73,
+        "no_cta_pct": 50
+      },
+      "evidence": "16 analysed ads, 15 timed, median 21 s, spoken hook 73%, no stated CTA 50%"
+    },
+    {
+      "id": "cinematic-b-roll",
+      "name": "Cinematic B-Roll",
+      "family": "visual-craft",
+      "medium": [
+        "video"
+      ],
+      "funnel": "top-mid",
+      "description": "Slow, beautiful footage (pour, linen, golden hour) where the mood carries the whole message with nothing explained aloud.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#cinematic-b-roll",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "Premium, lifestyle, or aspirational brands where the visual world is part of the product appeal. Fragrance, fashion, luxury wellness, home goods",
+      "mechanics": [
+        "mood"
+      ],
+      "leaderboard_rank": 12,
+      "sample": {
+        "analysed": 20,
+        "timed": 20,
+        "median_length_s": 20.0,
+        "quartiles_s": [
+          12.0,
+          30.0
+        ],
+        "spoken_hook_pct": 80,
+        "no_cta_pct": 55
+      },
+      "evidence": "leaderboard #12 of 25; 20 analysed ads, 20 timed, median 20 s, spoken hook 80%, no stated CTA 55%"
+    },
+    {
+      "id": "comic-strip",
+      "name": "Comic Strip",
+      "family": "visual-craft",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "unspecified",
+      "description": "Sequence of illustrated panels telling a problem-solution arc.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#comic-strip",
+      "tags": [
+        "style"
+      ],
+      "medium_stated": false,
+      "use_when": "",
+      "mechanics": [],
+      "evidence": "Corpus entry; no performance sample recorded (directional)."
+    },
+    {
+      "id": "grid-swap",
+      "name": "Grid Swap",
+      "family": "visual-craft",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "top-mid",
+      "description": "Tic-tac-toe style grid where each cell cycles images, testimonials or product shots, showing range without chaos.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#grid-swap",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "Brands with product variety, multiple SKUs, or before/after sets. Also effective for \"meet the team\" or \"3 reasons why\" concepts",
+      "mechanics": [
+        "proof-stack",
+        "implied-answer"
+      ],
+      "leaderboard_rank": 13,
+      "sample": {
+        "analysed": 20,
+        "timed": 14,
+        "median_length_s": 16.0,
+        "quartiles_s": [
+          8.0,
+          23.0
+        ],
+        "spoken_hook_pct": 57,
+        "no_cta_pct": 80
+      },
+      "evidence": "leaderboard #13 of 25; 20 analysed ads, 14 timed, median 16 s, spoken hook 57%, no stated CTA 80%"
+    },
+    {
+      "id": "journal-entry",
+      "name": "Journal Entry",
+      "family": "visual-craft",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "unspecified",
+      "description": "Single frame styled as a handwritten diary page or Notes screenshot for intimate, confessional tone.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#journal-entry",
+      "tags": [
+        "style"
+      ],
+      "medium_stated": false,
+      "use_when": "",
+      "mechanics": [],
+      "evidence": "Corpus entry; no performance sample recorded (directional)."
+    },
+    {
+      "id": "letter",
+      "name": "Letter",
+      "family": "visual-craft",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "top-mid",
+      "description": "Handwritten or typed letter addressed to the viewer about why the company exists or what it believes.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#letter",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "Mission-driven brands, founder-story brands, high-empathy categories (mental health, pet care, parenting)",
+      "mechanics": [
+        "trojan-horse"
+      ],
+      "vertical_signal": "Health & Wellness hit-rate rank 6 and spend-use rank 2",
+      "sample": {
+        "analysed": 14,
+        "timed": 2,
+        "no_cta_pct": 71
+      },
+      "evidence": "14 analysed ads, 2 timed, no stated CTA 71%"
+    },
+    {
+      "id": "montage",
+      "name": "Montage",
+      "family": "visual-craft",
+      "medium": [
+        "video"
+      ],
+      "funnel": "unspecified",
+      "description": "Quick rhythmic cuts (a dozen shots in fifteen seconds) showing range or energy.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#montage",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "Range or energy can be shown in rapid cuts.",
+      "mechanics": [
+        "rhythm"
+      ],
+      "leaderboard_rank": 5,
+      "sample": {
+        "analysed": 20,
+        "timed": 20,
+        "median_length_s": 14.0,
+        "quartiles_s": [
+          12.0,
+          26.0
+        ],
+        "spoken_hook_pct": 55,
+        "no_cta_pct": 70
+      },
+      "evidence": "leaderboard #5 of 25; 20 analysed ads, 20 timed, median 14 s, spoken hook 55%, no stated CTA 70%"
+    },
+    {
+      "id": "notes-app",
+      "name": "Notes App",
+      "family": "visual-craft",
+      "medium": [
+        "static"
+      ],
+      "funnel": "top-mid",
+      "description": "Text screenshot styled as an iPhone Notes page (white, Marker Felt, yellow header) for candid opinion or confession.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#notes-app",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "Confessional or candid brand voice, founder POV, hot takes, or \"things I wish I knew before\" concepts",
+      "mechanics": [
+        "trojan-horse",
+        "social-witness"
+      ],
+      "sample": {
+        "analysed": 14,
+        "no_cta_pct": 92
+      },
+      "evidence": "14 analysed ads, no stated CTA 92%"
+    },
+    {
+      "id": "pattern-interrupt",
+      "name": "Pattern Interrupt",
+      "family": "visual-craft",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "top",
+      "description": "Surreal or absurd, often AI-generated visual that breaks feed autopilot, tied back to the product promise.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#pattern-interrupt",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "High-competition feeds where conventional creative goes unnoticed. Works best when the absurdity is somehow connected to the product's core promise — not just random weirdness",
+      "mechanics": [
+        "trojan-horse",
+        "implied-answer"
+      ],
+      "sample": {
+        "analysed": 20,
+        "timed": 1,
+        "no_cta_pct": 80
+      },
+      "evidence": "20 analysed ads, 1 timed, no stated CTA 80%"
+    },
+    {
+      "id": "post-it",
+      "name": "Post It",
+      "family": "visual-craft",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "top-mid",
+      "description": "Handwritten sticky note held to camera, lo-fi and direct.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#post-it",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "Simple, punchy messages. Works well for urgency, reminders, or direct-address concepts (\"Hey, you — stop scrolling\")",
+      "mechanics": [
+        "trojan-horse"
+      ],
+      "vertical_signal": "Fashion & Apparel hit-rate rank 1 and spend-use rank 8",
+      "sample": {
+        "analysed": 19,
+        "timed": 6,
+        "median_length_s": 26.0,
+        "quartiles_s": [
+          13.0,
+          62.0
+        ],
+        "spoken_hook_pct": 66,
+        "no_cta_pct": 73
+      },
+      "evidence": "19 analysed ads, 6 timed, median 26 s, spoken hook 66%, no stated CTA 73%"
+    },
+    {
+      "id": "sign",
+      "name": "Sign",
+      "family": "visual-craft",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "full",
+      "description": "Person holds a physical sign, poster or whiteboard with one quotable claim.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#sign",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "Concepts with a single, punchy claim. Protest-style creative, urgency plays, bold brand statements",
+      "mechanics": [
+        "implied-answer",
+        "reframe"
+      ],
+      "vertical_signal": "Fashion & Apparel spend-use rank 5",
+      "sample": {
+        "analysed": 16,
+        "timed": 9,
+        "median_length_s": 15.0,
+        "quartiles_s": [
+          10.0,
+          26.0
+        ],
+        "spoken_hook_pct": 66,
+        "no_cta_pct": 62
+      },
+      "evidence": "16 analysed ads, 9 timed, median 15 s, spoken hook 66%, no stated CTA 62%"
+    },
+    {
+      "id": "slideshow",
+      "name": "Slideshow",
+      "family": "visual-craft",
+      "medium": [
+        "video"
+      ],
+      "funnel": "unspecified",
+      "description": "Still photos joined by simple fades or cuts for a gallery-like feel without filming.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#slideshow",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "",
+      "mechanics": [],
+      "vertical_signal": "Fashion & Apparel spend-use rank 7",
+      "sample": {
+        "analysed": 20,
+        "timed": 20,
+        "median_length_s": 10.0,
+        "quartiles_s": [
+          6.0,
+          15.0
+        ],
+        "spoken_hook_pct": 50,
+        "no_cta_pct": 70
+      },
+      "evidence": "20 analysed ads, 20 timed, median 10 s, spoken hook 50%, no stated CTA 70%"
+    },
+    {
+      "id": "static-to-video-hybrid",
+      "name": "Static To Video Hybrid",
+      "family": "visual-craft",
+      "medium": [
+        "video"
+      ],
+      "funnel": "unspecified",
+      "description": "Stills with slow zooms or pans, giving a catalogue feel with enough motion to count as video.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#static-to-video-hybrid",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "",
+      "mechanics": [],
+      "leaderboard_rank": 24,
+      "sample": {
+        "analysed": 20,
+        "timed": 20,
+        "median_length_s": 12.0,
+        "quartiles_s": [
+          5.0,
+          18.0
+        ],
+        "spoken_hook_pct": 30,
+        "no_cta_pct": 65
+      },
+      "evidence": "leaderboard #24 of 25; 20 analysed ads, 20 timed, median 12 s, spoken hook 30%, no stated CTA 65%"
+    },
+    {
+      "id": "stop-motion",
+      "name": "Stop Motion",
+      "family": "visual-craft",
+      "medium": [
+        "video"
+      ],
+      "funnel": "unspecified",
+      "description": "Frame-by-frame movement of objects for a tactile, handcrafted, deliberate feel.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#stop-motion",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "",
+      "mechanics": [],
+      "vertical_signal": "Health & Wellness hit-rate rank 7",
+      "sample": {
+        "analysed": 11,
+        "timed": 11,
+        "median_length_s": 11.0,
+        "quartiles_s": [
+          6.0,
+          16.0
+        ],
+        "spoken_hook_pct": 36,
+        "no_cta_pct": 72
+      },
+      "evidence": "11 analysed ads, 11 timed, median 11 s, spoken hook 36%, no stated CTA 72%"
+    },
+    {
+      "id": "unconventional-text-placement",
+      "name": "Unconventional Text Placement",
+      "family": "visual-craft",
+      "medium": [
+        "video",
+        "static"
+      ],
+      "funnel": "top",
+      "description": "Copy appears somewhere unexpected (forehead, spine, shoe sole) so the placement itself is the surprise.",
+      "evidence_grade": "directional",
+      "source": "marketing-creative/lists/05-ad-formats-and-hit-rates.md#unconventional-text-placement",
+      "tags": [
+        "style",
+        "stat"
+      ],
+      "medium_stated": true,
+      "use_when": "Bold, punchy messages that benefit from visual disruption. Works when the text placement is somehow relevant to the message (e.g., \"your skin is talking to you\" written on someone's face)",
+      "mechanics": [
+        "pattern-interrupt",
+        "implied-answer"
+      ],
+      "vertical_signal": "Fashion & Apparel hit-rate rank 10 and spend-use rank 2",
+      "sample": {
+        "analysed": 5,
+        "timed": 2,
+        "no_cta_pct": 80
+      },
+      "evidence": "5 analysed ads, 2 timed, no stated CTA 80%"
+    }
+  ]
+}

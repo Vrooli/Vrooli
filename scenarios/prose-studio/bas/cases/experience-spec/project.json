@@ -1,0 +1,50 @@
+{
+  "metadata": {
+    "name": "experience-project-recovery",
+    "description": "Retry a link whose project record is unavailable.",
+    "requirement": "PS-P0-040",
+    "version": "2",
+    "labels": {
+      "reset": "none",
+      "spec_entry_id": "project",
+      "surface": "experience-project"
+    },
+    "execution_mode": "observer"
+  },
+  "settings": {
+    "viewport_width": 1280,
+    "viewport_height": 800
+  },
+  "nodes": [
+    {
+      "id": "open-project-1",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "prose-studio",
+          "scenario_path": "/projects/unavailable",
+          "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE",
+          "timeout_ms": 30000
+        },
+        "metadata": {
+          "label": "Open /projects/unavailable"
+        }
+      }
+    },
+    {
+      "id": "wait-project-1-1",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/studio.projectRetry",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "Retry a link whose project record is unavailable."
+        }
+      }
+    }
+  ]
+}

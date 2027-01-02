@@ -1,0 +1,760 @@
+{
+  "schema_version": 1,
+  "template_id": "early-reader",
+  "title": "The Very Best Puddle",
+  "subtitle": "An early reader about sharing",
+  "reader_promise": "A bright, gentle early reader about finding the very best puddle — and sharing it.",
+  "language": "en",
+  "design": {
+    "paper": "#FBF3E2",
+    "accent": "#D94F3D"
+  },
+  "copyright": "First edition, 2026. Published by Matt Halloran.",
+  "front_matter": [
+    {
+      "title": "For every new reader",
+      "text": "Take your time. The pictures are here to help."
+    }
+  ],
+  "back_matter": [
+    {
+      "title": "A note for grown-ups",
+      "text": "Read the story once together and let the pictures carry the meaning. Then invite the new reader to read it back, pointing under each word. Praise the trying, not only the accuracy. Reread favourite spreads; fluency grows through happy repetition."
+    },
+    {
+      "title": "Words to read",
+      "text": "rain, fell, all, morning, Mango, looked, out, door, boots, on, Pip, wagged, his, tail, jumped, in, big, puddle, splash, too, shook, fur, next, they, found, little, no, small, muddy, squelch, laughed, mud, nice, but, not, best, then, saw, it, clear, shiny, duck, was, already, hello, sat, down, sit, for, sharing"
+    },
+    {
+      "title": "Talk about it",
+      "text": "Which puddle did Mango try first?\nWhich puddle was too small?\nWhat did Mango do when someone was already in the puddle?\nWhat makes a puddle the very best?"
+    }
+  ],
+  "provenance": {
+    "content_origin": "Original early-reader proof v0.1.0: twelve original gouache scenes generated locally with image-tools (flux-2-klein-4b on local GPU) from asset-generation style gouache-picturebook-illustration with a consistent Mango/Pip cast; original decodable early-reader text, read-together matter and three generated cover directions; authored by Matt Halloran.",
+    "generated_with_ai": true,
+    "external_assets": [],
+    "generation_runs": [
+      {
+        "date": "2026-12-16",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "gouache-picturebook-illustration",
+        "seed": 202213095,
+        "job_id": "f3671b9f-9a63-4fce-a5cc-a4f6c42d4f91",
+        "recipe_id": "633834ef-c67e-49bc-be7c-31e9aef03542",
+        "prompt_sha256": "84e2cce588baf90e140131d8df63d9e18833c5163c135d474d4d7d1f0392b967",
+        "negative_sha256": "f01594936bcb96c2fa55ad8e0fb8250c4260745264814705b92cb0b0d68d804f",
+        "output_asset": "assets/illustrations/best-puddle/scene-01.png",
+        "output_sha256": "1e51e1b3f0f0d573c5d19f84546255fad8ac2ca8777cddc1a38b6a2ef38511db",
+        "dimensions_px": [
+          2550,
+          2550
+        ],
+        "dpi": 300,
+        "progress_px": "1024x1024",
+        "note": "Local gouache early-reader scene generated via image-tools book_art_illustration recipe; seed 202213095; locked style/palette/cast."
+      },
+      {
+        "date": "2026-12-16",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "gouache-picturebook-illustration",
+        "seed": 1616499141,
+        "job_id": "30b06953-21c5-4f1b-b139-d5503b2352b6",
+        "recipe_id": "6bdbad5f-b5d3-4160-a199-3ece5e99f911",
+        "prompt_sha256": "bbbf153d2713f145c5cc1a1bfecaaf68556bdb3829197ff1c4d75f62375e675f",
+        "negative_sha256": "f01594936bcb96c2fa55ad8e0fb8250c4260745264814705b92cb0b0d68d804f",
+        "output_asset": "assets/illustrations/best-puddle/scene-02.png",
+        "output_sha256": "dc507189fa2e202e751ab4f451b8b5fe0edaadc30a5289d5679113591501418d",
+        "dimensions_px": [
+          5100,
+          2550
+        ],
+        "dpi": 300,
+        "progress_px": "1536x768",
+        "note": "Local gouache early-reader scene generated via image-tools book_art_illustration recipe; seed 1616499141; locked style/palette/cast."
+      },
+      {
+        "date": "2026-12-16",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "gouache-picturebook-illustration",
+        "seed": 725024483,
+        "job_id": "d2031715-8acf-43e3-896a-3122cc2e3cad",
+        "recipe_id": "77e1c3f9-44d1-4f15-a9b2-3eea05c858a1",
+        "prompt_sha256": "a56484ea5c69514ad6420262970ab67df62291f2b8e9bdadf6098491f066b519",
+        "negative_sha256": "f01594936bcb96c2fa55ad8e0fb8250c4260745264814705b92cb0b0d68d804f",
+        "output_asset": "assets/illustrations/best-puddle/scene-03.png",
+        "output_sha256": "6f253ca91ef77cfbb136c711b6e9ef5ba0a6ed3378fc54df67643af43c5f16fd",
+        "dimensions_px": [
+          2550,
+          2550
+        ],
+        "dpi": 300,
+        "progress_px": "1024x1024",
+        "note": "Local gouache early-reader scene generated via image-tools book_art_illustration recipe; seed 725024483; locked style/palette/cast."
+      },
+      {
+        "date": "2026-12-16",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "gouache-picturebook-illustration",
+        "seed": 2048041852,
+        "job_id": "245b746e-a9fd-4ebd-a996-2b3d3f505bdf",
+        "recipe_id": "69c31f10-9410-4dfe-bcc8-c43cee97c727",
+        "prompt_sha256": "2f3d99f0e438d071afa8ce68e2ab71c2d8985ac826bf2c18b2ce5bf666bf0b1b",
+        "negative_sha256": "f01594936bcb96c2fa55ad8e0fb8250c4260745264814705b92cb0b0d68d804f",
+        "output_asset": "assets/illustrations/best-puddle/scene-04.png",
+        "output_sha256": "2cea3ff3b1d99a2fa3edb88c7d6f2e8287397ffee28e651eb2792e4977b059a7",
+        "dimensions_px": [
+          5100,
+          2550
+        ],
+        "dpi": 300,
+        "progress_px": "1536x768",
+        "note": "Local gouache early-reader scene generated via image-tools book_art_illustration recipe; seed 2048041852; locked style/palette/cast."
+      },
+      {
+        "date": "2026-12-16",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "gouache-picturebook-illustration",
+        "seed": 832656512,
+        "job_id": "813c5e65-bf6b-4fb1-ac44-c06bb4598237",
+        "recipe_id": "592c1386-6837-4c3c-9b17-9df272645c3e",
+        "prompt_sha256": "b838299452874a66d19b0d4f4c33a3c65df6917b1e797d75430d08513f005620",
+        "negative_sha256": "f01594936bcb96c2fa55ad8e0fb8250c4260745264814705b92cb0b0d68d804f",
+        "output_asset": "assets/illustrations/best-puddle/scene-05.png",
+        "output_sha256": "439d1da069ff3ddbc250278570d8bda576023b253b86a44fcd170cbef8f2e9cb",
+        "dimensions_px": [
+          2550,
+          2550
+        ],
+        "dpi": 300,
+        "progress_px": "1024x1024",
+        "note": "Local gouache early-reader scene generated via image-tools book_art_illustration recipe; seed 832656512; locked style/palette/cast."
+      },
+      {
+        "date": "2026-12-16",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "gouache-picturebook-illustration",
+        "seed": 1575133291,
+        "job_id": "ef31f344-5594-4ae0-9e14-f7abd9b00179",
+        "recipe_id": "ea07bd25-9a22-49d9-8268-9de9c5fedc75",
+        "prompt_sha256": "ccce6793b81d59c9ca15052719b4ca344d3d57382b1412b478ab37e6564e5908",
+        "negative_sha256": "f01594936bcb96c2fa55ad8e0fb8250c4260745264814705b92cb0b0d68d804f",
+        "output_asset": "assets/illustrations/best-puddle/scene-06.png",
+        "output_sha256": "4aefd806bd2aaf0b47259e908a67fe0809d28bf53a7fdd3bc919675c4c9f42be",
+        "dimensions_px": [
+          5100,
+          2550
+        ],
+        "dpi": 300,
+        "progress_px": "1536x768",
+        "note": "Local gouache early-reader scene generated via image-tools book_art_illustration recipe; seed 1575133291; locked style/palette/cast."
+      },
+      {
+        "date": "2026-12-16",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "gouache-picturebook-illustration",
+        "seed": 889790841,
+        "job_id": "411e9c76-d57e-4216-98ea-a2ec56a02840",
+        "recipe_id": "2a20ef2d-2328-4b69-b309-7a1445e41ec0",
+        "prompt_sha256": "286567436dceb16871f52ed8f73a32cd8d3bb5e5754e4c7f0cf1362eeb5b1d7b",
+        "negative_sha256": "f01594936bcb96c2fa55ad8e0fb8250c4260745264814705b92cb0b0d68d804f",
+        "output_asset": "assets/illustrations/best-puddle/scene-07.png",
+        "output_sha256": "f51e4db3f507bc1b2b212c5cd4ba56ef0ccf9424197bf34d618649b57b894a6e",
+        "dimensions_px": [
+          2550,
+          2550
+        ],
+        "dpi": 300,
+        "progress_px": "1024x1024",
+        "note": "Local gouache early-reader scene generated via image-tools book_art_illustration recipe; seed 889790841; locked style/palette/cast."
+      },
+      {
+        "date": "2026-12-16",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "gouache-picturebook-illustration",
+        "seed": 1501195964,
+        "job_id": "e90a8e8b-21f9-487b-9810-8f036bebb592",
+        "recipe_id": "97e5b2aa-3e15-4670-85ba-7212a8f59bdc",
+        "prompt_sha256": "3a00e0aeb81d311803127e902d819867008deb7f2fed7e0f0e3a3aeecc93b7b4",
+        "negative_sha256": "f01594936bcb96c2fa55ad8e0fb8250c4260745264814705b92cb0b0d68d804f",
+        "output_asset": "assets/illustrations/best-puddle/scene-08.png",
+        "output_sha256": "e763f9feb44963e66273a791a334c5c86cc383b35eed612fdaa637bd691e6229",
+        "dimensions_px": [
+          5100,
+          2550
+        ],
+        "dpi": 300,
+        "progress_px": "1536x768",
+        "note": "Local gouache early-reader scene generated via image-tools book_art_illustration recipe; seed 1501195964; locked style/palette/cast."
+      },
+      {
+        "date": "2026-12-16",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "gouache-picturebook-illustration",
+        "seed": 26030994,
+        "job_id": "1a076fc8-b59e-4527-b10f-6dff83aa0ff6",
+        "recipe_id": "6e9d1768-4263-4215-abbc-bf62d45de98e",
+        "prompt_sha256": "8a391380baffd287d07c2ab601c7986cd1c11c8b1ab7c8d5a58220125c7fe158",
+        "negative_sha256": "f01594936bcb96c2fa55ad8e0fb8250c4260745264814705b92cb0b0d68d804f",
+        "output_asset": "assets/illustrations/best-puddle/scene-09.png",
+        "output_sha256": "10823c075284ab066018ee939306e310ee963ae19108298b7f3ce9a26c10d234",
+        "dimensions_px": [
+          2550,
+          2550
+        ],
+        "dpi": 300,
+        "progress_px": "1024x1024",
+        "note": "Local gouache early-reader scene generated via image-tools book_art_illustration recipe; seed 26030994; locked style/palette/cast."
+      },
+      {
+        "date": "2026-12-16",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "gouache-picturebook-illustration",
+        "seed": 884820232,
+        "job_id": "959d53bd-5a3e-4ae5-b491-8feb9303484c",
+        "recipe_id": "7c961395-75b7-4b2f-b902-914d2a9e342f",
+        "prompt_sha256": "a931a7dade078eef6595ed5b8c984ed329751e213a4380ce4a022baa18ed7338",
+        "negative_sha256": "f01594936bcb96c2fa55ad8e0fb8250c4260745264814705b92cb0b0d68d804f",
+        "output_asset": "assets/illustrations/best-puddle/scene-10.png",
+        "output_sha256": "2f684c6a62bc2e1ae66daba884017dc9dff2814ac11fa4629902dd22478d2d16",
+        "dimensions_px": [
+          5100,
+          2550
+        ],
+        "dpi": 300,
+        "progress_px": "1536x768",
+        "note": "Local gouache early-reader scene generated via image-tools book_art_illustration recipe; seed 884820232; locked style/palette/cast."
+      },
+      {
+        "date": "2026-12-16",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "gouache-picturebook-illustration",
+        "seed": 199726948,
+        "job_id": "de1b355e-f6b7-4fa1-ad82-5c3be5cf7803",
+        "recipe_id": "c6d12463-7fc8-47e3-9c4d-1759c4c6c87f",
+        "prompt_sha256": "45f31388f691ad9ff6595c9bc50643a95be81622ca1e2cfcc79ede15cbdc4a50",
+        "negative_sha256": "f01594936bcb96c2fa55ad8e0fb8250c4260745264814705b92cb0b0d68d804f",
+        "output_asset": "assets/illustrations/best-puddle/scene-11.png",
+        "output_sha256": "4b902a083ea383b8e7ce32e61b3e1076704e41d92b525168ea96eca0dd491b53",
+        "dimensions_px": [
+          2550,
+          2550
+        ],
+        "dpi": 300,
+        "progress_px": "1024x1024",
+        "note": "Local gouache early-reader scene generated via image-tools book_art_illustration recipe; seed 199726948; locked style/palette/cast."
+      },
+      {
+        "date": "2026-12-16",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "gouache-picturebook-illustration",
+        "seed": 177516436,
+        "job_id": "868c827f-594c-412d-a039-77b0a7d80e31",
+        "recipe_id": "ce5797b3-4e27-44f1-bee6-b963e793bb55",
+        "prompt_sha256": "74b07ded44aab0d61699f0e191f5cbd1acb3018a228af26c9c9a11727ce2235e",
+        "negative_sha256": "f01594936bcb96c2fa55ad8e0fb8250c4260745264814705b92cb0b0d68d804f",
+        "output_asset": "assets/illustrations/best-puddle/scene-12.png",
+        "output_sha256": "d609fb9ce9373251c15e5c81fe2db5e1ed59d5778f8d9374a4736e05e49e2f33",
+        "dimensions_px": [
+          5100,
+          2550
+        ],
+        "dpi": 300,
+        "progress_px": "1536x768",
+        "note": "Local gouache early-reader scene generated via image-tools book_art_illustration recipe; seed 177516436; locked style/palette/cast."
+      }
+    ]
+  },
+  "spreads": [
+    {
+      "id": "spread-01",
+      "page_type": "S1",
+      "art_reference": {
+        "asset_id": "puddle-scene-01",
+        "path": "assets/illustrations/best-puddle/scene-01.png",
+        "sha256": "1e51e1b3f0f0d573c5d19f84546255fad8ac2ca8777cddc1a38b6a2ef38511db",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) from asset-generation style gouache-picturebook-illustration via the book_art_illustration recipe (633834ef-c67e-49bc-be7c-31e9aef03542, seed 202213095); Real-ESRGAN upscale and 300 dpi print_prep to 2550x2550 px.",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "Mango in a sky-blue raincoat and red rain boots stands at the open front door with Pip the small brown dog, looking out at the rainy garden.",
+        "prompt": "Interior book illustration for a page about Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, and Pip, a small scruffy brown dog with a white chest patch Mango in her bright sky-blue raincoat and red rain boots stands at the open front door with Pip, looking out at rain falling across a green garden path.. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white soft overcast daylight and gentle muted colour visible gouache brush strokes and paper tooth Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge illustration; do not draw a book mockup, page border, or extra panels.",
+        "negative": "generic clipart, plastic 3d render, stock vector, oversaturated primary colours, muddy detail, text, letters, numbers, watermark, signature, border, cropped focal subject, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame",
+        "model": "flux-2-klein-4b",
+        "seed": 202213095,
+        "job_id": "f3671b9f-9a63-4fce-a5cc-a4f6c42d4f91",
+        "recipe_id": "633834ef-c67e-49bc-be7c-31e9aef03542",
+        "source_style_id": "gouache-picturebook-illustration",
+        "source_style_name": "Gouache Picture-Book Illustration",
+        "prompt_sha256": "84e2cce588baf90e140131d8df63d9e18833c5163c135d474d4d7d1f0392b967",
+        "negative_sha256": "f01594936bcb96c2fa55ad8e0fb8250c4260745264814705b92cb0b0d68d804f",
+        "form": {
+          "palette": "sunny-garden",
+          "lighting": "overcast-soft",
+          "surface": "visible-gouache"
+        },
+        "form_axis_sources": {
+          "palette": "set",
+          "lighting": "set",
+          "surface": "set"
+        },
+        "aesthetic_refs": [
+          "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+          "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+        ]
+      },
+      "zone_choice": "right",
+      "copy": "Rain fell all morning. Mango looked out the door."
+    },
+    {
+      "id": "spread-02",
+      "page_type": "BP",
+      "art_reference": {
+        "asset_id": "puddle-scene-02",
+        "path": "assets/illustrations/best-puddle/scene-02.png",
+        "sha256": "dc507189fa2e202e751ab4f451b8b5fe0edaadc30a5289d5679113591501418d",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) from asset-generation style gouache-picturebook-illustration via the book_art_illustration recipe (6bdbad5f-b5d3-4160-a199-3ece5e99f911, seed 1616499141); Real-ESRGAN upscale and 300 dpi print_prep to 5100x2550 px.",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "Mango pulls on her red rain boots by the doorway while Pip the small scruffy brown dog with a white chest patch wags his tail.",
+        "prompt": "Interior book illustration for a page about Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, and Pip, a small scruffy brown dog with a white chest patch Mango pulls on her red rain boots by the open doorway while Pip the small scruffy brown dog wags his tail; leave the upper right corner as a calm pale sky area.. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white soft overcast daylight and gentle muted colour visible gouache brush strokes and paper tooth Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge full-bleed illustration filling the entire wide frame; do not draw an open book, facing pages, page mockup, split panels, gutter, margins, frame, or white border.",
+        "negative": "generic clipart, plastic 3d render, stock vector, oversaturated primary colours, muddy detail, text, letters, numbers, watermark, signature, border, cropped focal subject, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame",
+        "model": "flux-2-klein-4b",
+        "seed": 1616499141,
+        "job_id": "30b06953-21c5-4f1b-b139-d5503b2352b6",
+        "recipe_id": "6bdbad5f-b5d3-4160-a199-3ece5e99f911",
+        "source_style_id": "gouache-picturebook-illustration",
+        "source_style_name": "Gouache Picture-Book Illustration",
+        "prompt_sha256": "bbbf153d2713f145c5cc1a1bfecaaf68556bdb3829197ff1c4d75f62375e675f",
+        "negative_sha256": "f01594936bcb96c2fa55ad8e0fb8250c4260745264814705b92cb0b0d68d804f",
+        "form": {
+          "palette": "sunny-garden",
+          "lighting": "overcast-soft",
+          "surface": "visible-gouache"
+        },
+        "form_axis_sources": {
+          "palette": "set",
+          "lighting": "set",
+          "surface": "set"
+        },
+        "aesthetic_refs": [
+          "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+          "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+        ]
+      },
+      "zone_choice": "top-right",
+      "copy": "Boots on!"
+    },
+    {
+      "id": "spread-03",
+      "page_type": "S1",
+      "art_reference": {
+        "asset_id": "puddle-scene-03",
+        "path": "assets/illustrations/best-puddle/scene-03.png",
+        "sha256": "6f253ca91ef77cfbb136c711b6e9ef5ba0a6ed3378fc54df67643af43c5f16fd",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) from asset-generation style gouache-picturebook-illustration via the book_art_illustration recipe (77e1c3f9-44d1-4f15-a9b2-3eea05c858a1, seed 725024483); Real-ESRGAN upscale and 300 dpi print_prep to 2550x2550 px.",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "Mango in her blue raincoat and red boots jumps with both feet into a huge shallow puddle, a joyful splash all around her, with Pip beside her.",
+        "prompt": "Interior book illustration for a page about Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, and Pip, a small scruffy brown dog with a white chest patch Mango in blue raincoat and red boots jumps with both feet into a huge shallow puddle on a stone garden path, a big joyful splash around her, Pip beside her.. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white soft overcast daylight and gentle muted colour visible gouache brush strokes and paper tooth Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge illustration; do not draw a book mockup, page border, or extra panels.",
+        "negative": "generic clipart, plastic 3d render, stock vector, oversaturated primary colours, muddy detail, text, letters, numbers, watermark, signature, border, cropped focal subject, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame",
+        "model": "flux-2-klein-4b",
+        "seed": 725024483,
+        "job_id": "d2031715-8acf-43e3-896a-3122cc2e3cad",
+        "recipe_id": "77e1c3f9-44d1-4f15-a9b2-3eea05c858a1",
+        "source_style_id": "gouache-picturebook-illustration",
+        "source_style_name": "Gouache Picture-Book Illustration",
+        "prompt_sha256": "a56484ea5c69514ad6420262970ab67df62291f2b8e9bdadf6098491f066b519",
+        "negative_sha256": "f01594936bcb96c2fa55ad8e0fb8250c4260745264814705b92cb0b0d68d804f",
+        "form": {
+          "palette": "sunny-garden",
+          "lighting": "overcast-soft",
+          "surface": "visible-gouache"
+        },
+        "form_axis_sources": {
+          "palette": "set",
+          "lighting": "set",
+          "surface": "set"
+        },
+        "aesthetic_refs": [
+          "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+          "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+        ]
+      },
+      "zone_choice": "right",
+      "copy": "Mango jumped in the big puddle. Splash!"
+    },
+    {
+      "id": "spread-04",
+      "page_type": "BP",
+      "art_reference": {
+        "asset_id": "puddle-scene-04",
+        "path": "assets/illustrations/best-puddle/scene-04.png",
+        "sha256": "2cea3ff3b1d99a2fa3edb88c7d6f2e8287397ffee28e651eb2792e4977b059a7",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) from asset-generation style gouache-picturebook-illustration via the book_art_illustration recipe (69c31f10-9410-4dfe-bcc8-c43cee97c727, seed 2048041852); Real-ESRGAN upscale and 300 dpi print_prep to 5100x2550 px.",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "Mango stands dripping wet in a huge puddle while Pip the brown dog shakes water from his fur beside her.",
+        "prompt": "Interior book illustration for a page about Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, and Pip, a small scruffy brown dog with a white chest patch Mango stands dripping wet in a huge puddle with water splashed everywhere, Pip the brown dog shakes water from his fur beside her; leave the upper left corner as a calm pale sky area.. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white soft overcast daylight and gentle muted colour visible gouache brush strokes and paper tooth Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge full-bleed illustration filling the entire wide frame; do not draw an open book, facing pages, page mockup, split panels, gutter, margins, frame, or white border.",
+        "negative": "generic clipart, plastic 3d render, stock vector, oversaturated primary colours, muddy detail, text, letters, numbers, watermark, signature, border, cropped focal subject, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame",
+        "model": "flux-2-klein-4b",
+        "seed": 2048041852,
+        "job_id": "245b746e-a9fd-4ebd-a996-2b3d3f505bdf",
+        "recipe_id": "69c31f10-9410-4dfe-bcc8-c43cee97c727",
+        "source_style_id": "gouache-picturebook-illustration",
+        "source_style_name": "Gouache Picture-Book Illustration",
+        "prompt_sha256": "2f3d99f0e438d071afa8ce68e2ab71c2d8985ac826bf2c18b2ce5bf666bf0b1b",
+        "negative_sha256": "f01594936bcb96c2fa55ad8e0fb8250c4260745264814705b92cb0b0d68d804f",
+        "form": {
+          "palette": "sunny-garden",
+          "lighting": "overcast-soft",
+          "surface": "visible-gouache"
+        },
+        "form_axis_sources": {
+          "palette": "set",
+          "lighting": "set",
+          "surface": "set"
+        },
+        "aesthetic_refs": [
+          "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+          "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+        ]
+      },
+      "zone_choice": "top-left",
+      "copy": "Too big!"
+    },
+    {
+      "id": "spread-05",
+      "page_type": "S1",
+      "art_reference": {
+        "asset_id": "puddle-scene-05",
+        "path": "assets/illustrations/best-puddle/scene-05.png",
+        "sha256": "439d1da069ff3ddbc250278570d8bda576023b253b86a44fcd170cbef8f2e9cb",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) from asset-generation style gouache-picturebook-illustration via the book_art_illustration recipe (592c1386-6837-4c3c-9b17-9df272645c3e, seed 832656512); Real-ESRGAN upscale and 300 dpi print_prep to 2550x2550 px.",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "Mango crouches beside a tiny puddle on the garden path with one red boot next to it while Pip sniffs the little reflection of the sky.",
+        "prompt": "Interior book illustration for a page about Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, and Pip, a small scruffy brown dog with a white chest patch Mango crouches beside a tiny puddle on a garden path, one red boot next to it, Pip sniffing at the little reflection of the sky.. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white soft overcast daylight and gentle muted colour visible gouache brush strokes and paper tooth Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge illustration; do not draw a book mockup, page border, or extra panels.",
+        "negative": "generic clipart, plastic 3d render, stock vector, oversaturated primary colours, muddy detail, text, letters, numbers, watermark, signature, border, cropped focal subject, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame",
+        "model": "flux-2-klein-4b",
+        "seed": 832656512,
+        "job_id": "813c5e65-bf6b-4fb1-ac44-c06bb4598237",
+        "recipe_id": "592c1386-6837-4c3c-9b17-9df272645c3e",
+        "source_style_id": "gouache-picturebook-illustration",
+        "source_style_name": "Gouache Picture-Book Illustration",
+        "prompt_sha256": "b838299452874a66d19b0d4f4c33a3c65df6917b1e797d75430d08513f005620",
+        "negative_sha256": "f01594936bcb96c2fa55ad8e0fb8250c4260745264814705b92cb0b0d68d804f",
+        "form": {
+          "palette": "sunny-garden",
+          "lighting": "overcast-soft",
+          "surface": "visible-gouache"
+        },
+        "form_axis_sources": {
+          "palette": "set",
+          "lighting": "set",
+          "surface": "set"
+        },
+        "aesthetic_refs": [
+          "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+          "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+        ]
+      },
+      "zone_choice": "right",
+      "copy": "Next they found a little puddle. Splash? No. Too small."
+    },
+    {
+      "id": "spread-06",
+      "page_type": "BP",
+      "art_reference": {
+        "asset_id": "puddle-scene-06",
+        "path": "assets/illustrations/best-puddle/scene-06.png",
+        "sha256": "4aefd806bd2aaf0b47259e908a67fe0809d28bf53a7fdd3bc919675c4c9f42be",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) from asset-generation style gouache-picturebook-illustration via the book_art_illustration recipe (ea07bd25-9a22-49d9-8268-9de9c5fedc75, seed 1575133291); Real-ESRGAN upscale and 300 dpi print_prep to 5100x2550 px.",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "Mango and Pip stand with muddy boots in a thick brown muddy puddle, little mud spots on Pip white chest.",
+        "prompt": "Interior book illustration for a page about Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, and Pip, a small scruffy brown dog with a white chest patch Mango and Pip stand with muddy boots in a thick brown muddy puddle on a garden path, little mud spots on Pip white chest; leave the upper right corner as a calm pale sky area.. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white soft overcast daylight and gentle muted colour visible gouache brush strokes and paper tooth Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge full-bleed illustration filling the entire wide frame; do not draw an open book, facing pages, page mockup, split panels, gutter, margins, frame, or white border.",
+        "negative": "generic clipart, plastic 3d render, stock vector, oversaturated primary colours, muddy detail, text, letters, numbers, watermark, signature, border, cropped focal subject, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame",
+        "model": "flux-2-klein-4b",
+        "seed": 1575133291,
+        "job_id": "ef31f344-5594-4ae0-9e14-f7abd9b00179",
+        "recipe_id": "ea07bd25-9a22-49d9-8268-9de9c5fedc75",
+        "source_style_id": "gouache-picturebook-illustration",
+        "source_style_name": "Gouache Picture-Book Illustration",
+        "prompt_sha256": "ccce6793b81d59c9ca15052719b4ca344d3d57382b1412b478ab37e6564e5908",
+        "negative_sha256": "f01594936bcb96c2fa55ad8e0fb8250c4260745264814705b92cb0b0d68d804f",
+        "form": {
+          "palette": "sunny-garden",
+          "lighting": "overcast-soft",
+          "surface": "visible-gouache"
+        },
+        "form_axis_sources": {
+          "palette": "set",
+          "lighting": "set",
+          "surface": "set"
+        },
+        "aesthetic_refs": [
+          "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+          "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+        ]
+      },
+      "zone_choice": "top-right",
+      "copy": "Muddy puddle. Squelch!"
+    },
+    {
+      "id": "spread-07",
+      "page_type": "S1",
+      "art_reference": {
+        "asset_id": "puddle-scene-07",
+        "path": "assets/illustrations/best-puddle/scene-07.png",
+        "sha256": "f51e4db3f507bc1b2b212c5cd4ba56ef0ccf9424197bf34d618649b57b894a6e",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) from asset-generation style gouache-picturebook-illustration via the book_art_illustration recipe (2a20ef2d-2328-4b69-b309-7a1445e41ec0, seed 889790841); Real-ESRGAN upscale and 300 dpi print_prep to 2550x2550 px.",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "Mango in her blue raincoat and red boots laughs with muddy boots beside Pip in a bright garden after rain.",
+        "prompt": "Interior book illustration for a page about Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, and Pip, a small scruffy brown dog with a white chest patch Mango in her blue raincoat and red boots laughs with muddy boots beside Pip in a bright garden after rain, warm friendly expression, soft clouds clearing.. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white soft overcast daylight and gentle muted colour visible gouache brush strokes and paper tooth Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge illustration; do not draw a book mockup, page border, or extra panels.",
+        "negative": "generic clipart, plastic 3d render, stock vector, oversaturated primary colours, muddy detail, text, letters, numbers, watermark, signature, border, cropped focal subject, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame",
+        "model": "flux-2-klein-4b",
+        "seed": 889790841,
+        "job_id": "411e9c76-d57e-4216-98ea-a2ec56a02840",
+        "recipe_id": "2a20ef2d-2328-4b69-b309-7a1445e41ec0",
+        "source_style_id": "gouache-picturebook-illustration",
+        "source_style_name": "Gouache Picture-Book Illustration",
+        "prompt_sha256": "286567436dceb16871f52ed8f73a32cd8d3bb5e5754e4c7f0cf1362eeb5b1d7b",
+        "negative_sha256": "f01594936bcb96c2fa55ad8e0fb8250c4260745264814705b92cb0b0d68d804f",
+        "form": {
+          "palette": "sunny-garden",
+          "lighting": "overcast-soft",
+          "surface": "visible-gouache"
+        },
+        "form_axis_sources": {
+          "palette": "set",
+          "lighting": "set",
+          "surface": "set"
+        },
+        "aesthetic_refs": [
+          "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+          "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+        ]
+      },
+      "zone_choice": "right",
+      "copy": "Mango laughed. Mud is nice. But not the best."
+    },
+    {
+      "id": "spread-08",
+      "page_type": "WL",
+      "art_reference": {
+        "asset_id": "puddle-scene-08",
+        "path": "assets/illustrations/best-puddle/scene-08.png",
+        "sha256": "e763f9feb44963e66273a791a334c5c86cc383b35eed612fdaa637bd691e6229",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) from asset-generation style gouache-picturebook-illustration via the book_art_illustration recipe (97e5b2aa-3e15-4670-85ba-7212a8f59bdc, seed 1501195964); Real-ESRGAN upscale and 300 dpi print_prep to 5100x2550 px.",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "A wide wordless scene: Mango and Pip walk along a rainy garden path and discover a broad sparkling puddle reflecting the clearing sky with a small yellow leaf floating on it.",
+        "prompt": "Interior book illustration for a page about Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, and Pip, a small scruffy brown dog with a white chest patch A wide wordless scene as Mango and Pip walk along a rainy garden path and discover a broad sparkling puddle reflecting the clearing sky, a small yellow leaf floating on it, gentle wonder.. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white soft overcast daylight and gentle muted colour visible gouache brush strokes and paper tooth Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge full-bleed illustration filling the entire wide frame; do not draw an open book, facing pages, page mockup, split panels, gutter, margins, frame, or white border.",
+        "negative": "generic clipart, plastic 3d render, stock vector, oversaturated primary colours, muddy detail, text, letters, numbers, watermark, signature, border, cropped focal subject, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame",
+        "model": "flux-2-klein-4b",
+        "seed": 1501195964,
+        "job_id": "e90a8e8b-21f9-487b-9810-8f036bebb592",
+        "recipe_id": "97e5b2aa-3e15-4670-85ba-7212a8f59bdc",
+        "source_style_id": "gouache-picturebook-illustration",
+        "source_style_name": "Gouache Picture-Book Illustration",
+        "prompt_sha256": "3a00e0aeb81d311803127e902d819867008deb7f2fed7e0f0e3a3aeecc93b7b4",
+        "negative_sha256": "f01594936bcb96c2fa55ad8e0fb8250c4260745264814705b92cb0b0d68d804f",
+        "form": {
+          "palette": "sunny-garden",
+          "lighting": "overcast-soft",
+          "surface": "visible-gouache"
+        },
+        "form_axis_sources": {
+          "palette": "set",
+          "lighting": "set",
+          "surface": "set"
+        },
+        "aesthetic_refs": [
+          "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+          "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+        ]
+      }
+    },
+    {
+      "id": "spread-09",
+      "page_type": "S1",
+      "art_reference": {
+        "asset_id": "puddle-scene-09",
+        "path": "assets/illustrations/best-puddle/scene-09.png",
+        "sha256": "10823c075284ab066018ee939306e310ee963ae19108298b7f3ce9a26c10d234",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) from asset-generation style gouache-picturebook-illustration via the book_art_illustration recipe (6e9d1768-4263-4215-abbc-bf62d45de98e, seed 26030994); Real-ESRGAN upscale and 300 dpi print_prep to 2550x2550 px.",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "Mango and Pip stand at the edge of a wide clear shiny puddle that mirrors the sky and a nearby tree, both looking at it with delight.",
+        "prompt": "Interior book illustration for a page about Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, and Pip, a small scruffy brown dog with a white chest patch Mango and Pip stand at the edge of a wide clear shiny puddle that mirrors the sky and a nearby tree, both looking at it with delight.. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white soft overcast daylight and gentle muted colour visible gouache brush strokes and paper tooth Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge illustration; do not draw a book mockup, page border, or extra panels.",
+        "negative": "generic clipart, plastic 3d render, stock vector, oversaturated primary colours, muddy detail, text, letters, numbers, watermark, signature, border, cropped focal subject, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame",
+        "model": "flux-2-klein-4b",
+        "seed": 26030994,
+        "job_id": "1a076fc8-b59e-4527-b10f-6dff83aa0ff6",
+        "recipe_id": "6e9d1768-4263-4215-abbc-bf62d45de98e",
+        "source_style_id": "gouache-picturebook-illustration",
+        "source_style_name": "Gouache Picture-Book Illustration",
+        "prompt_sha256": "8a391380baffd287d07c2ab601c7986cd1c11c8b1ab7c8d5a58220125c7fe158",
+        "negative_sha256": "f01594936bcb96c2fa55ad8e0fb8250c4260745264814705b92cb0b0d68d804f",
+        "form": {
+          "palette": "sunny-garden",
+          "lighting": "overcast-soft",
+          "surface": "visible-gouache"
+        },
+        "form_axis_sources": {
+          "palette": "set",
+          "lighting": "set",
+          "surface": "set"
+        },
+        "aesthetic_refs": [
+          "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+          "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+        ]
+      },
+      "zone_choice": "right",
+      "copy": "Then Mango saw it. A big, clear, shiny puddle."
+    },
+    {
+      "id": "spread-10",
+      "page_type": "BP",
+      "art_reference": {
+        "asset_id": "puddle-scene-10",
+        "path": "assets/illustrations/best-puddle/scene-10.png",
+        "sha256": "2f684c6a62bc2e1ae66daba884017dc9dff2814ac11fa4629902dd22478d2d16",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) from asset-generation style gouache-picturebook-illustration via the book_art_illustration recipe (7c961395-75b7-4b2f-b902-914d2a9e342f, seed 884820232); Real-ESRGAN upscale and 300 dpi print_prep to 5100x2550 px.",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "A tiny yellow duckling swims happily in the middle of the big clear puddle while Mango and Pip watch from the edge.",
+        "prompt": "Interior book illustration for a page about Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, and Pip, a small scruffy brown dog with a white chest patch A tiny yellow duckling swims happily in the middle of the big clear puddle while Mango and Pip watch from the edge, surprised and delighted; leave the upper left corner as a calm pale sky area.. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white soft overcast daylight and gentle muted colour visible gouache brush strokes and paper tooth Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge full-bleed illustration filling the entire wide frame; do not draw an open book, facing pages, page mockup, split panels, gutter, margins, frame, or white border.",
+        "negative": "generic clipart, plastic 3d render, stock vector, oversaturated primary colours, muddy detail, text, letters, numbers, watermark, signature, border, cropped focal subject, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame",
+        "model": "flux-2-klein-4b",
+        "seed": 884820232,
+        "job_id": "959d53bd-5a3e-4ae5-b491-8feb9303484c",
+        "recipe_id": "7c961395-75b7-4b2f-b902-914d2a9e342f",
+        "source_style_id": "gouache-picturebook-illustration",
+        "source_style_name": "Gouache Picture-Book Illustration",
+        "prompt_sha256": "a931a7dade078eef6595ed5b8c984ed329751e213a4380ce4a022baa18ed7338",
+        "negative_sha256": "f01594936bcb96c2fa55ad8e0fb8250c4260745264814705b92cb0b0d68d804f",
+        "form": {
+          "palette": "sunny-garden",
+          "lighting": "overcast-soft",
+          "surface": "visible-gouache"
+        },
+        "form_axis_sources": {
+          "palette": "set",
+          "lighting": "set",
+          "surface": "set"
+        },
+        "aesthetic_refs": [
+          "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+          "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+        ]
+      },
+      "zone_choice": "top-left",
+      "copy": "Hello, duck!"
+    },
+    {
+      "id": "spread-11",
+      "page_type": "S1",
+      "art_reference": {
+        "asset_id": "puddle-scene-11",
+        "path": "assets/illustrations/best-puddle/scene-11.png",
+        "sha256": "4b902a083ea383b8e7ce32e61b3e1076704e41d92b525168ea96eca0dd491b53",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) from asset-generation style gouache-picturebook-illustration via the book_art_illustration recipe (c6d12463-7fc8-47e3-9c4d-1759c4c6c87f, seed 199726948); Real-ESRGAN upscale and 300 dpi print_prep to 2550x2550 px.",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "Mango sits on a dry stone beside the big puddle with Pip beside her, watching the tiny yellow duckling paddle in circles.",
+        "prompt": "Interior book illustration for a page about Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, and Pip, a small scruffy brown dog with a white chest patch Mango sits on a dry stone beside the big puddle with Pip beside her, watching the tiny yellow duckling paddle in circles, warm watery reflections.. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white soft overcast daylight and gentle muted colour visible gouache brush strokes and paper tooth Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge illustration; do not draw a book mockup, page border, or extra panels.",
+        "negative": "generic clipart, plastic 3d render, stock vector, oversaturated primary colours, muddy detail, text, letters, numbers, watermark, signature, border, cropped focal subject, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame",
+        "model": "flux-2-klein-4b",
+        "seed": 199726948,
+        "job_id": "de1b355e-f6b7-4fa1-ad82-5c3be5cf7803",
+        "recipe_id": "c6d12463-7fc8-47e3-9c4d-1759c4c6c87f",
+        "source_style_id": "gouache-picturebook-illustration",
+        "source_style_name": "Gouache Picture-Book Illustration",
+        "prompt_sha256": "45f31388f691ad9ff6595c9bc50643a95be81622ca1e2cfcc79ede15cbdc4a50",
+        "negative_sha256": "f01594936bcb96c2fa55ad8e0fb8250c4260745264814705b92cb0b0d68d804f",
+        "form": {
+          "palette": "sunny-garden",
+          "lighting": "overcast-soft",
+          "surface": "visible-gouache"
+        },
+        "form_axis_sources": {
+          "palette": "set",
+          "lighting": "set",
+          "surface": "set"
+        },
+        "aesthetic_refs": [
+          "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+          "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+        ]
+      },
+      "zone_choice": "right",
+      "copy": "Mango sat down. Pip sat too. Quack, quack!"
+    },
+    {
+      "id": "spread-12",
+      "page_type": "BP",
+      "art_reference": {
+        "asset_id": "puddle-scene-12",
+        "path": "assets/illustrations/best-puddle/scene-12.png",
+        "sha256": "d609fb9ce9373251c15e5c81fe2db5e1ed59d5778f8d9374a4736e05e49e2f33",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) from asset-generation style gouache-picturebook-illustration via the book_art_illustration recipe (ce5797b3-4e27-44f1-bee6-b963e793bb55, seed 177516436); Real-ESRGAN upscale and 300 dpi print_prep to 5100x2550 px.",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "Mango sits by the big puddle with Pip and the tiny yellow duckling, soft sun breaking through the clouds in a warm sharing ending.",
+        "prompt": "Interior book illustration for a page about Mango, a little girl with two round hair puffs in a bright sky-blue raincoat and red rain boots, and Pip, a small scruffy brown dog with a white chest patch Mango sits by the big puddle with Pip and the tiny yellow duckling, soft sun breaking through the clouds, a warm sharing ending; leave the upper right corner as a calm pale sky area.. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white soft overcast daylight and gentle muted colour visible gouache brush strokes and paper tooth Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge full-bleed illustration filling the entire wide frame; do not draw an open book, facing pages, page mockup, split panels, gutter, margins, frame, or white border.",
+        "negative": "generic clipart, plastic 3d render, stock vector, oversaturated primary colours, muddy detail, text, letters, numbers, watermark, signature, border, cropped focal subject, text, labels, open book, page mockup, facing pages, split panel, gutter, white border, frame",
+        "model": "flux-2-klein-4b",
+        "seed": 177516436,
+        "job_id": "868c827f-594c-412d-a039-77b0a7d80e31",
+        "recipe_id": "ce5797b3-4e27-44f1-bee6-b963e793bb55",
+        "source_style_id": "gouache-picturebook-illustration",
+        "source_style_name": "Gouache Picture-Book Illustration",
+        "prompt_sha256": "74b07ded44aab0d61699f0e191f5cbd1acb3018a228af26c9c9a11727ce2235e",
+        "negative_sha256": "f01594936bcb96c2fa55ad8e0fb8250c4260745264814705b92cb0b0d68d804f",
+        "form": {
+          "palette": "sunny-garden",
+          "lighting": "overcast-soft",
+          "surface": "visible-gouache"
+        },
+        "form_axis_sources": {
+          "palette": "set",
+          "lighting": "set",
+          "surface": "set"
+        },
+        "aesthetic_refs": [
+          "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+          "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+        ]
+      },
+      "zone_choice": "top-right",
+      "copy": "The best puddle was for sharing."
+    }
+  ]
+}

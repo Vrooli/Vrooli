@@ -1,0 +1,5 @@
+{
+  "rule": "big-number-one-line",
+  "broken": { "input": { "measurement": { "violations": 1, "lineCount": 2 } }, "expected": "fail" },
+  "clean": { "input": { "measurement": { "violations": 0 } }, "expected": "pass" }
+}

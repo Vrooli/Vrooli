@@ -1,0 +1,66 @@
+{
+  "schema": "vrooli.video.channel/v1",
+  "id": "kurzgesagt",
+  "name": "Kurzgesagt – In a Nutshell",
+  "kind": "educational",
+  "url": "https://www.youtube.com/@kurzgesagt",
+  "promise": "Make a big, often dark scientific idea feel human, hopeful and beautiful through drawn worlds and birds.",
+  "audience": "A broad curious audience who want a cinematic, optimistic take on science and existential questions.",
+  "runtime": {
+    "min": 300,
+    "max": 900,
+    "default": 480
+  },
+  "topic_selection": "Pick existential or scale-based science ideas (space, biology, the future) that excite the team; from an endless list, chosen for wonder rather than news pegs.",
+  "narrative": "Open on a startling consequence, explain the ordinary mechanism first, zoom out to scale, take one bittersweet turn, then end on honest hope. The metaphor is drawn and extended across each beat.",
+  "audio": "Warm, friendly narration over original cinematic felt/pad music composed to the finished picture; the narration is recorded after illustration, before animation; sound design is subtle.",
+  "visual_grammar": "Layered flat-vector scenes in deep saturated colour on a dark ground; simple characters (their birds) with clear gaze; depth from parallax; a huge amount of hand-animated detail.",
+  "pacing": "Deliberate and cinematic (5-12 min); scenes hold long enough to wonder; motion is hand-paced, not ad-paced.",
+  "packaging": "Emotional, plain-language titles; thumbnails are a single dramatic drawn scene, often with a bird; strong visual brand via one palette and character set.",
+  "signature_devices": [
+    "Multi-plane parallax stage with foreground/midground/background",
+    "One drawn metaphor extended, not a bullet list",
+    "A bittersweet tonal sting at the turn",
+    "Original music written to the locked picture"
+  ],
+  "copy_without": [
+    "Copying their bird mascot, palette, music or exact illustrations",
+    "Cloning their scripts or episode topics",
+    "Presenting uncited numbers as settled science",
+    "Using 3D/photoreal textures that break the flat world"
+  ],
+  "routes": {
+    "formats": [
+      "science-animation-explainer"
+    ],
+    "styles": [
+      "flat-vector-explainer"
+    ],
+    "capabilities": [
+      "research",
+      "prose",
+      "capture",
+      "broll",
+      "voice",
+      "music",
+      "edit",
+      "approaches",
+      "styles",
+      "review",
+      "delivery",
+      "sourcing"
+    ],
+    "adapters": [
+      "html-film",
+      "ffmpeg",
+      "image-tools",
+      "blender"
+    ]
+  },
+  "status": "active",
+  "sources": [
+    "https://www.youtube.com/@kurzgesagt",
+    "templates/video/formats/science-animation-explainer.json",
+    "docs/research/video/corpora/video-production-craft/lists/16-explainer-motion-design.md"
+  ]
+}

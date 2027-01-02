@@ -15,6 +15,79 @@ interface ValidationResult {
     sanitizedConfig?: any;
 }
 
+export const SPLASH_COLOR_FIELDS = [
+    'splashBackgroundStart',
+    'splashBackgroundEnd',
+    'splashTextColor',
+    'splashAccentColor',
+] as const;
+
+export const DEFAULT_SPLASH_PALETTE: Record<(typeof SPLASH_COLOR_FIELDS)[number], string> = {
+    splashBackgroundStart: '#17162f',
+    splashBackgroundEnd: '#242043',
+    splashTextColor: '#f8f6ff',
+    splashAccentColor: '#ffcf70',
+};
+
+export function normalizeSplashColor(value: unknown): string | null {
+    if (typeof value !== 'string') return null;
+    const trimmed = value.trim();
+    if (!/^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$/.test(trimmed)) return null;
+    const hex = trimmed.slice(1).toLowerCase();
+    return `#${hex.length === 3 ? hex.split('').map((char) => char + char).join('') : hex}`;
+}
+
+export function isSplashColor(value: unknown): value is string {
+    return normalizeSplashColor(value) !== null;
+}
+
+function channelLuminance(value: number): number {
+    const srgb = value / 255;
+    return srgb <= 0.04045 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4;
+}
+
+function colorLuminance(value: string): number {
+    const normalized = normalizeSplashColor(value);
+    if (!normalized) return 0;
+    const rgb = parseInt(normalized.slice(1), 16);
+    return 0.2126 * channelLuminance((rgb >> 16) & 255)
+        + 0.7152 * channelLuminance((rgb >> 8) & 255)
+        + 0.0722 * channelLuminance(rgb & 255);
+}
+
+export function splashContrastRatio(first: string, second: string): number {
+    const left = colorLuminance(first);
+    const right = colorLuminance(second);
+    return (Math.max(left, right) + 0.05) / (Math.min(left, right) + 0.05);
+}
+
+export function splashPaletteErrors(styling: Record<string, unknown> | undefined): string[] {
+    const errors: string[] = [];
+    if (!styling) return errors;
+    const effective = { ...DEFAULT_SPLASH_PALETTE };
+    for (const field of SPLASH_COLOR_FIELDS) {
+        if (styling[field] === undefined) continue;
+        const normalized = normalizeSplashColor(styling[field]);
+        if (!normalized) {
+            errors.push(`${field} must be a valid hex color (e.g., #ffffff)`);
+            continue;
+        }
+        effective[field] = normalized;
+    }
+    for (const [foreground, background] of [
+        ['splashTextColor', 'splashBackgroundStart'],
+        ['splashTextColor', 'splashBackgroundEnd'],
+        ['splashAccentColor', 'splashBackgroundStart'],
+        ['splashAccentColor', 'splashBackgroundEnd'],
+    ] as const) {
+        const ratio = splashContrastRatio(effective[foreground], effective[background]);
+        if (ratio < 4.5) {
+            errors.push(`${foreground} must contrast with ${background} by at least 4.5:1 (got ${ratio.toFixed(1)}:1)`);
+        }
+    }
+    return errors;
+}
+
 export class DesktopConfigValidator {
     
     validate(config: any): ValidationResult {
@@ -124,7 +197,7 @@ export class DesktopConfigValidator {
         }
         
         // Set defaults
-        sanitized.license = config.license || 'MIT';
+        sanitized.license = config.license || '';
         sanitized.appUrl = config.appUrl || '';
     }
     
@@ -175,7 +248,7 @@ export class DesktopConfigValidator {
     }
     
     private validateTemplateConfig(config: any, errors: ValidationError[], sanitized: any): void {
-        const validFrameworks = ['electron', 'tauri', 'neutralino'];
+        const validFrameworks = ['electron'];
         const validTemplateTypes = ['basic', 'advanced', 'kiosk', 'multi_window'];
         
         if (config.framework && !validFrameworks.includes(config.framework)) {
@@ -194,31 +267,12 @@ export class DesktopConfigValidator {
             });
         }
         
-        // Warn about framework limitations
-        if (config.framework === 'tauri' && config.templateType === 'multi_window') {
-            errors.push({
-                field: 'framework',
-                message: 'Tauri multi-window support is experimental',
-                severity: 'warning'
-            });
-        }
-        
-        if (config.framework === 'neutralino' && config.templateType === 'advanced') {
-            errors.push({
-                field: 'framework',
-                message: 'Neutralino has limited advanced features support',
-                severity: 'warning'
-            });
-        }
     }
     
     private validateFeatures(config: any, errors: ValidationError[], sanitized: any): void {
-        // Ensure features object exists
-        sanitized.features = config.features || {};
-        
         // Set feature defaults based on template type
         const featureDefaults = this.getFeatureDefaults(config.templateType);
-        Object.assign(sanitized.features, featureDefaults, sanitized.features);
+        sanitized.features = { ...featureDefaults, ...(config.features || {}) };
         
         // Validate feature combinations
         if (sanitized.features.systemTray && config.templateType === 'kiosk') {
@@ -274,16 +328,13 @@ export class DesktopConfigValidator {
     }
     
     private validateWindowConfig(config: any, errors: ValidationError[], sanitized: any): void {
-        // Ensure window object exists
-        sanitized.window = config.window || {};
-        
         // Set defaults
         const windowDefaults = {
             width: 1200,
             height: 800,
             background: '#f5f5f5'
         };
-        Object.assign(sanitized.window, windowDefaults, sanitized.window);
+        sanitized.window = { ...windowDefaults, ...(config.window || {}) };
         
         // Validate dimensions
         if (sanitized.window.width < 320) {
@@ -374,23 +425,12 @@ export class DesktopConfigValidator {
     }
     
     validateStyleConfig(styling: any): ValidationError[] {
-        const errors: ValidationError[] = [];
-        
-        if (!styling) return errors;
-        
-        const colorFields = ['splashBackgroundStart', 'splashBackgroundEnd', 'splashTextColor', 'splashAccentColor'];
-        
-        for (const field of colorFields) {
-            if (styling[field] && !/^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$/.test(styling[field])) {
-                errors.push({
-                    field: `styling.${field}`,
-                    message: `${field} must be a valid hex color (e.g., #ffffff)`,
-                    severity: 'warning'
-                });
-            }
-        }
-        
-        return errors;
+        if (!styling) return [];
+        return splashPaletteErrors(styling).map((message) => ({
+            field: message.startsWith('splash') ? `styling.${message.split(' ')[0]}` : 'styling',
+            message,
+            severity: 'warning' as const,
+        }));
     }
     
     generateSampleConfig(): any {
@@ -400,7 +440,7 @@ export class DesktopConfigValidator {
             appDescription: "Desktop application for My Scenario",
             version: "1.0.0",
             author: "Your Name",
-            license: "MIT",
+            license: "",
             appId: "com.yourcompany.myscenario",
             appUrl: "https://yourcompany.com/myscenario",
             
@@ -432,10 +472,10 @@ export class DesktopConfigValidator {
             outputPath: "./desktop-app",
             
             styling: {
-                splashBackgroundStart: "#4a90e2",
-                splashBackgroundEnd: "#357abd",
-                splashTextColor: "#ffffff",
-                splashAccentColor: "#64b5f6"
+                splashBackgroundStart: "#17162f",
+                splashBackgroundEnd: "#242043",
+                splashTextColor: "#f8f6ff",
+                splashAccentColor: "#ffcf70"
             }
         };
     }

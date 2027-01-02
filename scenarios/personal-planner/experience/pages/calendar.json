@@ -1,0 +1,70 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "calendar",
+    "title": "Calendar",
+    "routes": [
+      "/calendar",
+      "/plan",
+      "/plan/work",
+      "/plan/meal-block"
+    ],
+    "purpose": "Day, week and month over one feed: native events, connected calendars, routines, planned blocks, app date tags and machine activity, with lenses, saved views and a drawer for every item.",
+    "prd_refs": [
+      "OT-P0-003",
+      "OT-P0-004",
+      "OT-P1-001",
+      "OT-P1-002"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "FYI sources (machine activity, FYI calendars) show in a thin lane and never count against the day.",
+      "notes": "Decision R4."
+    },
+    {
+      "statement": "Filtering never removes hidden obligations from feasibility; capacity stays aware of all busy time.",
+      "notes": "Plan §8.2."
+    },
+    {
+      "statement": "Moving one item never silently moves other accepted items; a schedule preview shows what changes before apply.",
+      "notes": "Plan §8.3, §11.4."
+    },
+    {
+      "statement": "Connected-calendar titles are the owner's; shared views keep their own privacy.",
+      "notes": "Decision R1."
+    },
+    {
+      "statement": "The old /plan, /plan/work and /plan/meal-block addresses land on Calendar with an app's handoff intact; a link that carries no usable block says so and adds nothing.",
+      "notes": "Nooch handoff; Routes table."
+    }
+  ],
+  "states": [
+    {
+      "id": "loading",
+      "description": "The range loads; accepted placements render first."
+    },
+    {
+      "id": "success",
+      "description": "The feed renders in the chosen view with truthful geometry."
+    },
+    {
+      "id": "stale",
+      "description": "A connected calendar is out of date: its last-known busy time stays and is labelled."
+    },
+    {
+      "id": "empty",
+      "description": "Nothing in range: offer an event or a block."
+    },
+    {
+      "id": "partial",
+      "description": "A schedule preview is pending: original and proposed placements are labelled."
+    },
+    {
+      "id": "request-error",
+      "description": "The range failed: keep the last-known schedule with a retry."
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "_metadata": {
+    "schema_version": "1.0.0",
+    "module": "ai-generation"
+  },
+  "requirements": [
+    {
+      "id": "IMG-P0-002",
+      "title": "Generation and editing",
+      "status": "complete",
+      "prd_ref": "OT-P0-002",
+      "category": "core",
+      "description": "Validate prompt, image and mask against the chosen operation. Preserve the seed and return a job when a model must run.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/ai/generation_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "cli/domains/ai/generation_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ],
+      "criticality": "P0"
+    }
+  ]
+}

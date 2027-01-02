@@ -1,8 +1,11 @@
 :root {
   color-scheme: dark;
   font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  background-color: #080f1f;
-  color: #f8fafc;
+  --assistant-surface: #080f1f;
+  --assistant-control-surface: #0f172a;
+  --assistant-foreground: #f8fafc;
+  background-color: var(--assistant-surface);
+  color: var(--assistant-foreground);
 }
 
 * {
@@ -553,6 +556,14 @@ button.primary {
   border-collapse: collapse;
 }
 
+.history-table-wrapper [data-rcl-table] {
+  --color-surface: var(--assistant-surface);
+  --color-surface-raised: var(--assistant-surface);
+  --color-surface-muted: var(--assistant-control-surface);
+  --color-field: var(--assistant-control-surface);
+  --color-foreground: var(--assistant-foreground);
+}
+
 .history-table th,
 .history-table td {
   padding: 16px 18px;
@@ -565,7 +576,7 @@ button.primary {
   font-size: 0.78rem;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: rgba(148, 163, 184, 0.75);
+  color: var(--assistant-foreground);
 }
 
 .history-table tr:last-of-type td {

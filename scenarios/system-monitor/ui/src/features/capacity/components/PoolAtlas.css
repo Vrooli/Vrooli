@@ -1,0 +1,266 @@
+.pool-atlas {
+  --atlas-accent: var(--color-primary);
+  display: grid;
+  gap: .9rem;
+  min-inline-size: 0;
+  container: pool-atlas / inline-size;
+}
+
+.pool-atlas__accent--memory { --atlas-accent: var(--color-primary); }
+.pool-atlas__accent--cpu { --atlas-accent: var(--focus-disk); }
+.pool-atlas__accent--gpu { --atlas-accent: var(--color-gpu); }
+.pool-atlas__accent--other { --atlas-accent: var(--color-warning); }
+
+.pool-atlas__warning-list {
+  display: grid;
+  gap: .15rem;
+  margin: 0;
+  padding-inline-start: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.pool-atlas__grid {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pool-atlas__tile {
+  position: relative;
+  min-width: 0;
+  padding: 17px 18px 18px;
+  border-radius: 18px;
+  background: var(--vc-card, var(--color-surface));
+  box-shadow: var(--vc-shade, 0 0 0 1px var(--color-border));
+}
+.pool-atlas .pool-atlas__tile h2 { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.42; }
+.pool-atlas__open { min-block-size: 0; padding: 0; border: 0; background: none; color: var(--color-text-secondary); font: inherit; text-align: start; cursor: pointer; }
+/* The whole tile is the button's target. */
+.pool-atlas__open::after { content: ""; position: absolute; inset: 0; border-radius: 18px; }
+.pool-atlas__open:focus-visible { outline: 0; }
+.pool-atlas__open:focus-visible::after { outline: 2.5px solid var(--color-focus); outline-offset: 2px; }
+.pool-atlas__tile p { display: flex; align-items: baseline; gap: 9px; margin: 0; color: var(--color-text-secondary); font-size: 13.5px; }
+.pool-atlas__tile p b { color: var(--color-text-heading); font-size: 28px; font-weight: 700; letter-spacing: -.04em; line-height: 1.25; }
+.pool-atlas__tile u { display: block; height: 6px; margin-top: 10px; border-radius: 4px; background: var(--vc-track, var(--color-surface-raised)); overflow: hidden; }
+.pool-atlas__tile u i { display: block; height: 100%; border-radius: 4px; background: var(--color-primary); }
+.pool-atlas__subrows { display: grid; margin-top: 10px; }
+.pool-atlas__subrow {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 10px;
+  min-height: 44px;
+  padding: 4px 0;
+  border: 0;
+  border-top: 1px solid var(--color-border);
+  background: none;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: 13.5px;
+  text-align: start;
+  cursor: pointer;
+}
+.pool-atlas__subrow b { color: var(--color-text-heading); font-weight: 600; overflow-wrap: anywhere; }
+.pool-atlas__subrow:focus-visible { outline: 2.5px solid var(--color-focus); outline-offset: 1px; border-radius: 6px; }
+@media (max-width: 760px) {
+  .pool-atlas__grid { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  /* Several cards need the width for their names. */
+  .pool-atlas__grid:has(.pool-atlas__subrows) { grid-template-columns: minmax(0, 1fr); }
+}
+.pool-atlas__unknown-track {
+  display: block;
+  block-size: .55rem;
+  border-radius: var(--radius-pill);
+  background: repeating-linear-gradient(135deg, transparent 0 3px, var(--color-border-strong) 3px 4.5px);
+  box-shadow: inset 0 0 0 1px var(--color-border);
+}
+.pool-atlas__inspect {
+  justify-self: start;
+  min-block-size: 2.75rem;
+  padding: .2rem 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: .8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.pool-atlas__inspect:hover { color: var(--atlas-accent); }
+.pool-atlas__inspect:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: .35rem; }
+
+/* Detail drawer (opens from the right on wide screens; full screen on phones). */
+[data-rcl-dialog].capacity-detail-overlay {
+  align-items: stretch;
+  justify-content: flex-end;
+  padding: 0;
+}
+[data-rcl-dialog].capacity-detail-overlay .rcl-dialog__surface.capacity-detail-modal {
+  inline-size: min(100%, 28.5rem);
+  block-size: 100dvh;
+  max-block-size: 100dvh;
+  border-radius: 0;
+  border-block: 0;
+  border-inline-end: 0;
+  box-shadow: var(--elev-modal);
+}
+.pool-atlas__dialog-sub {
+  margin: .2rem 0 0;
+  color: var(--color-text-muted);
+  font-size: .76rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.pool-atlas__detail { display: grid; gap: .85rem; min-inline-size: 0; }
+.pool-atlas__detail-hero {
+  display: grid;
+  gap: .48rem;
+  padding: .85rem;
+  border: 1px solid color-mix(in srgb, var(--atlas-accent) 25%, var(--color-border));
+  border-radius: .95rem;
+  background:
+    radial-gradient(80% 110% at 100% 0%, color-mix(in srgb, var(--atlas-accent) 12%, transparent), transparent 66%),
+    linear-gradient(152deg, color-mix(in srgb, var(--atlas-accent) 8%, var(--color-surface-muted)), var(--color-surface-muted));
+}
+.pool-atlas__detail-big {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .5rem 1rem;
+  flex-wrap: wrap;
+}
+.pool-atlas__detail-big h3 {
+  margin: 0;
+  color: var(--color-text-heading);
+  font-size: 1rem;
+  font-weight: 650;
+  letter-spacing: -.02em;
+}
+.pool-atlas__detail-big small {
+  display: block;
+  margin-block-start: .14rem;
+  color: var(--color-text-muted);
+  font-size: .7rem;
+  overflow-wrap: anywhere;
+}
+.pool-atlas__detail-big > span {
+  color: var(--atlas-accent);
+  font-size: .76rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.pool-atlas__detail-free {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .5rem;
+  flex-wrap: wrap;
+}
+.pool-atlas__detail-free strong { color: var(--color-text-heading); font-size: 1.02rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.pool-atlas__detail-free span { color: var(--color-text-muted); font-size: .7rem; }
+
+.pool-atlas__stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .4rem;
+  margin: 0;
+}
+.pool-atlas__stats > div {
+  min-inline-size: 0;
+  padding: .48rem .58rem;
+  border: 1px solid var(--color-border);
+  border-radius: .7rem;
+  background: var(--color-surface-muted);
+}
+.pool-atlas__stats dt { margin: 0 0 .1rem; color: var(--color-text-muted); font-size: .62rem; }
+.pool-atlas__stats dd { margin: 0; color: var(--color-text-heading); font-size: .8rem; font-weight: 650; overflow-wrap: anywhere; }
+
+.pool-atlas__unavailable {
+  margin: 0;
+  padding: .6rem .7rem;
+  border: 1px dashed color-mix(in srgb, var(--color-warning) 40%, var(--color-border));
+  border-radius: .7rem;
+  background: color-mix(in srgb, var(--color-warning) 6%, var(--color-surface-muted));
+  color: var(--color-text-secondary);
+  font-size: .75rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.pool-atlas__week {
+  padding: .5rem .6rem;
+  border: 1px solid var(--color-border);
+  border-radius: .8rem;
+  background: var(--color-surface-muted);
+  min-inline-size: 0;
+}
+.pool-atlas__week > summary {
+  cursor: pointer;
+  color: var(--color-text-secondary);
+  font-size: .75rem;
+  font-weight: 600;
+}
+.pool-atlas__week[open] > summary { margin-block-end: .5rem; }
+.pool-atlas__week > summary:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: .35rem; }
+
+.pool-atlas__note {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: .7rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.pool-atlas__family-stack { display: grid; gap: .75rem; min-inline-size: 0; }
+.pool-atlas__family-pool {
+  display: grid;
+  gap: .48rem;
+  min-inline-size: 0;
+  padding: .78rem;
+  border: 1px solid color-mix(in srgb, var(--atlas-accent) 20%, var(--color-border));
+  border-radius: .9rem;
+  background: color-mix(in srgb, var(--color-surface-muted) 80%, transparent);
+}
+.pool-atlas__family-pool h4 {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .35rem .45rem;
+  margin: 0;
+  color: var(--color-text-heading);
+  font-size: .84rem;
+  font-weight: 650;
+}
+.pool-atlas__family-pool h4 small {
+  color: var(--color-text-muted);
+  font-size: .68rem;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.pool-atlas__family-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .5rem;
+  flex-wrap: wrap;
+}
+.pool-atlas__family-row strong { color: var(--color-text-heading); font-size: .94rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.pool-atlas__family-row span { color: var(--color-text-muted); font-size: .7rem; }
+
+@container pool-atlas (max-width: 32rem) {
+  .pool-atlas__stats { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 34rem) {
+  [data-rcl-dialog].capacity-detail-overlay .rcl-dialog__surface.capacity-detail-modal {
+    inline-size: 100%;
+    border-inline: 0;
+  }
+}

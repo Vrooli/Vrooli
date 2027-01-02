@@ -1,0 +1,114 @@
+{
+  "schema_version": "vrooli.video.format/v1",
+  "id": "character-animation-explainer",
+  "name": "Character Animation Explainer",
+  "category": "explainer",
+  "description": "Characters and a rendered or illustrated world carry a comparison, mechanism or story, making an abstract explanation concrete and watchable.",
+  "promise": "The viewer can retell the mechanism through the characters' action, not through bullet points.",
+  "runtime_seconds": {
+    "min": 30,
+    "max": 120,
+    "default": 70
+  },
+  "aspect_ratios": [
+    "16:9",
+    "9:16",
+    "1:1"
+  ],
+  "channels": [
+    "youtube",
+    "landing-page",
+    "x",
+    "linkedin"
+  ],
+  "hook": {
+    "archetype": "character-encounters-mechanism",
+    "first_seconds": 2,
+    "guidance": "Open on a character meeting the problem or object in action; no narrator intro over a static slide."
+  },
+  "structure": [
+    {
+      "role": "problem",
+      "seconds": [
+        0,
+        10
+      ],
+      "guidance": "A character tries something and hits the real mechanism or constraint."
+    },
+    {
+      "role": "explain",
+      "seconds": [
+        10,
+        45
+      ],
+      "guidance": "The character tests or changes one variable; the world shows the consequence visually."
+    },
+    {
+      "role": "proof",
+      "seconds": [
+        45,
+        60
+      ],
+      "guidance": "The mechanism resolves or compares two states on the same character/world."
+    },
+    {
+      "role": "close",
+      "seconds": [
+        60,
+        70
+      ],
+      "guidance": "One-line takeaway and name; no credit crawl."
+    }
+  ],
+  "visual_grammar": "A consistent illustrated or 3D world with one character per role and a visible causal mechanism; no white-background PowerPoint, no random stock icons.",
+  "typography": "One characterful display face plus one text face; labels 2.6%+ of short side; <=5 words per callout; demystify with labels attached to the mechanism.",
+  "motion": "Anticipation and consequence drive each state change; objects move with weight; 3-5 state changes per 10 s; no linear slides.",
+  "sound": "One narrator at 2.3-2.6 words/s or clear character voices; sound effects mark state changes; music low under voice.",
+  "design_aesthetics": [
+    "reference-seeds-googie-signs",
+    "botanical",
+    "surfaces-materials-finishes-halftone"
+  ],
+  "quality_rules": [
+    "Every explanation beat is shown as a causal change in the world, not as on-screen bullet text.",
+    "The character and world stay consistent across shots; no identity drift.",
+    "Callout text is <=5 words and sits beside the object, not over a face.",
+    "One mechanism per film; reject feature-list scripts.",
+    "Captions stay inside platform safe zones and sounding-out passes muted.",
+    "Disclose synthetic voice/imagery where used."
+  ],
+  "technologies": [
+    "blender",
+    "asset-3d",
+    "remotion",
+    "hyperframes",
+    "audio-tools",
+    "image-tools",
+    "ffmpeg"
+  ],
+  "skills": [
+    "video-production"
+  ],
+  "generate_skill": true,
+  "skill_icon": "video",
+  "skill_description": "The viewer can retell the mechanism through the characters' action, not through bullet points.",
+  "workflow": [
+    "Write the one mechanism and a character action that demonstrates it.",
+    "Design the character, world and causal prop with consistent scale/colour.",
+    "Storyboard cause-effect beats with the exact on-screen labels.",
+    "Animate state changes, record narration, and test comprehension muted and sound-only.",
+    "Export with script, captions and provenance."
+  ],
+  "failure_modes": [
+    "White-background slide deck with an icon",
+    "Talking-head narration over static diagrams",
+    "Feature list with no causal mechanism",
+    "Inconsistent character design between shots"
+  ],
+  "disclosure": "If any footage, voice or imagery is AI-generated, disclose at birth and apply the destination platform label.",
+  "sources": [
+    "docs/research/video/corpora/marketing-creative/lists/01-video-style-vocabulary.md#character-animation-explainer"
+  ],
+  "evidence_grade": "E1",
+  "status": "active"
+}

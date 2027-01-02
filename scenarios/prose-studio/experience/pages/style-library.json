@@ -1,0 +1,96 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "style-library",
+    "title": "Style library",
+    "purpose": "Inspect voice references and the available transform registry.",
+    "prd_refs": [
+      "OT-P0-029",
+      "OT-P0-001"
+    ],
+    "routes": [
+      "/styles",
+      "/styles/:styleId"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "Review voice references and the registry together."
+    },
+    {
+      "statement": "A missing registry reports its error while voice controls remain visible."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "description": "Review voice references and the registry together.",
+      "setup": {
+        "route": "/styles"
+      }
+    },
+    {
+      "id": "partial",
+      "description": "A missing registry reports its error while voice controls remain visible."
+    },
+    {
+      "id": "voices",
+      "description": "A saved style-library link opens the voice controls and registry.",
+      "setup": {
+        "route": "/styles/voices"
+      }
+    }
+  ],
+  "elements": [
+    {
+      "id": "surface",
+      "role": "region",
+      "description": "Open the Style library workspace."
+    },
+    {
+      "id": "heading",
+      "role": "heading",
+      "description": "Identify the classic style library."
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "surface": {
+        "testid": "page-styles"
+      },
+      "heading": {
+        "testid": "styles-heading"
+      }
+    }
+  },
+  "claims": [
+    {
+      "id": "show-surface",
+      "type": "element-present",
+      "tier": "machine",
+      "statement": "Open the Style library workspace.",
+      "elements": [
+        "surface"
+      ],
+      "states": [
+        "default",
+        "voices"
+      ]
+    },
+    {
+      "id": "show-heading",
+      "type": "element-present",
+      "tier": "machine",
+      "statement": "Identify the classic style library.",
+      "elements": [
+        "heading"
+      ],
+      "states": [
+        "default",
+        "voices"
+      ]
+    }
+  ]
+}

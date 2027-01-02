@@ -1,0 +1,47 @@
+{
+  "rule": "caption-gap",
+  "broken": {
+    "expected": "fail",
+    "input": {
+      "text": {
+        "fps": 24,
+        "captions": [
+          {
+            "id": "c1",
+            "text": "One",
+            "start": 0,
+            "end": 1.0
+          },
+          {
+            "id": "c2",
+            "text": "Two",
+            "start": 1.2083,
+            "end": 2.2
+          }
+        ]
+      }
+    }
+  },
+  "clean": {
+    "expected": "pass",
+    "input": {
+      "text": {
+        "fps": 24,
+        "captions": [
+          {
+            "id": "c1",
+            "text": "One",
+            "start": 0,
+            "end": 1.0
+          },
+          {
+            "id": "c2",
+            "text": "Two",
+            "start": 1.0833,
+            "end": 2.2
+          }
+        ]
+      }
+    }
+  }
+}

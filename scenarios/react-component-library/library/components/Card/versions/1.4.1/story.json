@@ -1,0 +1,483 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "args": {
+    "fields": []
+  },
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "Default",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-card]",
+          "value": "1"
+        },
+        {
+          "kind": "text",
+          "value": "Adoption health"
+        },
+        {
+          "attribute": "data-rcl-surface-elevation",
+          "kind": "attribute",
+          "selector": "[data-rcl-card]",
+          "value": "flat"
+        },
+        {
+          "attribute": "data-variant",
+          "kind": "attribute",
+          "selector": "[data-rcl-card]",
+          "value": "default"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Header and content",
+      "role": "anatomy",
+      "covers": {
+        "variant": [
+          "default"
+        ],
+        "padding": [
+          "none"
+        ]
+      }
+    },
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "HeaderOnly",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "No drift detected"
+        },
+        {
+          "kind": "count",
+          "selector": ".rcl-card__content",
+          "value": "0"
+        }
+      ],
+      "id": "empty",
+      "name": "Header without content",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "LongContent",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Review and apply all pending workspace configuration changes"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-card]"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long title and body wrap inside the card",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    },
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "Raised",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Adoption health",
+          "role": "region"
+        },
+        {
+          "attribute": "data-rcl-surface-elevation",
+          "kind": "attribute",
+          "selector": "[data-rcl-card]",
+          "value": "raised"
+        }
+      ],
+      "host": {
+        "element": "provider",
+        "reason": "Card reads its elevation from the surrounding surface context; outside a provider it is always flat."
+      },
+      "id": "raised",
+      "name": "Raised surface context",
+      "role": "boundary"
+    },
+    {
+      "args": {},
+      "axis": "variant",
+      "composition": {
+        "specimen": {
+          "export": "Surface",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "variant": [
+          "surface"
+        ],
+        "padding": [
+          "comfortable"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-variant",
+          "kind": "attribute",
+          "selector": "[data-rcl-card]",
+          "value": "surface"
+        },
+        {
+          "attribute": "data-padding",
+          "kind": "attribute",
+          "selector": "[data-rcl-card]",
+          "value": "comfortable"
+        },
+        {
+          "kind": "text",
+          "value": "Live now"
+        }
+      ],
+      "id": "variant-surface",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Surface variant with raw child padding",
+      "role": "axis"
+    },
+    {
+      "args": {},
+      "axis": "variant",
+      "composition": {
+        "specimen": {
+          "export": "SurfaceHeader",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "variant": [
+          "surface"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-variant",
+          "kind": "attribute",
+          "selector": "[data-rcl-card]",
+          "value": "surface"
+        },
+        {
+          "kind": "text",
+          "value": "Research writes over seven days"
+        }
+      ],
+      "id": "variant-surface-header",
+      "name": "Surface variant keeps the compound parts",
+      "role": "axis"
+    },
+    {
+      "args": {},
+      "axis": "variant",
+      "composition": {
+        "specimen": {
+          "export": "Pastel",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "variant": [
+          "pastel"
+        ],
+        "tone": [
+          "lavender"
+        ],
+        "padding": [
+          "comfortable"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-variant",
+          "kind": "attribute",
+          "selector": "[data-rcl-card]",
+          "value": "pastel"
+        },
+        {
+          "attribute": "data-tone",
+          "kind": "attribute",
+          "selector": "[data-rcl-card]",
+          "value": "lavender"
+        },
+        {
+          "kind": "text",
+          "value": "A review is due"
+        }
+      ],
+      "id": "variant-pastel",
+      "name": "Pastel variant carries one tint",
+      "role": "axis"
+    },
+    {
+      "args": {},
+      "axis": "variant",
+      "composition": {
+        "specimen": {
+          "export": "Inset",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "variant": [
+          "inset"
+        ],
+        "padding": [
+          "compact"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-variant",
+          "kind": "attribute",
+          "selector": "[data-rcl-card]",
+          "value": "inset"
+        },
+        {
+          "kind": "text",
+          "value": "Recommendation: permit exactly one fresh POST."
+        }
+      ],
+      "id": "variant-inset",
+      "name": "Inset variant sits inside another surface",
+      "role": "axis"
+    },
+    {
+      "args": {},
+      "axis": "interactive",
+      "composition": {
+        "specimen": {
+          "export": "Interactive",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "attribute": "data-interactive",
+          "kind": "attribute",
+          "selector": "[data-rcl-card]",
+          "value": "true"
+        },
+        {
+          "kind": "role",
+          "name": "Open live now",
+          "role": "link"
+        }
+      ],
+      "id": "interactive",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Interactive card lifts on hover",
+      "role": "axis"
+    },
+    {
+      "id": "padding-spacious",
+      "name": "Spacious raw child padding",
+      "role": "axis",
+      "axis": "padding",
+      "covers": {
+        "padding": [
+          "spacious"
+        ]
+      },
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "Spacious",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "attribute",
+          "selector": "[data-rcl-card]",
+          "attribute": "data-padding",
+          "value": "spacious"
+        }
+      ]
+    },
+    {
+      "id": "tone-blue",
+      "name": "Blue pastel tone",
+      "role": "axis",
+      "axis": "tone",
+      "covers": {
+        "tone": [
+          "blue"
+        ]
+      },
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "Blue",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "attribute",
+          "selector": "[data-rcl-card]",
+          "attribute": "data-tone",
+          "value": "blue"
+        }
+      ]
+    },
+    {
+      "id": "tone-mint",
+      "name": "Mint pastel tone",
+      "role": "axis",
+      "axis": "tone",
+      "covers": {
+        "tone": [
+          "mint"
+        ]
+      },
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "Mint",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "attribute",
+          "selector": "[data-rcl-card]",
+          "attribute": "data-tone",
+          "value": "mint"
+        }
+      ]
+    },
+    {
+      "id": "tone-peach",
+      "name": "Peach pastel tone",
+      "role": "axis",
+      "axis": "tone",
+      "covers": {
+        "tone": [
+          "peach"
+        ]
+      },
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "Peach",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "attribute",
+          "selector": "[data-rcl-card]",
+          "attribute": "data-tone",
+          "value": "peach"
+        }
+      ]
+    },
+    {
+      "id": "variant-default",
+      "name": "Default framed card",
+      "role": "axis",
+      "axis": "variant",
+      "covers": {
+        "variant": [
+          "default"
+        ]
+      },
+      "args": {
+        "variant": "default"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Default",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "attribute",
+          "selector": "[data-rcl-card]",
+          "attribute": "data-variant",
+          "value": "default"
+        }
+      ]
+    },
+    {
+      "id": "padding-none",
+      "name": "Compound parts own their padding",
+      "role": "axis",
+      "axis": "padding",
+      "covers": {
+        "padding": [
+          "none"
+        ]
+      },
+      "args": {
+        "padding": "none"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Default",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "attribute",
+          "selector": "[data-rcl-card]",
+          "attribute": "data-padding",
+          "value": "none"
+        }
+      ]
+    }
+  ],
+  "title": "Card"
+}

@@ -1,0 +1,150 @@
+{
+  "id": "technical-blog-resume-manuscript",
+  "group": "technical-blog",
+  "situation": "technical-article",
+  "audience": "developers maintaining local drafting workflows",
+  "mediumKind": "article",
+  "medium": "technical article with heading and sections, roughly 500 words, no invented flags or outputs",
+  "message": "Write a practical technical article of roughly 500 words for developers maintaining local drafting workflows. Explain how to distinguish an accepted event, a checkpoint and an assembled manuscript; how to resume after a lost response or timeout using the original key and plan; and why a revised plan needs a new key while keeping the original project. Include the supported resume command and a short bulleted checklist of evidence to confirm the entire book is complete before telling a writer it is done. Use only supplied context; no invented flags, outputs, timings, users, metrics or guarantees.",
+  "evidence": [
+    {
+      "path": "scenarios/prose-studio/docs/operations/MANUSCRIPT.md",
+      "excerpt": "An `accepted` event reports the saved revision, including on replay. A `checkpoint` means the limit was reached. Only `assembled` confirms a complete ordered snapshot."
+    },
+    {
+      "path": "scenarios/prose-studio/docs/operations/MANUSCRIPT.md",
+      "excerpt": "Repeat the same command with the original key and plan."
+    },
+    {
+      "path": "scenarios/prose-studio/docs/operations/MANUSCRIPT.md",
+      "excerpt": "A timeout leaves the server request running."
+    },
+    {
+      "path": "scenarios/prose-studio/docs/operations/MANUSCRIPT.md",
+      "excerpt": "Plan needs correction | Keep the original project and use a new key for the revised plan."
+    },
+    {
+      "path": "scenarios/prose-studio/docs/operations/MANUSCRIPT.md",
+      "excerpt": "prose-studio write manuscript --plan \"$PLAN\" --key \"$BOOK_KEY\" --out \"$NEW_FILE\""
+    }
+  ],
+  "requirements": [
+    {
+      "name": "article heading",
+      "any": [
+        "(?m)^#{1,3}\\s+\\S"
+      ]
+    },
+    {
+      "name": "accepted event meaning",
+      "any": [
+        "(?i)\\baccepted\\b[^.\\n]{0,120}(?:saved revision|replay|saved)"
+      ]
+    },
+    {
+      "name": "checkpoint meaning",
+      "any": [
+        "(?i)\\bcheckpoint\\b[^.\\n]{0,120}(?:limit|reached|stopped|budget)"
+      ]
+    },
+    {
+      "name": "assembled confirms complete ordered snapshot",
+      "any": [
+        "(?i)\\bassembled\\b[^.\\n]{0,120}(?:complete ordered|ordered snapshot|complete snapshot|entire book|whole book)",
+        "(?i)only[^.\\n]{0,30}assembled[^.\\n]{0,60}(?:confirm|prove|complete)"
+      ]
+    },
+    {
+      "name": "resume command uses prose-studio write manuscript",
+      "any": [
+        "prose-studio write manuscript"
+      ]
+    },
+    {
+      "name": "resume command plan flag",
+      "any": [
+        "--plan"
+      ]
+    },
+    {
+      "name": "resume command key flag",
+      "any": [
+        "--key"
+      ]
+    },
+    {
+      "name": "original key and plan",
+      "any": [
+        "(?i)\\b(?:original|same)\\s+key\\s+and\\s+(?:the\\s+)?(?:(?:original|same)\\s+)?plan\\b",
+        "(?i)\\b(?:original|same)\\s+plan\\s+and\\s+(?:the\\s+)?(?:(?:original|same)\\s+)?key\\b"
+      ]
+    },
+    {
+      "name": "original or same plan",
+      "any": [
+        "(?i)\\b(?:original|same)\\s+key\\s+and\\s+(?:the\\s+)?(?:(?:original|same)\\s+)?plan\\b",
+        "(?i)\\b(?:original|same)\\s+plan\\s+and\\s+(?:the\\s+)?(?:(?:original|same)\\s+)?key\\b",
+        "(?i)\\b(?:original|same|exact)\\s+plan\\b",
+        "(?i)\\bplan\\s+(?:remains?|stays?|is)\\s+(?:the\\s+)?(?:original|same|exact)\\b"
+      ]
+    },
+    {
+      "name": "timeout leaves request running",
+      "any": [
+        "(?i)timeout[^.\\n]{0,100}(?:request|server)[^.\\n]{0,60}(?:running|continues|stays|not cancel|keeps)",
+        "(?i)(?:server )?request[^.\\n]{0,40}(?:still )?(?:running|continues|kept running)",
+        "(?i)does not cancel[^.\\n]{0,40}request"
+      ]
+    },
+    {
+      "name": "revised plan needs new key",
+      "any": [
+        "(?i)(?:revised|changed|corrected) plan[^.\\n]{0,100}new key",
+        "(?i)new key[^.\\n]{0,100}(?:revised|changed|corrected) plan"
+      ]
+    },
+    {
+      "name": "keep original project",
+      "any": [
+        "(?i)(?:keep|preserve)[^.\\n]{0,50}original project",
+        "(?i)original project"
+      ]
+    },
+    {
+      "name": "evidence checklist",
+      "any": [
+        "(?i)\\bchecklist\\b",
+        "(?im)^#{1,6}[^\\n]*\\b(?:confirm|verif(?:y|ies|ied|ication)|evidence|checklist|check(?:s|ed|ing)?|complete|whole book|entire book|handoff)[^\\n]*\\n(?:[^\\n]*\\n){0,6}[ \\t]*[-*•][ \\t]+\\S[^\\n]*\\n[ \\t]*[-*•][ \\t]+\\S",
+        "(?im)^[^\\n]*\\b(?:check|confirm|verify|evidence|checklist)\\b[^\\n]*:[ \\t]*\\n+(?:[^\\n]*\\n){0,4}[ \\t]*[-*•][ \\t]+\\S[^\\n]*\\n[ \\t]*[-*•][ \\t]+\\S"
+      ]
+    }
+  ],
+  "counts": [
+    {
+      "name": "checklist items",
+      "pattern": "(?m)^\\s*(?:[-*•]\\s+|\\[[ xX]\\]\\s+|\\d+[.)]\\s+)",
+      "min": 2
+    }
+  ],
+  "forbidden": [
+    {
+      "name": "invented duration or timing",
+      "pattern": "(?i)\\b\\d+\\s*(?:seconds?|minutes?|hours?|days?|weeks?)\\b"
+    },
+    {
+      "name": "invented flag",
+      "pattern": "(?i)--(?:resume|fix|force|debug|yes|dry-run)\\b"
+    },
+    {
+      "name": "invented command spelling",
+      "pattern": "(?i)\\bprose_studio\\b"
+    },
+    {
+      "name": "unsupported absence of prior checkpoint or limit",
+      "pattern": "(?i)(?:\\b(?:no|zero)\\s+(?:[\\w'-]+\\s+){0,4}`?checkpoints?`?(?:\\s+[\\w'-]+){0,3}\\s+(?:remain(?:s|ed)?|persist(?:s|ed)?|exist(?:s|ed)?|were\\s+(?:reached|hit|recorded)|was\\s+(?:reached|hit|recorded)|reached|hit|occurred)\\b|\\bno\\s+(?:intermediate\\s+)?(?:processing\\s+)?`?limits?`?\\s+(?:were|was|are|is)\\s+(?:reached|hit|exceeded)\\b|\\b`?checkpoints?`?\\s+(?:never|do not|does not)\\s+(?:remain|persist|exist)\\b)"
+    }
+  ],
+  "minChars": 500,
+  "minWords": 300,
+  "maxWords": 700
+}

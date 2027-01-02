@@ -1,0 +1,39 @@
+syntax = "proto3";
+
+package vrooli.image_tools.v1.analysis;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/analysis;analysis_v1";
+
+// @stability alpha
+//
+// AnalysisService describes the available image reports. Both multipart
+// analysis and ToolService return shared.AnalyzeResponse with the job ID
+// and the structured result for the selected operation.
+
+service AnalysisService {
+  // ListAnalysisOperations returns the analysis operation catalog (stable order).
+  rpc ListAnalysisOperations(ListAnalysisOperationsRequest) returns (ListAnalysisOperationsResponse);
+}
+
+// AnalysisOperationInfo describes one analysis operation for discovery.
+message AnalysisOperationInfo {
+  // Canonical operation name: "ocr", "nsfw_classify", or "probe".
+  string name = 1;
+  // One-line human summary.
+  string summary = 2;
+  // ModelBacked is true when the op needs a model/backend (ocr, nsfw_classify);
+  // false for the pure-Go probe.
+  bool model_backed = 3;
+  // DefaultModelId is the seeded default model for model-backed ops ("" for probe).
+  string default_model_id = 4;
+}
+
+message ListAnalysisOperationsRequest {}
+
+message ListAnalysisOperationsResponse {
+  repeated AnalysisOperationInfo operations = 1;
+}
+
+// =============================================================================
+// Result payloads (REST multipart edge)
+// =============================================================================

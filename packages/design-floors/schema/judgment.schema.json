@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vrooli.local/schemas/judgment.schema.json",
+  "title": "Design judgment",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "kind", "source", "rationale", "skill"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+    "kind": { "enum": ["judgment"] },
+    "source": { "type": "string", "minLength": 1 },
+    "rationale": { "type": "string", "minLength": 1 },
+    "skill": { "type": "string", "minLength": 1 }
+  }
+}

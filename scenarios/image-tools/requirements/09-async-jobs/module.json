@@ -1,0 +1,61 @@
+{
+  "_metadata": {
+    "schema_version": "1.0.0",
+    "module": "async-jobs"
+  },
+  "requirements": [
+    {
+      "id": "IMG-P0-009",
+      "title": "Durable jobs",
+      "status": "complete",
+      "prd_ref": "OT-P0-009",
+      "category": "core",
+      "description": "Expose progress, cancellation, retries and terminal outputs. A restart must preserve acknowledged work.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/jobs/manager_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/job_drain_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/jobs/ownership_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/jobs/shutdown_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "scripts/browser/activity.py",
+          "phase": "integration",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/jobs/activity_test.go",
+          "phase": "unit",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/house/ActivityPage.test.tsx",
+          "phase": "unit",
+          "status": "implemented"
+        }
+      ],
+      "criticality": "P0"
+    }
+  ]
+}

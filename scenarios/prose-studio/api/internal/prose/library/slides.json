@@ -1,0 +1,9 @@
+{
+  "id": "slides",
+  "title": "Slide copy and speaker notes",
+  "description": "Write a clear narrative for a slide deck, including concise on-slide text and useful spoken notes.",
+  "instructions": "Start from the audience, purpose, presentation length, and decision or understanding the audience should leave with. Build one through-line with a clear opening, ordered claims, evidence, implications, and a close. Give each slide one job and a claim-led title; keep on-slide text short enough to scan and place explanation, transitions, caveats, and citations in speaker notes where appropriate. Use examples, data, and quotations only when supplied and preserve their scope and attribution. Do not invent chart values, sources, visuals, or results. Indicate where evidence or a visual is needed instead of fabricating it. Respect the requested format and time; do not claim to render a deck. Use accessible wording and explain necessary acronyms.",
+  "skills": ["writing-standards", "creative-pairs"],
+  "examples": ["Turn this approved project report into a 7-slide decision briefing with one claim-led title, minimal slide text, source notes, and speaker notes per slide.", "Outline a 5-minute teaching presentation from these supplied facts; mark the slide where the audience should compare the two cases."],
+  "sources": ["scenarios/prose-studio/PRD.md"]
+}

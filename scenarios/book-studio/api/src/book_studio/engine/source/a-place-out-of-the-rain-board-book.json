@@ -1,0 +1,723 @@
+{
+  "schema_version": 1,
+  "template_id": "board-book",
+  "title": "A Place Out of the Rain — Board Book",
+  "subtitle": "A first board book",
+  "reader_promise": "A tiny first story about making room for a small visitor.",
+  "language": "en",
+  "allow_nonstandard_page_count": true,
+  "page_count": 28,
+  "front_matter": [],
+  "back_matter": [
+    {
+      "title": "A little story for little hands",
+      "text": "Read it together, one spread at a time. Notice the rain, the leaf, and the quiet place Bea leaves behind."
+    }
+  ],
+  "provenance": {
+    "content_origin": "Generated board-book proof v0.2.0: 12 unique image-tools local AI scenes from the shared asset-generation gouache picture-book style, revised with designed integrated text panels, 26pt board-book type, complete matter, and whole-book presentation through the spread-first template renderer.",
+    "generated_with_ai": true,
+    "external_assets": [],
+    "generation_runs": [
+      {
+        "date": "2026-12-15",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "gouache-picturebook-illustration",
+        "job_id": "52bb7d2e-3b1f-4845-9cf3-0bad8170c081",
+        "seed": 1056575037,
+        "prompt_sha256": "c952ed75745d3ba4a1932be0d767166e93abb7f4078903e4ae2af464e08cde5d",
+        "output_sha256": "c267ec4f1435d7926813caabff73c8d7ab2e91b6c3d48bc772c82c47316c13da",
+        "print_sha256": "c33ea68aca837175f7d3696c6cbc2c0ae14a2b18975a40a549edcf73a44c5f43",
+        "output_asset": "assets/illustrations/rain/scene-1.jpg",
+        "dimensions_px": [
+          5100,
+          2550
+        ],
+        "dpi": 300
+      },
+      {
+        "date": "2026-12-15",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "gouache-picturebook-illustration",
+        "job_id": "f83fe04f-29f5-4da7-8633-fc87232bbe13",
+        "seed": 644226332,
+        "prompt_sha256": "a55aaf9ef1f5bf6953cbf0a7811d161e44a662ac5ae0f7d30d9928920b04fff3",
+        "output_sha256": "90c1829ae0841dbb44da2f927d2ac08e6932d2ba8fc7988f1b50f6071e78eb82",
+        "print_sha256": "65098270085fd91dafaa78cdcd78456b188a4f321f915def022231d6130cae0e",
+        "output_asset": "assets/illustrations/rain/scene-2.jpg",
+        "dimensions_px": [
+          5100,
+          2550
+        ],
+        "dpi": 300
+      },
+      {
+        "date": "2026-12-15",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "gouache-picturebook-illustration",
+        "job_id": "22ddb7bd-ac1d-4c5d-b937-ab2937f0a58f",
+        "seed": 18520059,
+        "prompt_sha256": "519e7f40a62a41745b0bde2f17a7873251e0cde194bd15f2393be07bc1697718",
+        "output_sha256": "844be29d5b18091747a2bf8cc1de869ca9fa81114703e2ad6f68a37604a95ee3",
+        "print_sha256": "f505ed2611eaac9ac6870a83c7139793f7d0e8c853b06a28f6df1b4fe025154d",
+        "output_asset": "assets/illustrations/rain/scene-3.jpg",
+        "dimensions_px": [
+          5100,
+          2550
+        ],
+        "dpi": 300
+      },
+      {
+        "date": "2026-12-15",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "gouache-picturebook-illustration",
+        "job_id": "a3e0cdf2-098c-4eeb-a8e5-85f95ec66ea3",
+        "seed": 174048442,
+        "prompt_sha256": "452166009e064304b2f40801e668f7494568c72490e5d35e88a715f6adb3cb50",
+        "output_sha256": "eb2a528e4f97e62e6ebb5fcff84bb9389e0db5cc480b356797df23ab74f65ca3",
+        "print_sha256": "35acda64256c77deeae4eba5c86d27864ca1f426e4cdb38eeeee0214b9d42b53",
+        "output_asset": "assets/illustrations/rain/scene-4.jpg",
+        "dimensions_px": [
+          5100,
+          2550
+        ],
+        "dpi": 300
+      },
+      {
+        "date": "2026-12-15",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "gouache-picturebook-illustration",
+        "job_id": "bdda16c4-e820-4f2e-b76d-a94817e82aea",
+        "seed": 2077812697,
+        "prompt_sha256": "45919748c9aa4e62908b5e381269df3d492d5703b8e17c637a568f491fe2a14c",
+        "output_sha256": "e9a3f62ef9965aa407b0b9d53d2aaa361214cdc7eb066db1030cd9966cf43530",
+        "print_sha256": "0bc7d0f666419331fe2785305fa71e56115550f3fb0cc7887545a0a4214684e1",
+        "output_asset": "assets/illustrations/rain/scene-5.jpg",
+        "dimensions_px": [
+          5100,
+          2550
+        ],
+        "dpi": 300
+      },
+      {
+        "date": "2026-12-15",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "gouache-picturebook-illustration",
+        "job_id": "aef06a0a-8503-4b07-8363-947799b72496",
+        "seed": 2114845200,
+        "prompt_sha256": "1171f527e15a6fdc15fe6578f4adccbcb3f117b5a26601e9b492584a81b96224",
+        "output_sha256": "82c1704245ba8abddbb29611a9602f25c71e89cd229a7a932da18160d843ec0e",
+        "print_sha256": "54f00fa2433e1ac4376d0e9f7b02d45f562f7e760f96fa620af229e97b65b05b",
+        "output_asset": "assets/illustrations/rain/scene-6.jpg",
+        "dimensions_px": [
+          5100,
+          2550
+        ],
+        "dpi": 300
+      },
+      {
+        "date": "2026-12-15",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "gouache-picturebook-illustration",
+        "job_id": "ffbe41ac-a949-4049-aef4-04aed081ddbc",
+        "seed": 1485024020,
+        "prompt_sha256": "17f77ad4e3084335b5f19e7d6974da934341e90656bbec35209163b011cb82c6",
+        "output_sha256": "58add6e707c6bc2e95549f4e676d597710ff985c93bd6b92254f19e8cce90079",
+        "print_sha256": "8b1f73a8ddd00b07f663d5ed848a694199a28e4b6bce4e45bc2921e69d756ed7",
+        "output_asset": "assets/illustrations/rain/scene-7.jpg",
+        "dimensions_px": [
+          5100,
+          2550
+        ],
+        "dpi": 300
+      },
+      {
+        "date": "2026-12-15",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "gouache-picturebook-illustration",
+        "job_id": "09fb22dd-3cbd-43a9-9ca5-f05348c1ce41",
+        "seed": 1137136466,
+        "prompt_sha256": "e5fa1f9926a5f400d5eeb97c79afbf1de2b58d68264f4a073f29e991e84481e4",
+        "output_sha256": "34c3666bc85ecf5d59ccf10506984694fd5d685bf8d66fa2f7541448e0523d32",
+        "print_sha256": "7a24288ef589e6d0d273d47877cbde82914f3f700ed3a2d82b0c88bb84b30c16",
+        "output_asset": "assets/illustrations/rain/scene-8.jpg",
+        "dimensions_px": [
+          5100,
+          2550
+        ],
+        "dpi": 300
+      },
+      {
+        "date": "2026-12-15",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "gouache-picturebook-illustration",
+        "job_id": "9746b0c7-8d6b-41f0-9117-047a1ad4b35e",
+        "seed": 1193485501,
+        "prompt_sha256": "129cccd8ac2e0d78a55e9dedbfaeb3f20176d36485e500107e76c3fdc790566f",
+        "output_sha256": "9acd3ec7e72cd60d9357e71c64d97902e92ed776f170d5688103997e81a09652",
+        "print_sha256": "82dc5aa1086f60d5d8046d3041b41ac1b480237584b86fecd6fad8532242275c",
+        "output_asset": "assets/illustrations/rain/scene-9.jpg",
+        "dimensions_px": [
+          5100,
+          2550
+        ],
+        "dpi": 300
+      },
+      {
+        "date": "2026-12-15",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "gouache-picturebook-illustration",
+        "job_id": "cf695449-a6cf-4e2c-91bc-59194a1a38fa",
+        "seed": 1811014699,
+        "prompt_sha256": "bdc75abc4c7629a9fb79b9407341d01f8a36a40eed2aeaf54757c3b57d7c895f",
+        "output_sha256": "fff43c388029ae7c687bbeea2e1b5f590fcec38ebbb5c51fdef1494d0e08b238",
+        "print_sha256": "baca13c4ef59c1d8ecdbf245db64a8ceb786cf1d7527bc301dc2f741a72cfde1",
+        "output_asset": "assets/illustrations/rain/scene-10.jpg",
+        "dimensions_px": [
+          5100,
+          2550
+        ],
+        "dpi": 300
+      },
+      {
+        "date": "2026-12-15",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "gouache-picturebook-illustration",
+        "job_id": "1d311b6c-0152-46d0-a7ef-f6f31c66fe36",
+        "seed": 954974860,
+        "prompt_sha256": "16112191e0f617edfdb2cbb613ec717cd91397aae4b63340559c219a1e7f8ab0",
+        "output_sha256": "8327904c28ebe0534c6a2f521865ed8c2128ecc7155c89d521130dcd7575452b",
+        "print_sha256": "1f23a026f531ee678959f34fb83897685d65cfc73be5f8647164ef7b7422e83c",
+        "output_asset": "assets/illustrations/rain/scene-11.jpg",
+        "dimensions_px": [
+          5100,
+          2550
+        ],
+        "dpi": 300
+      },
+      {
+        "date": "2026-12-15",
+        "model": "flux-2-klein-4b",
+        "tier": "local-gpu",
+        "route": "image-tools-ai",
+        "style_id": "gouache-picturebook-illustration",
+        "job_id": "39b41d6d-00eb-48f4-8349-faf9d1a99ed6",
+        "seed": 929696306,
+        "prompt_sha256": "a3e8f910e95b9b61abbc4c3772a3649235bd35c65572b472f56258ef77b21a2d",
+        "output_sha256": "61ec0c891044a7584a5d27dca11320ffa53e2b9689d94ff46a3e0bffb698921c",
+        "print_sha256": "134f2eb0f51d0a5202f202d3e257a488c8b90716283fac585a98f2934ba933fb",
+        "output_asset": "assets/illustrations/rain/scene-12.jpg",
+        "dimensions_px": [
+          5100,
+          2550
+        ],
+        "dpi": 300
+      }
+    ],
+    "notes": "v0.2.0 revision responds to operator review of v0.1.0: larger integrated story text, stronger narrative arc, complete front/back matter, and whole-book+cover review."
+  },
+  "spreads": [
+    {
+      "id": "board-01",
+      "page_type": "one-object",
+      "zone_choice": "left",
+      "copy": "Tap, tap at the window.",
+      "art_reference": {
+        "asset_id": "rain-scene-1-gouache",
+        "path": "assets/illustrations/rain/scene-1.jpg",
+        "sha256": "c33ea68aca837175f7d3696c6cbc2c0ae14a2b18975a40a549edcf73a44c5f43",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) from asset-generation style gouache-picturebook-illustration; upscaled 4x with Real-ESRGAN and print-prepped to 5100x2550 at 300 dpi.",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "A peach-winged moth rests on a rain-streaked window at night while a child watches from inside and a wet moonlit garden glows beyond.",
+        "prompt": "Interior book illustration for a page about a small peach-winged moth pressed against a rain-streaked window at night, warm amber light inside, the curious silhouette of a child reflected in the glass, lush wet garden beyond. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white warm low side light and soft long shadows colored-pencil line and soft gouache fill Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge full-bleed illustration filling the entire wide frame; do not draw an open book, facing pages, page mockup, split panels, gutter, margins, frame, or white border.",
+        "model": "flux-2-klein-4b",
+        "seed": 1056575037,
+        "source_job_id": "52bb7d2e-3b1f-4845-9cf3-0bad8170c081",
+        "source_style_id": "gouache-picturebook-illustration",
+        "source_style_name": "Gouache Picture-Book Illustration",
+        "source_raw_sha256": "c267ec4f1435d7926813caabff73c8d7ab2e91b6c3d48bc772c82c47316c13da",
+        "prompt_sha256": "c952ed75745d3ba4a1932be0d767166e93abb7f4078903e4ae2af464e08cde5d",
+        "negative_sha256": "f01594936bcb96c2fa55ad8e0fb8250c4260745264814705b92cb0b0d68d804f",
+        "aesthetic_refs": [
+          "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+          "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+        ],
+        "form": {
+          "palette": "sunny-garden",
+          "lighting": "golden-side",
+          "surface": "pencil-gouache"
+        },
+        "runtime_tier": "local-gpu",
+        "execution_device": "gpu",
+        "generated_at": "2026-12-15T07:52:10.539889282Z",
+        "print_box_in": {
+          "width": 17,
+          "height": 8.5
+        }
+      }
+    },
+    {
+      "id": "board-02",
+      "page_type": "flap",
+      "zone_choice": "right",
+      "copy": "A little moth wants in.",
+      "art_reference": {
+        "asset_id": "rain-scene-2-gouache",
+        "path": "assets/illustrations/rain/scene-2.jpg",
+        "sha256": "65098270085fd91dafaa78cdcd78456b188a4f321f915def022231d6130cae0e",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) from asset-generation style gouache-picturebook-illustration; upscaled 4x with Real-ESRGAN and print-prepped to 5100x2550 at 300 dpi.",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "The small peach-winged moth hovers above an empty terracotta flowerpot on a rainy night.",
+        "prompt": "Interior book illustration for a page about the small peach-winged moth hovering above an empty terracotta clay flowerpot beneath a rain-streaked window, warm interior light, quiet room corner. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white warm low side light and soft long shadows colored-pencil line and soft gouache fill Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge full-bleed illustration filling the entire wide frame; do not draw an open book, facing pages, page mockup, split panels, gutter, margins, frame, or white border.",
+        "model": "flux-2-klein-4b",
+        "seed": 644226332,
+        "source_job_id": "f83fe04f-29f5-4da7-8633-fc87232bbe13",
+        "source_style_id": "gouache-picturebook-illustration",
+        "source_style_name": "Gouache Picture-Book Illustration",
+        "source_raw_sha256": "90c1829ae0841dbb44da2f927d2ac08e6932d2ba8fc7988f1b50f6071e78eb82",
+        "prompt_sha256": "a55aaf9ef1f5bf6953cbf0a7811d161e44a662ac5ae0f7d30d9928920b04fff3",
+        "negative_sha256": "f01594936bcb96c2fa55ad8e0fb8250c4260745264814705b92cb0b0d68d804f",
+        "aesthetic_refs": [
+          "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+          "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+        ],
+        "form": {
+          "palette": "sunny-garden",
+          "lighting": "golden-side",
+          "surface": "pencil-gouache"
+        },
+        "runtime_tier": "local-gpu",
+        "execution_device": "gpu",
+        "generated_at": "2026-12-15T07:54:21.095798790Z",
+        "print_box_in": {
+          "width": 17,
+          "height": 8.5
+        }
+      }
+    },
+    {
+      "id": "board-03",
+      "page_type": "one-object",
+      "zone_choice": "left",
+      "copy": "Bea lifts the flowerpot.",
+      "art_reference": {
+        "asset_id": "rain-scene-3-gouache",
+        "path": "assets/illustrations/rain/scene-3.jpg",
+        "sha256": "f505ed2611eaac9ac6870a83c7139793f7d0e8c853b06a28f6df1b4fe025154d",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) from asset-generation style gouache-picturebook-illustration; upscaled 4x with Real-ESRGAN and print-prepped to 5100x2550 at 300 dpi.",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "A child carefully holds the clay flowerpot while the moth settles on its rim.",
+        "prompt": "Interior book illustration for a page about a child's careful hands holding the rim of a terracotta clay flowerpot while the small peach-winged moth settles onto the rim, gentle close moment, rain on the window behind. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white warm low side light and soft long shadows colored-pencil line and soft gouache fill Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge full-bleed illustration filling the entire wide frame; do not draw an open book, facing pages, page mockup, split panels, gutter, margins, frame, or white border.",
+        "model": "flux-2-klein-4b",
+        "seed": 18520059,
+        "source_job_id": "22ddb7bd-ac1d-4c5d-b937-ab2937f0a58f",
+        "source_style_id": "gouache-picturebook-illustration",
+        "source_style_name": "Gouache Picture-Book Illustration",
+        "source_raw_sha256": "844be29d5b18091747a2bf8cc1de869ca9fa81114703e2ad6f68a37604a95ee3",
+        "prompt_sha256": "519e7f40a62a41745b0bde2f17a7873251e0cde194bd15f2393be07bc1697718",
+        "negative_sha256": "f01594936bcb96c2fa55ad8e0fb8250c4260745264814705b92cb0b0d68d804f",
+        "aesthetic_refs": [
+          "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+          "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+        ],
+        "form": {
+          "palette": "sunny-garden",
+          "lighting": "golden-side",
+          "surface": "pencil-gouache"
+        },
+        "runtime_tier": "local-gpu",
+        "execution_device": "gpu",
+        "generated_at": "2026-12-15T07:55:39.178318501Z",
+        "print_box_in": {
+          "width": 17,
+          "height": 8.5
+        }
+      }
+    },
+    {
+      "id": "board-04",
+      "page_type": "flap",
+      "zone_choice": "right",
+      "copy": "She carries it to the porch.",
+      "art_reference": {
+        "asset_id": "rain-scene-10-gouache",
+        "path": "assets/illustrations/rain/scene-10.jpg",
+        "sha256": "baca13c4ef59c1d8ecdbf245db64a8ceb786cf1d7527bc301dc2f741a72cfde1",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) from asset-generation style gouache-picturebook-illustration; upscaled 4x with Real-ESRGAN and print-prepped to 5100x2550 at 300 dpi.",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "Bea in her yellow raincoat carries the terracotta flowerpot across the wet porch while the moth flutters ahead.",
+        "prompt": "Interior book illustration for a page about the same small peach-winged moth and dark-haired child Bea in a mustard-yellow raincoat, terracotta clay flowerpot, rainy cottage garden Bea in a mustard-yellow raincoat carefully carrying the terracotta clay flowerpot across the wet porch at night while the small peach-winged moth flutters just ahead, warm doorway light behind. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white warm low side light and soft long shadows colored-pencil line and soft gouache fill Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge full-bleed illustration filling the entire wide frame; do not draw an open book, facing pages, page mockup, split panels, gutter, margins, frame, or white border.",
+        "model": "flux-2-klein-4b",
+        "seed": 1811014699,
+        "source_job_id": "cf695449-a6cf-4e2c-91bc-59194a1a38fa",
+        "source_style_id": "gouache-picturebook-illustration",
+        "source_style_name": "Gouache Picture-Book Illustration",
+        "source_raw_sha256": "fff43c388029ae7c687bbeea2e1b5f590fcec38ebbb5c51fdef1494d0e08b238",
+        "prompt_sha256": "bdc75abc4c7629a9fb79b9407341d01f8a36a40eed2aeaf54757c3b57d7c895f",
+        "negative_sha256": "f01594936bcb96c2fa55ad8e0fb8250c4260745264814705b92cb0b0d68d804f",
+        "aesthetic_refs": [
+          "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+          "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+        ],
+        "form": {
+          "palette": "sunny-garden",
+          "lighting": "golden-side",
+          "surface": "pencil-gouache"
+        },
+        "runtime_tier": "local-gpu",
+        "execution_device": "gpu",
+        "generated_at": "2026-12-15T08:46:24.550954141Z",
+        "print_box_in": {
+          "width": 17,
+          "height": 8.5
+        }
+      }
+    },
+    {
+      "id": "board-05",
+      "page_type": "one-object",
+      "zone_choice": "left",
+      "copy": "The porch light goes dark.",
+      "art_reference": {
+        "asset_id": "rain-scene-4-gouache",
+        "path": "assets/illustrations/rain/scene-4.jpg",
+        "sha256": "35acda64256c77deeae4eba5c86d27864ca1f426e4cdb38eeeee0214b9d42b53",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) from asset-generation style gouache-picturebook-illustration; upscaled 4x with Real-ESRGAN and print-prepped to 5100x2550 at 300 dpi.",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "In blue moonlight the moth stays above the clay flowerpot on the porch.",
+        "prompt": "Interior book illustration for a page about deep blue moonlight on a porch at night, the small peach-winged moth still above the terracotta clay pot after the porch light is switched off, quiet garden shadows. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white warm low side light and soft long shadows colored-pencil line and soft gouache fill Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge full-bleed illustration filling the entire wide frame; do not draw an open book, facing pages, page mockup, split panels, gutter, margins, frame, or white border.",
+        "model": "flux-2-klein-4b",
+        "seed": 174048442,
+        "source_job_id": "a3e0cdf2-098c-4eeb-a8e5-85f95ec66ea3",
+        "source_style_id": "gouache-picturebook-illustration",
+        "source_style_name": "Gouache Picture-Book Illustration",
+        "source_raw_sha256": "eb2a528e4f97e62e6ebb5fcff84bb9389e0db5cc480b356797df23ab74f65ca3",
+        "prompt_sha256": "452166009e064304b2f40801e668f7494568c72490e5d35e88a715f6adb3cb50",
+        "negative_sha256": "f01594936bcb96c2fa55ad8e0fb8250c4260745264814705b92cb0b0d68d804f",
+        "aesthetic_refs": [
+          "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+          "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+        ],
+        "form": {
+          "palette": "sunny-garden",
+          "lighting": "golden-side",
+          "surface": "pencil-gouache"
+        },
+        "runtime_tier": "local-gpu",
+        "execution_device": "gpu",
+        "generated_at": "2026-12-15T07:57:08.417642870Z",
+        "print_box_in": {
+          "width": 17,
+          "height": 8.5
+        }
+      }
+    },
+    {
+      "id": "board-06",
+      "page_type": "flap",
+      "zone_choice": "right",
+      "copy": "The moth floats through the rain.",
+      "art_reference": {
+        "asset_id": "rain-scene-11-gouache",
+        "path": "assets/illustrations/rain/scene-11.jpg",
+        "sha256": "1f23a026f531ee678959f34fb83897685d65cfc73be5f8647164ef7b7422e83c",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) from asset-generation style gouache-picturebook-illustration; upscaled 4x with Real-ESRGAN and print-prepped to 5100x2550 at 300 dpi.",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "A wide rain-soaked garden view as the moth lifts from the clay pot on the porch steps and crosses above the broad leaves.",
+        "prompt": "Interior book illustration for a page about width wide rain-soaked cottage garden view with no people and no child: one small peach-winged moth lifts away from a single terracotta clay flowerpot on wooden porch steps and crosses above broad wet green leaves, moonlit rain, one moth only, no people, no figures, no duplicate subjects. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white warm low side light and soft long shadows colored-pencil line and soft gouache fill Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge full-bleed illustration filling the entire wide frame; do not draw an open book, facing pages, page mockup, split panels, gutter, margins, frame, or white border.",
+        "model": "flux-2-klein-4b",
+        "seed": 954974860,
+        "source_job_id": "1d311b6c-0152-46d0-a7ef-f6f31c66fe36",
+        "source_style_id": "gouache-picturebook-illustration",
+        "source_style_name": "Gouache Picture-Book Illustration",
+        "source_raw_sha256": "8327904c28ebe0534c6a2f521865ed8c2128ecc7155c89d521130dcd7575452b",
+        "prompt_sha256": "16112191e0f617edfdb2cbb613ec717cd91397aae4b63340559c219a1e7f8ab0",
+        "negative_sha256": "f01594936bcb96c2fa55ad8e0fb8250c4260745264814705b92cb0b0d68d804f",
+        "aesthetic_refs": [
+          "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+          "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+        ],
+        "form": {
+          "palette": "sunny-garden",
+          "lighting": "golden-side",
+          "surface": "pencil-gouache"
+        },
+        "runtime_tier": "local-gpu",
+        "execution_device": "gpu",
+        "generated_at": "2026-12-15T08:54:33.680288665Z",
+        "print_box_in": {
+          "width": 17,
+          "height": 8.5
+        }
+      }
+    },
+    {
+      "id": "board-07",
+      "page_type": "one-object",
+      "zone_choice": "left",
+      "copy": "It lands on the pot.",
+      "art_reference": {
+        "asset_id": "rain-scene-5-gouache",
+        "path": "assets/illustrations/rain/scene-5.jpg",
+        "sha256": "0bc7d0f666419331fe2785305fa71e56115550f3fb0cc7887545a0a4214684e1",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) from asset-generation style gouache-picturebook-illustration; upscaled 4x with Real-ESRGAN and print-prepped to 5100x2550 at 300 dpi.",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "The moth flies across the wet garden leaves, leaving the clay pot behind near the steps.",
+        "prompt": "Interior book illustration for a page about the small peach-winged moth flying across a wet moonlit garden above broad leaves, the terracotta clay pot left behind near the porch steps. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white warm low side light and soft long shadows colored-pencil line and soft gouache fill Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge full-bleed illustration filling the entire wide frame; do not draw an open book, facing pages, page mockup, split panels, gutter, margins, frame, or white border.",
+        "model": "flux-2-klein-4b",
+        "seed": 2077812697,
+        "source_job_id": "bdda16c4-e820-4f2e-b76d-a94817e82aea",
+        "source_style_id": "gouache-picturebook-illustration",
+        "source_style_name": "Gouache Picture-Book Illustration",
+        "source_raw_sha256": "e9a3f62ef9965aa407b0b9d53d2aaa361214cdc7eb066db1030cd9966cf43530",
+        "prompt_sha256": "45919748c9aa4e62908b5e381269df3d492d5703b8e17c637a568f491fe2a14c",
+        "negative_sha256": "f01594936bcb96c2fa55ad8e0fb8250c4260745264814705b92cb0b0d68d804f",
+        "aesthetic_refs": [
+          "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+          "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+        ],
+        "form": {
+          "palette": "sunny-garden",
+          "lighting": "golden-side",
+          "surface": "pencil-gouache"
+        },
+        "runtime_tier": "local-gpu",
+        "execution_device": "gpu",
+        "generated_at": "2026-12-15T07:58:16.620033191Z",
+        "print_box_in": {
+          "width": 17,
+          "height": 8.5
+        }
+      }
+    },
+    {
+      "id": "board-08",
+      "page_type": "flap",
+      "zone_choice": "right",
+      "copy": "A leaf makes a roof.",
+      "art_reference": {
+        "asset_id": "rain-scene-6-gouache",
+        "path": "assets/illustrations/rain/scene-6.jpg",
+        "sha256": "54f00fa2433e1ac4376d0e9f7b02d45f562f7e760f96fa620af229e97b65b05b",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) from asset-generation style gouache-picturebook-illustration; upscaled 4x with Real-ESRGAN and print-prepped to 5100x2550 at 300 dpi.",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "The moth rests safely beneath a broad green leaf as raindrops roll past.",
+        "prompt": "Interior book illustration for a page about the small peach-winged moth resting safely beneath a broad green garden leaf, raindrops rolling off the leaf and falling past it, soft blue and warm dawn light. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white warm low side light and soft long shadows colored-pencil line and soft gouache fill Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge full-bleed illustration filling the entire wide frame; do not draw an open book, facing pages, page mockup, split panels, gutter, margins, frame, or white border.",
+        "model": "flux-2-klein-4b",
+        "seed": 2114845200,
+        "source_job_id": "aef06a0a-8503-4b07-8363-947799b72496",
+        "source_style_id": "gouache-picturebook-illustration",
+        "source_style_name": "Gouache Picture-Book Illustration",
+        "source_raw_sha256": "82c1704245ba8abddbb29611a9602f25c71e89cd229a7a932da18160d843ec0e",
+        "prompt_sha256": "1171f527e15a6fdc15fe6578f4adccbcb3f117b5a26601e9b492584a81b96224",
+        "negative_sha256": "f01594936bcb96c2fa55ad8e0fb8250c4260745264814705b92cb0b0d68d804f",
+        "aesthetic_refs": [
+          "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+          "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+        ],
+        "form": {
+          "palette": "sunny-garden",
+          "lighting": "golden-side",
+          "surface": "pencil-gouache"
+        },
+        "runtime_tier": "local-gpu",
+        "execution_device": "gpu",
+        "generated_at": "2026-12-15T08:00:12.187567379Z",
+        "print_box_in": {
+          "width": 17,
+          "height": 8.5
+        }
+      }
+    },
+    {
+      "id": "board-09",
+      "page_type": "one-object",
+      "zone_choice": "left",
+      "copy": "Tiny feet hold the rim.",
+      "art_reference": {
+        "asset_id": "rain-scene-8-gouache",
+        "path": "assets/illustrations/rain/scene-8.jpg",
+        "sha256": "7a24288ef589e6d0d273d47877cbde82914f3f700ed3a2d82b0c88bb84b30c16",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) from asset-generation style gouache-picturebook-illustration; upscaled 4x with Real-ESRGAN and print-prepped to 5100x2550 at 300 dpi.",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "A close-up of the peach-winged moth holding the warm glowing window glass with its tiny feet, rain droplets around it.",
+        "prompt": "Interior book illustration for a page about the same small peach-winged moth and dark-haired child Bea in a mustard-yellow raincoat, terracotta clay flowerpot, rainy cottage garden intimate close-up of the small peach-winged moth resting its tiny feet on the warm glowing window glass, rain droplets and amber reflections, dark blue night behind. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white warm low side light and soft long shadows colored-pencil line and soft gouache fill Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge full-bleed illustration filling the entire wide frame; do not draw an open book, facing pages, page mockup, split panels, gutter, margins, frame, or white border.",
+        "model": "flux-2-klein-4b",
+        "seed": 1137136466,
+        "source_job_id": "09fb22dd-3cbd-43a9-9ca5-f05348c1ce41",
+        "source_style_id": "gouache-picturebook-illustration",
+        "source_style_name": "Gouache Picture-Book Illustration",
+        "source_raw_sha256": "34c3666bc85ecf5d59ccf10506984694fd5d685bf8d66fa2f7541448e0523d32",
+        "prompt_sha256": "e5fa1f9926a5f400d5eeb97c79afbf1de2b58d68264f4a073f29e991e84481e4",
+        "negative_sha256": "f01594936bcb96c2fa55ad8e0fb8250c4260745264814705b92cb0b0d68d804f",
+        "aesthetic_refs": [
+          "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+          "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+        ],
+        "form": {
+          "palette": "sunny-garden",
+          "lighting": "golden-side",
+          "surface": "pencil-gouache"
+        },
+        "runtime_tier": "local-gpu",
+        "execution_device": "gpu",
+        "generated_at": "2026-12-15T08:43:02.081850422Z",
+        "print_box_in": {
+          "width": 17,
+          "height": 8.5
+        }
+      }
+    },
+    {
+      "id": "board-10",
+      "page_type": "flap",
+      "zone_choice": "right",
+      "copy": "Bea watches and smiles.",
+      "art_reference": {
+        "asset_id": "rain-scene-9-gouache",
+        "path": "assets/illustrations/rain/scene-9.jpg",
+        "sha256": "82dc5aa1086f60d5d8046d3041b41ac1b480237584b86fecd6fad8532242275c",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) from asset-generation style gouache-picturebook-illustration; upscaled 4x with Real-ESRGAN and print-prepped to 5100x2550 at 300 dpi.",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "A close-up of Bea looking up in quiet wonder at the moth outside the rainy window, warm lamplight on her face.",
+        "prompt": "Interior book illustration for a page about a single close-up portrait of Bea, one dark-haired child in a mustard-yellow raincoat, looking up with quiet wonder toward one small peach-winged moth on a rain-streaked window at night, warm interior light on her face, one child only, no mirror reflection, no duplicate figure, gentle watercolor rain streaks. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white warm low side light and soft long shadows colored-pencil line and soft gouache fill Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge full-bleed illustration filling the entire wide frame; do not draw an open book, facing pages, page mockup, split panels, gutter, margins, frame, or white border.",
+        "model": "flux-2-klein-4b",
+        "seed": 1193485501,
+        "source_job_id": "9746b0c7-8d6b-41f0-9117-047a1ad4b35e",
+        "source_style_id": "gouache-picturebook-illustration",
+        "source_style_name": "Gouache Picture-Book Illustration",
+        "source_raw_sha256": "9acd3ec7e72cd60d9357e71c64d97902e92ed776f170d5688103997e81a09652",
+        "prompt_sha256": "129cccd8ac2e0d78a55e9dedbfaeb3f20176d36485e500107e76c3fdc790566f",
+        "negative_sha256": "f01594936bcb96c2fa55ad8e0fb8250c4260745264814705b92cb0b0d68d804f",
+        "aesthetic_refs": [
+          "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+          "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+        ],
+        "form": {
+          "palette": "sunny-garden",
+          "lighting": "golden-side",
+          "surface": "pencil-gouache"
+        },
+        "runtime_tier": "local-gpu",
+        "execution_device": "gpu",
+        "generated_at": "2026-12-15T08:51:58.059643335Z",
+        "print_box_in": {
+          "width": 17,
+          "height": 8.5
+        }
+      }
+    },
+    {
+      "id": "board-11",
+      "page_type": "one-object",
+      "zone_choice": "left",
+      "copy": "A dry place at last.",
+      "art_reference": {
+        "asset_id": "rain-scene-12-gouache",
+        "path": "assets/illustrations/rain/scene-12.jpg",
+        "sha256": "134f2eb0f51d0a5202f202d3e257a488c8b90716283fac585a98f2934ba933fb",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) from asset-generation style gouache-picturebook-illustration; upscaled 4x with Real-ESRGAN and print-prepped to 5100x2550 at 300 dpi.",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "The moth rests safely beneath a broad green garden leaf as raindrops roll off the leaf edge in soft dawn light.",
+        "prompt": "Interior book illustration for a page about the same small peach-winged moth and dark-haired child Bea in a mustard-yellow raincoat, terracotta clay flowerpot, rainy cottage garden the small peach-winged moth tucked safely beneath a broad green garden leaf as raindrops roll off the leaf edge and catch the soft dawn light, peaceful small world. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white warm low side light and soft long shadows colored-pencil line and soft gouache fill Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge full-bleed illustration filling the entire wide frame; do not draw an open book, facing pages, page mockup, split panels, gutter, margins, frame, or white border.",
+        "model": "flux-2-klein-4b",
+        "seed": 929696306,
+        "source_job_id": "39b41d6d-00eb-48f4-8349-faf9d1a99ed6",
+        "source_style_id": "gouache-picturebook-illustration",
+        "source_style_name": "Gouache Picture-Book Illustration",
+        "source_raw_sha256": "61ec0c891044a7584a5d27dca11320ffa53e2b9689d94ff46a3e0bffb698921c",
+        "prompt_sha256": "a3e8f910e95b9b61abbc4c3772a3649235bd35c65572b472f56258ef77b21a2d",
+        "negative_sha256": "f01594936bcb96c2fa55ad8e0fb8250c4260745264814705b92cb0b0d68d804f",
+        "aesthetic_refs": [
+          "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+          "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+        ],
+        "form": {
+          "palette": "sunny-garden",
+          "lighting": "golden-side",
+          "surface": "pencil-gouache"
+        },
+        "runtime_tier": "local-gpu",
+        "execution_device": "gpu",
+        "generated_at": "2026-12-15T08:57:07.064295603Z",
+        "print_box_in": {
+          "width": 17,
+          "height": 8.5
+        }
+      }
+    },
+    {
+      "id": "board-12",
+      "page_type": "flap",
+      "zone_choice": "right",
+      "copy": "Goodnight, little moth.",
+      "art_reference": {
+        "asset_id": "rain-scene-7-gouache",
+        "path": "assets/illustrations/rain/scene-7.jpg",
+        "sha256": "8b1f73a8ddd00b07f663d5ed848a694199a28e4b6bce4e45bc2921e69d756ed7",
+        "origin": "Generated with image-tools local AI (flux-2-klein-4b, local-gpu) from asset-generation style gouache-picturebook-illustration; upscaled 4x with Real-ESRGAN and print-prepped to 5100x2550 at 300 dpi.",
+        "rights": "Original AI-generated illustration; no external copyrighted source; distribution review pending.",
+        "dpi": 300,
+        "alt": "At night, Bea sleeps beside the rainy window while the moth glows softly on the glass above the moonlit garden.",
+        "prompt": "Interior book illustration for a page about the same small peach-winged moth and dark-haired child Bea in a mustard-yellow raincoat, terracotta clay flowerpot, rainy cottage garden wordless wide night view of Bea asleep beside the rainy window while the small peach-winged moth glows softly on the glass outside, quiet blue moonlight over the wet garden. Luminous hand-painted gouache and colored-pencil illustration on textured paper, warm restrained palette, visible brushwork and pigment edges, expressive character pose and story-rich environment, clear focal hierarchy, soft atmospheric depth. leaf green, butter yellow, terracotta and white warm low side light and soft long shadows colored-pencil line and soft gouache fill Keep the requested quiet area calm and low-detail for live type; no lettering, signage or text. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type. Compose one continuous edge-to-edge full-bleed illustration filling the entire wide frame; do not draw an open book, facing pages, page mockup, split panels, gutter, margins, frame, or white border.",
+        "model": "flux-2-klein-4b",
+        "seed": 1485024020,
+        "source_job_id": "ffbe41ac-a949-4049-aef4-04aed081ddbc",
+        "source_style_id": "gouache-picturebook-illustration",
+        "source_style_name": "Gouache Picture-Book Illustration",
+        "source_raw_sha256": "58add6e707c6bc2e95549f4e676d597710ff985c93bd6b92254f19e8cce90079",
+        "prompt_sha256": "17f77ad4e3084335b5f19e7d6974da934341e90656bbec35209163b011cb82c6",
+        "negative_sha256": "f01594936bcb96c2fa55ad8e0fb8250c4260745264814705b92cb0b0d68d804f",
+        "aesthetic_refs": [
+          "surfaces-materials-finishes#surfaces-materials-finishes-impressionist-painting",
+          "surfaces-materials-finishes#surfaces-materials-finishes-paper"
+        ],
+        "form": {
+          "palette": "sunny-garden",
+          "lighting": "golden-side",
+          "surface": "pencil-gouache"
+        },
+        "runtime_tier": "local-gpu",
+        "execution_device": "gpu",
+        "generated_at": "2026-12-15T08:41:38.615128242Z",
+        "print_box_in": {
+          "width": 17,
+          "height": 8.5
+        }
+      }
+    }
+  ]
+}

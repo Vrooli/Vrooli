@@ -17,6 +17,7 @@ import {
 
 import apiClient from '../utils/api';
 import type { AnalyticsData, Chatbot } from '../types';
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/1";
 
 interface TrendPoint {
   date: string;
@@ -112,11 +113,7 @@ function Analytics() {
           <h2>Performance intelligence</h2>
           <p>Insight into how {chatbot.name} converts visitors into qualified pipeline.</p>
         </div>
-        <select className="select" value={timeRange} onChange={(event) => setTimeRange(event.target.value as typeof timeRange)}>
-          <option value="7">Last 7 days</option>
-          <option value="30">Last 30 days</option>
-          <option value="90">Last 90 days</option>
-        </select>
+        <RclSelect options={[{ value: "7", label: "Last 7 days" }, { value: "30", label: "Last 30 days" }, { value: "90", label: "Last 90 days" }]} className="select" value={timeRange} onValueChange={(selectedValue) => setTimeRange(selectedValue as typeof timeRange)}></RclSelect>
       </header>
 
       <section className="metric-grid">

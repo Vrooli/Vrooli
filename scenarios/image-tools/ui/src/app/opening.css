@@ -1,0 +1,29 @@
+.app.tz-opening {
+  display: grid;
+  place-items: center;
+  padding: max(20px, env(safe-area-inset-top)) 24px max(20px, env(safe-area-inset-bottom));
+  overflow: auto;
+}
+.tz-welcome { display: grid; gap: 20px; justify-items: center; max-width: 24rem; text-align: center; overflow-wrap: anywhere }
+.tz-welcome h1 { font-weight: 730; font-size: 1.65rem; letter-spacing: -.035em }
+.tz-welcome p { color: var(--soft); line-height: 1.55; margin-block-start: 6px }
+.tz-stack { width: min(156px,42vw); display: block }
+.tz-print { transform-origin: 96px 60px; transform: rotate(7deg) }
+.tz-welcome[data-state=loading] { animation: tz-appear .18s .22s backwards }
+.tz-welcome[data-state=loading] .tz-print { animation: tz-lift 1.8s ease-in-out infinite }
+@keyframes tz-lift { 50% { transform: translateY(-7px) rotate(1deg) } }
+@keyframes tz-appear { from { opacity: 0; transform: translateY(3px) } }
+.tz-sheet[open] { animation: tz-appear .15s ease-out }
+@media(max-width:759px) {
+  .tz-sheet[open] { animation-name: tz-arrive }
+  @keyframes tz-arrive { from { transform: translateY(22px); opacity: .3 } }
+}
+.app[hidden],.app[hidden] dialog { display: none !important }
+.app[hidden] dialog::backdrop { display: none }
+.tz-toast { animation: tz-appear .15s ease-out }
+.tz-toast > span { min-width:0; padding-block:10px }
+.tz-toast > button { flex:none }
+.tz-toast > .plain { white-space:normal; padding-inline:8px }
+.tz-reconnect { display:flex; align-items:center; justify-content:center; gap:12px; padding-inline:12px; background:var(--field) }
+.tz-lock { width:100%; height:100%; max-width:none; max-height:none; padding:0; border:0; margin:0 }
+.tz-lock::backdrop { background:var(--bg,#151617) }

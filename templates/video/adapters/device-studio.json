@@ -1,0 +1,36 @@
+{
+  "schema": "vrooli.video.adapter/v1",
+  "id": "device-studio",
+  "name": "Device Studio",
+  "kind": "capture",
+  "owner_type": "scenario",
+  "owner": "vrooli",
+  "description": "Device-shell and mobile/desktop device renders for product walkthroughs.",
+  "capabilities": [
+    "device-capture",
+    "framing",
+    "product-proof"
+  ],
+  "inputs": [
+    "capture-spec",
+    "device-profile",
+    "url-or-app"
+  ],
+  "outputs": [
+    "mp4",
+    "png",
+    "receipt"
+  ],
+  "aspect_ratios": [
+    "16:9",
+    "9:16",
+    "1:1",
+    "4:5"
+  ],
+  "deterministic_seed": true,
+  "source_project_export": true,
+  "render_receipts": true,
+  "cost": "local",
+  "status": "available",
+  "notes": "scenarios/device-studio owns device framing/capture."
+}

@@ -1,0 +1,17 @@
+.recipe-node-inputs {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+  color: var(--color-muted-foreground);
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.recipe-node-inputs > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 700px) {
+  .recipe-node-inputs { font-size: 10px; }
+}

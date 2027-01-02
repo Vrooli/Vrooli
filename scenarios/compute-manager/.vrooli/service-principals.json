@@ -1,0 +1,34 @@
+{
+  "principals": [
+    {
+      "name": "compute-manager-notification-hub",
+      "resource": "notification-hub",
+      "audience": "scenario-authenticator:notification-hub",
+      "scopes": ["notification-hub:send"]
+    },
+    {
+      "name": "compute-manager-event-publisher",
+      "resource": "vrooli-events",
+      "audience": "scenario-authenticator:vrooli-events",
+      "scopes": [
+        "vrooli-events:publish"
+      ]
+    },
+    {
+      "name": "compute-manager-ask-reader",
+      "resource": "notification-hub-ask-reader",
+      "audience": "scenario-authenticator:notification-hub-ask-reader",
+      "scopes": [
+        "notification-hub:ask-read"
+      ]
+    },
+    {
+      "name": "compute-manager-money-ledger-invoice-writer",
+      "resource": "money-ledger",
+      "audience": "scenario-authenticator:money-ledger",
+      "scopes": [
+        "money-ledger:compute-invoice"
+      ]
+    }
+  ]
+}

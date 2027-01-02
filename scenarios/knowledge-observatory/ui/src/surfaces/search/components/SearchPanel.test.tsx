@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
+import { renderWithProviders } from "../../../test-utils";
 import { SearchPanel, type SearchPanelProps } from "./SearchPanel";
 
 const createProps = (overrides: Partial<SearchPanelProps> = {}): SearchPanelProps => ({
@@ -25,14 +26,14 @@ const createProps = (overrides: Partial<SearchPanelProps> = {}): SearchPanelProp
 
 describe("SearchPanel", () => {
   it("renders the idle empty state", () => {
-    render(<SearchPanel {...createProps()} />);
+    renderWithProviders(<SearchPanel {...createProps()} />);
 
     expect(screen.getByText(/Enter a query to search the knowledge base/i)).toBeDefined();
     expect(screen.getByText(/Try:/i)).toBeDefined();
   });
 
   it("renders results and metadata when available", () => {
-    render(
+    renderWithProviders(
       <SearchPanel
         {...createProps({
           hasData: true,
@@ -61,7 +62,7 @@ describe("SearchPanel", () => {
     const metadata: Record<string, unknown> = {};
     metadata.self = metadata;
 
-    render(
+    renderWithProviders(
       <SearchPanel
         {...createProps({
           hasData: true,
@@ -93,6 +94,6 @@ describe("SearchPanel", () => {
       onSampleClick: undefined as unknown as SearchPanelProps["onSampleClick"],
     };
 
-    expect(() => render(<SearchPanel {...unsafeProps} />)).not.toThrow();
+    expect(() => renderWithProviders(<SearchPanel {...unsafeProps} />)).not.toThrow();
   });
 });

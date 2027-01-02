@@ -1,0 +1,56 @@
+{
+  "_metadata": {
+    "description": "Binary brand-asset storage (logos, favicons, derived icon variants, transparent cutouts) on the filesystem, tracked by metadata rows in SQLite. Upsert-by-(brand_id, filename): exploratory AI generations land under unique filenames (preserved, never clobbered) while canonical/derived assets use stable names.",
+    "module": "assets",
+    "prd_ref": "PRD.md",
+    "priority": "P0",
+    "schema_version": "1.0.0"
+  },
+  "requirements": [
+    {
+      "id": "ASSET-001",
+      "title": "Store brand asset files under a per-brand directory",
+      "status": "complete",
+      "prd_ref": "OT-P0-002",
+      "category": "assets",
+      "criticality": "P0",
+      "description": "Uploaded or generated brand assets are written to ~/.vrooli/data/vrooli/brand-manager/assets/{brand_id}/ and represented by an assets metadata row referencing the file path, kind, and content type.",
+      "tags": [
+        "assets",
+        "filesystem",
+        "storage"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "phase": "unit",
+          "ref": "api/internal/assets/blobstore_test.go",
+          "status": "passing",
+          "notes": "Store brand asset files under a per-brand directory."
+        }
+      ]
+    },
+    {
+      "id": "ASSET-002",
+      "title": "Asset writes are atomic and do not corrupt on failure",
+      "status": "complete",
+      "prd_ref": "OT-P0-002",
+      "category": "assets",
+      "criticality": "P0",
+      "description": "Asset files are written via a temp-file-then-rename so an interrupted write never leaves a partially-written asset at the canonical path.",
+      "tags": [
+        "atomic",
+        "durability"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "phase": "unit",
+          "ref": "api/internal/assets/blobstore_test.go",
+          "status": "passing",
+          "notes": "Asset writes are atomic and do not corrupt on failure."
+        }
+      ]
+    }
+  ]
+}

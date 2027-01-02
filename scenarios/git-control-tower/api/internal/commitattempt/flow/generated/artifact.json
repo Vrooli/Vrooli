@@ -1,0 +1,506 @@
+{
+  "schemaVersion": 6,
+  "flowId": "gct.commit-attempt.lifecycle.api",
+  "source": {
+    "contractPath": "api/internal/commitattempt/flow/flow.json",
+    "contractSha256": "d4d65f2b5745e27b55bc4b7c49865186440a844566c01285ed788954d316b770",
+    "generatorPath": "flow-verifier",
+    "generatorSha256": "1737e2a389135a2c6b6ee2dcfa653680a67b7d237f2d701cc60af362864e3090",
+    "generatorVersion": 7,
+    "modelPath": "api/internal/commitattempt/flow/generated/model.qnt",
+    "modelSha256": "0e8ce50ada1ee21bed01bb331eeca1928c2613d7dcfcb57c96674634933d90a0",
+    "quintVersion": "0.32.0",
+    "verificationBackend": "apalache"
+  },
+  "commands": {
+    "run": [
+      "quint",
+      "run",
+      "api/internal/commitattempt/flow/generated/model.qnt",
+      "--mbt",
+      "--seed",
+      "2026121001",
+      "--max-samples",
+      "8",
+      "--n-traces",
+      "8",
+      "--max-steps",
+      "5",
+      "--out-itf",
+      "<temp-itf-pattern>"
+    ],
+    "test": [
+      "quint",
+      "test",
+      "api/internal/commitattempt/flow/generated/model.qnt",
+      "--seed",
+      "2026121001"
+    ],
+    "typecheck": [
+      "quint",
+      "typecheck",
+      "api/internal/commitattempt/flow/generated/model.qnt"
+    ],
+    "verify": [
+      "quint",
+      "verify",
+      "api/internal/commitattempt/flow/generated/model.qnt",
+      "--invariants",
+      "TypeOK",
+      "TerminalClosure",
+      "IllegalTransitionsPreserveState",
+      "--max-steps",
+      "5"
+    ]
+  },
+  "states": [
+    "running",
+    "committed",
+    "failed",
+    "unknown"
+  ],
+  "events": [
+    "settle_committed",
+    "settle_failed",
+    "settle_unknown"
+  ],
+  "transitions": [
+    {
+      "from": "running",
+      "event": "settle_committed",
+      "to": "committed",
+      "wantError": false
+    },
+    {
+      "from": "running",
+      "event": "settle_failed",
+      "to": "failed",
+      "wantError": false
+    },
+    {
+      "from": "running",
+      "event": "settle_unknown",
+      "to": "unknown",
+      "wantError": false
+    },
+    {
+      "from": "committed",
+      "event": "settle_committed",
+      "to": "committed",
+      "wantError": true
+    },
+    {
+      "from": "committed",
+      "event": "settle_failed",
+      "to": "committed",
+      "wantError": true
+    },
+    {
+      "from": "committed",
+      "event": "settle_unknown",
+      "to": "committed",
+      "wantError": true
+    },
+    {
+      "from": "failed",
+      "event": "settle_committed",
+      "to": "failed",
+      "wantError": true
+    },
+    {
+      "from": "failed",
+      "event": "settle_failed",
+      "to": "failed",
+      "wantError": true
+    },
+    {
+      "from": "failed",
+      "event": "settle_unknown",
+      "to": "failed",
+      "wantError": true
+    },
+    {
+      "from": "unknown",
+      "event": "settle_committed",
+      "to": "unknown",
+      "wantError": true
+    },
+    {
+      "from": "unknown",
+      "event": "settle_failed",
+      "to": "unknown",
+      "wantError": true
+    },
+    {
+      "from": "unknown",
+      "event": "settle_unknown",
+      "to": "unknown",
+      "wantError": true
+    }
+  ],
+  "namedTraces": [
+    {
+      "name": "confirmed_commit",
+      "initial": "running",
+      "steps": [
+        {
+          "event": "settle_committed",
+          "want": "committed",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "definite_failure",
+      "initial": "running",
+      "steps": [
+        {
+          "event": "settle_failed",
+          "want": "failed",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "uncertain_git_outcome",
+      "initial": "running",
+      "steps": [
+        {
+          "event": "settle_unknown",
+          "want": "unknown",
+          "wantError": false
+        }
+      ]
+    },
+    {
+      "name": "terminal_replay_rejected_by_transition_owner",
+      "initial": "running",
+      "steps": [
+        {
+          "event": "settle_committed",
+          "want": "committed",
+          "wantError": false
+        },
+        {
+          "event": "settle_unknown",
+          "want": "committed",
+          "wantError": true
+        }
+      ]
+    }
+  ],
+  "generatedTraces": [
+    {
+      "name": "generated_model_001",
+      "initial": "running",
+      "steps": [
+        {
+          "event": "settle_unknown",
+          "want": "unknown",
+          "wantError": false
+        },
+        {
+          "event": "settle_unknown",
+          "want": "unknown",
+          "wantError": true
+        },
+        {
+          "event": "settle_committed",
+          "want": "unknown",
+          "wantError": true
+        },
+        {
+          "event": "settle_unknown",
+          "want": "unknown",
+          "wantError": true
+        },
+        {
+          "event": "settle_committed",
+          "want": "unknown",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_002",
+      "initial": "running",
+      "steps": [
+        {
+          "event": "settle_unknown",
+          "want": "unknown",
+          "wantError": false
+        },
+        {
+          "event": "settle_failed",
+          "want": "unknown",
+          "wantError": true
+        },
+        {
+          "event": "settle_unknown",
+          "want": "unknown",
+          "wantError": true
+        },
+        {
+          "event": "settle_failed",
+          "want": "unknown",
+          "wantError": true
+        },
+        {
+          "event": "settle_unknown",
+          "want": "unknown",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_003",
+      "initial": "running",
+      "steps": [
+        {
+          "event": "settle_committed",
+          "want": "committed",
+          "wantError": false
+        },
+        {
+          "event": "settle_unknown",
+          "want": "committed",
+          "wantError": true
+        },
+        {
+          "event": "settle_unknown",
+          "want": "committed",
+          "wantError": true
+        },
+        {
+          "event": "settle_failed",
+          "want": "committed",
+          "wantError": true
+        },
+        {
+          "event": "settle_failed",
+          "want": "committed",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_004",
+      "initial": "running",
+      "steps": [
+        {
+          "event": "settle_failed",
+          "want": "failed",
+          "wantError": false
+        },
+        {
+          "event": "settle_committed",
+          "want": "failed",
+          "wantError": true
+        },
+        {
+          "event": "settle_unknown",
+          "want": "failed",
+          "wantError": true
+        },
+        {
+          "event": "settle_unknown",
+          "want": "failed",
+          "wantError": true
+        },
+        {
+          "event": "settle_committed",
+          "want": "failed",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_005",
+      "initial": "running",
+      "steps": [
+        {
+          "event": "settle_failed",
+          "want": "failed",
+          "wantError": false
+        },
+        {
+          "event": "settle_committed",
+          "want": "failed",
+          "wantError": true
+        },
+        {
+          "event": "settle_failed",
+          "want": "failed",
+          "wantError": true
+        },
+        {
+          "event": "settle_unknown",
+          "want": "failed",
+          "wantError": true
+        },
+        {
+          "event": "settle_unknown",
+          "want": "failed",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_006",
+      "initial": "running",
+      "steps": [
+        {
+          "event": "settle_committed",
+          "want": "committed",
+          "wantError": false
+        },
+        {
+          "event": "settle_committed",
+          "want": "committed",
+          "wantError": true
+        },
+        {
+          "event": "settle_unknown",
+          "want": "committed",
+          "wantError": true
+        },
+        {
+          "event": "settle_committed",
+          "want": "committed",
+          "wantError": true
+        },
+        {
+          "event": "settle_committed",
+          "want": "committed",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_007",
+      "initial": "running",
+      "steps": [
+        {
+          "event": "settle_unknown",
+          "want": "unknown",
+          "wantError": false
+        },
+        {
+          "event": "settle_unknown",
+          "want": "unknown",
+          "wantError": true
+        },
+        {
+          "event": "settle_failed",
+          "want": "unknown",
+          "wantError": true
+        },
+        {
+          "event": "settle_unknown",
+          "want": "unknown",
+          "wantError": true
+        },
+        {
+          "event": "settle_committed",
+          "want": "unknown",
+          "wantError": true
+        }
+      ]
+    },
+    {
+      "name": "generated_model_008",
+      "initial": "running",
+      "steps": [
+        {
+          "event": "settle_committed",
+          "want": "committed",
+          "wantError": false
+        },
+        {
+          "event": "settle_committed",
+          "want": "committed",
+          "wantError": true
+        },
+        {
+          "event": "settle_unknown",
+          "want": "committed",
+          "wantError": true
+        },
+        {
+          "event": "settle_committed",
+          "want": "committed",
+          "wantError": true
+        },
+        {
+          "event": "settle_failed",
+          "want": "committed",
+          "wantError": true
+        }
+      ]
+    }
+  ],
+  "invariants": [
+    "TypeOK",
+    "TerminalClosure",
+    "IllegalTransitionsPreserveState"
+  ],
+  "generatedChecks": [
+    "transitionTable"
+  ],
+  "coverage": {
+    "transitionMatrixComplete": true,
+    "terminalTransitionsChecked": true,
+    "namedTraces": {
+      "allStatesCovered": true,
+      "allEventsCovered": true,
+      "coveredStates": [
+        "running",
+        "committed",
+        "failed",
+        "unknown"
+      ],
+      "coveredEvents": [
+        "settle_committed",
+        "settle_failed",
+        "settle_unknown"
+      ]
+    },
+    "generatedTraces": {
+      "allStatesCovered": true,
+      "allEventsCovered": true,
+      "coveredStates": [
+        "running",
+        "committed",
+        "failed",
+        "unknown"
+      ],
+      "coveredEvents": [
+        "settle_committed",
+        "settle_failed",
+        "settle_unknown"
+      ],
+      "coveredPairs": [
+        "running/settle_committed",
+        "running/settle_failed",
+        "running/settle_unknown",
+        "committed/settle_committed",
+        "committed/settle_failed",
+        "committed/settle_unknown",
+        "failed/settle_committed",
+        "failed/settle_failed",
+        "failed/settle_unknown",
+        "unknown/settle_committed",
+        "unknown/settle_failed",
+        "unknown/settle_unknown"
+      ],
+      "allPairsCovered": true
+    }
+  },
+  "checks": {
+    "typechecked": true,
+    "tested": true,
+    "verified": true,
+    "generatedFromContract": true,
+    "generatedFromModel": true
+  }
+}

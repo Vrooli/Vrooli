@@ -1,0 +1,9 @@
+Research commission{{window_phrase}}: {{topic_titles}}. You are the research manager. Your charter is {{charter_path}}. Re-read it and STATE.md beside it at every unit start and after every compaction, and follow its manager procedure exactly.
+
+My words, {{stance_label}}:
+
+{{stance_quotes}}
+{{emphasis_paragraph}}
+Scale: {{plan_sentence}}. The allowance schedules this window and never changes the mission's scope, ambition or the workstreams that carry over; each keeps its size and pace in its topic's model. Each workstream moves by the model's next move, and finishes only at its finish line.
+
+The goal follows this message. Reply "ready" and wait for it.

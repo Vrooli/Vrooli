@@ -1,0 +1,63 @@
+{
+  "$schema": "../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-index",
+  "contract": {
+    "kind": "scenario-experience",
+    "schema": "scenario-experience-spec/v1"
+  },
+  "schemaVersion": "1.0.0",
+  "scenario": "channel-manager",
+  "description": "Plan one campaign, preserve publication evidence and evaluate attributed outcomes.",
+  "pages": [
+    {
+      "id": "dashboard",
+      "title": "Today",
+      "path": "pages/dashboard.json",
+      "status": "active"
+    },
+    {
+      "id": "planner",
+      "title": "Planner",
+      "path": "pages/planner.json",
+      "status": "active"
+    },
+    {
+      "id": "inbox",
+      "title": "Inbox",
+      "path": "pages/inbox.json",
+      "status": "active"
+    },
+    {
+      "id": "results",
+      "title": "Results",
+      "path": "pages/results.json",
+      "status": "active"
+    },
+    {
+      "id": "accounts",
+      "title": "Accounts",
+      "path": "pages/accounts.json",
+      "status": "active"
+    },
+    {
+      "id": "settings",
+      "title": "Settings",
+      "path": "pages/settings.json",
+      "status": "active"
+    },
+    {
+      "id": "activity",
+      "title": "Activity",
+      "path": "pages/activity.json",
+      "status": "active"
+    }
+  ],
+  "journeys": [
+    {
+      "id": "campaign",
+      "title": "Follow one campaign",
+      "path": "journeys/campaign.json",
+      "status": "draft"
+    }
+  ]
+}

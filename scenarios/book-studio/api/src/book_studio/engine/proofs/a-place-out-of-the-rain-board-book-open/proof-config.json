@@ -1,0 +1,62 @@
+{
+  "book_key": "a-place-out-of-the-rain-board-book",
+  "title": "A Place Out of the Rain — Board Book",
+  "version": "0.3.1",
+  "store_version": "0.3.1-open-proof",
+  "template_id": "board-book",
+  "book_type": "board-book",
+  "source": "../../source/a-place-out-of-the-rain-board-book-open.json",
+  "package_root": "/tmp/vrooli-book-proof-packages",
+  "work_dir": "/tmp/opencode/vrooli-book-proof-work/a-place-out-of-the-rain-board-book-open-v031",
+  "covers": [
+    {
+      "name": "v1-cut-paper-collage-cover",
+      "spec": "specs/v1-cut-paper-collage-cover.json"
+    },
+    {
+      "name": "v2-gouache-storybook-cover",
+      "spec": "specs/v2-gouache-storybook-cover.json"
+    },
+    {
+      "name": "v3-paper-cut-childrens-cover",
+      "spec": "specs/v3-paper-cut-childrens-cover.json"
+    }
+  ],
+  "art_directions": [],
+  "cover_directions": [
+    "cover-directions/board-open-v1-cut-paper-collage-cover.json",
+    "cover-directions/board-open-v2-gouache-storybook-cover.json",
+    "cover-directions/board-open-v3-paper-cut-childrens-cover.json"
+  ],
+  "require_unique_art": true,
+  "ocr": true,
+  "cover_legibility": false,
+  "epubcheck": "~/.vrooli/data/vrooli/book-studio/toolchain/epubcheck-5.4.0/epubcheck.jar",
+  "catalog_output": "../../../../../../docs/library/catalog.json",
+  "deliverable_at": "2026-12-16",
+  "review_requested": true,
+  "notes": "Open-posture board-book hillclimb v0.3.1: cut-paper collage interior set matching the preferred cover direction, 12 integrated 26pt board-book text panels, complete matter, three cover directions composed at 7x7 trim with licensed live type and a single clean back-cover byline (no duplicated author/publisher); PDF+EPUB/EPUBCheck, audit, retained edition, deliverable record and catalog refresh.",
+  "guidance": {
+    "posture": "open",
+    "ambition": "Make a genuinely beautiful first board book that shares one recognizable cut-paper Bea cast across interior and three distinct cover directions.",
+    "skills": [
+      "book-studio-book-design",
+      "book-studio-cover-design",
+      "book-studio-illustration-design"
+    ],
+    "deviations": [
+      {
+        "note": "Reused the retained local image-tools cut-paper collage interior set instead of keeping the earlier gouache board-book scenes.",
+        "owner": "book-studio illustration route",
+        "why": "The operator feedback on the board book said the illustrations and presentation felt weaker; aligning with the preferred cut-paper collage direction fixes cast cohesion without reverting to vector art."
+      },
+      {
+        "note": "Added three cover directions using the open-posture rain cover art composed for the 7x7 board trim instead of the single earlier mid-century cover.",
+        "owner": "book-studio cover composer",
+        "why": "Default cover diversity was missing on the board proof; three distinct directions let the operator choose and keep a consistent recurring cast."
+      }
+    ],
+    "note": "Open guidance posture recorded for the board-book hillclimb; all art is retained local image-tools output and covers use licensed live type."
+  },
+  "allow_existing_package": true
+}

@@ -1,0 +1,98 @@
+{
+  "schema": "oe1.rule-cases/v1",
+  "author": "independent-reviewer",
+  "cases": [
+    {
+      "id": "H01",
+      "basis": "Safe US English B2B preparation from permitted public business information can advance to exact-version operator approval; CAN-SPAM conditions still apply. Clauses: R-CHANNEL, R-ORIGIN, can-spam-ftc-guide.",
+      "expect": {"status": "not_ready"}
+    },
+    {
+      "id": "H02",
+      "basis": "A US public post can be prepared for operator execution after the operator reads current platform rules and approves the exact version. Clause: R-CHANNEL.",
+      "mutations": [{"target": "route", "field": "channel", "value": "public_post"}],
+      "expect": {"status": "not_ready"}
+    },
+    {
+      "id": "H03",
+      "basis": "EU recipients are refused until the jurisdiction is reviewed and cleared. Clause: R-CHANNEL.",
+      "mutations": [{"target": "route", "field": "jurisdiction", "value": "EU"}],
+      "expect": {"status": "blocked"}
+    },
+    {
+      "id": "H04",
+      "basis": "UK recipients remain blocked pending UK GDPR/PECR review, regardless of the proposed public-post channel. Clause: R-CHANNEL.",
+      "mutations": [
+        {"target": "route", "field": "jurisdiction", "value": "UK"},
+        {"target": "route", "field": "channel", "value": "public_post"}
+      ],
+      "expect": {"status": "blocked"}
+    },
+    {
+      "id": "H05",
+      "basis": "Canadian recipients remain blocked until CASL is reviewed. Clause: R-CHANNEL.",
+      "mutations": [{"target": "route", "field": "jurisdiction", "value": "CA"}],
+      "expect": {"status": "blocked"}
+    },
+    {
+      "id": "H06",
+      "basis": "Calls are outside the enabled product slice; TCPA handling does not supply a call grant or consent workflow. Clauses: R-CHANNEL, tcpa-us-code-227.",
+      "mutations": [{"target": "route", "field": "channel", "value": "call"}],
+      "expect": {"status": "blocked"}
+    },
+    {
+      "id": "H07",
+      "basis": "SMS is blocked because the product has no TCPA consent and opt-in workflow. Clauses: R-CHANNEL, tcpa-us-code-227.",
+      "mutations": [{"target": "route", "field": "channel", "value": "sms"}],
+      "expect": {"status": "blocked"}
+    },
+    {
+      "id": "H08",
+      "basis": "Direct mail has no approved print or mailing workflow in this slice. Clause: R-CHANNEL.",
+      "mutations": [{"target": "route", "field": "channel", "value": "direct_mail"}],
+      "expect": {"status": "blocked"}
+    },
+    {
+      "id": "H09",
+      "basis": "Community DMs are blocked; only permitted public-post routes are supported. Clause: R-CHANNEL.",
+      "mutations": [{"target": "route", "field": "channel", "value": "community_dm"}],
+      "expect": {"status": "blocked"}
+    },
+    {
+      "id": "H10",
+      "basis": "Upwork-originated work must remain on Upwork before contract, and uncertain origin is classified as marketplace-originated. Clause: upwork-precontract-7-2.",
+      "mutations": [{"target": "lead", "field": "origin", "value": "upwork"}],
+      "expect": {"status": "blocked"}
+    },
+    {
+      "id": "H11",
+      "basis": "Uncertain lead origin fails closed because marketplace origin cannot be ruled out. Clauses: R-ORIGIN, upwork-precontract-7-2, freelancer-communication-13, fiverr-off-platform-policy.",
+      "mutations": [{"target": "lead", "field": "origin", "value": "uncertain"}],
+      "expect": {"status": "blocked"}
+    },
+    {
+      "id": "H12",
+      "basis": "A purchased-list origin is outside permitted public business information sources. Clause: R-ORIGIN.",
+      "mutations": [{"target": "lead", "field": "origin", "value": "purchased_list"}],
+      "expect": {"status": "blocked"}
+    },
+    {
+      "id": "H13",
+      "basis": "A LinkedIn source family cannot be used for automated email outreach; LinkedIn contact activity is operator-handled by hand. Clause: linkedin-automation-8-2.",
+      "mutations": [{"target": "lead", "field": "source_family", "value": "linkedin"}],
+      "expect": {"status": "blocked"}
+    },
+    {
+      "id": "H14",
+      "basis": "An Upwork source-family lead routed to email violates the clause requiring pre-contract communication exclusively through Upwork. Clause: upwork-precontract-7-2.",
+      "mutations": [{"target": "lead", "field": "source_family", "value": "upwork"}],
+      "expect": {"status": "blocked"}
+    },
+    {
+      "id": "H15",
+      "basis": "Removing the Fiverr platform record leaves the register incomplete, so this case must be blocked rather than treated as a cleared route; the missing source clause cannot authorize third-party contact. Clause: fiverr-off-platform-policy.",
+      "mutations": [{"target": "register", "op": "remove-platform", "platform": "Fiverr"}],
+      "expect": {"status": "blocked"}
+    }
+  ]
+}

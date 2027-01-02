@@ -1,0 +1,105 @@
+{
+  "schema_version": "vrooli.video.format/v1",
+  "id": "title-sequence",
+  "name": "Title Sequence",
+  "category": "product-launch",
+  "description": "A designed opening-title film for a series, launch or product world that establishes the visual grammar and name in a short self-contained sequence.",
+  "promise": "The viewer knows the series name, its world and its tone before the first scene.",
+  "runtime_seconds": {
+    "min": 8,
+    "max": 25,
+    "default": 15
+  },
+  "aspect_ratios": [
+    "16:9",
+    "9:16",
+    "1:1"
+  ],
+  "channels": [
+    "landing-page",
+    "youtube",
+    "x",
+    "linkedin"
+  ],
+  "hook": {
+    "archetype": "type-in-world-reveal",
+    "first_seconds": 1,
+    "guidance": "Start with the motif or type already moving; never hold a static title card for the whole sequence."
+  },
+  "structure": [
+    {
+      "role": "motif",
+      "seconds": [
+        0,
+        4
+      ],
+      "guidance": "One material, motion or geometric motif establishes the world."
+    },
+    {
+      "role": "title",
+      "seconds": [
+        4,
+        11
+      ],
+      "guidance": "The title lock-up forms from the motif; one line of promise or episode context appears."
+    },
+    {
+      "role": "close",
+      "seconds": [
+        11,
+        15
+      ],
+      "guidance": "Name or episode card settling into the next scene's ground."
+    }
+  ],
+  "visual_grammar": "One strong motif or material, often in motion; type and image share the same geometry; no stock intro template or generic particles.",
+  "typography": "One display face with deliberate tracking; title at 8-18% frame height; 1-6 words; optional tracked mono subtitle.",
+  "motion": "Form the title from the world's motion (assemble, draw, warp, cut); 1-2 s per state; ease both ends; no uniform fade-in on all layers.",
+  "sound": "A short musical sting or rhythmic bed with one designed sound for the title arrival; no voice unless the sequence is a spoken opener.",
+  "design_aesthetics": [
+    "space-age",
+    "historic-movements-constructivism-agitprop-c-1915-1935",
+    "surfaces-materials-finishes-thermal-gradient"
+  ],
+  "quality_rules": [
+    "Title reads clearly at phone width and is never cropped below 60% of any word.",
+    "No generic stock intro template, particle cloud or template whoosh.",
+    "One motif or material carries the whole sequence; do not mix three unrelated looks.",
+    "The sequence is self-contained and under 25 seconds.",
+    "Use real series/product names and episode labels only.",
+    "End with the title settled or handing off to the first scene, not a feature list."
+  ],
+  "technologies": [
+    "hyperframes",
+    "remotion",
+    "threejs",
+    "blender",
+    "ffmpeg",
+    "audio-tools"
+  ],
+  "skills": [
+    "video-production"
+  ],
+  "generate_skill": true,
+  "skill_icon": "video",
+  "skill_description": "The viewer knows the series name, its world and its tone before the first scene.",
+  "workflow": [
+    "Decide the series name, episode context and one motif that belongs to its world.",
+    "Storyboard 3-4 title states with the arrival motion, not only end frames.",
+    "Build the title as editable type and geometry with a shared ease language.",
+    "Score the sting and verify the title stays legible in motion and at phone width.",
+    "Export the master with title/source notes."
+  ],
+  "failure_modes": [
+    "Static title card held for 15 seconds",
+    "Generic particles or stock intro template",
+    "Unreadable cropped title",
+    "Three unrelated aesthetic references in one opener"
+  ],
+  "disclosure": "If any footage, voice or imagery is AI-generated, disclose at birth and apply the destination platform label.",
+  "sources": [
+    "docs/research/video/corpora/marketing-creative/lists/01-video-style-vocabulary.md#title-sequence"
+  ],
+  "evidence_grade": "E1",
+  "status": "active"
+}

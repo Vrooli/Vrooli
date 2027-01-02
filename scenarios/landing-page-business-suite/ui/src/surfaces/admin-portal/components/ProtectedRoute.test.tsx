@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { screen } from '@testing-library/react';
+import { renderWithProviders as render } from '@vrooli/api-base/testing';
+import { Route, Routes } from 'react-router-dom';
 import { ProtectedRoute } from './ProtectedRoute';
 import * as useAdminAuthModule from '../../../app/providers/useAdminAuth';
 
@@ -10,14 +11,13 @@ const renderWithAuth = (isAuthenticated: boolean) => {
     isAuthenticated,
     isSessionLoading: false,
     canResetDemoData: false,
-    login: async () => {},
-    logout: async () => {},
+    login: vi.fn(),
+    logout: vi.fn(),
     user: isAuthenticated ? { email: 'test@example.com' } : null,
   });
 
   return render(
-    <MemoryRouter initialEntries={['/admin']}>
-      <Routes>
+    <Routes>
         <Route path="/admin/login" element={<div>Login Page</div>} />
         <Route
           path="/admin"
@@ -27,8 +27,7 @@ const renderWithAuth = (isAuthenticated: boolean) => {
             </ProtectedRoute>
           }
         />
-      </Routes>
-    </MemoryRouter>
+      </Routes>, { initialEntries: ['/admin'] }
   );
 };
 
@@ -56,14 +55,13 @@ describe('ProtectedRoute [REQ:ADMIN-AUTH]', () => {
       isAuthenticated: true,
       isSessionLoading: false,
       canResetDemoData: false,
-      login: async () => {},
-      logout: async () => {},
+      login: vi.fn(),
+      logout: vi.fn(),
       user: { email: 'test@example.com' },
     });
 
     render(
-      <MemoryRouter>
-        <Routes>
+      <Routes>
           <Route
             path="/"
             element={
@@ -76,7 +74,6 @@ describe('ProtectedRoute [REQ:ADMIN-AUTH]', () => {
             }
           />
         </Routes>
-      </MemoryRouter>
     );
 
     expect(screen.getByText('Title')).toBeInTheDocument();

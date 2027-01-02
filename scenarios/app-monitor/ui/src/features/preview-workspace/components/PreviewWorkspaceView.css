@@ -6,7 +6,7 @@
   min-height: 0;
   height: 100%;
   width: 100%;
-  background: var(--app-bg-base);
+  background: var(--color-background);
 }
 
 .preview-workspace--with-minimap .preview-workspace__panes-scroll,
@@ -28,12 +28,18 @@
   min-height: 0;
   min-width: 0;
   display: grid;
+  grid-template-columns: var(--grid-columns);
+  grid-template-rows: var(--grid-rows);
+  height: var(--grid-min-height);
+  min-height: var(--grid-min-height);
   width: 100%;
   background: transparent;
 }
 
 .preview-workspace__pane-slot,
 .preview-workspace__stack-slot {
+  grid-column: var(--pane-grid-column);
+  grid-row: var(--pane-grid-row);
   min-height: 0;
   min-width: 0;
   border: 0;
@@ -64,6 +70,8 @@
 }
 
 .preview-workspace__splitter {
+  grid-column: var(--splitter-grid-column);
+  grid-row: var(--splitter-grid-row);
   appearance: none;
   border: 0;
   padding: 0;
@@ -139,6 +147,7 @@
   min-block-size: 100dvh;
   min-width: 0;
   display: grid;
+  grid-template-columns: var(--grid-columns);
   gap: 8px;
   overflow: hidden;
   background: rgba(6, 10, 22, 0.72);
@@ -155,6 +164,7 @@
   min-width: 0;
   overflow-y: auto;
   display: grid;
+  grid-template-rows: var(--grid-rows);
   gap: 0;
   padding-bottom: 0;
 }
@@ -202,6 +212,8 @@
 
 .preview-workspace__minimap-marker {
   position: absolute;
+  top: var(--marker-top);
+  height: var(--marker-height);
   left: 0;
   right: 0;
   border-top: 1px solid rgba(122, 160, 255, 0.32);
@@ -217,6 +229,8 @@
 
 .preview-workspace__minimap-viewport {
   position: absolute;
+  top: var(--viewport-top);
+  height: var(--viewport-height);
   left: 0;
   right: 0;
   border-radius: 0;

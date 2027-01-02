@@ -7,12 +7,12 @@ import (
 	"path/filepath"
 	"time"
 
-	"scenario-to-desktop-runtime/infra"
+	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/infra"
 )
 
 // Record represents a single telemetry event in JSONL format.
-// Events include: runtime_start, runtime_shutdown, runtime_error, service_start,
-// service_ready, service_not_ready, service_exit, gpu_status, secrets_missing,
+// Events include: runtime_start, runtime_start_failed, runtime_shutdown, runtime_error,
+// service_start, service_start_failed, service_ready, service_not_ready, service_exit, gpu_status, secrets_missing,
 // secrets_updated, migration_start, migration_applied, migration_failed,
 // asset_missing, asset_size_exceeded, asset_size_warning, asset_size_suspicious,
 // playwright_chromium_fallback, gpu_required_missing, gpu_fallback_cpu,

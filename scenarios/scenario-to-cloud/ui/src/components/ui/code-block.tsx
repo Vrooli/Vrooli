@@ -1,3 +1,4 @@
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 import { memo, useEffect, useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { cn } from "../../lib/utils";
@@ -152,23 +153,23 @@ export const CodeBlock = memo(function CodeBlock({
   return (
     <div
       className={cn(
-        "relative group rounded-lg overflow-hidden border border-slate-700",
+        "relative group rounded-lg overflow-hidden border border-[color:var(--color-neutral-slate-700)]",
         className
       )}
     >
       {/* Header with language label and copy button */}
       {showHeader && (
-        <div className="flex items-center justify-between px-4 py-2 bg-slate-900 border-b border-slate-700">
-          <span className="text-xs text-slate-400 font-mono uppercase">
+        <div className="flex items-center justify-between px-4 py-2 bg-[color:var(--color-neutral-slate-900)] border-b border-[color:var(--color-neutral-slate-700)]">
+          <span className="text-xs text-[color:var(--color-neutral-slate-400)] font-mono uppercase">
             {displayLang}
           </span>
-          <button
+          <RclButton
             onClick={handleCopy}
             className={cn(
               "flex items-center gap-1.5 text-xs transition-colors",
               copied
-                ? "text-emerald-400"
-                : "text-slate-400 hover:text-slate-200"
+                ? "text-[color:var(--color-success-emerald-400)]"
+                : "text-[color:var(--color-neutral-slate-400)] hover:text-[color:var(--color-neutral-slate-200)]"
             )}
             aria-label={copied ? "Copied" : "Copy code"}
           >
@@ -183,21 +184,21 @@ export const CodeBlock = memo(function CodeBlock({
                 <span>Copy</span>
               </>
             )}
-          </button>
+          </RclButton>
         </div>
       )}
 
       {/* Code content */}
       <div
-        className="bg-slate-950 overflow-auto"
+        className="bg-[color:var(--color-neutral-slate-950)] overflow-auto"
         style={{ maxHeight }}
       >
         {highlightedHtml ? (
           <div className="flex">
             {/* Line numbers */}
             {showLineNumbers && (
-              <div className="flex-shrink-0 py-4 pl-4 pr-2 select-none border-r border-slate-800">
-                <div className="text-sm font-mono text-slate-600 text-right leading-relaxed">
+              <div className="flex-shrink-0 py-4 pl-4 pr-2 select-none border-r border-[color:var(--color-neutral-slate-800)]">
+                <div className="text-sm font-mono text-[color:var(--color-neutral-slate-600)] text-right leading-relaxed">
                   {lines.map((_, i) => (
                     <div
                       key={i}
@@ -224,8 +225,8 @@ export const CodeBlock = memo(function CodeBlock({
           <div className="flex">
             {/* Line numbers (fallback) */}
             {showLineNumbers && (
-              <div className="flex-shrink-0 py-4 pl-4 pr-2 select-none border-r border-slate-800">
-                <div className="text-sm font-mono text-slate-600 text-right leading-relaxed">
+              <div className="flex-shrink-0 py-4 pl-4 pr-2 select-none border-r border-[color:var(--color-neutral-slate-800)]">
+                <div className="text-sm font-mono text-[color:var(--color-neutral-slate-600)] text-right leading-relaxed">
                   {lines.map((_, i) => (
                     <div
                       key={i}
@@ -239,7 +240,7 @@ export const CodeBlock = memo(function CodeBlock({
             )}
 
             {/* Plain text fallback */}
-            <pre className="flex-1 p-4 text-sm text-slate-200 font-mono whitespace-pre overflow-x-auto leading-relaxed">
+            <pre className="flex-1 p-4 text-sm text-[color:var(--color-neutral-slate-200)] font-mono whitespace-pre overflow-x-auto leading-relaxed">
               {code}
             </pre>
           </div>

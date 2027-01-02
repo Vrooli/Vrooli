@@ -1,0 +1,168 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "args": {
+    "fields": []
+  },
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "Default",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "visible",
+          "selector": "[data-testid='services.chrome-theme']"
+        },
+        {
+          "kind": "role",
+          "name": "Status bar owner: story-danger",
+          "role": "status"
+        },
+        {
+          "attribute": "content",
+          "kind": "attribute",
+          "selector": "meta[name='theme-color']",
+          "value": "#3f0d0d"
+        },
+        {
+          "attribute": "data-rcl-status-fill",
+          "kind": "attribute",
+          "selector": "html",
+          "value": "story-danger"
+        }
+      ],
+      "id": "default",
+      "name": "Urgent claim over the base",
+      "role": "anatomy"
+    },
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "BaseOnly",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "visible",
+          "selector": "[data-testid='services.chrome-theme']"
+        },
+        {
+          "kind": "role",
+          "name": "Status bar owner: base",
+          "role": "status"
+        },
+        {
+          "attribute": "content",
+          "kind": "attribute",
+          "selector": "meta[name='theme-color']",
+          "value": "#0f172a"
+        },
+        {
+          "attribute": "data-rcl-status-fill",
+          "kind": "attribute",
+          "selector": "html",
+          "value": "base"
+        }
+      ],
+      "id": "base-only",
+      "name": "Base colour only",
+      "role": "boundary"
+    },
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "HighestPriorityWins",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "visible",
+          "selector": "[data-testid='services.chrome-theme']"
+        },
+        {
+          "kind": "role",
+          "name": "Status bar owner: urgent",
+          "role": "status"
+        },
+        {
+          "attribute": "content",
+          "kind": "attribute",
+          "selector": "meta[name='theme-color']",
+          "value": "#3f0d0d"
+        }
+      ],
+      "id": "highest-priority-wins",
+      "name": "Highest priority wins",
+      "role": "boundary"
+    },
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "TieBreaksOnKey",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "visible",
+          "selector": "[data-testid='services.chrome-theme']"
+        },
+        {
+          "kind": "role",
+          "name": "Status bar owner: a-claim",
+          "role": "status"
+        },
+        {
+          "attribute": "content",
+          "kind": "attribute",
+          "selector": "meta[name='theme-color']",
+          "value": "#3f0d0d"
+        }
+      ],
+      "id": "tie-breaks-on-key",
+      "name": "Equal priority breaks on key",
+      "role": "boundary"
+    },
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "Unclaimed",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Status bar owner: unclaimed",
+          "role": "status"
+        },
+        {
+          "kind": "count",
+          "selector": "html[data-rcl-status-fill]",
+          "value": "0"
+        }
+      ],
+      "id": "unclaimed",
+      "name": "Nothing claimed",
+      "reason": "With no base and no claim the strip is transparent, so it paints nothing and the page holds only the status-bar owner readout.",
+      "rendersNothing": true,
+      "role": "boundary"
+    }
+  ],
+  "title": "ChromeTheme"
+}

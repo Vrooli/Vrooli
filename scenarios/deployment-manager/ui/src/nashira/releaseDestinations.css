@@ -1,0 +1,32 @@
+.release-paths {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.release-paths details {
+  width: 100%;
+  border-bottom: 1px solid var(--line);
+}
+.release-paths summary {
+  color: var(--pri);
+  padding: 8px 0;
+  font-weight: 700;
+  cursor: pointer;
+}
+.release-paths details[open] {
+  padding-bottom: 14px;
+}
+.release-paths details div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-bottom: 12px;
+}
+.dm .workarea .release-paths label {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 8px;
+  margin: 0;
+}

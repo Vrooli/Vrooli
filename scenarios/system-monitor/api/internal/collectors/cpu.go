@@ -2,232 +2,206 @@ package collectors
 
 import (
 	"context"
-	"fmt"
-	"os"
+	"errors"
 	"runtime"
-	"strconv"
-	"strings"
+	"sync"
 	"time"
+
+	"github.com/vrooli/vrooli/internal/hostinventory"
 )
 
 // CPUCollector collects CPU metrics
 type CPUCollector struct {
 	BaseCollector
-	lastCPUStats   *cpuStats
-	lastSampleTime time.Time
-}
-
-type cpuStats struct {
-	user    uint64
-	nice    uint64
-	system  uint64
-	idle    uint64
-	iowait  uint64
-	irq     uint64
-	softirq uint64
-	steal   uint64
+	mu            sync.Mutex
+	snapshots     SnapshotProvider
+	deviceGraphs  DeviceGraphProvider
+	rates         *counterRateTracker
+	platformState platformCPUState
 }
 
 // NewCPUCollector creates a new CPU collector
 func NewCPUCollector() *CPUCollector {
 	return &CPUCollector{
 		BaseCollector: NewBaseCollector("cpu", 10*time.Second),
+		snapshots:     defaultSnapshotProvider(),
+		rates:         newCounterRateTracker(),
+	}
+}
+
+// SetSnapshotProvider injects the shared host-inventory provider so a cycle
+// probes the host once across the cpu/memory/gpu collectors.
+func (c *CPUCollector) SetSnapshotProvider(p SnapshotProvider) {
+	if p != nil {
+		c.snapshots = p
+	}
+}
+
+// SetDeviceGraphProvider shares the cached thermal/device observation with the
+// CPU lane; CPU collection must not trigger a second sensor enumeration.
+func (c *CPUCollector) SetDeviceGraphProvider(p DeviceGraphProvider) {
+	if p != nil {
+		c.deviceGraphs = p
 	}
 }
 
 // Collect gathers CPU metrics
 func (c *CPUCollector) Collect(ctx context.Context) (*MetricData, error) {
-	usage := c.getCPUUsage()
-	loadAvg := c.getLoadAverage()
-	contextSwitches := c.getContextSwitches()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	snapshot, snapshotErr := c.snapshots.Snapshot(ctx)
+	reading := collectPlatformCPU(ctx, c, snapshot)
+	if reading.values == nil {
+		reading.values = map[string]interface{}{}
+	}
+	if c.deviceGraphs != nil {
+		thermal := c.deviceGraphs.DeviceGraph(ctx).SummarizeThermal()
+		if reading.values == nil {
+			reading.values = map[string]interface{}{}
+		}
+		thermalStatus, thermalReason := thermal.Status, thermal.Reason
+		thermalObservedAt := thermal.ObservedAt
+		if thermalStatus == "measured" {
+			switch {
+			case thermalObservedAt.IsZero():
+				thermalStatus, thermalReason = "failed", "thermal observation is missing its source timestamp"
+			case thermalObservedAt.After(time.Now()):
+				thermalStatus, thermalReason = "failed", "thermal observation timestamp is in the future"
+			case time.Since(thermalObservedAt) > 2*c.GetInterval():
+				thermalStatus, thermalReason = "stale", "cached thermal observation exceeded two CPU collection intervals"
+			}
+		}
+		reading.values["thermal_temperature_celsius_status"] = thermalStatus
+		reading.values["thermal_temperature_celsius_reason"] = thermalReason
+		reading.values["thermal_temperature_celsius_provenance"] = thermal.Provenance
+		reading.values["thermal_temperature_celsius_observed_at"] = thermalObservedAt
+		reading.values["thermal_trip_point_celsius_provenance"] = thermal.Provenance
+		reading.values["thermal_trip_point_celsius_observed_at"] = thermalObservedAt
+		if thermalStatus == "measured" {
+			reading.values["thermal_temperature_celsius"] = thermal.TemperatureC
+			if thermal.TripPointC > thermal.TemperatureC {
+				reading.values["thermal_trip_point_celsius_status"] = "measured"
+				reading.values["thermal_trip_point_celsius"] = thermal.TripPointC
+			} else {
+				reading.values["thermal_trip_point_celsius_status"] = "unsupported"
+				reading.values["thermal_trip_point_celsius_reason"] = "thermal sensors expose no trip point"
+			}
+		} else {
+			reading.values["thermal_trip_point_celsius_status"] = thermalStatus
+			reading.values["thermal_trip_point_celsius_reason"] = thermalReason
+		}
+		reading.values["thermal_throttle_evidence_status"] = "unsupported"
+		reading.values["thermal_throttle_evidence_reason"] = "thermal temperature is not a CPU throttle counter"
+		reading.values["thermal_throttle_evidence_provenance"] = "no native CPU thermal throttle counter backend"
+	} else {
+		reading.values["thermal_temperature_celsius_status"] = "unsupported"
+		reading.values["thermal_temperature_celsius_reason"] = "shared device graph provider is unavailable"
+		reading.values["thermal_temperature_celsius_provenance"] = "system-monitor/device-graph"
+		reading.values["thermal_trip_point_celsius_status"] = "unsupported"
+		reading.values["thermal_trip_point_celsius_reason"] = "shared device graph provider is unavailable"
+		reading.values["thermal_trip_point_celsius_provenance"] = "system-monitor/device-graph"
+		reading.values["thermal_throttle_evidence_status"] = "unsupported"
+		reading.values["thermal_throttle_evidence_reason"] = "no native CPU thermal throttle counter backend"
+		reading.values["thermal_throttle_evidence_provenance"] = "no native CPU thermal throttle counter backend"
+	}
+	markHostSnapshotSignalsStale(reading.values, snapshot, snapshotErr, c.GetInterval()*2, time.Now())
+	cores := snapshot.CPU.Cores
+	goarch := snapshot.Arch
+	if goarch == "" {
+		goarch = runtime.GOARCH
+	}
+	goos := snapshot.OS
+	if goos == "" {
+		goos = "unknown"
+	}
 
-	return &MetricData{
+	data := &MetricData{
 		CollectorName: c.GetName(),
 		Timestamp:     time.Now(),
 		Type:          "cpu",
 		Values: map[string]interface{}{
-			"usage_percent":    usage,
-			"cores":            runtime.NumCPU(),
-			"load_average":     loadAvg,
-			"context_switches": contextSwitches,
-			"goroutines":       runtime.NumGoroutine(),
+			"cores": cores,
 		},
 		Tags: map[string]string{
-			"arch": runtime.GOARCH,
-			"os":   runtime.GOOS,
+			"arch":   goarch,
+			"os":     goos,
+			"source": reading.provenance,
 		},
-	}, nil
+	}
+	if reading.status != "" {
+		data.Values["status"] = reading.status
+	}
+	if reading.reason != "" {
+		data.Values["reason"] = reading.reason
+	}
+	if reading.status == "measured" {
+		data.Values["usage_percent"] = reading.usage
+	}
+	for key, value := range reading.values {
+		data.Values[key] = value
+	}
+	ensureCPUObservationStates(data.Values, reading)
+	return data, nil
 }
 
-// getCPUUsage returns current CPU usage percentage using delta calculation
-func (c *CPUCollector) getCPUUsage() float64 {
-	if runtime.GOOS != "linux" {
-		// Fallback for non-Linux systems
-		return float64(15 + (time.Now().Second() % 30))
+func markHostSnapshotSignalsStale(values map[string]interface{}, snapshot hostinventory.Snapshot, snapshotErr error, maxAge time.Duration, now time.Time) {
+	if values == nil {
+		return
 	}
-
-	// Read current CPU stats
-	output, err := os.ReadFile("/proc/stat")
-	if err != nil {
-		return 0.0
-	}
-
-	var cpuLine string
-	for _, line := range strings.Split(string(output), "\n") {
-		if strings.HasPrefix(line, "cpu ") {
-			cpuLine = line
-			break
+	observedAt := snapshot.FieldProvenance["load"].ObservedAt
+	for _, key := range []string{"load_average", "normalized_load_1", "normalized_load_5", "run_queue_depth", "total_processes"} {
+		status, hasStatus := values[key+"_status"].(string)
+		_, hasValue := values[key]
+		if !hasValue && (!hasStatus || status != "measured") {
+			continue
+		}
+		if hasStatus && status != "measured" {
+			delete(values, key)
+			continue
+		}
+		resultStatus, reason := "measured", ""
+		switch {
+		case errors.Is(snapshotErr, ErrStaleHostSnapshot):
+			resultStatus, reason = "stale", "host load snapshot refresh failed; showing its last observation time"
+		case observedAt.IsZero():
+			resultStatus, reason = "failed", "host load observation is missing its source timestamp"
+		case observedAt.After(now):
+			resultStatus, reason = "failed", "host load observation timestamp is in the future"
+		case maxAge > 0 && now.Sub(observedAt) > maxAge:
+			resultStatus, reason = "stale", "host load observation exceeded two collection intervals"
+		}
+		if resultStatus != "measured" {
+			delete(values, key)
+			values[key+"_status"] = resultStatus
+			values[key+"_reason"] = reason
+		}
+		if !observedAt.IsZero() {
+			values[key+"_observed_at"] = observedAt
 		}
 	}
-	if cpuLine == "" {
-		return 0.0
-	}
-
-	fields := strings.Fields(strings.TrimSpace(cpuLine))
-	if len(fields) < 8 {
-		return 0.0
-	}
-
-	// Parse current stats
-	current := &cpuStats{}
-	current.user, _ = strconv.ParseUint(fields[1], 10, 64)
-	current.nice, _ = strconv.ParseUint(fields[2], 10, 64)
-	current.system, _ = strconv.ParseUint(fields[3], 10, 64)
-	current.idle, _ = strconv.ParseUint(fields[4], 10, 64)
-	if len(fields) > 5 {
-		current.iowait, _ = strconv.ParseUint(fields[5], 10, 64)
-	}
-	if len(fields) > 6 {
-		current.irq, _ = strconv.ParseUint(fields[6], 10, 64)
-	}
-	if len(fields) > 7 {
-		current.softirq, _ = strconv.ParseUint(fields[7], 10, 64)
-	}
-	if len(fields) > 8 {
-		current.steal, _ = strconv.ParseUint(fields[8], 10, 64)
-	}
-
-	now := time.Now()
-
-	// If we don't have a previous sample, store this one and return 0 for the initial reading
-	if c.lastCPUStats == nil {
-		c.lastCPUStats = current
-		c.lastSampleTime = now
-		return 0.0
-	}
-
-	// Calculate delta
-	deltaUser := current.user - c.lastCPUStats.user
-	deltaNice := current.nice - c.lastCPUStats.nice
-	deltaSystem := current.system - c.lastCPUStats.system
-	deltaIdle := current.idle - c.lastCPUStats.idle
-	deltaIowait := current.iowait - c.lastCPUStats.iowait
-	deltaIrq := current.irq - c.lastCPUStats.irq
-	deltaSoftirq := current.softirq - c.lastCPUStats.softirq
-	deltaSteal := current.steal - c.lastCPUStats.steal
-
-	// Calculate total delta
-	deltaTotal := deltaUser + deltaNice + deltaSystem + deltaIdle + deltaIowait + deltaIrq + deltaSoftirq + deltaSteal
-
-	// Update last stats
-	c.lastCPUStats = current
-	c.lastSampleTime = now
-
-	if deltaTotal == 0 {
-		return 0.0
-	}
-
-	// Calculate usage percentage (everything except idle and iowait)
-	deltaUsed := deltaUser + deltaNice + deltaSystem + deltaIrq + deltaSoftirq + deltaSteal
-	usage := (float64(deltaUsed) / float64(deltaTotal)) * 100.0
-
-	return usage
 }
 
-// getLoadAverage returns system load averages
-func (c *CPUCollector) getLoadAverage() []float64 {
-	if runtime.GOOS != "linux" {
-		return []float64{0.5, 0.5, 0.5}
-	}
-
-	output, err := os.ReadFile("/proc/loadavg")
-	if err != nil {
-		return []float64{0.0, 0.0, 0.0}
-	}
-
-	fields := strings.Fields(strings.TrimSpace(string(output)))
-	if len(fields) < 3 {
-		return []float64{0.0, 0.0, 0.0}
-	}
-
-	load1, _ := strconv.ParseFloat(fields[0], 64)
-	load5, _ := strconv.ParseFloat(fields[1], 64)
-	load15, _ := strconv.ParseFloat(fields[2], 64)
-
-	return []float64{load1, load5, load15}
-}
-
-// getContextSwitches returns the number of context switches
-func (c *CPUCollector) getContextSwitches() int64 {
-	if runtime.GOOS != "linux" {
-		return 0
-	}
-
-	output, err := os.ReadFile("/proc/stat")
-	if err != nil {
-		return 0
-	}
-
-	for _, line := range strings.Split(string(output), "\n") {
-		if strings.HasPrefix(line, "ctxt ") {
-			fields := strings.Fields(line)
-			if len(fields) >= 2 {
-				ctxt, _ := strconv.ParseInt(strings.TrimSpace(fields[1]), 10, 64)
-				return ctxt
+func ensureCPUObservationStates(values map[string]interface{}, reading platformCPUReading) {
+	for _, signal := range cpuSignalCatalog {
+		statusKey := signal.Key + "_status"
+		if _, exists := values[statusKey]; exists {
+			continue
+		}
+		if _, exists := values[signal.Key]; exists {
+			values[statusKey] = "measured"
+			values[signal.Key+"_provenance"] = reading.provenance
+			continue
+		}
+		if signal.Key == "usage_percent" {
+			values[statusKey] = reading.status
+			values[signal.Key+"_provenance"] = reading.provenance
+			if reading.reason != "" {
+				values[signal.Key+"_reason"] = reading.reason
 			}
-		}
-	}
-	return 0
-}
-
-// getTopProcessesByCPU returns top processes by CPU usage
-func GetTopProcessesByCPU(limit int) ([]map[string]interface{}, error) {
-	if runtime.GOOS != "linux" {
-		return []map[string]interface{}{}, nil
-	}
-
-	output, err := commandOutput(context.Background(), 2*time.Second, "bash", "-c",
-		fmt.Sprintf("ps -eo pid,comm,%%cpu,%%mem,nlwp --sort=-%%cpu --no-headers | head -%d", limit))
-	if err != nil {
-		return nil, err
-	}
-
-	var processes []map[string]interface{}
-	lines := strings.Split(strings.TrimSpace(string(output)), "\n")
-
-	for _, line := range lines {
-		if line == "" {
 			continue
 		}
-
-		fields := strings.Fields(line)
-		if len(fields) < 5 {
-			continue
-		}
-
-		pid, _ := strconv.Atoi(fields[0])
-		cpuPercent, _ := strconv.ParseFloat(fields[2], 64)
-		memPercent, _ := strconv.ParseFloat(fields[3], 64)
-		threads, _ := strconv.Atoi(fields[4])
-
-		processes = append(processes, map[string]interface{}{
-			"pid":         pid,
-			"name":        fields[1],
-			"cpu_percent": cpuPercent,
-			"mem_percent": memPercent,
-			"threads":     threads,
-		})
+		values[statusKey] = "unsupported"
+		values[signal.Key+"_reason"] = "CPU signal backend is not enabled in this collector build"
+		values[signal.Key+"_provenance"] = reading.provenance
 	}
-
-	return processes, nil
 }

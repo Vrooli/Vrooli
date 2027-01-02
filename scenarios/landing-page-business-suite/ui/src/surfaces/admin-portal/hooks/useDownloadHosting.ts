@@ -1,12 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  applyDownloadArtifactAdmin,
   commitDownloadArtifactAdmin,
   getDownloadStorageAdmin,
   listDownloadArtifactsAdmin,
   listDownloadArtifactsByAppAdmin,
   presignDownloadArtifactUploadAdmin,
-  setArtifactAsCurrentAdmin,
   testDownloadStorageAdmin,
   updateDownloadStorageAdmin,
   type DownloadArtifact,
@@ -21,14 +19,6 @@ import {
   type CredentialsFormValues,
 } from '../services/downloads.service';
 
-interface ApplyTargetState {
-  appKey: string;
-  platform: PlatformKey;
-  requiresEntitlement: boolean;
-  releaseVersion: string;
-  releaseNotes: string;
-}
-
 interface UploadState {
   file: File | null;
   platform: PlatformKey | '';
@@ -41,8 +31,6 @@ interface UploadState {
 
 interface UseDownloadHostingProps {
   activeTab: 'apps' | 'hosting';
-  loadApps: () => Promise<void>;
-  getFirstAppKey: () => string;
 }
 
 interface UseDownloadHostingReturn {
@@ -71,13 +59,7 @@ interface UseDownloadHostingReturn {
   artifactsAppKey: string;
   setArtifactsAppKey: React.Dispatch<React.SetStateAction<string>>;
   artifacts: DownloadArtifact[];
-  selectedArtifact: DownloadArtifact | null;
-  setSelectedArtifact: React.Dispatch<React.SetStateAction<DownloadArtifact | null>>;
-  applyTarget: ApplyTargetState;
-  setApplyTarget: React.Dispatch<React.SetStateAction<ApplyTargetState>>;
   loadArtifacts: () => Promise<void>;
-  handleApplyArtifact: () => Promise<void>;
-  handleSetArtifactAsCurrent: (artifact: DownloadArtifact, appKey: string, platform: PlatformKey) => Promise<void>;
 
   // Upload
   uploadState: UploadState;
@@ -91,8 +73,6 @@ interface UseDownloadHostingReturn {
  */
 export function useDownloadHosting({
   activeTab,
-  loadApps,
-  getFirstAppKey: _getFirstAppKey,
 }: UseDownloadHostingProps): UseDownloadHostingReturn {
   // Storage state
   const [storageSettings, setStorageSettings] = useState<DownloadStorageSettingsSnapshot | null>(null);
@@ -110,15 +90,6 @@ export function useDownloadHosting({
   const [artifactsPlatform, setArtifactsPlatform] = useState<PlatformKey | ''>('');
   const [artifactsAppKey, setArtifactsAppKey] = useState<string>('');
   const [artifacts, setArtifacts] = useState<DownloadArtifact[]>([]);
-  const [selectedArtifact, setSelectedArtifact] = useState<DownloadArtifact | null>(null);
-  const [applyTarget, setApplyTarget] = useState<ApplyTargetState>({
-    appKey: '',
-    platform: 'windows',
-    requiresEntitlement: false,
-    releaseVersion: '',
-    releaseNotes: '',
-  });
-
   // Upload state
   const [uploadState, setUploadState] = useState<UploadState>({
     file: null,
@@ -141,9 +112,9 @@ export function useDownloadHosting({
         bucket: settings.bucket ?? '',
         region: settings.region ?? '',
         endpoint: settings.endpoint ?? '',
-        forcePathStyle: settings.force_path_style ?? false,
+        forcePathStyle: settings.force_path_style,
         defaultPrefix: settings.default_prefix ?? '',
-        signedUrlTtlSeconds: settings.signed_url_ttl_seconds ?? 900,
+        signedUrlTtlSeconds: settings.signed_url_ttl_seconds,
         publicBaseUrl: settings.public_base_url ?? '',
       });
       setCredentialsForm((prev) => ({
@@ -179,7 +150,7 @@ export function useDownloadHosting({
             app_key: artifactsAppKey || undefined,
             page_size: 50,
           });
-      setArtifacts(response.artifacts ?? []);
+      setArtifacts(response.artifacts);
     } catch (err) {
       setArtifactsError(err instanceof Error ? err.message : 'Failed to load artifacts');
     } finally {
@@ -235,7 +206,7 @@ export function useDownloadHosting({
         release_version: uploadState.releaseVersion.trim() || undefined,
       });
       const headers = new Headers();
-      Object.entries(presign.required_headers ?? {}).forEach(([key, value]) => {
+      Object.entries(presign.required_headers).forEach(([key, value]) => {
         if (key.toLowerCase() === 'host') return;
         headers.set(key, value);
       });
@@ -243,7 +214,7 @@ export function useDownloadHosting({
         headers.set('Content-Type', uploadState.file.type || 'application/octet-stream');
       }
       const uploadResp = await fetch(presign.upload_url, { method: 'PUT', headers, body: uploadState.file });
-      if (!uploadResp.ok) throw new Error(`Upload failed (${uploadResp.status})`);
+      if (!uploadResp.ok) throw new Error(`Upload failed (${String(uploadResp.status)})`);
       await commitDownloadArtifactAdmin({
         bucket: presign.bucket,
         object_key: presign.object_key,
@@ -258,44 +229,6 @@ export function useDownloadHosting({
       setUploadState((prev) => ({ ...prev, busy: false, error: err instanceof Error ? err.message : 'Upload failed' }));
     }
   }, [uploadState.file, uploadState.appKey, uploadState.platform, uploadState.releaseVersion, loadArtifacts]);
-
-  const handleApplyArtifact = useCallback(async () => {
-    if (!selectedArtifact) return;
-    if (!applyTarget.appKey.trim()) {
-      setArtifactsError('Select an app to apply to.');
-      return;
-    }
-    try {
-      await applyDownloadArtifactAdmin({
-        app_key: applyTarget.appKey,
-        platform: applyTarget.platform,
-        artifact_id: selectedArtifact.id,
-        release_version: applyTarget.releaseVersion.trim() || undefined,
-        release_notes: applyTarget.releaseNotes.trim() || undefined,
-        requires_entitlement: applyTarget.requiresEntitlement,
-      });
-      setSelectedArtifact(null);
-      await loadApps();
-      setStorageSuccess('Applied artifact to download asset.');
-    } catch (err) {
-      setArtifactsError(err instanceof Error ? err.message : 'Failed to apply artifact');
-    }
-  }, [selectedArtifact, applyTarget, loadApps]);
-
-  const handleSetArtifactAsCurrent = useCallback(async (artifact: DownloadArtifact, appKey: string, platform: PlatformKey) => {
-    try {
-      await setArtifactAsCurrentAdmin({
-        artifact_id: artifact.id,
-        app_key: appKey,
-        platform,
-      });
-      await loadArtifacts();
-      await loadApps();
-      setStorageSuccess(`Set ${artifact.original_filename || artifact.object_key} as the latest version.`);
-    } catch (err) {
-      setArtifactsError(err instanceof Error ? err.message : 'Failed to set artifact as current');
-    }
-  }, [loadArtifacts, loadApps]);
 
   return {
     // Storage
@@ -323,13 +256,7 @@ export function useDownloadHosting({
     artifactsAppKey,
     setArtifactsAppKey,
     artifacts,
-    selectedArtifact,
-    setSelectedArtifact,
-    applyTarget,
-    setApplyTarget,
     loadArtifacts,
-    handleApplyArtifact,
-    handleSetArtifactAsCurrent,
 
     // Upload
     uploadState,

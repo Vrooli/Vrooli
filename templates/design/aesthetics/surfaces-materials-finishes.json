@@ -1,0 +1,323 @@
+{
+  "$schema": "../../../.vrooli/schemas/design-aesthetics.schema.json",
+  "id": "surfaces-materials-finishes",
+  "source": "~/.vrooli/research/work/design-intelligence-20261209/lists/12-aesthetics-isms-and-style-fusion.md",
+  "section": "Surfaces, materials and finishes",
+  "records": [
+    {
+      "id": "surfaces-materials-finishes-felt",
+      "name": "Felt",
+      "kind": "surface",
+      "fields": {
+        "surface": "Felt",
+        "how_it_is_made": "a needled-wool surface as page or card",
+        "suits": "handmade, warm, children's"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Surfaces, materials and finishes"
+      ]
+    },
+    {
+      "id": "surfaces-materials-finishes-fluted-reeded-glass",
+      "name": "Fluted / reeded glass",
+      "kind": "surface",
+      "fields": {
+        "surface": "Fluted / reeded glass",
+        "how_it_is_made": "vertical ribbed strips that refract the colour behind",
+        "suits": "hero or card depth without imagery"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Surfaces, materials and finishes"
+      ]
+    },
+    {
+      "id": "surfaces-materials-finishes-thermal-gradient",
+      "name": "Thermal gradient",
+      "kind": "surface",
+      "fields": {
+        "surface": "Thermal gradient",
+        "how_it_is_made": "heat-map bands: deep purple → magenta/orange → yellow-white core",
+        "suits": "dramatic dark-mode hero"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Surfaces, materials and finishes"
+      ]
+    },
+    {
+      "id": "surfaces-materials-finishes-water-ripples",
+      "name": "Water ripples",
+      "kind": "surface",
+      "fields": {
+        "surface": "Water ripples",
+        "how_it_is_made": "water with caustics behind glassy controls",
+        "suits": "calm wellness or utility"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Surfaces, materials and finishes"
+      ]
+    },
+    {
+      "id": "surfaces-materials-finishes-speckled-graphite",
+      "name": "Speckled graphite",
+      "kind": "surface",
+      "fields": {
+        "surface": "Speckled graphite",
+        "how_it_is_made": "dark grey noise grain with speckles under large white type",
+        "suits": "material for dark UI"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Surfaces, materials and finishes"
+      ]
+    },
+    {
+      "id": "surfaces-materials-finishes-single-hue-landscape",
+      "name": "Single-hue landscape",
+      "kind": "surface",
+      "fields": {
+        "surface": "Single-hue landscape",
+        "how_it_is_made": "one-colour landscape photo, with the whole UI tinted to match",
+        "suits": "travel, editorial"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Surfaces, materials and finishes"
+      ]
+    },
+    {
+      "id": "surfaces-materials-finishes-blueprint-grid",
+      "name": "Blueprint grid",
+      "kind": "surface",
+      "fields": {
+        "surface": "Blueprint grid",
+        "how_it_is_made": "royal blue, thin white grid, technical line drawings",
+        "suits": "hardware, engineering"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Surfaces, materials and finishes"
+      ]
+    },
+    {
+      "id": "surfaces-materials-finishes-halftone",
+      "name": "Halftone",
+      "kind": "surface",
+      "fields": {
+        "surface": "Halftone",
+        "how_it_is_made": "dot-screen print texture on images and gradients",
+        "suits": "analogue feel, legible on dark"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Surfaces, materials and finishes"
+      ]
+    },
+    {
+      "id": "surfaces-materials-finishes-grainy-gradient",
+      "name": "Grainy gradient",
+      "kind": "surface",
+      "fields": {
+        "surface": "Grainy gradient",
+        "how_it_is_made": "a gradient with visible noise; removes banding",
+        "suits": "brand fields"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Surfaces, materials and finishes"
+      ]
+    },
+    {
+      "id": "surfaces-materials-finishes-grass-cloud-sky",
+      "name": "Grass, cloud sky",
+      "kind": "surface",
+      "fields": {
+        "surface": "Grass, cloud sky",
+        "how_it_is_made": "a photographic lawn or sky full-bleed with a small white card on top",
+        "suits": "seasonal, aviation, travel"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Surfaces, materials and finishes"
+      ]
+    },
+    {
+      "id": "surfaces-materials-finishes-dithered-image",
+      "name": "Dithered image",
+      "kind": "surface",
+      "fields": {
+        "surface": "Dithered image",
+        "how_it_is_made": "limited palette plus dither pattern",
+        "suits": "retro, crisp, high contrast"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Surfaces, materials and finishes"
+      ]
+    },
+    {
+      "id": "surfaces-materials-finishes-paper",
+      "name": "Paper",
+      "kind": "surface",
+      "fields": {
+        "surface": "Paper",
+        "how_it_is_made": "aged, fibrous paper with deckled edges and engravings, paired with a serif",
+        "suits": "editorial, archival"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Surfaces, materials and finishes"
+      ]
+    },
+    {
+      "id": "surfaces-materials-finishes-contour-lines",
+      "name": "Contour lines",
+      "kind": "surface",
+      "fields": {
+        "surface": "Contour lines",
+        "how_it_is_made": "topographic lines as a fine pattern",
+        "suits": "maps, outdoor, data"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Surfaces, materials and finishes"
+      ]
+    },
+    {
+      "id": "surfaces-materials-finishes-pixel-mosaic",
+      "name": "Pixel mosaic",
+      "kind": "surface",
+      "fields": {
+        "surface": "Pixel mosaic",
+        "how_it_is_made": "large black-and-white pixel blocks",
+        "suits": "brutalist, archival"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Surfaces, materials and finishes"
+      ]
+    },
+    {
+      "id": "surfaces-materials-finishes-lens-distortion",
+      "name": "Lens distortion",
+      "kind": "surface",
+      "fields": {
+        "surface": "Lens distortion",
+        "how_it_is_made": "fisheye warp on photos",
+        "suits": "optical character"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Surfaces, materials and finishes"
+      ]
+    },
+    {
+      "id": "surfaces-materials-finishes-stippled-gradient",
+      "name": "Stippled gradient",
+      "kind": "surface",
+      "fields": {
+        "surface": "Stippled gradient",
+        "how_it_is_made": "a gradient built from stipple dots",
+        "suits": "print, risograph"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Surfaces, materials and finishes"
+      ]
+    },
+    {
+      "id": "surfaces-materials-finishes-square-dot-grid",
+      "name": "Square-dot grid",
+      "kind": "surface",
+      "fields": {
+        "surface": "Square-dot grid",
+        "how_it_is_made": "dot size or brightness encodes data",
+        "suits": "status pages, data heroes"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Surfaces, materials and finishes"
+      ]
+    },
+    {
+      "id": "surfaces-materials-finishes-blurred-photo",
+      "name": "Blurred photo",
+      "kind": "surface",
+      "fields": {
+        "surface": "Blurred photo",
+        "how_it_is_made": "a heavily blurred photo as a soft colour field",
+        "suits": "organic colour"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Surfaces, materials and finishes"
+      ]
+    },
+    {
+      "id": "surfaces-materials-finishes-iridescent-shapes",
+      "name": "Iridescent shapes",
+      "kind": "surface",
+      "fields": {
+        "surface": "Iridescent shapes",
+        "how_it_is_made": "glossy oil-slick 3D forms on a neutral page",
+        "suits": "premium accent"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Surfaces, materials and finishes"
+      ]
+    },
+    {
+      "id": "surfaces-materials-finishes-impressionist-painting",
+      "name": "Impressionist painting",
+      "kind": "surface",
+      "fields": {
+        "surface": "Impressionist painting",
+        "how_it_is_made": "Monet-style full-bleed under white cards",
+        "suits": "calm dashboards (also an AI trend)"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Surfaces, materials and finishes"
+      ]
+    },
+    {
+      "id": "surfaces-materials-finishes-ascii-pixels",
+      "name": "ASCII / pixels",
+      "kind": "surface",
+      "fields": {
+        "surface": "ASCII / pixels",
+        "how_it_is_made": "images drawn in characters",
+        "suits": "techy, editorial"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "List 12: Surfaces, materials and finishes"
+      ]
+    }
+  ]
+}

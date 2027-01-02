@@ -5,19 +5,19 @@
  * injected skills, output result, and error messages.
  */
 
-import { useState, useEffect } from "react";
-import { Wrench, Loader2, Zap, ExternalLink } from "lucide-react";
-import { Dialog, DialogHeader, DialogBody } from "../ui/dialog";
+import { useState } from "react";
+import { Wrench, Zap, ExternalLink, Loader2 } from "lucide-react";
+import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
 import { CodeBlock } from "../markdown/components/CodeBlock";
 import { SkillEditorModal } from "../settings/SkillEditorModal";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import {
   parseToolInput,
   formatToolResult,
   isFailedStatus,
   type SkillAttachment,
 } from "../../lib/tool-utils";
-import { fetchScenarioInfo, type ToolCall, type ToolCallRecord, type ScenarioInfo } from "../../lib/api";
+import type { ToolCall, ToolCallRecord } from "../../lib/api";
 import type { Skill } from "../../lib/types/templates";
 import type { AsyncStatusUpdate } from "../../hooks/useAsyncStatus";
 import {
@@ -50,8 +50,6 @@ export function ToolCallDetailModal({
   onOpenAsyncDrawer,
 }: ToolCallDetailModalProps) {
   const [previewSkill, setPreviewSkill] = useState<SkillAttachment | null>(null);
-  const [scenarioInfo, setScenarioInfo] = useState<ScenarioInfo | null>(null);
-  const [scenarioLoading, setScenarioLoading] = useState(false);
 
   const status = record?.status || "pending";
   const statusDisplay = getStatusDisplay(status);
@@ -62,15 +60,6 @@ export function ToolCallDetailModal({
   const asyncStatusDisplay = asyncOperation
     ? getAsyncStatusDisplay(asyncOperation.status, asyncOperation.is_terminal)
     : null;
-
-  useEffect(() => {
-    if (!open || !scenarioName) { setScenarioInfo(null); return; }
-    setScenarioLoading(true);
-    fetchScenarioInfo(scenarioName)
-      .then((info) => setScenarioInfo(info))
-      .catch((err) => { console.warn("Failed to fetch scenario info:", err); setScenarioInfo(null); })
-      .finally(() => setScenarioLoading(false));
-  }, [open, scenarioName]);
 
   const argumentsSource = record?.arguments || toolCall.function.arguments;
   const parsedInput = parseToolInput(argumentsSource);
@@ -88,15 +77,25 @@ export function ToolCallDetailModal({
 
   return (
     <>
-      <Dialog open={open} onClose={onClose} className="max-w-2xl">
-        <DialogHeader onClose={onClose}>
+      <ResponsiveDialog
+        open={open}
+        onOpenChange={(next) => { if (!next) onClose(); }}
+        title={(
           <span className="flex items-center gap-2">
             <Wrench className="h-5 w-5 text-slate-400" />
             Tool Call Details
           </span>
-        </DialogHeader>
+        )}
+        ariaLabel="Tool Call Details"
+        closeLabel="Close"
+        dismissAffordance="close"
+        size="lg"
+        testId="tool-call-detail-dialog"
+        panelClassName="max-w-2xl"
+        contentClassName="space-y-4 p-4"
+      >
 
-        <DialogBody className="space-y-4">
+        <div className="space-y-4">
           {/* Tool name and status header */}
           <div className="flex items-center justify-between p-3 rounded-lg bg-slate-800/50 border border-slate-700/50">
             <div className="flex items-center gap-3">
@@ -119,7 +118,7 @@ export function ToolCallDetailModal({
             </div>
           </div>
 
-          {scenarioName && <SourceScenarioSection scenarioName={scenarioName} scenarioInfo={scenarioInfo} isLoading={scenarioLoading} />}
+          {scenarioName && <SourceScenarioSection scenarioName={scenarioName} scenarioInfo={null} isLoading={false} />}
 
           {isAsyncTool && asyncOperation && (
             <div>
@@ -203,8 +202,8 @@ export function ToolCallDetailModal({
               return <div className="text-sm text-slate-500 italic">{status === "running" || status === "pending" || status === "pending_approval" ? "Waiting for result..." : "No output"}</div>;
             })()}
           </div>
-        </DialogBody>
-      </Dialog>
+        </div>
+      </ResponsiveDialog>
 
       <SkillEditorModal
         open={!!previewSkill}

@@ -1,0 +1,47 @@
+{
+  "schema": "device-control.host-tools.lock/v1",
+  "platforms": {
+    "linux-amd64": {
+      "tools": {
+        "adb": {
+          "executable": "adb",
+          "files": {
+            "adb": "7c8042370cb04ad0f6ead179174d8cc52f119ffbcafdefe6db9a4db49b731f95"
+          }
+        }
+      }
+    },
+    "macos-amd64": {
+      "tools": {
+        "adb": {
+          "executable": "adb",
+          "files": {
+            "adb": "a1c4253c2f7336dd3e600689aef1c451ca0c74a614ea8495a79058fcd7299de3"
+          }
+        }
+      }
+    },
+    "macos-arm64": {
+      "tools": {
+        "adb": {
+          "executable": "adb",
+          "files": {
+            "adb": "a1c4253c2f7336dd3e600689aef1c451ca0c74a614ea8495a79058fcd7299de3"
+          }
+        }
+      }
+    },
+    "windows-amd64": {
+      "tools": {
+        "adb": {
+          "executable": "adb.exe",
+          "files": {
+            "adb.exe": "bae5ce98846b19caa74a34900850caa8b21d01976932b2ad83baeb5de5651aee",
+            "AdbWinApi.dll": "ed20abfb8b423029a2278d3947c1a1235774afd1b0e0e08405591e6f1d237a49",
+            "AdbWinUsbApi.dll": "ac658211ac7991ce581f4f2efff86358abdca8eb1bc0f38d7686cbf4215f7c1f"
+          }
+        }
+      }
+    }
+  }
+}

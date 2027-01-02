@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { type CSSProperties } from 'react';
 import './LoadingSkeleton.css';
 
 interface LoadingSkeletonProps {
@@ -14,14 +14,16 @@ export const LoadingSkeleton: React.FC<LoadingSkeletonProps> = ({
   height = '1em',
   borderRadius = '4px',
 }) => {
+  const style = {
+    '--skeleton-width': width,
+    '--skeleton-height': height,
+    '--skeleton-radius': borderRadius,
+  } as CSSProperties;
+
   return (
     <div
       className={`loading-skeleton ${className}`}
-      style={{
-        width,
-        height,
-        borderRadius,
-      }}
+      style={style}
     />
   );
 };

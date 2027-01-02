@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "contract": "seo.due-work",
+  "source_id": "seo-optimizer",
+  "snapshot_revision": 1,
+  "observed_at": "2026-12-08T18:00:00Z",
+  "completeness": "complete",
+  "freshness": "stale",
+  "items": [
+    {
+      "id": "seo-canonical-live",
+      "revision": 1,
+      "status": "proposed",
+      "semantic_type": "verification",
+      "summary": "Verify the deployed canonical origin, robots file, and sitemap after the approved Branding change",
+      "due_at": "2026-12-09",
+      "due_meaning": "wanted_by",
+      "timezone": "America/New_York",
+      "date_precision": "date",
+      "portfolio_ref": { "line_id": "O15", "milestone_id": "M3" },
+      "owner_route": "/api/v1/due-work",
+      "source_revision": "sha256:660d6d035bc75c28e6807a16b0359e3ffe976b5e216afbb392d8971cffe03fdb#seo-canonical-live",
+      "evidence_uri": "research/topics/search-and-web-presence/work/SP6/PRIVATE-RELEASE-AUDIT.md",
+      "updated_at": "2026-12-08T18:00:00Z"
+    }
+  ]
+}

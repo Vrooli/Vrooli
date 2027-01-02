@@ -1,0 +1,148 @@
+{
+  "variant": 1,
+  "role": "cover",
+  "title": "The Keeper of Small Rooms",
+  "subject": "a small brass key and a folded paper boat embossed on deep forest cloth, with a faint rainy window motif and quiet empty cloth above",
+  "style_id": "literary-clothbound-cover",
+  "style_name": "Literary Clothbound Cover",
+  "summary": "Tactile clothbound-classic cover with a woven ground and one embossed emblem or landscape vignette.",
+  "medium": "raster",
+  "aesthetic_refs": [
+    "surfaces-materials-finishes#surfaces-materials-finishes-felt",
+    "mood-print-looks#mood-print-looks-dark-academia-tiktok-early-2020s",
+    "poster-look-fusions#poster-look-fusions-old-masters-oil-c-1400-1700"
+  ],
+  "form": {
+    "palette": {
+      "option": "oxblood-brass-linen",
+      "prompt": "oxblood cloth, worn brass and raw linen",
+      "source": "random"
+    },
+    "composition": {
+      "option": "low-emblem",
+      "prompt": "one small embossed emblem or vignette placed low with a large open calm open area above",
+      "source": "random"
+    },
+    "surface": {
+      "option": "debossed-paper",
+      "prompt": "matte paper grain with blind-debossed motif and subtle foil sheen",
+      "source": "random"
+    }
+  },
+  "form_axis_sources": {
+    "palette": "random",
+    "composition": "random",
+    "surface": "random"
+  },
+  "prompt": "Standalone illustration artwork only: one visual scene, never a poster, mockup or typographic layout. Do not draw any writing, lettering, signage, labels, banners or letter-like marks anywhere. Wordless illustration of a small brass key and a folded paper boat embossed on deep forest cloth, with a faint rainy window motif and quiet empty cloth above. Clothbound artwork: tactile woven cloth ground in a deep quiet colour, one small blind-embossed or foil-toned emblem, landscape vignette or botanical motif placed with classical restraint, paper fibre and subtle wear, generous uncluttered calm open area. oxblood cloth, worn brass and raw linen one small embossed emblem or vignette placed low with a large open calm open area above matte paper grain with blind-debossed motif and subtle foil sheen Render no letters, numerals, borders or text-like marks. Design for a premium clothbound or essay collection: tactile woven ground, one centered or low emblem with generous negative space for calm open space/author type in foil or ink. No busy photographic scenes. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type.",
+  "negative": "photographic scene, glossy 3d mockup, multiple competing motifs, neon colour, busy pattern, ornaments covering title field, typography, letters, numbers, logo, watermark, signature, words, letters, title text, author name, typography",
+  "route": {
+    "id": "image-tools-ai",
+    "name": "Image Tools (local AI image generation)",
+    "why": "One command; hardware-aware selection picks the best installed fitting model; durable recipe generates, upscales and print_preps in one route; provenance and prompt/seed are retained.",
+    "owner": "scenarios/image-tools",
+    "model_policy": {
+      "operation": "text_to_image",
+      "selection": "installed_best_fit",
+      "rationale": "image-tools selector ranks GPU-fit quality-tier models above CPU fallbacks; query the live selector rather than hardcoding a checkpoint. Presets use model:auto so they inherit this choice.",
+      "reference_defaults": [
+        {
+          "when": "16GB NVIDIA GPU + installed quality tier",
+          "expected": "flux-2-klein-4b",
+          "why": "Apache-2.0, installed, recommended verdict, 4-step generation"
+        },
+        {
+          "when": "no GPU / CPU fallback",
+          "expected": "sd-1.5",
+          "why": "CPU-capable seeded default"
+        }
+      ],
+      "verify_command": "image-tools models select text_to_image --json"
+    },
+    "fallback_route": "programmatic-vector"
+  },
+  "post_routes": [
+    "live-type-composition",
+    "deterministic-ops"
+  ],
+  "image_tools": {
+    "preset_id": "book_art_cover",
+    "command": [
+      "image-tools",
+      "ai",
+      "book-art-cover",
+      "--prompt",
+      "Standalone illustration artwork only: one visual scene, never a poster, mockup or typographic layout. Do not draw any writing, lettering, signage, labels, banners or letter-like marks anywhere. Wordless illustration of a small brass key and a folded paper boat embossed on deep forest cloth, with a faint rainy window motif and quiet empty cloth above. Clothbound artwork: tactile woven cloth ground in a deep quiet colour, one small blind-embossed or foil-toned emblem, landscape vignette or botanical motif placed with classical restraint, paper fibre and subtle wear, generous uncluttered calm open area. oxblood cloth, worn brass and raw linen one small embossed emblem or vignette placed low with a large open calm open area above matte paper grain with blind-debossed motif and subtle foil sheen Render no letters, numerals, borders or text-like marks. Design for a premium clothbound or essay collection: tactile woven ground, one centered or low emblem with generous negative space for calm open space/author type in foil or ink. No busy photographic scenes. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type.",
+      "--negative",
+      "photographic scene, glossy 3d mockup, multiple competing motifs, neon colour, busy pattern, ornaments covering title field, typography, letters, numbers, logo, watermark, signature, words, letters, title text, author name, typography",
+      "--width",
+      "992",
+      "--height",
+      "1536",
+      "--seed",
+      "438545897",
+      "--width-in",
+      "5.5",
+      "--height-in",
+      "8.5",
+      "--wait",
+      "--out",
+      "out/literary-clothbound-cover-v1.png"
+    ],
+    "shell_preview": "image-tools ai book-art-cover --prompt \"Standalone illustration artwork only: one visual scene, never a poster, mockup or typographic layout. Do not draw any writing, lettering, signage, labels, banners or letter-like marks anywhere. Wordless illustration of a small brass key and a folded paper boat embossed on deep forest cloth, with a faint rainy window motif and quiet empty cloth above. Clothbound artwork: tactile woven cloth ground in a deep quiet colour, one small blind-embossed or foil-toned emblem, landscape vignette or botanical motif placed with classical restraint, paper fibre and subtle wear, generous uncluttered calm open area. oxblood cloth, worn brass and raw linen one small embossed emblem or vignette placed low with a large open calm open area above matte paper grain with blind-debossed motif and subtle foil sheen Render no letters, numerals, borders or text-like marks. Design for a premium clothbound or essay collection: tactile woven ground, one centered or low emblem with generous negative space for calm open space/author type in foil or ink. No busy photographic scenes. This is artwork only: never draw a layout, lettering, author name, subtitle, labels or any letter-like marks. Render no lettering, words, numbers, logos, signatures or watermarks; any title or author text is set separately as live type.\" --negative \"photographic scene, glossy 3d mockup, multiple competing motifs, neon colour, busy pattern, ornaments covering title field, typography, letters, numbers, logo, watermark, signature, words, letters, title text, author name, typography\" --width 992 --height 1536 --seed 438545897 --width-in 5.5 --height-in 8.5 --wait --out out/literary-clothbound-cover-v1.png",
+    "model_selection": "auto (resolved by image-tools models select text_to_image)"
+  },
+  "output": {
+    "width_px": 992,
+    "height_px": 1536,
+    "dpi": 300,
+    "print_box_in": {
+      "width": 5.5,
+      "height": 8.5
+    },
+    "placement": "cover",
+    "live_type": "compose separately with book-studio live-type-composition using packages/design-fonts"
+  },
+  "provenance": {
+    "style_source": "packages/asset-generation/styles",
+    "prompt_sha256": "5e4a909f39a74b632ac0ec617255cee0c76458da5d0fd630bd06322c04718b9d",
+    "negative_sha256": "dfc09d374363e2f535cb8a59ec95ddfb15cbaf2cdb5b877249ddc0465ab20bc1",
+    "seed": 438545897,
+    "aesthetic_refs": [
+      "surfaces-materials-finishes#surfaces-materials-finishes-felt",
+      "mood-print-looks#mood-print-looks-dark-academia-tiktok-early-2020s",
+      "poster-look-fusions#poster-look-fusions-old-masters-oil-c-1400-1700"
+    ],
+    "retain": [
+      "prompt",
+      "negative",
+      "model",
+      "seed",
+      "width_px",
+      "height_px",
+      "output_sha256",
+      "rights"
+    ]
+  },
+  "checks": [
+    "thumbnail-title-legibility",
+    "live-type-field-clear",
+    "single-focal-point",
+    "no-lettering-in-art"
+  ],
+  "evidence": [
+    "book-interiors 09/novel-cover",
+    "design-intelligence L14 calm-zone cover design",
+    "design-intelligence L12 poster-look-fusions#old-masters"
+  ],
+  "defaults_why": "Generate multiple complete cover directions by default using distinct styles; art route follows the style medium and tool availability, and live type is always composed separately.",
+  "kind": "cover",
+  "group": "small-rooms",
+  "job_name": "small-rooms-cover-1-literary-clothbound-cover",
+  "dest": "assets/covers/small-rooms/literary-clothbound-cover.png",
+  "print_box_in": {
+    "width": 5.5,
+    "height": 8.5
+  },
+  "upscale_scale": 3
+}

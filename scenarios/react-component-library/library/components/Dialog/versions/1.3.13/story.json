@@ -1,0 +1,444 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "retired": [
+    {
+      "id": "loading",
+      "reason": "Identical to default: the dialog has no loading state, only the title and body its consumer passes."
+    },
+    {
+      "id": "error",
+      "reason": "Identical to default: the dialog has no error state, so the story proved nothing beyond the dialog role."
+    }
+  ],
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "actions": [
+          {
+            "id": "save",
+            "label": "Save changes",
+            "primary": true
+          },
+          {
+            "id": "cancel",
+            "label": "Cancel"
+          }
+        ],
+        "children": "Workspace: Design system",
+        "closeLabel": "Close workspace dialog",
+        "description": "Update the workspace name without losing your draft.",
+        "title": "Edit workspace"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Hosted",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A modal dialog names itself, describes its purpose, and keeps its actions in one footer row.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Edit workspace",
+          "role": "dialog"
+        },
+        {
+          "kind": "text",
+          "value": "Update the workspace name"
+        },
+        {
+          "kind": "role",
+          "name": "Close workspace dialog",
+          "role": "button"
+        },
+        {
+          "kind": "role",
+          "name": "Save changes",
+          "role": "button"
+        },
+        {
+          "kind": "role",
+          "name": "Cancel",
+          "role": "button"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Edit dialog",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "actions": [
+          {
+            "id": "save",
+            "label": "Save changes",
+            "primary": true
+          },
+          {
+            "id": "cancel",
+            "label": "Cancel"
+          }
+        ],
+        "children": "Workspace: Design system",
+        "closeLabel": "Close workspace dialog",
+        "description": "",
+        "title": "Edit workspace"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Hosted",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "Without a description the dialog is still named by its title and keeps its body and actions.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Edit workspace",
+          "role": "dialog"
+        },
+        {
+          "kind": "text",
+          "value": "Workspace: Design system"
+        },
+        {
+          "kind": "role",
+          "name": "Save changes",
+          "role": "button"
+        }
+      ],
+      "id": "empty",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "No description",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "actions": [
+          {
+            "id": "save",
+            "label": "Save changes",
+            "primary": true
+          },
+          {
+            "id": "cancel",
+            "label": "Cancel"
+          }
+        ],
+        "children": "Workspace: Design system",
+        "closeLabel": "Close workspace dialog",
+        "description": "Update the workspace name without losing your draft.",
+        "fullScreenMobile": true,
+        "title": "Edit workspace"
+      },
+      "axis": "fullScreenMobile",
+      "composition": {
+        "specimen": {
+          "export": "Hosted",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "fullScreenMobile": [
+          true
+        ]
+      },
+      "description": "On a narrow viewport the surface fills the screen while keeping the desktop layout above it.",
+      "expect": [
+        {
+          "attribute": "data-full-screen-mobile",
+          "kind": "attribute",
+          "selector": "[data-rcl-dialog]",
+          "value": "true"
+        },
+        {
+          "kind": "role",
+          "name": "Edit workspace",
+          "role": "dialog"
+        }
+      ],
+      "id": "full-screen-mobile",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Full screen on mobile",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "actions": [
+          {
+            "id": "save",
+            "label": "Save changes",
+            "primary": true
+          },
+          {
+            "id": "cancel",
+            "label": "Cancel"
+          }
+        ],
+        "children": "Reference req_7f3a9c1e5b2d4a607f3a9c1e5b2d4a607f3a9c1e5b2d4a607f3a9c1e5b2d4a607f3a9c1e5b2d4a607f3a9c1e5b2d4a607f3a9c1e5b2d4a607f3a9c1e5b2d4a607f3a9c1e5b2d4a607f3a9c1e5b2d4a607f3a9c1e5b2d4a607f3a9c1e5b2d4a607f3a9c1e5b2d4a60",
+        "closeLabel": "Close workspace dialog",
+        "description": "Moving the documents also moves their comments, sharing rules and history, and cannot be undone once the archive finishes indexing them.",
+        "title": "Move every document from the retired regional workspace into the shared archive"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Hosted",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A long title, description and unbroken identifier wrap inside the surface and the body scrolls rather than growing it.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "req_7f3a9c1e5b2d4a607f3a9c1e5b2d4a607f3a9c1e5b2d4a607f3a9c1e5b2d4a607f3a9c1e5b2d4a607f3a9c1e5b2d4a607f3a9c1e5b2d4a607f3a9c1e5b2d4a607f3a9c1e5b2d4a607f3a9c1e5b2d4a607f3a9c1e5b2d4a607f3a9c1e5b2d4a607f3a9c1e5b2d4a60"
+        },
+        {
+          "kind": "role",
+          "name": "Save changes",
+          "role": "button"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": ".rcl-dialog__surface"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long title and body",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    },
+    {
+      "args": {
+        "actions": [
+          {
+            "id": "save",
+            "label": "Save changes",
+            "primary": true
+          }
+        ],
+        "children": "Workspace: Design system",
+        "closeLabel": "Close workspace dialog",
+        "description": "Update the workspace name without losing your draft.",
+        "title": "Edit workspace"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Hosted",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A dialog with a single declarative action shows just that action in its footer.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Save changes",
+          "role": "button"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-overlay-action-bar] \u003e button",
+          "value": "1"
+        }
+      ],
+      "id": "single-action",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "One action",
+      "role": "boundary",
+      "states": [
+        "one"
+      ]
+    },
+    {
+      "args": {
+        "actions": [
+          {
+            "id": "save",
+            "label": "Save changes",
+            "primary": true
+          },
+          {
+            "id": "cancel",
+            "label": "Cancel"
+          },
+          {
+            "id": "export",
+            "label": "Export copy"
+          },
+          {
+            "id": "archive",
+            "label": "Archive workspace"
+          }
+        ],
+        "children": "Workspace: Design system",
+        "closeLabel": "Close workspace dialog",
+        "description": "Update the workspace name without losing your draft.",
+        "title": "Edit workspace"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Hosted",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "More actions than fit in one row move behind an overflow control instead of wrapping the footer.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Save changes",
+          "role": "button"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-overflow-trigger]",
+          "value": "1"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": ".rcl-dialog__surface"
+        }
+      ],
+      "id": "many-actions",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Many actions",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    },
+    {
+      "args": {
+        "actions": [
+          {
+            "id": "delete",
+            "label": "Delete workspace",
+            "primary": true,
+            "tone": "destructive"
+          },
+          {
+            "id": "cancel",
+            "label": "Cancel",
+            "tone": "default"
+          }
+        ],
+        "children": "Workspace: Design system",
+        "closeLabel": "Close workspace dialog",
+        "description": "Update the workspace name without losing your draft.",
+        "title": "Delete workspace?"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Hosted",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "actions.tone": [
+          "default",
+          "destructive"
+        ]
+      },
+      "description": "An action marked destructive is styled apart from the safe one beside it.",
+      "expect": [
+        {
+          "attribute": "data-tone",
+          "kind": "attribute",
+          "selector": "[data-action-id='delete']",
+          "value": "destructive"
+        },
+        {
+          "attribute": "data-tone",
+          "kind": "attribute",
+          "selector": "[data-action-id='cancel']",
+          "value": "default"
+        }
+      ],
+      "id": "destructive-action",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Destructive action",
+      "role": "boundary"
+    },
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "Compound",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "DialogRoot with header, body and footer parts builds a custom surface with the same naming and close behaviour.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Profile settings",
+          "role": "dialog"
+        },
+        {
+          "kind": "role",
+          "name": "Close dialog",
+          "role": "button"
+        },
+        {
+          "kind": "role",
+          "name": "Save profile",
+          "role": "button"
+        },
+        {
+          "kind": "role",
+          "name": "Profile name",
+          "role": "textbox"
+        }
+      ],
+      "id": "compound",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Composed parts",
+      "role": "boundary"
+    }
+  ],
+  "title": "Dialog"
+}

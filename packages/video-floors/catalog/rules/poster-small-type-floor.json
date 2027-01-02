@@ -1,0 +1,23 @@
+{
+  "id": "poster-small-type-floor",
+  "title": "Readable poster type stays above the short-side floor",
+  "domain": "poster",
+  "detector": "posterSmallTypeFloorCheck",
+  "severity": "error",
+  "threshold": {
+    "minSizeShare": 0.017,
+    "exemptRoles": [
+      "credit",
+      "legal",
+      "texture",
+      "fine-print",
+      "name-list",
+      "imprint"
+    ]
+  },
+  "description": "Every readable poster element (headline, endline, CTA, date, price, brand) is at least 1.7% of the short side; credits and list texture are exempt.",
+  "fix": "Raise the secondary type to 1.7% of the short side or remove it from the hero.",
+  "evidenceGrade": "ship",
+  "source": "design-intelligence/lists/13-posters-graphics-and-art-direction.md#30",
+  "calibration": "poster-small-type-floor.json"
+}

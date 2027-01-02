@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 2,
+  "libraryId": "react-component-library:AsyncBoundary",
+  "version": "1.0.16",
+  "resolvedAt": "2026-11-27T07:40:19Z",
+  "dependencies": [
+    {
+      "libraryId": "react-component-library:StyleSheet",
+      "major": 1,
+      "observed": "1.0.2",
+      "rank": 1
+    },
+    {
+      "libraryId": "react-component-library:useAnnounce",
+      "major": 1,
+      "observed": "1.0.3",
+      "rank": 2
+    },
+    {
+      "libraryId": "react-component-library:useLocale",
+      "major": 1,
+      "observed": "1.1.2",
+      "rank": 2
+    },
+    {
+      "libraryId": "react-component-library:useNetworkStatus",
+      "major": 1,
+      "observed": "1.0.1",
+      "rank": 2
+    }
+  ]
+}

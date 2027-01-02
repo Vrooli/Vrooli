@@ -1,0 +1,105 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "value": {
+          "attempts": 3,
+          "owner": null,
+          "state": "ready"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "\"state\": \"ready\""
+        },
+        {
+          "kind": "text",
+          "value": "\"attempts\": 3"
+        },
+        {
+          "kind": "text",
+          "value": "\"owner\": null"
+        }
+      ],
+      "id": "default",
+      "name": "Object value",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "value": {}
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "{}"
+        }
+      ],
+      "id": "empty",
+      "name": "Empty object",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "value": [
+          {
+            "id": "alpha",
+            "ok": true
+          },
+          {
+            "id": "beta",
+            "ok": false
+          }
+        ]
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "\"id\": \"beta\""
+        },
+        {
+          "kind": "text",
+          "value": "\"ok\": false"
+        }
+      ],
+      "id": "array",
+      "name": "Array of records",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "value": {
+          "description": "A deliberately long description string that never contains a break opportunity other than spaces, repeated so that the pretty-printed line must wrap inside the viewer rather than scroll it sideways. A deliberately long description string that never contains a break opportunity other than spaces, repeated so that the pretty-printed line must wrap inside the viewer rather than scroll it sideways. "
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "deliberately long description"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='data-display.json-viewer']"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long string wraps",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "JsonViewer"
+}

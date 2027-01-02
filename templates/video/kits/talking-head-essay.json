@@ -1,0 +1,65 @@
+{
+  "schema": "vrooli.video.production-kit/v1",
+  "id": "talking-head-essay",
+  "name": "Talking-Head / Avatar Essay Kit",
+  "kind": "educational",
+  "description": "The environment for an argument-led film carried by a presenter — real footage, our own recording, or a disclosed synthetic avatar.",
+  "promise": "Produce a presenter-led essay film when no real presenter footage is available, without pretending a synthetic presenter is real.",
+  "audience": "Viewers who want a person to make an argument to them.",
+  "objective": "A thesis-driven film with a presenter, real evidence and on-screen citations.",
+  "runtime": {
+    "min": 300,
+    "max": 1500,
+    "default": 720
+  },
+  "adapters": [
+    "ai-avatar",
+    "ffmpeg",
+    "audio-tools",
+    "clip-harvest",
+    "html-film"
+  ],
+  "formats": [
+    "video-essay",
+    "founder-to-camera",
+    "live-action-story"
+  ],
+  "styles": [
+    "dark-keynote"
+  ],
+  "capabilities": [
+    "research",
+    "sourcing",
+    "prose",
+    "capture",
+    "voice",
+    "edit",
+    "review",
+    "delivery"
+  ],
+  "tools": [
+    "python3 tools/media-production/narration.py",
+    "ffmpeg -i presenter.mp4 -i screen.mp4 -filter_complex overlay out.mp4"
+  ],
+  "prerequisites": [
+    "A real recording when possible; for a synthetic presenter, a locally generated person (preferred) and an on-screen 'synthetic presenter' disclosure; never an identifiable real person without consent."
+  ],
+  "research": [
+    "templates/video/channels/big-think.json",
+    "templates/video/adapters/ai-avatar.json"
+  ],
+  "evidence": [
+    "An explicit synthetic-presenter disclosure on screen and in the record",
+    "An operator rating >= 9.5 publishable for the first master"
+  ],
+  "failure_modes": [
+    "Rendering a real, identifiable person without permission",
+    "Presenting a synthetic presenter as real",
+    "A talking head with no evidence"
+  ],
+  "status": "active",
+  "sources": [
+    "templates/video/formats/video-essay.json",
+    "templates/video/adapters/ai-avatar.json"
+  ]
+}

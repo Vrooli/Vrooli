@@ -1,5 +1,6 @@
 import { ChevronRight } from "lucide-react";
 
+import { Button } from "@vrooli/react-component-library/Button/2";
 interface BreadcrumbProps {
   items: Array<{
     label: string;
@@ -14,13 +15,13 @@ export function Breadcrumb({ items }: BreadcrumbProps) {
         <span key={index} className="flex items-center gap-2">
           {index > 0 && <ChevronRight className="h-4 w-4" />}
           {item.onClick ? (
-            <button
+            <Button
               type="button"
               onClick={item.onClick}
               className="hover:text-white transition"
             >
               {item.label}
-            </button>
+            </Button>
           ) : (
             <span className="text-white">{item.label}</span>
           )}

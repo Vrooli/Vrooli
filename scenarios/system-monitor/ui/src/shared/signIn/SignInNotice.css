@@ -1,0 +1,17 @@
+/* Also shown among the shared panels' own styles, so each rule names the notice first. */
+.sign-in-notice { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); margin-bottom: var(--space-lg); padding: var(--space-sm) var(--space-md); border: 1px solid var(--color-border); border-radius: var(--radius-panel); background: var(--color-surface); }
+.sign-in-notice p { margin: 0; }
+.sign-in-notice .sign-in-notice__title { color: var(--color-foreground); font-weight: 600; }
+.sign-in-notice .sign-in-notice__why { color: var(--color-text-secondary); font-size: var(--font-size-sm); }
+.sign-in-notice button[type='button'] { flex: none; min-height: 2.75rem; border-color: transparent; background: var(--color-primary); color: var(--color-primary-text); }
+.sign-in-notice button[type='button']:hover { background: var(--color-primary-hover); }
+
+@media (max-width: 30rem) {
+  .sign-in-notice { flex-direction: column; align-items: stretch; }
+}
+
+/* Nothing is on its way behind the notice, so the page doesn't look as if it were. */
+.sign-in-notice:not([data-partly]) ~ * :is(.loading-skeleton, .log-table--loading) { display: none; }
+.sign-in-notice ~ * [data-rcl-skeleton],
+.sign-in-notice ~ * [data-rcl-skeleton]::before,
+.sign-in-notice ~ * [data-rcl-skeleton]::after { animation: none; }

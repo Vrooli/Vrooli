@@ -2,16 +2,52 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
-    <title>Prompt Manager - Vrooli</title>
-    <meta name="description" content="Modern prompt management interface with stunning visual design" />
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <link rel="icon" type="image/svg+xml" href="public/prompt-manager-icon.svg" />
+    <link rel="manifest" href="public/site.webmanifest" crossorigin="use-credentials" />
+    <link rel="apple-touch-icon" href="public/prompt-manager-icon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fffdf4" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#162338" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <style>
+      html, body { margin: 0; background: #fffdf4; color: #22334a; }
+      #root { min-height: 100dvh; }
+      .pm-boot { display: grid; grid-template-rows: 76px 1fr; min-height: 100dvh; font: 700 15px/1.4 "Nunito Conversation", system-ui, sans-serif; background: #fffdf4; }
+      .pm-boot-head { display: flex; align-items: center; gap: 14px; padding: 0 24px; border-bottom: 2px solid #22334a; }
+      .pm-boot-brand { display: inline-flex; align-items: center; gap: 8px; font: 800 24px/1 "Baloo 2", system-ui, sans-serif; letter-spacing: -.04em; }
+      .pm-boot-mark { width: 36px; height: 36px; border: 2px solid #22334a; border-radius: 50%; background: #ffcc56; }
+      .pm-boot-nav { display: flex; gap: 10px; margin-left: 12px; }
+      .pm-boot-nav i { width: 58px; height: 30px; border-radius: 10px; background: #f6efda; }
+      .pm-boot-search { margin-left: auto; width: min(230px, 24vw); height: 42px; border: 1px solid #dcd8c9; border-radius: 14px; background: #f6efda; }
+      .pm-boot-avatar { width: 44px; height: 44px; border: 2px solid #22334a; border-radius: 50%; }
+      .pm-boot-main { background: radial-gradient(#24395418 1px, transparent 1px) 0 0 / 17px 17px, #f6efda; padding: 40px 20px; }
+      .pm-boot-page { width: min(100%, 820px); margin: 0 auto; display: grid; gap: 14px; }
+      .pm-boot-line, .pm-boot-title, .pm-boot-card { background: linear-gradient(90deg, #f6efda 0%, #fffdf4 50%, #f6efda 100%); background-size: 200% 100%; animation: pm-boot-shimmer 1.5s ease-in-out infinite; }
+      .pm-boot-line { width: 52%; height: 18px; border-radius: 9px; }
+      .pm-boot-title { width: 36%; height: 46px; border-radius: 14px; }
+      .pm-boot-card { height: 168px; border: 2px solid #22334a; border-radius: 23px; box-shadow: 0 4px #22334a; background-color: #fffdf4; }
+      @keyframes pm-boot-shimmer { to { background-position: -200% 0; } }
+      @media (prefers-color-scheme: dark) {
+        html, body, .pm-boot { background: #20334b; color: #fffdf4; }
+        .pm-boot-head { border-color: #fffdf4; }
+        .pm-boot-mark { border-color: #fffdf4; }
+        .pm-boot-nav i, .pm-boot-search { background: #162338; border-color: #475d77; }
+        .pm-boot-avatar { border-color: #fffdf4; }
+        .pm-boot-main { background: radial-gradient(#ffffff14 1px, transparent 1px) 0 0 / 17px 17px, #162338; }
+        .pm-boot-line, .pm-boot-title, .pm-boot-card { background-color: #162338; }
+      }
+      @media (prefers-reduced-motion: reduce) { .pm-boot-line, .pm-boot-title, .pm-boot-card { animation: none; } }
+    </style>
+    <title>Worlds · Agent conversations and work</title>
+    <meta name="description" content="Chat with agents, follow their work, and reuse prompts, templates and skills." />
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="pm-boot" role="status" aria-label="Opening Worlds">
+      <div class="pm-boot-head" aria-hidden="true"><span class="pm-boot-brand"><span class="pm-boot-mark"></span>Worlds</span><span class="pm-boot-nav"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="pm-boot-search"></span><span class="pm-boot-avatar"></span></div>
+      <div class="pm-boot-main" aria-hidden="true"><div class="pm-boot-page"><span class="pm-boot-line"></span><span class="pm-boot-title"></span><span class="pm-boot-card"></span><span class="pm-boot-card"></span></div></div>
+    </div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

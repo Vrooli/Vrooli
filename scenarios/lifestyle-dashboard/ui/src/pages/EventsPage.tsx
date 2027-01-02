@@ -13,6 +13,9 @@ import { useState, useCallback, useMemo } from "react";
 import { EventRow } from "../components/dashboard";
 import { Card } from "../components/ui";
 import { fetchEvents, fetchDomains } from "../lib/api";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
 
 type TimeRangePreset = "all" | "today" | "week" | "month" | "custom";
 
@@ -167,21 +170,21 @@ export default function EventsPage() {
           </p>
         </div>
         {hasFilters && (
-          <button
+          <RclButton type="submit"
             onClick={clearFilters}
             className="flex items-center gap-1 px-3 py-1.5 text-sm rounded-lg bg-slate-700 text-slate-300 hover:bg-slate-600 transition-colors"
           >
             <X className="w-4 h-4" />
             Clear filters
-          </button>
+          </RclButton>
         )}
-        <button
+        <RclButton type="submit"
           onClick={() => eventsQuery.refetch()}
           className="p-2 rounded-lg bg-white/5 hover:bg-white/10 transition-colors"
           disabled={eventsQuery.isFetching}
         >
           <RefreshCw className={`w-5 h-5 ${eventsQuery.isFetching ? "animate-spin" : ""}`} />
-        </button>
+        </RclButton>
       </div>
 
       {/* Filters */}
@@ -193,37 +196,24 @@ export default function EventsPage() {
           {/* Domain filter */}
           <div>
             <label htmlFor="domain-filter" className="sr-only">Filter by domain</label>
-            <select
+            <RclSelect options={[{ value: "", label: "All domains" }, ...(domainsQuery.data?.domains ?? []).map((domain: { name: string; display_name: string }) => ({ value: String(domain.name), label: String(domain.display_name) }))]}
               id="domain-filter"
               value={selectedDomain}
-              onChange={(e) => handleDomainChange(e.target.value)}
+              onValueChange={(selectedValue) => handleDomainChange(selectedValue)}
               className="bg-slate-800 border border-white/10 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="">All domains</option>
-              {domainsQuery.data?.domains?.map((domain: { name: string; display_name: string }) => (
-                <option key={domain.name} value={domain.name}>
-                  {domain.display_name}
-                </option>
-              ))}
-            </select>
+            ></RclSelect>
           </div>
 
           {/* Time range filter [REQ:LD-QUERY-FILTER] */}
           <div className="flex items-center gap-2">
             <Calendar className="w-4 h-4 text-slate-400" />
-            <select
+            <RclSelect options={[...timeRangeOptions.map((option) => ({ value: String(option.value), label: String(option.label) }))]}
               id="time-range-filter"
               value={timeRange}
-              onChange={(e) => handleTimeRangeChange(e.target.value as TimeRangePreset)}
+              onValueChange={(selectedValue) => handleTimeRangeChange(selectedValue as TimeRangePreset)}
               className="bg-slate-800 border border-white/10 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
               data-testid="time-range-filter"
-            >
-              {timeRangeOptions.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
+            ></RclSelect>
           </div>
         </div>
 
@@ -231,7 +221,7 @@ export default function EventsPage() {
         {timeRange === "custom" && (
           <div className="flex flex-wrap items-center gap-4 pt-3 border-t border-white/10">
             <span className="text-sm text-slate-400">From:</span>
-            <input
+            <RclInput
               type="date"
               value={customStart}
               onChange={(e) => handleCustomDateChange("start", e.target.value)}
@@ -239,7 +229,7 @@ export default function EventsPage() {
               data-testid="custom-start-date"
             />
             <span className="text-sm text-slate-400">To:</span>
-            <input
+            <RclInput
               type="date"
               value={customEnd}
               onChange={(e) => handleCustomDateChange("end", e.target.value)}
@@ -252,7 +242,7 @@ export default function EventsPage() {
       </Card>
 
       {/* Events list */}
-      <Card padding="lg">
+      <Card padding="spacious">
         {eventsQuery.isLoading ? (
           <div className="text-center py-12 text-slate-500">Loading events...</div>
         ) : eventsQuery.data?.events && eventsQuery.data.events.length > 0 ? (
@@ -271,12 +261,12 @@ export default function EventsPage() {
                 : "Events will appear here when domain scenarios report them"}
             </p>
             {hasFilters && (
-              <button
+              <RclButton type="submit"
                 onClick={clearFilters}
                 className="mt-4 px-4 py-2 text-sm bg-blue-600 hover:bg-blue-500 rounded-lg transition-colors"
               >
                 Clear all filters
-              </button>
+              </RclButton>
             )}
           </div>
         )}

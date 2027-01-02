@@ -1,0 +1,39 @@
+{
+  "createdAt": "2026-12-05T00:00:00Z",
+  "defaultScope": "work-scope",
+  "description": "Write a subsystem's smallest typed model and its proofs first, point every reader at it, and delete every local copy, so code, duplication and agent attention all shrink. For subsystems with facts in several homes, links guessed from text, rules restated in many files, or agents re-deriving facts a tool could compute.",
+  "entry": "SKILL.md",
+  "icon": "sigma",
+  "id": "formalize-to-simplify",
+  "kind": "skill",
+  "license": "CC-BY-4.0",
+  "modes": [
+    "practice",
+    "architecture"
+  ],
+  "name": "Formalize to Simplify",
+  "origin": {
+    "kind": "authored"
+  },
+  "requires": {
+    "commands": [
+      "python3"
+    ]
+  },
+  "revision": 1,
+  "schemaVersion": 1,
+  "status": "active",
+  "tags": [
+    "practice",
+    "formal-methods",
+    "lean",
+    "ssot",
+    "debt-reduction",
+    "simplification"
+  ],
+  "targetDimensions": [
+    "structure",
+    "docs"
+  ],
+  "updatedAt": "2026-12-05T00:00:00Z"
+}

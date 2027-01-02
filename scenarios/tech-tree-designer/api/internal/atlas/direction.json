@@ -1,0 +1,906 @@
+[
+  {
+    "kind": "tile",
+    "id": "understanding",
+    "data": {
+      "id": "understanding",
+      "parent": "",
+      "kind": "sector",
+      "name": "Shared understanding",
+      "description": "Keep the reasons for a plan alongside the things we expect to build. A new operator should be able to recover the argument without the original conversation.",
+      "order": 0,
+      "source": "http://localhost:20420/preview/atlas-living-systems--terrain/research.html#readiness",
+      "color": "#2ddbb5"
+    }
+  },
+  {
+    "kind": "tile",
+    "id": "intent",
+    "data": {
+      "id": "intent",
+      "parent": "understanding",
+      "kind": "domain",
+      "name": "Direction",
+      "description": "Record what we want, alternatives we could choose and what would change our minds.",
+      "order": 0,
+      "source": "http://localhost:20420/preview/atlas-living-systems--terrain/research.html#contract"
+    }
+  },
+  {
+    "kind": "tile",
+    "id": "memory",
+    "data": {
+      "id": "memory",
+      "parent": "intent",
+      "kind": "capability",
+      "name": "Preserve intent",
+      "description": "Capture a question without classifying it. Add a hypothesis, conflicting evidence, a decision and its outcome over time.",
+      "order": 0,
+      "source": "http://localhost:20420/preview/atlas-living-systems--terrain/research.html#contract"
+    }
+  },
+  {
+    "kind": "tile",
+    "id": "notebook",
+    "data": {
+      "id": "notebook",
+      "parent": "memory",
+      "kind": "app",
+      "name": "Atlas",
+      "description": "Maintain the shared model, including unclassified thoughts and earlier interpretations.",
+      "order": 0,
+      "source": "http://localhost:20420/preview/atlas-living-systems--terrain/research.html#compass",
+      "checks": [
+        "Give a new reader only this world. Ask why Atlas exists, what remains uncertain and what they would check next."
+      ]
+    }
+  },
+  {
+    "kind": "connection",
+    "id": "candidate-notebook",
+    "data": {
+      "id": "candidate-notebook",
+      "target": "notebook",
+      "system": "tech-tree-designer",
+      "relation": "reuse",
+      "status": "proposed",
+      "role": "Maintain the shared model, including unclassified thoughts and earlier interpretations.",
+      "rationale": "Candidate owner for this role. Check the current implementation before reuse.",
+      "risk": "Give a new reader only this world. Ask why Atlas exists, what remains uncertain and what they would check next.",
+      "evidence": [
+        "http://localhost:20420/preview/atlas-living-systems--terrain/research.html#compass"
+      ]
+    }
+  },
+  {
+    "kind": "tile",
+    "id": "recall",
+    "data": {
+      "id": "recall",
+      "parent": "memory",
+      "kind": "app",
+      "name": "Vrooli Memory",
+      "description": "Recover the historical record behind a claim.",
+      "order": 1,
+      "source": "http://localhost:20420/preview/atlas-living-systems--terrain/research.html#foundation",
+      "checks": [
+        "Locate the original source for a changed assumption and identify what the newer decision superseded."
+      ]
+    }
+  },
+  {
+    "kind": "connection",
+    "id": "candidate-recall",
+    "data": {
+      "id": "candidate-recall",
+      "target": "recall",
+      "system": "vrooli-memory",
+      "relation": "reuse",
+      "status": "proposed",
+      "role": "Recover the historical record behind a claim.",
+      "rationale": "Candidate owner for this role. Check the current implementation before reuse.",
+      "risk": "Locate the original source for a changed assumption and identify what the newer decision superseded.",
+      "evidence": [
+        "http://localhost:20420/preview/atlas-living-systems--terrain/research.html#foundation"
+      ]
+    }
+  },
+  {
+    "kind": "tile",
+    "id": "inquiry",
+    "data": {
+      "id": "inquiry",
+      "parent": "understanding",
+      "kind": "domain",
+      "name": "Investigation",
+      "description": "Turn a gap in understanding into a bounded question with an owner and a way to check the answer.",
+      "order": 1,
+      "source": "http://localhost:20420/preview/atlas-living-systems--terrain/research.html#foundation"
+    }
+  },
+  {
+    "kind": "tile",
+    "id": "test-belief",
+    "data": {
+      "id": "test-belief",
+      "parent": "inquiry",
+      "kind": "capability",
+      "name": "Test a belief",
+      "description": "Look for the evidence that could overturn a recommendation.",
+      "order": 0,
+      "source": "http://localhost:20420/preview/atlas-living-systems--terrain/research.html#readiness"
+    }
+  },
+  {
+    "kind": "tile",
+    "id": "research",
+    "data": {
+      "id": "research",
+      "parent": "test-belief",
+      "kind": "app",
+      "name": "Research Desk",
+      "description": "Conduct an investigation and report both supporting and contradictory observations.",
+      "order": 0,
+      "source": "http://localhost:20420/preview/atlas-living-systems--terrain/research.html#foundation",
+      "checks": [
+        "Return a dated observation, a credible counterexample and the alternative each would favor."
+      ]
+    }
+  },
+  {
+    "kind": "connection",
+    "id": "candidate-research",
+    "data": {
+      "id": "candidate-research",
+      "target": "research",
+      "system": "research-desk",
+      "relation": "reuse",
+      "status": "proposed",
+      "role": "Conduct an investigation and report both supporting and contradictory observations.",
+      "rationale": "Candidate owner for this role. Check the current implementation before reuse.",
+      "risk": "Return a dated observation, a credible counterexample and the alternative each would favor.",
+      "evidence": [
+        "http://localhost:20420/preview/atlas-living-systems--terrain/research.html#foundation"
+      ]
+    }
+  },
+  {
+    "kind": "tile",
+    "id": "design-study",
+    "data": {
+      "id": "design-study",
+      "parent": "test-belief",
+      "kind": "app",
+      "name": "Web Studio",
+      "description": "Keep the Compass design and the evidence behind its interaction choices.",
+      "order": 1,
+      "source": "http://localhost:20420/preview/atlas-living-systems--terrain/research.html#compass",
+      "checks": [
+        "Repeat a planning decision at desktop and phone widths. Verify that the same assumptions are visible in both."
+      ]
+    }
+  },
+  {
+    "kind": "connection",
+    "id": "candidate-design-study",
+    "data": {
+      "id": "candidate-design-study",
+      "target": "design-study",
+      "system": "web-studio",
+      "relation": "reuse",
+      "status": "proposed",
+      "role": "Keep the Compass design and the evidence behind its interaction choices.",
+      "rationale": "Candidate owner for this role. Check the current implementation before reuse.",
+      "risk": "Repeat a planning decision at desktop and phone widths. Verify that the same assumptions are visible in both.",
+      "evidence": [
+        "http://localhost:20420/preview/atlas-living-systems--terrain/research.html#compass"
+      ]
+    }
+  },
+  {
+    "kind": "tile",
+    "id": "architecture",
+    "data": {
+      "id": "architecture",
+      "parent": "",
+      "kind": "sector",
+      "name": "Software architecture",
+      "description": "Compare planned capabilities with observed software and expose the boundaries that could break a release.",
+      "order": 1,
+      "source": "http://localhost:20420/preview/atlas-living-systems--terrain/research.html#field",
+      "color": "#55a9ff"
+    }
+  },
+  {
+    "kind": "tile",
+    "id": "scope",
+    "data": {
+      "id": "scope",
+      "parent": "architecture",
+      "kind": "domain",
+      "name": "Capability design",
+      "description": "Compare different boundaries for the same work.",
+      "order": 0,
+      "source": "http://localhost:20420/preview/atlas-living-systems--terrain/research.html#matching"
+    }
+  },
+  {
+    "kind": "tile",
+    "id": "inventory",
+    "data": {
+      "id": "inventory",
+      "parent": "scope",
+      "kind": "capability",
+      "name": "Map existing systems",
+      "description": "Identify possible providers and retain the evidence still needed to establish a match.",
+      "order": 0,
+      "source": "http://localhost:20420/preview/atlas-living-systems--terrain/research.html#matching"
+    }
+  },
+  {
+    "kind": "tile",
+    "id": "dependency-map",
+    "data": {
+      "id": "dependency-map",
+      "parent": "inventory",
+      "kind": "app",
+      "name": "Scenario Dependency Analyzer",
+      "description": "Discover declared and observed software dependencies.",
+      "order": 0,
+      "source": "http://localhost:20420/preview/atlas-living-systems--terrain/research.html#field",
+      "checks": [
+        "Compare the scan with both readers of an authorization reply. Report missing evidence explicitly."
+      ]
+    }
+  },
+  {
+    "kind": "connection",
+    "id": "candidate-dependency-map",
+    "data": {
+      "id": "candidate-dependency-map",
+      "target": "dependency-map",
+      "system": "scenario-dependency-analyzer",
+      "relation": "reuse",
+      "status": "proposed",
+      "role": "Discover declared and observed software dependencies.",
+      "rationale": "Candidate owner for this role. Check the current implementation before reuse.",
+      "risk": "Compare the scan with both readers of an authorization reply. Report missing evidence explicitly.",
+      "evidence": [
+        "http://localhost:20420/preview/atlas-living-systems--terrain/research.html#field"
+      ]
+    }
+  },
+  {
+    "kind": "tile",
+    "id": "integration",
+    "data": {
+      "id": "integration",
+      "parent": "architecture",
+      "kind": "domain",
+      "name": "Integration",
+      "description": "Test an interface through each consumer, including failures and retries.",
+      "order": 1,
+      "source": "http://localhost:20420/preview/atlas-living-systems--terrain/research.html#assurance"
+    }
+  },
+  {
+    "kind": "tile",
+    "id": "handoff",
+    "data": {
+      "id": "handoff",
+      "parent": "integration",
+      "kind": "capability",
+      "name": "Share a device safely",
+      "description": "A proposed authorization reply change can affect sharing and attachment differently.",
+      "order": 0,
+      "source": "http://localhost:20420/preview/atlas-living-systems--terrain/research.html#field"
+    }
+  },
+  {
+    "kind": "tile",
+    "id": "authority",
+    "data": {
+      "id": "authority",
+      "parent": "handoff",
+      "kind": "app",
+      "name": "Agent Manager",
+      "description": "Issue an authorization reply for sharing and verifying a turn.",
+      "order": 0,
+      "source": "http://localhost:20420/preview/atlas-living-systems--terrain/research.html#field",
+      "checks": [
+        "Add a handoff ID to a local reply fixture and run it against both readers."
+      ]
+    }
+  },
+  {
+    "kind": "connection",
+    "id": "candidate-authority",
+    "data": {
+      "id": "candidate-authority",
+      "target": "authority",
+      "system": "agent-manager",
+      "relation": "reuse",
+      "status": "proposed",
+      "role": "Issue an authorization reply for sharing and verifying a turn.",
+      "rationale": "Candidate owner for this role. Check the current implementation before reuse.",
+      "risk": "Add a handoff ID to a local reply fixture and run it against both readers.",
+      "evidence": [
+        "http://localhost:20420/preview/atlas-living-systems--terrain/research.html#field"
+      ]
+    }
+  },
+  {
+    "kind": "tile",
+    "id": "console",
+    "data": {
+      "id": "console",
+      "parent": "handoff",
+      "kind": "app",
+      "name": "Web Console",
+      "description": "Share access and relay the authorization reply.",
+      "order": 1,
+      "source": "http://localhost:20420/preview/atlas-living-systems--terrain/research.html#field",
+      "checks": [
+        "Confirm whether a successful share preserved the handoff ID."
+      ]
+    }
+  },
+  {
+    "kind": "connection",
+    "id": "candidate-console",
+    "data": {
+      "id": "candidate-console",
+      "target": "console",
+      "system": "web-console",
+      "relation": "reuse",
+      "status": "proposed",
+      "role": "Share access and relay the authorization reply.",
+      "rationale": "Candidate owner for this role. Check the current implementation before reuse.",
+      "risk": "Confirm whether a successful share preserved the handoff ID.",
+      "evidence": [
+        "http://localhost:20420/preview/atlas-living-systems--terrain/research.html#field"
+      ]
+    }
+  },
+  {
+    "kind": "tile",
+    "id": "attachment",
+    "data": {
+      "id": "attachment",
+      "parent": "handoff",
+      "kind": "app",
+      "name": "Device Control",
+      "description": "Verify a turn before allowing attachment.",
+      "order": 2,
+      "source": "http://localhost:20420/preview/atlas-living-systems--terrain/research.html#field",
+      "checks": [
+        "Compare the proposed field with the current reply, an unrelated field and a wrong-device request."
+      ]
+    }
+  },
+  {
+    "kind": "connection",
+    "id": "candidate-attachment",
+    "data": {
+      "id": "candidate-attachment",
+      "target": "attachment",
+      "system": "device-control",
+      "relation": "reuse",
+      "status": "proposed",
+      "role": "Verify a turn before allowing attachment.",
+      "rationale": "Candidate owner for this role. Check the current implementation before reuse.",
+      "risk": "Compare the proposed field with the current reply, an unrelated field and a wrong-device request.",
+      "evidence": [
+        "http://localhost:20420/preview/atlas-living-systems--terrain/research.html#field"
+      ]
+    }
+  },
+  {
+    "kind": "tile",
+    "id": "planning",
+    "data": {
+      "id": "planning",
+      "parent": "",
+      "kind": "sector",
+      "name": "Development choices",
+      "description": "Compare ways forward, including waiting for information, then check what actually happened.",
+      "order": 2,
+      "source": "http://localhost:20420/preview/atlas-living-systems--terrain/research.html#logic",
+      "color": "#f8b55f"
+    }
+  },
+  {
+    "kind": "tile",
+    "id": "choices",
+    "data": {
+      "id": "choices",
+      "parent": "planning",
+      "kind": "domain",
+      "name": "Strategy",
+      "description": "Separate conditional estimates from decisions about investment.",
+      "order": 0,
+      "source": "http://localhost:20420/preview/atlas-living-systems--terrain/research.html#logic"
+    }
+  },
+  {
+    "kind": "tile",
+    "id": "sequence",
+    "data": {
+      "id": "sequence",
+      "parent": "choices",
+      "kind": "capability",
+      "name": "Choose a commitment",
+      "description": "Include shared prerequisites, the cost of waiting and opportunities to learn.",
+      "order": 0,
+      "source": "http://localhost:20420/preview/atlas-living-systems--terrain/research.html#logic"
+    }
+  },
+  {
+    "kind": "tile",
+    "id": "review-path",
+    "data": {
+      "id": "review-path",
+      "parent": "sequence",
+      "kind": "app",
+      "name": "Portfolio review",
+      "description": "Evaluate a proposed sequence against authoritative evidence and other uses of resources. This is a proposed workflow.",
+      "order": 0,
+      "source": "http://localhost:20420/preview/atlas-living-systems--terrain/research.html#logic",
+      "checks": [
+        "Compare holding, one reversible step and a full commitment on the same cases and budget."
+      ]
+    }
+  },
+  {
+    "kind": "tile",
+    "id": "delivery",
+    "data": {
+      "id": "delivery",
+      "parent": "planning",
+      "kind": "domain",
+      "name": "Delivery",
+      "description": "Move from a planning decision to independently reviewed work.",
+      "order": 1,
+      "source": "http://localhost:20420/preview/atlas-living-systems--terrain/research.html#team"
+    }
+  },
+  {
+    "kind": "tile",
+    "id": "handover",
+    "data": {
+      "id": "handover",
+      "parent": "delivery",
+      "kind": "capability",
+      "name": "Hand off a plan",
+      "description": "Give each participant a bounded scope and replayable checks. Preserve the limits of their authority.",
+      "order": 0,
+      "source": "http://localhost:20420/preview/atlas-living-systems--terrain/research.html#team"
+    }
+  },
+  {
+    "kind": "tile",
+    "id": "implementation",
+    "data": {
+      "id": "implementation",
+      "parent": "handover",
+      "kind": "app",
+      "name": "Plan Manager",
+      "description": "Maintain executable implementation plans and their evidence.",
+      "order": 0,
+      "source": "http://localhost:20420/preview/atlas-living-systems--terrain/research.html#foundation",
+      "checks": [
+        "Trace a proposed step to explicit acceptance checks and its prerequisites."
+      ]
+    }
+  },
+  {
+    "kind": "connection",
+    "id": "candidate-implementation",
+    "data": {
+      "id": "candidate-implementation",
+      "target": "implementation",
+      "system": "plan-manager",
+      "relation": "reuse",
+      "status": "proposed",
+      "role": "Maintain executable implementation plans and their evidence.",
+      "rationale": "Candidate owner for this role. Check the current implementation before reuse.",
+      "risk": "Trace a proposed step to explicit acceptance checks and its prerequisites.",
+      "evidence": [
+        "http://localhost:20420/preview/atlas-living-systems--terrain/research.html#foundation"
+      ]
+    }
+  },
+  {
+    "kind": "tile",
+    "id": "coordination",
+    "data": {
+      "id": "coordination",
+      "parent": "handover",
+      "kind": "app",
+      "name": "Swarm Manager",
+      "description": "Coordinate work subject to the current grant and owner constraints.",
+      "order": 1,
+      "source": "http://localhost:20420/preview/atlas-living-systems--terrain/research.html#foundation",
+      "checks": [
+        "Show that a claim in Atlas does not create execution authority or launch an agent."
+      ]
+    }
+  },
+  {
+    "kind": "connection",
+    "id": "candidate-coordination",
+    "data": {
+      "id": "candidate-coordination",
+      "target": "coordination",
+      "system": "swarm-manager",
+      "relation": "reuse",
+      "status": "proposed",
+      "role": "Coordinate work subject to the current grant and owner constraints.",
+      "rationale": "Candidate owner for this role. Check the current implementation before reuse.",
+      "risk": "Show that a claim in Atlas does not create execution authority or launch an agent.",
+      "evidence": [
+        "http://localhost:20420/preview/atlas-living-systems--terrain/research.html#foundation"
+      ]
+    }
+  },
+  {
+    "kind": "thought",
+    "id": "atlas-purpose",
+    "data": {
+      "id": "atlas-purpose",
+      "source": "Conversation",
+      "by": "Operator goal · summarized",
+      "body": "Atlas should let people and agents plan Vrooli together and continually improve their understanding of what exists, where it is going and why. A thought should survive even if the original chat disappears.",
+      "at": "2026-12-31T19:00:00-05:00",
+      "reference": "http://localhost:20420/preview/atlas-living-systems--terrain/research.html#readiness",
+      "checks": [
+        "Write down the purpose of Atlas without opening a chat transcript.",
+        "Find the chosen design, an unresolved question and a source that can challenge the answer.",
+        "Change a premise in a fork. Locate the decision that now needs review."
+      ]
+    }
+  },
+  {
+    "kind": "belief",
+    "id": "atlas-purpose",
+    "data": {
+      "id": "atlas-purpose",
+      "at": "2026-12-31T19:00:00-05:00",
+      "targets": [
+        "understanding"
+      ],
+      "systems": [],
+      "priority": 0,
+      "structure": {
+        "hypothesis": "Can someone recover the direction of Vrooli without the original conversations?",
+        "assumption": "A source, rationale and next test give the next reader enough context to challenge a decision.",
+        "alternative": "Leave decisions with individual projects and use Atlas only to navigate their records.",
+        "unknown": "Can a new reader distinguish the intended future, observed software and untested assumptions?",
+        "investigation": "Give a new reader this world without the commissioning conversation. Ask for one decision, one competing design and the observation that could change the choice.",
+        "trigger": "A reader cannot explain why the choice was made or cannot find its evidence."
+      }
+    }
+  },
+  {
+    "kind": "evidence",
+    "id": "study-atlas-purpose",
+    "data": {
+      "id": "study-atlas-purpose",
+      "thought": "atlas-purpose",
+      "at": "2026-12-31T19:00:00-05:00",
+      "stance": "Inconclusive",
+      "finding": "The design study proposes a fresh-reader trial. It does not establish that future readers can reconstruct the reasoning unaided.",
+      "source": "http://localhost:20420/preview/atlas-living-systems--terrain/research.html#readiness",
+      "expires": ""
+    }
+  },
+  {
+    "kind": "thought",
+    "id": "boundaries",
+    "data": {
+      "id": "boundaries",
+      "source": "Document",
+      "by": "Design possibility · illustrative",
+      "body": "A terminal could remain a standalone application or become an embeddable capability for other applications. This example raises a boundary question. It proposes no retirement.",
+      "at": "2026-12-31T19:00:00-05:00",
+      "reference": "http://localhost:20420/preview/atlas-living-systems--terrain/research.html#matching",
+      "checks": [
+        "Name a real consumer and the workflow it needs.",
+        "Test the same workflow through each proposed boundary, including an outage.",
+        "Preserve the strongest reason to retain the alternative."
+      ]
+    }
+  },
+  {
+    "kind": "belief",
+    "id": "boundaries",
+    "data": {
+      "id": "boundaries",
+      "at": "2026-12-31T19:00:00-05:00",
+      "targets": [
+        "console",
+        "inventory"
+      ],
+      "systems": [],
+      "priority": 0,
+      "structure": {
+        "hypothesis": "Should consumers embed the terminal or keep using Web Console separately?",
+        "assumption": "An embedded terminal could support every workflow that matters to existing consumers.",
+        "alternative": "Keep Web Console independently accessible and share just the terminal component.",
+        "unknown": "Which consumers need independent access, isolation or features that an embedded terminal would lose?",
+        "investigation": "Inventory the consumers and compare an independent console with an embedded component on the same tasks.",
+        "trigger": "A current consumer cannot complete a workflow, or integration costs exceed the saved maintenance."
+      }
+    }
+  },
+  {
+    "kind": "thought",
+    "id": "consumer-coverage",
+    "data": {
+      "id": "consumer-coverage",
+      "source": "Document",
+      "by": "Web Studio · field experiment",
+      "body": "A proposed handoff ID changes the reply from Agent Manager. The captured graph contains no direct edge between the three owners. Is that enough to ship Agent Manager alone?",
+      "at": "2026-12-31T19:00:00-05:00",
+      "reference": "http://localhost:20420/preview/atlas-living-systems--terrain/research.html#field",
+      "checks": [
+        "Compare the captured imports with all three owners and record extraction errors.",
+        "Measure share and attach separately for each reply shape.",
+        "Check that a wrong device remains refused and an unrelated field still fails."
+      ]
+    }
+  },
+  {
+    "kind": "belief",
+    "id": "consumer-coverage",
+    "data": {
+      "id": "consumer-coverage",
+      "at": "2026-12-31T19:00:00-05:00",
+      "targets": [
+        "handoff"
+      ],
+      "systems": [],
+      "priority": 0,
+      "structure": {
+        "hypothesis": "An empty import graph might mean a reply change can ship independently.",
+        "assumption": "The scan includes every consumer and a successful share predicts a successful attach.",
+        "alternative": "Change the attachment reader first. Separately test the share reader before forwarding the new field.",
+        "unknown": "Which other consumers are absent from the scan?",
+        "investigation": "Replay the proposed authorization reply through both readers. Keep the wrong-device and unrelated-field controls.",
+        "trigger": "A source revision changes, or a newly identified reader handles the field differently."
+      }
+    }
+  },
+  {
+    "kind": "evidence",
+    "id": "study-consumer-coverage",
+    "data": {
+      "id": "study-consumer-coverage",
+      "thought": "consumer-coverage",
+      "at": "2026-12-31T19:00:00-05:00",
+      "stance": "Challenges",
+      "finding": "At revision ce228280d2de the constructed reply yielded HTTP 200 for sharing and 503 for attachment. Updating the attach reader restored 200. The proxy still dropped the ID. These synthetic requests do not establish current compatibility.",
+      "source": "http://localhost:20420/preview/atlas-living-systems--terrain/research.html#field",
+      "expires": ""
+    }
+  },
+  {
+    "kind": "thought",
+    "id": "delivery-evidence",
+    "data": {
+      "id": "delivery-evidence",
+      "source": "Document",
+      "by": "Web Studio · contributor study",
+      "body": "A person or agent needs enough information to reproduce a result before another task relies on it.",
+      "at": "2026-12-31T19:00:00-05:00",
+      "reference": "http://localhost:20420/preview/atlas-living-systems--terrain/research.html#team",
+      "checks": [
+        "Reject a reply with an expired ticket or reordered checks.",
+        "Request a correction for a failed check. Accept only after recording a successful replay.",
+        "Change a prerequisite and confirm the earlier record is read-only."
+      ]
+    }
+  },
+  {
+    "kind": "belief",
+    "id": "delivery-evidence",
+    "data": {
+      "id": "delivery-evidence",
+      "at": "2026-12-31T19:00:00-05:00",
+      "targets": [
+        "handover"
+      ],
+      "systems": [],
+      "priority": 0,
+      "structure": {
+        "hypothesis": "A bounded brief could let another contributor verify work independently.",
+        "assumption": "The reviewer can repeat each check using only the returned evidence and replay instructions.",
+        "alternative": "Keep the task with its original owner until another reviewer can reproduce it.",
+        "unknown": "Which observations are missing when the second contributor tries to replay the change?",
+        "investigation": "Give another reader a brief and one failed result. Ask for a correction, then change a prerequisite.",
+        "trigger": "The reviewer cannot reproduce a result or a changed prerequisite leaves an old approval active."
+      }
+    }
+  },
+  {
+    "kind": "evidence",
+    "id": "study-delivery-evidence",
+    "data": {
+      "id": "study-delivery-evidence",
+      "thought": "delivery-evidence",
+      "at": "2026-12-31T19:00:00-05:00",
+      "stance": "Inconclusive",
+      "finding": "The Compass rehearsal used declared names and simulated results. A local claim does not establish identity, capacity or permission to execute.",
+      "source": "http://localhost:20420/preview/atlas-living-systems--terrain/research.html#team",
+      "expires": ""
+    }
+  },
+  {
+    "kind": "thought",
+    "id": "economic-timing",
+    "data": {
+      "id": "economic-timing",
+      "source": "Document",
+      "by": "Web Studio · decision study",
+      "body": "Learning after the first release and learning after the entire plan can lead to very different choices, even with the same candidate apps.",
+      "at": "2026-12-31T19:00:00-05:00",
+      "reference": "http://localhost:20420/preview/atlas-living-systems--terrain/research.html#logic",
+      "checks": [
+        "Compare one-release and entire-path commitments on the fixed study.",
+        "Use a shared buyer pool once across alternatives.",
+        "Compare each feasible plan with holding cash and report missing receipts."
+      ]
+    }
+  },
+  {
+    "kind": "belief",
+    "id": "economic-timing",
+    "data": {
+      "id": "economic-timing",
+      "at": "2026-12-31T19:00:00-05:00",
+      "targets": [
+        "sequence"
+      ],
+      "systems": [],
+      "priority": 0,
+      "structure": {
+        "hypothesis": "Short commitments may preserve the ability to change course.",
+        "assumption": "A decision-relevant observation arrives before the next irreversible step.",
+        "alternative": "Wait for evidence, try a reversible pilot, commit to the full path or hold resources.",
+        "unknown": "What can we learn soon enough to alter the next release, and at what cost?",
+        "investigation": "Compare the same scenarios under different information dates. Include the cost of measurement and lost selling time.",
+        "trigger": "The first move changes when the observation arrives later, or waiting is worth more than starting."
+      }
+    }
+  },
+  {
+    "kind": "evidence",
+    "id": "study-economic-timing",
+    "data": {
+      "id": "study-economic-timing",
+      "thought": "economic-timing",
+      "at": "2026-12-31T19:00:00-05:00",
+      "stance": "Supports",
+      "finding": "Across 128 hypothetical cases the smallest worst shortfall rose from $19,208.32 for one release to $126,678.19 for a fixed path. These are illustrative dollars. No forecast or allocation for Vrooli follows from this example.",
+      "source": "http://localhost:20420/preview/atlas-living-systems--terrain/research.html#logic",
+      "expires": ""
+    }
+  },
+  {
+    "kind": "thought",
+    "id": "formal-limits",
+    "data": {
+      "id": "formal-limits",
+      "source": "Document",
+      "by": "Web Studio · simulation study",
+      "body": "A normal run can succeed with or without a guard on a missing receipt. Test the failure that distinguishes those designs.",
+      "at": "2026-12-31T19:00:00-05:00",
+      "reference": "http://localhost:20420/preview/atlas-living-systems--terrain/research.html#assurance",
+      "checks": [
+        "Compare the two guard settings on a normal request.",
+        "Lose a receipt and record whether the model blocks the handoff.",
+        "Edit a prerequisite and check that the old simulation is stale."
+      ]
+    }
+  },
+  {
+    "kind": "belief",
+    "id": "formal-limits",
+    "data": {
+      "id": "formal-limits",
+      "at": "2026-12-31T19:00:00-05:00",
+      "targets": [
+        "integration"
+      ],
+      "systems": [],
+      "priority": 0,
+      "structure": {
+        "hypothesis": "One successful simulation might justify trusting an interface.",
+        "assumption": "All material fault cases and all dependent behaviors are represented in the example.",
+        "alternative": "Require a counterexample search and revision-specific integration checks before relying on a provider.",
+        "unknown": "Which behavior has a machine-checkable model, and what still needs an owner-run integration test?",
+        "investigation": "Run a normal handoff and a missing-receipt handoff with the guard enabled, then bypass it in the model and compare.",
+        "trigger": "The contract, owner revision, fixture or consumer changes."
+      }
+    }
+  },
+  {
+    "kind": "evidence",
+    "id": "study-formal-limits",
+    "data": {
+      "id": "study-formal-limits",
+      "thought": "formal-limits",
+      "at": "2026-12-31T19:00:00-05:00",
+      "stance": "Challenges",
+      "finding": "In the Turn Queue sketch both guards passed a normal request. Omitting the receipt exposed the bypass. This distinguishes the two models without certifying deployed software.",
+      "source": "http://localhost:20420/preview/atlas-living-systems--terrain/research.html#assurance",
+      "expires": ""
+    }
+  },
+  {
+    "kind": "thought",
+    "id": "society-models",
+    "data": {
+      "id": "society-models",
+      "source": "Conversation",
+      "by": "Operator ambition · summarized",
+      "body": "Start from the functions a society might need and work down toward capabilities. Compare that map with what we can build today. Keep competing arrangements possible.",
+      "at": "2026-12-31T19:00:00-05:00",
+      "reference": "http://localhost:20420/preview/atlas-living-systems--terrain/research.html#models",
+      "checks": [
+        "Declare the population, resource and outcome to measure.",
+        "Keep the total supply fixed and vary access to the depot.",
+        "Name the assumption responsible for any changed recommendation."
+      ]
+    }
+  },
+  {
+    "kind": "belief",
+    "id": "society-models",
+    "data": {
+      "id": "society-models",
+      "at": "2026-12-31T19:00:00-05:00",
+      "targets": [
+        "scope",
+        "choices"
+      ],
+      "systems": [],
+      "priority": 0,
+      "structure": {
+        "hypothesis": "Different ways of organizing a society may imply different software boundaries.",
+        "assumption": "A sector map is a useful index for searching the space of possible tasks.",
+        "alternative": "Organize the same tasks around outcomes, resource constraints and institutions instead of sectors.",
+        "unknown": "Which model gives different advice for a named population, and what would discriminate between them?",
+        "investigation": "Compare two worlds with the same meal supply and different access constraints. Identify who is served, where and when.",
+        "trigger": "A model masks an unmet need or its advice reverses under another plausible allocation rule."
+      }
+    }
+  },
+  {
+    "kind": "evidence",
+    "id": "study-society-models",
+    "data": {
+      "id": "study-society-models",
+      "thought": "society-models",
+      "at": "2026-12-31T19:00:00-05:00",
+      "stance": "Inconclusive",
+      "finding": "The town and island exercise uses synthetic demand and costs. It cannot establish a complete ontology of software or predict the behavior of a real society.",
+      "source": "http://localhost:20420/preview/atlas-living-systems--terrain/research.html#models",
+      "expires": ""
+    }
+  },
+  {
+    "kind": "resolution",
+    "id": "compass-design",
+    "data": {
+      "id": "compass-design",
+      "thought": "atlas-purpose",
+      "at": "2026-12-31T19:00:00-05:00",
+      "choice": "Use Compass as the interaction reference. Plan describes intent, Connect compares it with observed systems, and Systems examines implementations and proposed changes.",
+      "reason": "The operator chose Compass for this redesign. Keeping the three perspectives connected lets one question travel from an idea to an owner and a test. This decision concerns the design only.",
+      "trigger": "A new reader confuses a proposal with observed behavior or loses the selected subject when moving between perspectives.",
+      "review": "",
+      "basis": "[\"[\\\"belief\\\",\\\"atlas-purpose\\\",1]\",\"[\\\"evidence\\\",\\\"study-atlas-purpose\\\",1]\",\"[\\\"thought\\\",\\\"atlas-purpose\\\",1]\",\"[\\\"tile\\\",\\\"understanding\\\",\\\"Shared understanding\\\",\\\"\\\",\\\"Keep the reasons for a plan alongside the things we expect to build. A new operator should be able to recover the argument without the original conversation.\\\",null,null,false]\"]"
+    }
+  }
+]

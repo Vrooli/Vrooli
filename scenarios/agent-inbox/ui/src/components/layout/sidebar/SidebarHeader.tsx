@@ -12,8 +12,8 @@ import {
   MoreVertical,
   ChevronDown,
 } from "lucide-react";
-import { Button } from "../../ui/button";
-import { Tooltip } from "../../ui/tooltip";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@vrooli/react-component-library/Tooltip/1";
 import { Dropdown, DropdownItem, DropdownSeparator } from "../../ui/dropdown";
 import type { Chat } from "./types";
 
@@ -86,7 +86,7 @@ export function SidebarHeader({
         <div className="flex-1" />
         {/* Collapse button - desktop only */}
         {onToggleCollapsed && (
-          <Tooltip content="Collapse sidebar">
+          <Tooltip placement="top" delay={300}><TooltipTrigger asChild>
             <button
               onClick={onToggleCollapsed}
               className="hidden lg:flex p-1.5 rounded-lg text-slate-500 hover:text-white hover:bg-white/10 transition-colors"
@@ -95,10 +95,10 @@ export function SidebarHeader({
             >
               <PanelLeftClose className="h-4 w-4" />
             </button>
-          </Tooltip>
+          </TooltipTrigger><TooltipContent>Collapse sidebar</TooltipContent></Tooltip>
         )}
         {onBulkOperate && displayChats.length > 0 && !searchIsActive && (
-          <Tooltip content={selectionMode ? "Cancel selection" : "Select multiple"}>
+          <Tooltip placement="top" delay={300}><TooltipTrigger asChild>
             <button
               onClick={() => {
                 if (selectionMode) {
@@ -117,7 +117,7 @@ export function SidebarHeader({
             >
               <CheckSquare className="h-4 w-4" />
             </button>
-          </Tooltip>
+          </TooltipTrigger><TooltipContent>{selectionMode ? "Cancel selection" : "Select multiple"}</TooltipContent></Tooltip>
         )}
         <div className="lg:hidden">
           <Dropdown
@@ -172,7 +172,7 @@ export function SidebarHeader({
             disabled={isCreatingChat || selectionMode}
             className="flex-1 justify-center gap-2"
             data-testid={sidebarTestIds.newChatButton}
-          >
+           shape="square" size="md">
             {isCreatingChat ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
@@ -187,7 +187,7 @@ export function SidebarHeader({
               className="px-2"
               data-testid="new-chat-dropdown"
               aria-label="Choose chat type"
-            >
+             shape="square" size="md">
               <ChevronDown className="h-4 w-4" />
             </Button>
           )}

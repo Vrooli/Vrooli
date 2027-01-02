@@ -1,0 +1,283 @@
+{
+  "schema": "vrooli.video.style-dimensions/v1",
+  "description": "Orthogonal style-card dimensions used by the seeded direction engine. A format says what the film is doing; these dimensions vary how it feels, moves and sounds so flagship directions are materially different instead of re-skins of one look. Selection is seeded, category-aware and checked against active productions in the same campaign.",
+  "sources": [
+    "docs/research/video/corpora/marketing-creative/lists/01-video-style-vocabulary.md",
+    "docs/research/video/corpora/design-intelligence/lists/12-aesthetics-isms-and-style-fusion.md",
+    "docs/research/video/corpora/design-intelligence/lists/05-color-and-accent.md",
+    "docs/research/video/corpora/design-intelligence/lists/06-motion-principles.md",
+    "docs/research/video/corpora/video-production-craft/lists/05-music-choice-and-picture-edit.md"
+  ],
+  "story_devices": [
+    {
+      "id": "experiment-then-reveal",
+      "name": "Experiment then reveal",
+      "mechanism": "Try something concrete in view, then show the measured or visible result.",
+      "guidance": "State the question in one line, show the attempt as real action, and make the result legible without narration.",
+      "suits": ["product-launch", "explainer", "social-ads", "game-world", "direct-response"]
+    },
+    {
+      "id": "rule-and-exception",
+      "name": "Rule then exception",
+      "mechanism": "Establish a simple rule, then break it once with a surprising exception or boundary case.",
+      "guidance": "The rule must be visible before the twist; the exception has to be earned and resolved, not just announced.",
+      "suits": ["product-launch", "explainer", "story", "game-world", "social-ads", "direct-response"]
+    },
+    {
+      "id": "before-after-rupture",
+      "name": "Before / after rupture",
+      "mechanism": "Show the before state, then rupture it with one decisive change and hold the after state.",
+      "guidance": "Keep the same frame, actor or object across the cut so the viewer sees exactly what changed.",
+      "suits": ["product-launch", "social-ads", "direct-response", "game-world", "story"]
+    },
+    {
+      "id": "hidden-mechanism",
+      "name": "Hidden mechanism",
+      "mechanism": "Open on a familiar result, then expose the unseen system that produces it.",
+      "guidance": "Draw or reveal only the pieces needed to explain the result; one persistent object carries continuity.",
+      "suits": ["explainer", "product-launch", "story"]
+    },
+    {
+      "id": "escalating-constraints",
+      "name": "Escalating constraints",
+      "mechanism": "Run the same task while one constraint tightens each beat until the payoff.",
+      "guidance": "Each escalation must visibly change the task; cut to the consequence, not a spoken list of constraints.",
+      "suits": ["game-world", "explainer", "social-ads", "direct-response"]
+    },
+    {
+      "id": "split-world-contrast",
+      "name": "Split-world contrast",
+      "mechanism": "Cut between two worlds, methods or states that share one structure and diverge on one variable.",
+      "guidance": "Match framing and timing between worlds; make the variable that differs unmistakable.",
+      "suits": ["product-launch", "social-ads", "explainer", "story", "direct-response"]
+    },
+    {
+      "id": "origin-build-log",
+      "name": "Origin / build log",
+      "mechanism": "Show how the thing was made in real artifacts, decisions and mistakes, ending on the working result.",
+      "guidance": "Use real source material and exact receipts; avoid a polished montage that hides the work.",
+      "suits": ["product-launch", "story", "direct-response"]
+    },
+    {
+      "id": "character-vs-system",
+      "name": "Character vs system",
+      "mechanism": "Put one actor with a clear want against a rule, environment or machine that pushes back.",
+      "guidance": "Give the actor readable intent and let the system respond visibly; resolve the conflict in one payoff.",
+      "suits": ["story", "game-world", "explainer", "social-ads"]
+    },
+    {
+      "id": "quiet-observation",
+      "name": "Quiet observation",
+      "mechanism": "Let one object, place or action carry the film with sparse text and sound.",
+      "guidance": "Hold long enough to notice detail, then land one precise turn or reveal; no filler narration.",
+      "suits": ["story", "product-launch", "explainer", "game-world", "direct-response"]
+    },
+    {
+      "id": "countdown-to-payoff",
+      "name": "Countdown to payoff",
+      "mechanism": "Use a visible count, sequence or timer to create forward pressure toward one payoff.",
+      "guidance": "Every step must change state; the final reveal must match the promise of the count.",
+      "suits": ["social-ads", "direct-response", "game-world", "product-launch", "explainer"]
+    }
+  ],
+  "palette_systems": [
+    {
+      "id": "paper-ink-signal",
+      "name": "Paper, ink and one signal",
+      "guidance": "Warm bone or paper ground, near-black type, one saturated signal colour reserved for action and proof.",
+      "suits": ["product-launch", "explainer", "story", "social-ads", "direct-response", "game-world"]
+    },
+    {
+      "id": "night-slate-amber",
+      "name": "Night slate and amber",
+      "guidance": "Cool charcoal/slate field, white type, amber or warm orange for the changed state; avoid neon purple default.",
+      "suits": ["product-launch", "explainer", "story", "game-world", "social-ads", "direct-response"]
+    },
+    {
+      "id": "botanical-daylight",
+      "name": "Botanical daylight",
+      "guidance": "Off-white/sage ground, leaf green and terracotta accents, natural-light surfaces and soft shadows.",
+      "suits": ["product-launch", "explainer", "story", "social-ads", "direct-response"]
+    },
+    {
+      "id": "monochrome-photo-accent",
+      "name": "Monochrome photo with graphic accent",
+      "guidance": "Black-and-white or duotone imagery with one flat saturated graphic shape carrying emphasis.",
+      "suits": ["product-launch", "explainer", "story", "game-world"]
+    },
+    {
+      "id": "editorial-primary-blocks",
+      "name": "Editorial primary blocks",
+      "guidance": "Cream ground with confident red/blue/yellow blocks, strong alignment and generous margins.",
+      "suits": ["explainer", "social-ads", "direct-response", "story"]
+    },
+    {
+      "id": "soft-neutral-deep-teal",
+      "name": "Soft neutral and deep teal",
+      "guidance": "Soft stone/sage neutrals, deep teal anchor and coral detail; calm contrast without washed-out haze.",
+      "suits": ["product-launch", "explainer", "social-ads", "direct-response"]
+    },
+    {
+      "id": "industrial-graphite-lime",
+      "name": "Industrial graphite and lime",
+      "guidance": "Graphite and concrete neutrals with a sharp lime marker for state change; utilitarian grids and hard edges.",
+      "suits": ["product-launch", "game-world", "social-ads", "direct-response"]
+    },
+    {
+      "id": "pastel-field-ink",
+      "name": "Pastel fields with ink",
+      "guidance": "Pale mint/lavender/peach fields with black ink type and one bright shape; playful but controlled.",
+      "suits": ["explainer", "story", "social-ads", "direct-response", "game-world"]
+    }
+  ],
+  "type_treatments": [
+    {
+      "id": "editorial-condensed-display",
+      "name": "Editorial condensed display",
+      "guidance": "Condensed uppercase display with tight leading; neutral sans for labels and captions.",
+      "suits": ["product-launch", "explainer", "social-ads", "direct-response"]
+    },
+    {
+      "id": "neo-grotesque-tight",
+      "name": "Neo-grotesque tight",
+      "guidance": "Tight-tracked grotesque headline in sentence case, heavy weights, crisp one-accent-word emphasis.",
+      "suits": ["product-launch", "explainer", "story", "social-ads", "direct-response", "game-world"]
+    },
+    {
+      "id": "geometric-display-mono-meta",
+      "name": "Geometric display with mono metadata",
+      "guidance": "Geometric sans for headline and a mono face for timestamps, counts and source labels.",
+      "suits": ["product-launch", "explainer", "social-ads", "direct-response"]
+    },
+    {
+      "id": "serif-quiet-contrast",
+      "name": "Quiet serif contrast",
+      "guidance": "High-contrast serif display against restrained humanist sans body; large quiet margins.",
+      "suits": ["story", "explainer", "product-launch"]
+    },
+    {
+      "id": "heavy-poster-slab",
+      "name": "Heavy poster slab",
+      "guidance": "Very heavy poster headline, 2-4 short lines, one reversed or outlined accent word.",
+      "suits": ["social-ads", "direct-response", "game-world", "explainer"]
+    },
+    {
+      "id": "type-as-image",
+      "name": "Type as image",
+      "guidance": "Cropped or masked letterforms participate in the composition as a picture; captions stay separate and readable.",
+      "suits": ["story", "explainer", "social-ads", "product-launch"]
+    },
+    {
+      "id": "kinetic-word-blocks",
+      "name": "Kinetic word blocks",
+      "guidance": "Words lock into stacked or aligned blocks that change scale and position with meaning; one block moves at a time.",
+      "suits": ["explainer", "social-ads", "direct-response", "game-world"]
+    },
+    {
+      "id": "refined-humanist",
+      "name": "Refined humanist",
+      "guidance": "Warm humanist sans at moderate weights, generous spacing and a single weight change for emphasis.",
+      "suits": ["story", "product-launch", "explainer", "game-world"]
+    }
+  ],
+  "motion_languages": [
+    {
+      "id": "state-change-cuts",
+      "name": "State-change cuts",
+      "guidance": "Hard cuts on visible action or state change; restrained camera and almost no decorative transitions.",
+      "suits": ["product-launch", "story", "game-world", "direct-response"]
+    },
+    {
+      "id": "spring-stack",
+      "name": "Spring stack",
+      "guidance": "Panels and cards enter with separated spring timing, settle without wobble, and stagger children by role.",
+      "suits": ["product-launch", "explainer", "social-ads", "direct-response"]
+    },
+    {
+      "id": "camera-glide-reveal",
+      "name": "Motivated camera glide",
+      "guidance": "Push, pull or reframe only to reveal a new relationship; every move starts and ends on a readable composition.",
+      "suits": ["story", "explainer", "product-launch", "game-world"]
+    },
+    {
+      "id": "kinetic-type-punch",
+      "name": "Kinetic type punch",
+      "guidance": "Type blocks land on musical or action beats with varied size and placement; never animate every layer the same way.",
+      "suits": ["explainer", "social-ads", "direct-response", "product-launch"]
+    },
+    {
+      "id": "match-cut-morph",
+      "name": "Match-cut morph",
+      "guidance": "Shapes, objects or words morph between related states while preserving one recognizable anchor.",
+      "suits": ["explainer", "product-launch", "story", "social-ads"]
+    },
+    {
+      "id": "documentary-hold",
+      "name": "Documentary hold",
+      "guidance": "Longer observational holds on real action, crisp cuts on beat, minimal overlay motion and no zoom drift.",
+      "suits": ["story", "explainer", "direct-response", "game-world"]
+    },
+    {
+      "id": "stepped-cadence",
+      "name": "Stepped cadence",
+      "guidance": "Low-frame or stepped timing for texture and comedy; repeat a small pose change rather than smoothing it away.",
+      "suits": ["game-world", "story", "social-ads", "explainer"]
+    },
+    {
+      "id": "parallax-layer-push",
+      "name": "Parallax layer push",
+      "guidance": "2.5D layers separate with designed focal moves and occlusion; keep depth readable at phone width.",
+      "suits": ["explainer", "story", "product-launch", "game-world"]
+    }
+  ],
+  "sound_palettes": [
+    {
+      "id": "beat-led-electronic",
+      "name": "Beat-led electronic",
+      "guidance": "Tight percussive pulse and clean synth; land type and state changes on real hits, leave a silence before the payoff.",
+      "suits": ["product-launch", "explainer", "social-ads", "direct-response"]
+    },
+    {
+      "id": "organic-texture",
+      "name": "Organic texture",
+      "guidance": "Felt piano, mallets, soft pulse and room noise; warm and human, never wall-to-wall.",
+      "suits": ["story", "explainer", "direct-response", "product-launch"]
+    },
+    {
+      "id": "sparse-tension",
+      "name": "Sparse tension",
+      "guidance": "Low bed plus one recurring motif; rests carry suspense and the reveal gets a single designed accent.",
+      "suits": ["story", "explainer", "game-world", "social-ads"]
+    },
+    {
+      "id": "game-world-amble",
+      "name": "Game-world ambience and cues",
+      "guidance": "World ambience with crafted pickups, blocks and UI cues; avoid copyrighted game music.",
+      "suits": ["game-world", "story", "explainer"]
+    },
+    {
+      "id": "narrator-forward",
+      "name": "Narrator-forward",
+      "guidance": "Voice leads with generous pauses and a light bed; sound effects only when they explain action.",
+      "suits": ["direct-response", "social-ads", "explainer", "story"]
+    },
+    {
+      "id": "retro-analog-pulse",
+      "name": "Retro analog pulse",
+      "guidance": "Analog pulse and dry arcade textures, restrained and mixed clean; tie effects to actual movement.",
+      "suits": ["game-world", "social-ads", "explainer"]
+    },
+    {
+      "id": "cinematic-pulse-build",
+      "name": "Cinematic pulse build",
+      "guidance": "Low strings or synth pulse builds to one payoff hit; keep the build restrained so the final accent lands.",
+      "suits": ["story", "product-launch", "explainer"]
+    },
+    {
+      "id": "playful-percussion",
+      "name": "Playful percussion",
+      "guidance": "Claps, woodblocks or marimba with bright accents; keep jokes timed to picture and never spam effects.",
+      "suits": ["social-ads", "direct-response", "explainer", "game-world"]
+    }
+  ]
+}

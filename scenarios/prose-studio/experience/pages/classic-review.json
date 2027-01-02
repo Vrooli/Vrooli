@@ -1,0 +1,87 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "classic-review",
+    "title": "Review ledger",
+    "purpose": "Review an authorized deliverable and inspect outstanding issues.",
+    "prd_refs": [
+      "OT-P0-041"
+    ],
+    "routes": [
+      "/classic/review"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "Find the delivery in the original review rail."
+    },
+    {
+      "statement": "Read the selected version and inspect its discussion."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "description": "Find the delivery in the original review rail."
+    },
+    {
+      "id": "delivery",
+      "description": "Read the selected version and inspect its discussion."
+    },
+    {
+      "id": "empty",
+      "description": "The rail has no matching deliveries."
+    }
+  ],
+  "elements": [
+    {
+      "id": "surface",
+      "role": "region",
+      "description": "Open the Review ledger workspace."
+    },
+    {
+      "id": "copy",
+      "role": "generic",
+      "description": "Read the exact delivered copy."
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "surface": {
+        "testid": "page-review"
+      },
+      "copy": {
+        "selector": "[data-testid=\"review-copy\"]"
+      }
+    }
+  },
+  "claims": [
+    {
+      "id": "show-surface",
+      "type": "element-present",
+      "tier": "machine",
+      "statement": "Open the Review ledger workspace.",
+      "elements": [
+        "surface"
+      ],
+      "states": [
+        "default"
+      ]
+    },
+    {
+      "id": "show-copy",
+      "type": "element-present",
+      "tier": "manual",
+      "statement": "Read the exact delivered copy.",
+      "elements": [
+        "copy"
+      ],
+      "states": [
+        "delivery"
+      ],
+      "rationale": "Requires a seeded review delivery; exercised by scripts/check_experience.py::verify_classic_review_delivery in a disposable browser."
+    }
+  ]
+}

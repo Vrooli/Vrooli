@@ -10,6 +10,7 @@ import { selectors } from "../../../consts/selectors";
 import { useCheckMetadata } from "../../../shared/contexts/CheckMetadataContext";
 import { formatRelativeTime } from "../../../lib/utils";
 
+import { Button } from "@vrooli/react-component-library/Button/2";
 type FilterOption = "all" | "issues";
 
 export function EventsTimeline() {
@@ -77,7 +78,7 @@ export function EventsTimeline() {
 
         {/* Filter toggle */}
         <div className="flex items-center gap-2">
-          <button
+          <Button
             onClick={() => setFilter(filter === "all" ? "issues" : "all")}
             className={`flex items-center gap-1.5 rounded px-2 py-1 text-xs transition-colors ${
               filter === "issues"
@@ -87,7 +88,7 @@ export function EventsTimeline() {
           >
             <Filter size={12} />
             {filter === "issues" ? `Issues (${issueCount})` : "All"}
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -109,12 +110,12 @@ export function EventsTimeline() {
       {/* Show more */}
       {data?.events && data.events.length > showCount && (
         <div className="border-t border-border-default/50 p-2">
-          <button
+          <Button
             onClick={() => setShowCount(prev => prev + 20)}
             className="w-full py-1.5 text-xs text-text-muted transition-colors hover:text-text-primary"
           >
             Show more ({data.events.length - showCount} remaining)
-          </button>
+          </Button>
         </div>
       )}
     </Card>

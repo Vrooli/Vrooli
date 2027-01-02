@@ -2,7 +2,7 @@
 
 ## Active Issues
 
-_No active issues. All P0 requirements complete with comprehensive security, full permission coverage, and 100% test pass rate (34/34 tests)._
+_No active issues. The JSONB tag filter was corrected to array containment and is covered by `TestListGraphsFiltersJSONBTags` (2026-11-24)._
 
 ## Code Quality Assessment (2025-10-02)
 
@@ -37,7 +37,7 @@ _No active issues. All P0 requirements complete with comprehensive security, ful
 
 **Solution Implemented**:
 1. ✅ Set executable permission on CLI binary with `chmod +x`
-2. ✅ Symlink at `/home/matthalloran8/.vrooli/bin/graph-studio` now functional
+2. ✅ Symlink at `/home/operator/.vrooli/bin/graph-studio` now functional
 
 **Test Results**:
 - All 34 tests now passing (100% pass rate)

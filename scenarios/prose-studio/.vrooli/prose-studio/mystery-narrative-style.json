@@ -1,0 +1,27 @@
+{
+  "schema_version": "1",
+  "kind": "style",
+  "key": "prose-studio/mystery-narrative",
+  "created_by": "prose-studio",
+  "record": {
+    "directives": [
+      "Tell the whole piece as one investigation: a stubborn fact that will not fit, the suspects, the wrong turns, and the moment the pieces lock.",
+      "Lead every paragraph with a concrete move \u2014 a number, a name, a date \u2014 not a summary of the mood.",
+      "Keep the reader one step behind the discovery: state what is known, then what it forces.",
+      "Use specific figures, names and dates exactly as they are given; never invent a clue, a motive, or a quotation.",
+      "Close on what the resolution does not explain."
+    ],
+    "anti_patterns": [
+      "manufactured suspense",
+      "hype",
+      "vague attribution",
+      "hollow claims"
+    ],
+    "targets": {
+      "mattr": 0.47
+    },
+    "lexicon": [
+      "evidence"
+    ]
+  }
+}

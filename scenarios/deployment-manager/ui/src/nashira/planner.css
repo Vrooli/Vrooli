@@ -1,0 +1,33 @@
+.view-app .device label:first-child {
+  grid-row: 1;
+}
+.view-app .device .planner-choice,
+.view-app .planner-more {
+  grid-column: 2;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.view-app .device .planner-choice span {
+  min-width: 0;
+}
+.view-app .planner-more,
+.view-app .planner-refresh {
+  color: var(--pri);
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  justify-self: start;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+}
+.view-app .planner-refresh {
+  float: right;
+  padding-inline: 10px;
+  display: inline-flex;
+}
+.view-app .planner-refresh:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}

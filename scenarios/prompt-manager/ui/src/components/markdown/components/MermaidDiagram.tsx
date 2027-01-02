@@ -203,8 +203,8 @@ export const MermaidDiagram = memo(function MermaidDiagram({
           >
             {copied ? (
               <>
-                <Check className="h-3.5 w-3.5 text-green-500" />
-                <span className="text-green-500">Copied</span>
+                <Check className="h-3.5 w-3.5 text-app-success" />
+                <span className="text-app-success">Copied</span>
               </>
             ) : (
               <>
@@ -224,7 +224,7 @@ export const MermaidDiagram = memo(function MermaidDiagram({
           </pre>
         ) : error ? (
           <div>
-            <div className="px-4 py-2 bg-red-500/10 border-b border-red-500/30 text-xs text-red-600 dark:text-red-300">
+            <div className="px-4 py-2 bg-app-danger/10 border-b border-app-danger/30 text-xs text-app-danger dark:text-app-danger">
               {error}
             </div>
             <pre className="p-4 text-sm text-foreground font-mono whitespace-pre overflow-x-auto">

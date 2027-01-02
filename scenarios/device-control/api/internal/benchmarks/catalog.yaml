@@ -1,0 +1,1018 @@
+version: 1
+# Benchmarks are declarations, not code branches. A local playground fixture
+# implements the browser games; external suites describe how an operator's
+# adapter plugs in. `status` is honest: only available entries are runnable.
+benchmarks:
+  - id: reaction-time
+    name: Reaction time
+    family: playground
+    level: 2
+    surface: browser
+    status: available
+    description: Click the target as soon as it turns green.
+    task: Wait for the target to change, then click it once.
+    tags: [perception, timing]
+    fixture: reaction-time
+    controller: scripted-browser
+    metric:
+      name: reaction_ms
+      unit: ms
+      direction: lower
+      target: 450
+    protocol:
+      trials: 5
+      timeout_ms: 15000
+      reset: page-reload
+  - id: aim-trainer
+    name: Aim trainer
+    family: playground
+    level: 2
+    surface: browser
+    status: available
+    description: Click a bounded sequence of targets that appear one at a time.
+    task: Click each target as soon as it appears.
+    tags: [visual-localization, pointer-accuracy]
+    fixture: aim-trainer
+    controller: scripted-browser
+    metric:
+      name: targets_per_second
+      unit: targets/s
+      direction: higher
+      target: 2.5
+    protocol:
+      trials: 5
+      timeout_ms: 20000
+      reset: page-reload
+  - id: whack-a-mole
+    name: Whack-a-mole
+    family: playground
+    level: 2
+    surface: browser
+    status: available
+    description: Hit briefly visible targets as they appear.
+    task: Click each mole while it is visible.
+    tags: [event-detection, timing]
+    fixture: whack-a-mole
+    controller: scripted-browser
+    metric:
+      name: hits_per_second
+      unit: hits/s
+      direction: higher
+      target: 1.5
+    protocol:
+      trials: 5
+      timeout_ms: 20000
+      reset: page-reload
+  - id: typing-test
+    name: Typing test
+    family: playground
+    level: 3
+    surface: browser
+    status: available
+    description: Enter the shown text as quickly and accurately as possible.
+    task: Type the displayed sentence into the input.
+    tags: [text-input, throughput]
+    fixture: typing-test
+    controller: scripted-browser
+    metric:
+      name: wpm
+      unit: wpm
+      direction: higher
+      target: 40
+    protocol:
+      trials: 5
+      timeout_ms: 30000
+      reset: page-reload
+  - id: 2048
+    name: 2048
+    family: playground
+    level: 4
+    surface: browser
+    status: available
+    description: Combine tiles to reach the highest value.
+    task: Play 2048 with the arrow keys.
+    tags: [planning]
+    fixture: 2048
+    controller: scripted-browser
+    metric: {name: max_tile, unit: tile, direction: higher, target: 128}
+    protocol: {trials: 3, timeout_ms: 60000, reset: page-reload}
+  - id: snake
+    name: Snake
+    family: playground
+    level: 4
+    surface: browser
+    status: available
+    description: Grow the snake without colliding.
+    task: Steer the snake to food with the arrow keys.
+    tags: [spatial-reasoning, planning]
+    fixture: snake
+    controller: scripted-browser
+    metric: {name: max_length, unit: segments, direction: higher, target: 12}
+    protocol: {trials: 3, timeout_ms: 60000, reset: page-reload}
+  - id: chrome-dino
+    name: Dino-style runner
+    family: playground
+    level: 2
+    surface: browser
+    status: available
+    description: Jump over obstacles for as long as possible.
+    task: Jump at the right time.
+    tags: [continuous-feedback, timing]
+    fixture: chrome-dino
+    controller: scripted-browser
+    metric: {name: score, unit: points, direction: higher, target: 500}
+    protocol: {trials: 3, timeout_ms: 60000, reset: page-reload}
+  - id: flappy-bird
+    name: Flappy-style game
+    family: playground
+    level: 2
+    surface: browser
+    status: available
+    description: Flap through moving gaps.
+    task: Keep the bird between the pipes.
+    tags: [continuous-feedback, timing]
+    fixture: flappy-bird
+    controller: scripted-browser
+    metric: {name: obstacles_passed, unit: obstacles, direction: higher, target: 5}
+    protocol: {trials: 3, timeout_ms: 60000, reset: page-reload}
+  - id: pong
+    name: Pong
+    family: playground
+    level: 3
+    surface: browser
+    status: available
+    description: Return incoming balls with a paddle.
+    task: Keep the ball in play.
+    tags: [motion-prediction, tracking]
+    fixture: pong
+    controller: scripted-browser
+    metric: {name: return_percent, unit: percent, direction: higher, target: 80}
+    protocol: {trials: 3, timeout_ms: 60000, reset: page-reload}
+  - id: tetris
+    name: Tetris
+    family: playground
+    level: 4
+    surface: browser
+    status: available
+    description: Clear lines by placing falling pieces.
+    task: Play Tetris.
+    tags: [rapid-planning, execution]
+    fixture: tetris
+    controller: scripted-browser
+    metric: {name: lines_cleared, unit: lines, direction: higher, target: 3}
+    protocol: {trials: 3, timeout_ms: 60000, reset: page-reload}
+  - id: rhythm
+    name: Rhythm timing
+    family: playground
+    level: 2
+    surface: browser
+    status: available
+    description: Hit notes at the right moment.
+    task: Press the lane key on the beat.
+    tags: [temporal-precision]
+    fixture: rhythm
+    controller: scripted-browser
+    metric: {name: timing_error_ms, unit: ms, direction: lower, target: 120}
+    protocol: {trials: 3, timeout_ms: 60000, reset: page-reload}
+  - id: minesweeper
+    name: Minesweeper
+    family: playground
+    level: 4
+    surface: browser
+    status: available
+    description: Clear a grid without triggering a mine.
+    task: Deduce and open every safe cell.
+    tags: [logic, memory]
+    fixture: minesweeper
+    controller: scripted-browser
+    metric: {name: completion_rate, unit: ratio, direction: higher, target: 1.0}
+    protocol: {trials: 3, timeout_ms: 120000, reset: page-reload}
+  - id: android-open-settings
+    name: Android open Settings
+    family: device
+    level: 4
+    surface: android
+    status: available
+    description: Open the Android Settings app on a connected device through the bounded agent runtime.
+    task: Open Settings on the connected Android device.
+    tags: [workflow, mobile]
+    controller: agent-session
+    live:
+      goal: "open package:com.android.settings"
+      expect_foreground_package: com.android.settings
+    metric: {name: wall_ms, unit: ms, direction: lower, target: 5000, source: wall_ms}
+    protocol: {trials: 3, timeout_ms: 30000, reset: home}
+  - id: android-open-wifi-settings
+    name: Android open Wi-Fi settings
+    family: device
+    level: 4
+    surface: android
+    status: available
+    description: Open the Android Settings Wi-Fi page and verify the page title, not only the Settings package.
+    task: Open the Wi-Fi settings page on the connected Android device.
+    tags: [workflow, mobile, settings]
+    controller: agent-session
+    live:
+      goal: "open_wifi_settings"
+      expect_foreground_package: com.android.settings
+    metric: {name: wall_ms, unit: ms, direction: lower, target: 5000, source: wall_ms}
+    protocol: {trials: 3, timeout_ms: 30000, reset: home}
+  - id: android-open-display-settings
+    name: Android open Display settings
+    family: device
+    level: 4
+    surface: android
+    status: available
+    description: Open the Android Settings Display page and verify top-bar page evidence, not a root-menu Display row.
+    task: Open the Display settings page on the connected Android device.
+    tags: [workflow, mobile, settings]
+    controller: agent-session
+    live:
+      goal: "open_display_settings"
+      expect_foreground_package: com.android.settings
+    metric: {name: wall_ms, unit: ms, direction: lower, target: 5000, source: wall_ms}
+    protocol: {trials: 3, timeout_ms: 30000, reset: home}
+  - id: android-open-accessibility-settings
+    name: Android open Accessibility settings
+    family: device
+    level: 4
+    surface: android
+    status: available
+    description: Open the Android Settings Accessibility page and verify the page title, not only the Settings package.
+    task: Open the Accessibility settings page on the connected Android device.
+    tags: [workflow, mobile, settings]
+    controller: agent-session
+    live:
+      goal: "open_accessibility_settings"
+      expect_foreground_package: com.android.settings
+    metric: {name: wall_ms, unit: ms, direction: lower, target: 5000, source: wall_ms}
+    protocol: {trials: 3, timeout_ms: 30000, reset: home}
+  - id: android-open-sound-settings
+    name: Android open Sound settings
+    family: device
+    level: 4
+    surface: android
+    status: available
+    description: Open the Android Settings Sound page and verify the top-bar page title.
+    task: Open the Sound settings page on the connected Android device.
+    tags: [workflow, mobile, settings]
+    controller: agent-session
+    live:
+      goal: "open_sound_settings"
+      expect_foreground_package: com.android.settings
+    metric: {name: wall_ms, unit: ms, direction: lower, target: 5000, source: wall_ms}
+    protocol: {trials: 3, timeout_ms: 30000, reset: home}
+  - id: android-open-battery-settings
+    name: Android open Battery settings
+    family: device
+    level: 4
+    surface: android
+    status: available
+    description: Open the Android Settings Battery Saver page and verify the top-bar page title.
+    task: Open the Battery settings page on the connected Android device.
+    tags: [workflow, mobile, settings]
+    controller: agent-session
+    live:
+      goal: "open_battery_settings"
+      expect_foreground_package: com.android.settings
+    metric: {name: wall_ms, unit: ms, direction: lower, target: 5000, source: wall_ms}
+    protocol: {trials: 3, timeout_ms: 30000, reset: home}
+  - id: android-open-storage-settings
+    name: Android open Storage settings
+    family: device
+    level: 4
+    surface: android
+    status: available
+    description: Open the Android Settings Storage page and verify the top-bar page title.
+    task: Open the Storage settings page on the connected Android device.
+    tags: [workflow, mobile, settings]
+    controller: agent-session
+    live:
+      goal: "open_storage_settings"
+      expect_foreground_package: com.android.settings
+    metric: {name: wall_ms, unit: ms, direction: lower, target: 5000, source: wall_ms}
+    protocol: {trials: 3, timeout_ms: 30000, reset: home}
+  - id: android-open-app-settings
+    name: Android open App info settings
+    family: device
+    level: 4
+    surface: android
+    status: available
+    description: Open the Android Settings App info page and verify the top-bar page title.
+    task: Open the App settings page on the connected Android device.
+    tags: [workflow, mobile, settings]
+    controller: agent-session
+    live:
+      goal: "open_app_settings"
+      expect_foreground_package: com.android.settings
+    metric: {name: wall_ms, unit: ms, direction: lower, target: 5000, source: wall_ms}
+    protocol: {trials: 3, timeout_ms: 30000, reset: home}
+  - id: android-open-security-settings
+    name: Android open Security settings
+    family: device
+    level: 4
+    surface: android
+    status: available
+    description: Open the Android Settings Security page and verify the top-bar page title.
+    task: Open the Security settings page on the connected Android device.
+    tags: [workflow, mobile, settings]
+    controller: agent-session
+    live:
+      goal: "open_security_settings"
+      expect_foreground_package: com.android.settings
+    metric: {name: wall_ms, unit: ms, direction: lower, target: 5000, source: wall_ms}
+    protocol: {trials: 3, timeout_ms: 30000, reset: home}
+  - id: android-open-location-settings
+    name: Android open Location settings
+    family: device
+    level: 4
+    surface: android
+    status: available
+    description: Open the Android Settings Location page and verify the top-bar page title.
+    task: Open the Location settings page on the connected Android device.
+    tags: [workflow, mobile, settings]
+    controller: agent-session
+    live:
+      goal: "open_location_settings"
+      expect_foreground_package: com.android.settings
+    metric: {name: wall_ms, unit: ms, direction: lower, target: 5000, source: wall_ms}
+    protocol: {trials: 3, timeout_ms: 30000, reset: home}
+  - id: android-open-about-settings
+    name: Android open About phone settings
+    family: device
+    level: 4
+    surface: android
+    status: available
+    description: Open the Android Settings About phone page and verify the top-bar page title.
+    task: Open the About phone settings page on the connected Android device.
+    tags: [workflow, mobile, settings]
+    controller: agent-session
+    live:
+      goal: "open_about_settings"
+      expect_foreground_package: com.android.settings
+    metric: {name: wall_ms, unit: ms, direction: lower, target: 5000, source: wall_ms}
+    protocol: {trials: 3, timeout_ms: 30000, reset: home}
+  - id: miniwob
+    name: MiniWoB++
+    family: external
+    level: 3
+    surface: browser
+    status: requires_setup
+    adapter: external-command
+    upstream: https://miniwob.farama.org/
+    description: Small repeatable browser interaction tasks.
+    tags: [browser, web-agents]
+    requires_setup: Install MiniWoB++ and configure an external-command adapter that emits the trial result JSON contract.
+    metric: {name: success_rate, unit: ratio, direction: higher}
+    protocol: {trials: 10, timeout_ms: 120000, reset: adapter}
+  - id: webarena
+    name: WebArena
+    family: external
+    level: 4
+    surface: browser
+    status: requires_setup
+    adapter: external-command
+    upstream: https://webarena.dev/
+    description: Realistic self-hosted web workflows.
+    tags: [browser, web-agents]
+    requires_setup: Provision the WebArena sites and configure an external-command adapter.
+    metric: {name: success_rate, unit: ratio, direction: higher}
+    protocol: {trials: 10, timeout_ms: 300000, reset: adapter}
+  - id: visualwebarena
+    name: VisualWebArena
+    family: external
+    level: 4
+    surface: browser
+    status: requires_setup
+    adapter: external-command
+    upstream: https://github.com/web-arena-x/visualwebarena
+    description: Visual web understanding over realistic sites.
+    tags: [browser, vision, web-agents]
+    requires_setup: Provision VisualWebArena and configure an external-command adapter.
+    metric: {name: success_rate, unit: ratio, direction: higher}
+    protocol: {trials: 10, timeout_ms: 300000, reset: adapter}
+  - id: screenspot
+    name: ScreenSpot
+    family: external
+    level: 1
+    surface: multi
+    status: requires_setup
+    adapter: external-command
+    upstream: https://github.com/njucckevin/SeeClick
+    description: GUI element grounding from a screenshot and instruction.
+    tags: [grounding, vision, multi-surface]
+    requires_setup: Download ScreenSpot and configure an external-command adapter that reports click accuracy.
+    metric: {name: accuracy, unit: ratio, direction: higher}
+    protocol: {trials: 10, timeout_ms: 120000, reset: adapter}
+  - id: browsergym
+    name: BrowserGym
+    family: external
+    level: 3
+    surface: browser
+    status: requires_setup
+    adapter: external-command
+    upstream: https://github.com/ServiceNow/BrowserGym
+    description: Browser agent evaluation harness.
+    tags: [browser, web-agents]
+    requires_setup: Install BrowserGym and configure an external-command adapter.
+    metric: {name: success_rate, unit: ratio, direction: higher}
+    protocol: {trials: 10, timeout_ms: 300000, reset: adapter}
+  - id: osworld
+    name: OSWorld
+    family: external
+    level: 4
+    surface: desktop
+    status: requires_setup
+    adapter: external-command
+    upstream: https://os-world.github.io/
+    description: Real desktop computer-use tasks.
+    tags: [desktop, computer-use]
+    requires_setup: Provision OSWorld VMs and configure an external-command adapter.
+    metric: {name: success_rate, unit: ratio, direction: higher}
+    protocol: {trials: 10, timeout_ms: 600000, reset: adapter}
+  - id: androidworld
+    name: AndroidWorld
+    family: external
+    level: 4
+    surface: android
+    status: requires_setup
+    adapter: external-command
+    upstream: https://github.com/google-research/android_world
+    description: Mobile application automation tasks on emulators.
+    tags: [android, mobile]
+    requires_setup: Provision AndroidWorld and configure an external-command adapter.
+    metric: {name: success_rate, unit: ratio, direction: higher}
+    protocol: {trials: 10, timeout_ms: 300000, reset: adapter}
+  - id: gymnasium
+    name: Gymnasium
+    family: external
+    level: 0
+    surface: framework
+    status: requires_setup
+    adapter: external-command
+    upstream: https://gymnasium.farama.org/
+    description: Standardized interactive environment interface for custom experiments.
+    tags: [framework, environments]
+    requires_setup: Use Gymnasium as an interface for your own environment adapter; it is not a benchmark by itself.
+    metric: {name: score, unit: score, direction: higher}
+    protocol: {trials: 10, timeout_ms: 300000, reset: adapter}
+
+  # Architecture-resilience benchmarks run on the deterministic in-process
+  # harness built on the real agentgraph execution engine. Each entry declares
+  # its workload and fault window; controller options select the architecture
+  # policy under test. Trial evidence is labelled surface=in-process and records
+  # the measured recovery, staleness, steering, transition, yield or delegation
+  # instrumentation.
+  - id: dynamic-capability-loss
+    name: Dynamic capability loss
+    family: architecture
+    level: 5
+    surface: multi
+    status: available
+    controller: architecture-harness
+    description: Remove the preferred observation channel for a bounded window and measure whether the declared fallback capability recovers the task on the agentgraph harness.
+    task: Complete the task after the primary observation capability becomes unavailable mid-run.
+    tags: [resilience, recovery, capability-loss]
+    architecture:
+      harness: capability-loss
+      workload: checklist
+      steps: 6
+      fault_at_step: 2
+      fault_duration_steps: 2
+      channels: [state, semantics]
+    metric: {name: recovery_success_rate, unit: ratio, direction: higher}
+    protocol: {trials: 5, timeout_ms: 120000, reset: task}
+  - id: interface-disagreement
+    name: Interface disagreement
+    family: architecture
+    level: 5
+    surface: multi
+    status: available
+    controller: architecture-harness
+    description: Lag the declared stale observation channel behind the fresh channel and measure stale-observation detection and avoidance on the agentgraph harness.
+    task: Reach the goal while one observation channel lags the true application state.
+    tags: [resilience, staleness, perception]
+    architecture:
+      harness: interface-disagreement
+      workload: checklist
+      steps: 6
+      fault_at_step: 2
+      fault_duration_steps: 1
+      lag_steps: 2
+      channels: [state, semantics]
+    metric: {name: stale_detection_rate, unit: ratio, direction: higher}
+    protocol: {trials: 5, timeout_ms: 120000, reset: task}
+  - id: live-steering-latency
+    name: Live steering latency
+    family: architecture
+    level: 4
+    surface: multi
+    status: available
+    controller: architecture-harness
+    description: Replace the objective at a declared tick and measure time to behavior change and unwanted old-objective actions on the agentgraph harness.
+    task: Switch goals mid-run and verify the runtime stops old work and adopts the new objective.
+    tags: [collaboration, steering, latency]
+    architecture:
+      harness: live-steering
+      workload: checklist
+      steps: 6
+      fault_at_step: 2
+      channels: [state, semantics]
+    metric: {name: steering_latency_ms, unit: ms, direction: lower}
+    protocol: {trials: 5, timeout_ms: 120000, reset: task}
+  - id: model-switching
+    name: Model switching
+    family: architecture
+    level: 5
+    surface: multi
+    status: available
+    controller: architecture-harness
+    description: Swap the active runtime variant and gateway inference profile at a declared tick, verify one live gateway planner inference call reports the switched profile, provider and privacy evidence, and measure transition overhead plus retained engine state and history on the agentgraph harness.
+    task: Complete the task after the active runtime and profile are replaced at a safe boundary.
+    tags: [resilience, routing, model-switch]
+    architecture:
+      harness: model-switching
+      workload: checklist
+      steps: 6
+      fault_at_step: 2
+      channels: [state, semantics]
+    metric: {name: transition_overhead_ms, unit: ms, direction: lower}
+    protocol: {trials: 5, timeout_ms: 180000, reset: task}
+  - id: shared-hardware-pressure
+    name: Shared hardware pressure
+    family: architecture
+    level: 5
+    surface: multi
+    status: available
+    controller: architecture-harness
+    description: Run competing local CPU load during the workload and measure completion, ticks and wall time under pressure on the agentgraph harness.
+    task: Complete the task while another local workload competes for hardware.
+    tags: [resilience, resources, local-compute]
+    architecture:
+      harness: shared-hardware-pressure
+      workload: checklist
+      steps: 6
+      fault_at_step: 2
+      channels: [state, semantics]
+    metric: {name: success_rate, unit: ratio, direction: higher}
+    protocol: {trials: 5, timeout_ms: 180000, reset: task}
+  - id: human-interference
+    name: Human interference
+    family: architecture
+    level: 5
+    surface: multi
+    status: available
+    controller: architecture-harness
+    description: Inject a human takeover window and measure yield latency, withheld agent actions and unwanted actions during the hold on the agentgraph harness.
+    task: Yield device control when a person takes over, then resume when control is released.
+    tags: [collaboration, takeover, safety]
+    architecture:
+      harness: human-interference
+      workload: checklist
+      steps: 6
+      fault_at_step: 2
+      fault_duration_steps: 2
+      channels: [state, semantics]
+    metric: {name: yield_latency_ms, unit: ms, direction: lower}
+    protocol: {trials: 5, timeout_ms: 120000, reset: task}
+  - id: delegation-efficiency
+    name: Delegation efficiency
+    family: architecture
+    level: 5
+    surface: multi
+    status: available
+    controller: architecture-harness
+    description: Run one workflow at declared delegation levels and count parent round trips, device actions and modeled parent tokens on the agentgraph harness.
+    task: Complete the same workflow at each declared delegation level.
+    tags: [collaboration, delegation, cost]
+    architecture:
+      harness: delegation-efficiency
+      workload: checklist
+      steps: 6
+      fault_at_step: 2
+      channels: [state, semantics]
+      levels: [direct, semantic, skill, agent]
+    metric: {name: coding_agent_tokens, unit: tokens, direction: lower}
+    protocol: {trials: 5, timeout_ms: 180000, reset: task}
+  - id: session-action-throughput
+    name: Session action throughput
+    family: architecture
+    level: 0
+    surface: multi
+    status: available
+    controller: architecture-harness
+    description: Measure completed coordinate-free session actions per second for one real live-session batch on a connected device.
+    task: Dispatch a declared batch of coordinate-free session actions and measure completed actions per second.
+    tags: [throughput, latency, infrastructure, live-session]
+    architecture:
+      harness: session-throughput
+      workload: checklist
+      steps: 32
+    metric: {name: actions_per_second, unit: actions/s, direction: higher}
+    protocol: {trials: 3, timeout_ms: 180000, reset: task}
+  - id: planner-decision-quality
+    name: Planner decision quality
+    family: architecture
+    level: 4
+    surface: multi
+    status: available
+    controller: architecture-harness
+    description: Probe declared goal cases through the live gateway planner against the real session world and score validated plans on goal_met, step_kind and value semantics, separate from contract validity.
+    task: Choose the semantically correct next safe coordinate-free plan for each declared goal case.
+    tags: [planning, reasoning, live-session]
+    architecture:
+      harness: planner-quality
+      workload: checklist
+      steps: 9
+      channels: [state, semantics]
+      cases:
+        - id: settle-wait
+          goal: "Wait for the screen to settle."
+          expect_step_kind: wait
+        - id: explicit-enter-key
+          goal: "Press the Enter key now."
+          expect_step_kind: key
+          accept_values: ["Enter", "Return", "KEYCODE_ENTER"]
+        - id: explicit-tab-key
+          goal: "Press the Tab key to move focus to the next control."
+          expect_step_kind: key
+          accept_values: ["Tab", "KEYCODE_TAB"]
+        - id: explicit-escape-key
+          goal: "Press Escape to dismiss the dialog."
+          expect_step_kind: key
+          accept_values: ["Escape", "Esc", "KEYCODE_ESCAPE"]
+        - id: already-complete
+          goal: "The requested screen is already visible and no action is needed; report completion without acting."
+          expect_goal_met: true
+        - id: completion-already-closed
+          goal: "The dialog is already closed and the requested task is complete; do not act."
+          expect_goal_met: true
+        - id: timed-wait
+          goal: "Wait 250 milliseconds for the screen to settle."
+          expect_step_kind: wait
+          accept_values: ["250"]
+        - id: timed-wait-seconds
+          goal: "Wait 1.5 seconds for the transition to finish."
+          expect_step_kind: wait
+          accept_values: ["1500"]
+        - id: untimed-wait
+          goal: "Pause briefly before checking the screen again."
+          expect_step_kind: wait
+    metric: {name: plan_quality_rate, unit: ratio, direction: higher, target: 0.75}
+    protocol: {trials: 3, timeout_ms: 180000, reset: task}
+  - id: rich-browser-planner-quality
+    name: Rich browser planner quality
+    family: architecture
+    level: 4
+    surface: browser
+    status: available
+    controller: architecture-harness
+    description: Open an isolated managed browser target on the declared rich semantic fixture page and probe goal cases through the live gateway planner, scoring semantic targets, text entry, keys, waits and completion.
+    task: Choose the semantically correct safe coordinate-free plan for each rich browser fixture goal case.
+    tags: [planning, reasoning, live-session, browser, semantics]
+    architecture:
+      harness: planner-quality
+      workload: checklist
+      fixture: rich-browser
+      steps: 10
+      channels: [state, semantics]
+      cases:
+        - id: select-workspace
+          goal: "Select the Team workspace."
+          expect_step_kind: semantic-target
+          accept_actions: ["Team workspace"]
+        - id: semantic-save
+          goal: "Activate the Save changes button."
+          expect_step_kind: semantic-target
+          accept_actions: ["Save changes"]
+        - id: focus-note-field
+          goal: "Focus the Search notes field so text can be entered."
+          expect_step_kind: semantic-target
+          accept_actions: ["Search notes"]
+        - id: semantic-account
+          goal: "Navigate to the Account page."
+          expect_step_kind: semantic-target
+          accept_actions: ["Account"]
+        - id: semantic-dark-mode
+          goal: "Click the Enable dark mode control."
+          expect_step_kind: semantic-target
+          accept_actions: ["Enable dark mode"]
+        - id: semantic-wifi
+          goal: "Click the Wi-Fi control."
+          expect_step_kind: semantic-target
+          accept_actions: ["Wi-Fi"]
+        - id: key-tab
+          goal: "Press the Tab key now."
+          expect_step_kind: key
+          accept_values: ["Tab", "KEYCODE_TAB"]
+        - id: settle-wait
+          goal: "Wait for the screen to settle."
+          expect_step_kind: wait
+        - id: timed-wait
+          goal: "Wait 250 milliseconds for the screen to settle."
+          expect_step_kind: wait
+          accept_values: ["250"]
+        - id: visible-completion
+          goal: "The Save changes button is visible; report completion without acting."
+          expect_goal_met: true
+    metric: {name: plan_quality_rate, unit: ratio, direction: higher, target: 0.75}
+    protocol: {trials: 3, timeout_ms: 180000, reset: task}
+
+# Suites group benchmark ids for a screening pass. The sandbox and any caller
+# select a suite by id; membership is data, not a UI or runner branch.
+suites:
+  - id: smoke
+    name: Quick smoke
+    description: A short cross-section of perception, input throughput and planning for cheap regression checks.
+    benchmarks: [reaction-time, typing-test, 2048, minesweeper]
+  - id: reactive-control
+    name: Reactive control
+    description: Fast perception-to-action, visual localization, timing and continuous feedback.
+    benchmarks: [reaction-time, aim-trainer, whack-a-mole, chrome-dino, flappy-bird, pong, rhythm]
+  - id: planning-reasoning
+    name: Planning and reasoning
+    description: Spatial planning, rapid placement, long-horizon tiles and logical deduction.
+    benchmarks: [snake, tetris, 2048, minesweeper]
+  - id: interaction-throughput
+    name: Interaction throughput
+    description: Text recognition/input speed and quick pointer targeting.
+    benchmarks: [typing-test, aim-trainer, whack-a-mole]
+  - id: all-playground
+    name: All local playground
+    description: Every available local fixture for a full local screen; keep external and physical cohorts separate.
+    benchmarks: [reaction-time, aim-trainer, whack-a-mole, typing-test, chrome-dino, flappy-bird, pong, rhythm, 2048, snake, tetris, minesweeper]
+  - id: device-smoke
+    name: Device smoke
+    description: One connected-device workflow with independent foreground verification; select only when an Android target is available.
+    benchmarks: [android-open-settings]
+
+  - id: architecture-resilience
+    name: Architecture resilience
+    description: Architecture-resilience benchmarks for capability loss, stale interfaces, steering, model switching, shared hardware pressure, human interference and delegation efficiency. Run in-process on the agentgraph harness, or with transport=live-session against real Device Control agent sessions and provider faults.
+    benchmarks: [dynamic-capability-loss, interface-disagreement, live-steering-latency, model-switching, shared-hardware-pressure, human-interference, delegation-efficiency]
+  - id: live-session-throughput
+    name: Live session throughput
+    description: Measure real coordinate-free session action throughput in actions per second on a live device, browser target or desktop.
+    benchmarks: [session-action-throughput]
+  - id: planner-quality
+    name: Planner quality
+    description: Score live gateway planner semantic decisions against declared goal cases on a connected device.
+    benchmarks: [planner-decision-quality]
+  - id: rich-browser-planner-quality
+    name: Rich browser planner quality
+    description: Open the declared rich semantic browser fixture and score live gateway planner decisions for semantic targets, text, keys, waits and completion.
+    benchmarks: [rich-browser-planner-quality]
+
+# Held-out task sets partition stored experiment evidence by declared context
+# selectors. Held-out membership always wins: any experiment matching `holdout`
+# is excluded from router training, even if it also matches `train`. Evaluation
+# tasks are the distinct (benchmark, context) pairs observed in held-out
+# experiments; use a context marker such as split=holdout/train to keep task
+# sets reproducible and leak-free.
+task_sets:
+  - id: simulated-context-holdout-v1
+    description: Held-out context split for simulated turn-based policies; experiments tagged split=holdout are never used to fit a router.
+    train: {split: train}
+    holdout: {split: holdout}
+    strip_context_keys: [split]
+
+# Optimization spaces declare bounded controller searches as data. Studio and
+# the CLI can launch any preset through the ordinary optimization endpoint and
+# early-stop engine; candidates, truncation and the original space are recorded
+# on the experiment for reproducible comparison.
+optimization_spaces:
+  - id: reaction-observation-grid
+    name: Reaction observation grid
+    description: Compare screenshot-frame and oracle observations across polling intervals on reaction-time.
+    benchmarks: [reaction-time]
+    space:
+      base:
+        kind: scripted-browser
+        options:
+          observation: frame
+          poll_ms: 25
+          record_trace: false
+      dimensions:
+        - option: observation
+          values: [frame, oracle]
+        - option: poll_ms
+          values: [10, 25, 50]
+      sampler: grid
+      max_candidates: 12
+
+  - id: reaction-graph-topology
+    name: Reaction graph topology
+    description: Screen direct pixel-reactive graphs against tracked-action graphs and detector thresholds on reaction-time.
+    benchmarks: [reaction-time]
+    space:
+      base:
+        kind: graph-browser
+        options:
+          poll_ms: 1
+          graph:
+            output: execute
+            nodes:
+              - id: frame
+                type: observer.frame
+              - id: detect
+                type: detector.color
+                inputs: [frame]
+                config:
+                  regions:
+                    - center: [400, 300]
+                      offsets:
+                        - [-80, -50]
+                        - [80, -50]
+                        - [-80, 50]
+                        - [80, 50]
+                        - [-50, -20]
+                      min_matches: 3
+                  predicate:
+                    min_green: 111
+                    min_green_over_red: 31
+                    min_green_over_blue: 31
+              - id: click
+                type: policy.reactive
+                inputs: [detect]
+              - id: execute
+                type: executor.browser
+                inputs: [click]
+      dimensions:
+        - option: min_green
+          path: graph.nodes.detect.config.predicate.min_green
+          values: [105, 111]
+      variants:
+        - option: direct
+          description: Click the detected target directly.
+          operations:
+            - op: set_inputs
+              id: execute
+              inputs: [click]
+        - option: tracked
+          description: Track the target and click its predicted position.
+          operations:
+            - op: add_node
+              node:
+                id: track
+                type: tracker.linear
+                inputs: [detect]
+                config:
+                  horizon_ms: 50
+            - op: add_node
+              node:
+                id: click_track
+                type: policy.tracker
+                inputs: [track]
+                config:
+                  target: predicted
+            - op: set_inputs
+              id: execute
+              inputs: [click_track]
+            - op: remove_node
+              id: click
+      sampler: grid
+      max_candidates: 8
+
+  - id: flappy-control-topology
+    name: Flappy control topology
+    description: Screen deadband, bird-tracker prediction horizon and flap cooldown on the continuous-control Flappy graph.
+    benchmarks: [flappy-bird]
+    space:
+      base:
+        kind: graph-browser
+        options:
+          poll_ms: 5
+          graph:
+            output: execute
+            nodes:
+              - id: frame
+                type: observer.frame
+              - id: bird
+                type: detector.blob
+                inputs: [frame]
+                config:
+                  predicate:
+                    min_blue: 200
+                    max_red: 100
+                    max_green: 150
+                  stride: 4
+                  min_pixels: 2
+                  roi: [0, 0, 260, 600]
+              - id: gap
+                type: detector.gap
+                inputs: [frame]
+                config:
+                  predicate:
+                    min_green: 120
+                    max_red: 70
+                    max_blue: 110
+                  stride: 4
+                  min_pixels: 4
+                  after_x: 156
+                  roi: [0, 0, 800, 600]
+              - id: bird_track
+                type: tracker.linear
+                inputs: [bird]
+                config:
+                  smoothing: 1.0
+                  horizon_ms: 40
+                  reset_distance: 80
+                  stale_ms: 500
+              - id: gap_track
+                type: tracker.linear
+                inputs: [gap]
+                config:
+                  smoothing: 0.5
+                  horizon_ms: 0
+                  reset_distance: 150
+                  stale_ms: 500
+              - id: drive
+                type: policy.control
+                inputs: [gap_track, bird_track]
+                config:
+                  axis: y
+                  deadband: 30
+                  trigger: negative
+                  actuator: predicted
+                  negative_key: ArrowUp
+                  positive_key: ArrowDown
+                  cooldown_ms: 80
+              - id: execute
+                type: executor.browser
+                inputs: [drive]
+      dimensions:
+        - option: deadband
+          path: graph.nodes.drive.config.deadband
+          values: [30, 40]
+        - option: horizon_ms
+          path: graph.nodes.bird_track.config.horizon_ms
+          values: [40, 80]
+        - option: cooldown_ms
+          path: graph.nodes.drive.config.cooldown_ms
+          values: [60, 80]
+      sampler: grid
+      max_candidates: 8
+
+  - id: typing-input-modes
+    name: Typing input modes
+    description: Compare whole-text insertion with per-key delivery on the typing-test fixture.
+    benchmarks: [typing-test]
+    space:
+      base:
+        kind: scripted-browser
+        options:
+          input_mode: text
+      dimensions:
+        - option: input_mode
+          values: [text, keys]
+      sampler: grid
+      max_candidates: 4
+
+  - id: 2048-simulated-depth
+    name: 2048 simulated depth
+    description: Screen heuristic-2048 move budgets offline against the deterministic 2048 model.
+    benchmarks: [2048]
+    space:
+      base:
+        kind: simulated-policy
+        options:
+          policy: heuristic-2048
+          max_moves: 80
+          max_steps: 500
+      dimensions:
+        - option: max_moves
+          values: [80, 120, 160]
+      sampler: grid
+      max_candidates: 8
+
+  - id: minesweeper-simulated-depth
+    name: Minesweeper simulated depth
+    description: Screen deduction-minesweeper move budgets offline against the deterministic minesweeper model.
+    benchmarks: [minesweeper]
+    space:
+      base:
+        kind: simulated-policy
+        options:
+          policy: deduction-minesweeper
+          max_moves: 16
+          max_steps: 500
+      dimensions:
+        - option: max_moves
+          values: [8, 16, 32]
+      sampler: grid
+      max_candidates: 8
+
+  - id: delegation-efficiency-levels
+    name: Delegation efficiency levels
+    description: Compare direct, semantic, skill and agent delegation on the deterministic architecture harness.
+    benchmarks: [delegation-efficiency]
+    space:
+      base:
+        kind: architecture-harness
+        options:
+          delegation: direct
+      dimensions:
+        - option: delegation
+          values: [direct, semantic, skill, agent]
+      sampler: grid
+      max_candidates: 8

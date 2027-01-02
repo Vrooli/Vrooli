@@ -1,0 +1,18 @@
+{
+  "pinned": false,
+  "id": "outreach-sample-first",
+  "title": "Outreach — sample-first offer",
+  "description": "Write a brief that leads with a concrete, inspectable sample or proof asset before asking for money or commitment.",
+  "instructions": "Write for one decision maker using only supplied verified public facts, the approved offer and the exact proof asset that exists. Lead with the useful sample or one-page artifact the recipient can inspect; describe its structure factually and link or attach it only when the operator supplies the exact link. State plainly what is free and what a paid step would be only if the offer is released; if it is held, say it is not live and do not include a checkout link or price promise. Do not promise leads, results, delivery times or acceptance. Keep outbound copy under 120 words. Ask one small next step: would the sample be useful, which client decision should it cover, or should the loop close. Mark unknown names, scheduling slots and sender details as explicit placeholders; never guess. Include sender identity, postal address and working opt-out placeholders for email. This is a draft for operator review and exact-revision approval in Vrooli Mail; never send, post or create a provider draft. Source: docs/marketing/playbooks/lead-generation-and-monetization.md and scenarios/content-desk/outreach/proof/o14-market-scan-sample/.",
+  "skills": ["writing-standards", "creative-pairs"],
+  "examples": [
+    "Write a sample-first note to a small marketing agency offering a one-page public-source comparison for one client category. The paid $49 scan is held and not live; mention no checkout link. Ask which category would be useful.",
+    "Write a short note to a fence contractor offering to show the fictional one-page campaign preview before any print spend. No lead volume or booked-job claim."
+  ],
+  "sources": [
+    "docs/marketing/playbooks/outreach-operating-system.md",
+    "docs/marketing/playbooks/lead-generation-and-monetization.md",
+    "scenarios/content-desk/outreach/proof/o14-market-scan-sample/index.html",
+    "scenarios/content-desk/outreach/proof/scryr-campaign-preview/index.html"
+  ]
+}

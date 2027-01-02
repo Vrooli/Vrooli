@@ -10,7 +10,7 @@
  */
 
 import { AlertTriangle, X } from "lucide-react";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import type { ValidationError } from "../../domain/generator";
 
 export interface ValidationErrorsProps {
@@ -19,22 +19,29 @@ export interface ValidationErrorsProps {
   className?: string;
 }
 
-export function ValidationErrors({ errors, onDismiss, className = "" }: ValidationErrorsProps) {
+export function ValidationErrors({
+  errors,
+  onDismiss,
+  className = "",
+}: ValidationErrorsProps) {
   if (errors.length === 0) return null;
 
   return (
-    <div className={`rounded-lg border border-red-800/60 bg-red-950/30 p-4 ${className}`}>
+    <div
+      className={`rounded-lg border border-[color:var(--color-danger-red-800)]/60 bg-[color:var(--color-danger-red-950)]/30 p-4 ${className}`}
+    >
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-start gap-3">
-          <AlertTriangle className="h-5 w-5 text-red-400 flex-shrink-0 mt-0.5" />
+          <AlertTriangle className="h-5 w-5 text-app-danger flex-shrink-0 mt-0.5" />
           <div className="space-y-2">
-            <p className="text-sm font-medium text-red-200">
-              Please fix the following {errors.length === 1 ? "issue" : "issues"} before generating:
+            <p className="text-sm font-medium text-[color:var(--color-danger-red-200)]">
+              Please fix the following{" "}
+              {errors.length === 1 ? "issue" : "issues"} before generating:
             </p>
-            <ul className="space-y-1 text-sm text-red-300">
+            <ul className="space-y-1 text-sm text-[color:var(--color-danger-red-300)]">
               {errors.map((error) => (
                 <li key={error.id} className="flex items-start gap-2">
-                  <span className="text-red-400">•</span>
+                  <span className="text-app-danger">•</span>
                   <span>{error.message}</span>
                 </li>
               ))}
@@ -47,8 +54,8 @@ export function ValidationErrors({ errors, onDismiss, className = "" }: Validati
             variant="ghost"
             size="sm"
             onClick={onDismiss}
-            className="text-red-400 hover:text-red-300 hover:bg-red-900/30 -mt-1 -mr-1"
-          >
+            className="text-app-danger hover:text-[color:var(--color-danger-red-300)] hover:bg-[color:var(--color-danger-red-900)]/30 -mt-1 -mr-1"
+           shape="square">
             <X className="h-4 w-4" />
           </Button>
         )}

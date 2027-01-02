@@ -1,0 +1,1834 @@
+{
+  "version": "2.0.0",
+  "title": "SEO Optimizer · Trace",
+  "description": "Inspect a visitor journey, review private work and measure the result.",
+  "defaultDocument": "START-HERE.md",
+  "contract": {
+    "kind": "scenario-docs",
+    "template": "react-vite",
+    "schema": "scenario-docs-manifest/v2",
+    "maturityValues": [
+      "missing",
+      "stub",
+      "draft",
+      "active",
+      "not-applicable",
+      "deferred",
+      "retired"
+    ],
+    "stages": [
+      "generated",
+      "oriented",
+      "implemented",
+      "validated",
+      "deployable",
+      "monetizable"
+    ],
+    "extensionRule": "Every durable scenario document should be registered here. Use docs/concepts/ for product and system concepts, docs/guides/ for task procedures, docs/reference/ for stable lookup material, docs/internal/ for developer and agent memory, docs/operations/ for runtime operations, docs/business/ for commercial strategy, and docs/domains/<domain>/ for domain-specific depth that would overload DOMAINS.md."
+  },
+  "sections": [
+    {
+      "id": "getting-started",
+      "title": "Getting Started",
+      "icon": "rocket",
+      "description": "First-touch experience, scenario identity, and local startup flow",
+      "purpose": "Help users, operators, developers, and agents understand what the scenario is, where to begin, and how to run it.",
+      "extensionPolicy": "Add only entrypoint-level documents here. Task-specific procedures belong in guides; durable architecture or product concepts belong in concepts.",
+      "documents": [
+        {
+          "path": "../README.md",
+          "docType": "readme",
+          "title": "SEO Optimizer · Trace",
+          "aliases": [
+            "overview",
+            "summary"
+          ],
+          "description": "Top-level scenario summary and primary human entrypoint",
+          "audience": [
+            "users",
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "scenario-summary",
+            "entrypoint"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "generated"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "What You Get",
+              "Documentation Map",
+              "Customize Safely"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]",
+              "[Summarize]"
+            ]
+          }
+        },
+        {
+          "path": "START-HERE.md",
+          "docType": "start-here",
+          "title": "Contributing to Trace",
+          "aliases": [
+            "start",
+            "orientation",
+            "onboarding"
+          ],
+          "description": "Orient contributors to project-scoped work and evidence.",
+          "audience": [
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "orientation",
+            "first-implementation-session"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "generated",
+            "oriented"
+          ],
+          "completion": "required",
+          "ownerSkills": [
+            "scenario-generation"
+          ],
+          "validation": {
+            "requiredHeadings": [
+              "Initialization Protocol",
+              "Architecture Rules",
+              "Where to change a workflow"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "manifest.json",
+          "docType": "manifest",
+          "title": "Documentation Manifest",
+          "aliases": [
+            "docs-manifest",
+            "contract"
+          ],
+          "description": "Machine-readable documentation contract used by documentation health tooling",
+          "audience": [
+            "developers",
+            "agents",
+            "tools"
+          ],
+          "canonicalFor": [
+            "documentation-contract",
+            "documentation-validation"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "generated"
+          ],
+          "completion": "required",
+          "validation": {
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "../PRD.md",
+          "docType": "prd",
+          "title": "Product Requirements Document (PRD)",
+          "aliases": [
+            "requirements",
+            "product-requirements"
+          ],
+          "description": "Scenario purpose, users, operational targets, dependencies, and UX direction",
+          "audience": [
+            "developers",
+            "agents",
+            "operators"
+          ],
+          "canonicalFor": [
+            "product-requirements",
+            "operational-targets"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "oriented"
+          ],
+          "completion": "required",
+          "ownerSkills": [
+            "prd-authoring"
+          ],
+          "validation": {
+            "requiredHeadings": [
+              "🎯 Overview",
+              "🎯 Operational Targets",
+              "🧱 Tech Direction Snapshot",
+              "🤝 Dependencies & Launch Plan",
+              "🎨 UX & Branding"
+            ],
+            "forbiddenPlaceholders": [
+              "[Summarize the permanent capability this scenario adds]",
+              "[Outcome title]"
+            ]
+          }
+        },
+        {
+          "path": "../DESIGN.md",
+          "docType": "design",
+          "title": "Trace · SEO Optimizer",
+          "aliases": [
+            "design-contract",
+            "ui-design"
+          ],
+          "description": "Trace layout, typography, interaction feedback and accessible state changes.",
+          "audience": [
+            "developers",
+            "agents",
+            "designers"
+          ],
+          "canonicalFor": [
+            "design-language",
+            "ui-tokens",
+            "accessibility-design"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "generated",
+            "oriented"
+          ],
+          "completion": "required",
+          "ownerSkills": [
+            "ui-health",
+            "ux"
+          ],
+          "validation": {
+            "requiredHeadings": [
+              "Intent",
+              "Feedback & State",
+              "Request Lifecycle"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "QUICKSTART.md",
+          "docType": "quickstart",
+          "title": "Inspect your first customer journey",
+          "aliases": [
+            "quick-start",
+            "run-local"
+          ],
+          "description": "Start a local workspace and inspect a reproducible visitor failure.",
+          "audience": [
+            "users",
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "local-runbook",
+            "first-run"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "generated"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "Prerequisites",
+              "1 — Setup",
+              "2 — Start",
+              "3 — Open",
+              "5 — Run the tests"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "concepts",
+      "title": "Concepts",
+      "icon": "compass",
+      "description": "Durable product and system mental models",
+      "purpose": "Document how the scenario is put together, what capabilities it owns, and which concepts guide future code changes.",
+      "extensionPolicy": "Add durable concept docs here when they describe cross-cutting product/system ideas. Put deep domain-specific material under docs/domains/<domain>/ once a domain outgrows the central domain map.",
+      "documents": [
+        {
+          "path": "concepts/ARCHITECTURE.md",
+          "docType": "architecture",
+          "title": "How Trace turns a visitor obstacle into work",
+          "aliases": [
+            "arch",
+            "system-architecture"
+          ],
+          "description": "System map: surfaces, contracts, boundaries, shared infrastructure, extension rules, and documentation architecture",
+          "audience": [
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "system-architecture",
+            "surface-responsibilities",
+            "template-shape",
+            "documentation-architecture"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "generated",
+            "oriented",
+            "implemented"
+          ],
+          "completion": "required",
+          "ownerSkills": [
+            "architecture-lenses"
+          ],
+          "validation": {
+            "requiredHeadings": [
+              "Scenario Purpose",
+              "Scenario Shape",
+              "System Boundaries",
+              "Contracts And Data Flow",
+              "Shared Infrastructure",
+              "Extension Rules",
+              "Architecture Maturity",
+              "Intentional Deviations",
+              "Documentation Architecture",
+              "Cross-References"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ],
+            "requiredLinks": [
+              "DOMAINS.md",
+              "FLOWS.md",
+              "DATA.md",
+              "INTEGRATIONS.md",
+              "../internal/SEAMS.md",
+              "../internal/TESTING.md"
+            ]
+          }
+        },
+        {
+          "path": "concepts/DOMAINS.md",
+          "docType": "domains",
+          "title": "Product responsibilities",
+          "aliases": [
+            "domain",
+            "domain-map",
+            "bounded-contexts"
+          ],
+          "description": "Bounded contexts, product capabilities, ownership, and source paths",
+          "audience": [
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "bounded-contexts",
+            "capability-ownership",
+            "domain-map"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "oriented",
+            "implemented"
+          ],
+          "completion": "required",
+          "ownerSkills": [
+            "architecture-lenses"
+          ],
+          "validation": {
+            "requiredHeadings": [
+              "Domain Inventory",
+              "Domain Details",
+              "Shared Concepts",
+              "Deferred Domains",
+              "Non-Domains",
+              "Cross-References"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ],
+            "requiredLinks": [
+              "ARCHITECTURE.md",
+              "FLOWS.md",
+              "DATA.md",
+              "../internal/SEAMS.md"
+            ],
+            "tableContracts": [
+              {
+                "anchorHeading": "Domain Inventory",
+                "columns": [
+                  {
+                    "name": "Domain",
+                    "required": true,
+                    "type": "text"
+                  },
+                  {
+                    "name": "Responsibility",
+                    "required": true,
+                    "type": "text",
+                    "aliases": [
+                      "Purpose"
+                    ]
+                  },
+                  {
+                    "name": "Purpose",
+                    "required": false,
+                    "type": "text"
+                  },
+                  {
+                    "name": "Owns Data",
+                    "required": false,
+                    "type": "text"
+                  },
+                  {
+                    "name": "Primary Archetype",
+                    "required": true,
+                    "type": "enum",
+                    "enumValues": [
+                      "service",
+                      "reporting",
+                      "validation",
+                      "mutation",
+                      "orchestration",
+                      "infrastructure",
+                      "composition-root",
+                      "provider",
+                      "aggregation",
+                      "crud",
+                      "query",
+                      "classification",
+                      "scoring"
+                    ],
+                    "aliases": [
+                      "Archetype"
+                    ]
+                  },
+                  {
+                    "name": "Secondary Traits",
+                    "required": false,
+                    "type": "enum-list",
+                    "enumValues": [
+                      "service",
+                      "reporting",
+                      "validation",
+                      "mutation",
+                      "orchestration",
+                      "infrastructure",
+                      "composition-root",
+                      "provider",
+                      "aggregation",
+                      "crud",
+                      "query",
+                      "classification",
+                      "scoring"
+                    ]
+                  },
+                  {
+                    "name": "Glossary",
+                    "required": false,
+                    "type": "comma-list"
+                  },
+                  {
+                    "name": "Source Paths",
+                    "required": true,
+                    "type": "comma-list",
+                    "aliases": [
+                      "Primary Paths"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "path": "concepts/FLOWS.md",
+          "docType": "flows",
+          "title": "Customer and operator workflows",
+          "aliases": [
+            "flow",
+            "workflows",
+            "temporal-flows"
+          ],
+          "description": "User/system workflows, lifecycle states, transitions, retries, cancellation, stale-completion risks, and checked formal model status",
+          "audience": [
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "workflows",
+            "temporal-flows",
+            "state-transitions"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented",
+            "validated"
+          ],
+          "completion": "conditional",
+          "condition": "Required once a real domain has lifecycle states, retries, cancellation, stale-completion risk, or formal workflow invariants.",
+          "ownerSkills": [
+            "resilience-lenses"
+          ],
+          "validation": {
+            "requiredHeadings": [
+              "Flow Inventory",
+              "Flow Details",
+              "State Machines",
+              "Maturity Ladder",
+              "Production Shape",
+              "Deferred / Unmodeled Flows",
+              "Cross-References"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ],
+            "allowNotApplicable": true
+          }
+        },
+        {
+          "path": "concepts/DATA.md",
+          "docType": "data",
+          "title": "Project records and provenance",
+          "aliases": [
+            "data-model",
+            "storage"
+          ],
+          "description": "Data ownership, persistence, retention, migrations, import/export, and privacy-relevant data behavior",
+          "audience": [
+            "developers",
+            "agents",
+            "operators"
+          ],
+          "canonicalFor": [
+            "data-model",
+            "storage-ownership",
+            "retention",
+            "migrations"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "oriented",
+            "implemented",
+            "deployable"
+          ],
+          "completion": "required",
+          "ownerSkills": [
+            "storage-steer"
+          ],
+          "validation": {
+            "requiredHeadings": [
+              "Storage Overview",
+              "Data Ownership",
+              "Schema Map",
+              "Migrations And Compatibility",
+              "Import / Export",
+              "Retention And Deletion",
+              "Privacy Notes",
+              "Cross-References"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "concepts/INTEGRATIONS.md",
+          "docType": "integrations",
+          "title": "Integration ownership",
+          "aliases": [
+            "dependencies",
+            "resources",
+            "third-party-services"
+          ],
+          "description": "External resources, scenario dependencies, third-party APIs, and integration contracts",
+          "audience": [
+            "developers",
+            "agents",
+            "operators"
+          ],
+          "canonicalFor": [
+            "resources",
+            "scenario-dependencies",
+            "third-party-services",
+            "integration-contracts"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "oriented",
+            "implemented",
+            "deployable"
+          ],
+          "completion": "required",
+          "ownerSkills": [
+            "interoperability-steer",
+            "cross-platform-readiness"
+          ],
+          "validation": {
+            "requiredHeadings": [
+              "Dependency Inventory",
+              "Vrooli Resources",
+              "Scenario Dependencies",
+              "Third-Party Services",
+              "Failure Modes",
+              "Cross-References"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ],
+            "requiredLinks": [
+              "../reference/configuration.md"
+            ]
+          }
+        },
+        {
+          "path": "concepts/UI-ARCHITECTURE.md",
+          "docType": "ui-architecture",
+          "title": "Browser modules and navigation",
+          "aliases": [
+            "ui-layout",
+            "ui-slots",
+            "slot-taxonomy"
+          ],
+          "description": "The scenario serves a static HTML entry point and ES modules.",
+          "audience": [
+            "developers",
+            "agents"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "generated"
+          ],
+          "completion": "optional",
+          "validation": {
+            "requiredHeadings": [
+              "Shared contract",
+              "Scenario details"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "concepts/EXPERIENCE.md",
+          "docType": "experience",
+          "title": "Designing for the next decision",
+          "aliases": [
+            "ux",
+            "design-decision",
+            "experience-design"
+          ],
+          "description": "A person choosing whether to promote a booking page needs to know if a visitor can book.",
+          "audience": [
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "experience-design",
+            "design-decision"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "oriented"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "The Comparison",
+              "The Primary Surface",
+              "Shell Configuration",
+              "What The Design Is Accountable For",
+              "Information Architecture",
+              "Cross-References"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "business",
+      "title": "Business",
+      "icon": "briefcase",
+      "description": "Commercial strategy, packaging, pricing hypotheses, channels, and validation",
+      "purpose": "Keep the scenario's business role visible so a generated application can become a product, SKU component, add-on, service accelerator, or internal capability deliberately.",
+      "extensionPolicy": "Add business docs for durable market, packaging, pricing, channel, or validation strategy. Do not put engineering implementation detail here.",
+      "documents": [
+        {
+          "path": "business/MONETIZATION.md",
+          "docType": "monetization",
+          "title": "Commercial qualification",
+          "aliases": [
+            "revenue",
+            "pricing",
+            "business-model"
+          ],
+          "description": "The first use is improving acquisition for products the portfolio already operates.",
+          "audience": [
+            "developers",
+            "agents",
+            "operators"
+          ],
+          "canonicalFor": [
+            "monetization",
+            "packaging",
+            "pricing-hypothesis",
+            "sku-fit"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "monetizable"
+          ],
+          "completion": "conditional",
+          "condition": "Required when the scenario is evaluated as a product, SKU component, add-on, or service accelerator.",
+          "ownerSkills": [
+            "signal-classifier"
+          ],
+          "validation": {
+            "requiredHeadings": [
+              "Role In Vrooli",
+              "Customer / Buyer",
+              "Packaging",
+              "Pricing Hypothesis",
+              "Validation Plan",
+              "Current Status",
+              "Cross-References"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ],
+            "allowNotApplicable": true
+          }
+        },
+        {
+          "path": "business/GO-TO-MARKET.md",
+          "docType": "go-to-market",
+          "title": "Validate a customer acquisition path",
+          "aliases": [
+            "gtm",
+            "launch",
+            "channels"
+          ],
+          "description": "Start with a product owner who can name a visitor action and supply a competing alternative.",
+          "audience": [
+            "developers",
+            "agents",
+            "operators"
+          ],
+          "canonicalFor": [
+            "go-to-market",
+            "channels",
+            "launch-strategy",
+            "market-validation"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "monetizable"
+          ],
+          "completion": "conditional",
+          "condition": "Required when the scenario has a market-facing use case or monetization hypothesis.",
+          "ownerSkills": [
+            "signal-classifier"
+          ],
+          "validation": {
+            "requiredHeadings": [
+              "Audience And Positioning",
+              "Channels",
+              "Launch Motion",
+              "Messaging",
+              "Validation Experiments",
+              "Cross-References"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ],
+            "allowNotApplicable": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "operations",
+      "title": "Operations",
+      "icon": "activity",
+      "description": "Deployment, runbooks, observability, and runtime readiness",
+      "purpose": "Document how the scenario runs beyond a code edit: deployment targets, operator tasks, health signals, telemetry, and recovery procedures.",
+      "extensionPolicy": "Add operations docs for production procedures, backup/restore, support playbooks, telemetry, incident response, or tier-specific deployment notes.",
+      "documents": [
+        {
+          "path": "operations/DEPLOYMENT.md",
+          "docType": "deployment",
+          "title": "Private installation and release gates",
+          "aliases": [
+            "deploy",
+            "release"
+          ],
+          "description": "The qualified target is a trusted private installation.",
+          "audience": [
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "deployment",
+            "delivery-tiers",
+            "release-readiness"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "deployable"
+          ],
+          "completion": "required",
+          "ownerSkills": [
+            "deployment-coordinator",
+            "cross-platform-readiness"
+          ],
+          "validation": {
+            "requiredHeadings": [
+              "Supported Tiers",
+              "Runtime Requirements",
+              "Packaging",
+              "Release Checklist",
+              "Rollback",
+              "Cross-References"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "operations/RUNBOOK.md",
+          "docType": "runbook",
+          "title": "Operate and recover Trace",
+          "aliases": [
+            "operations-runbook",
+            "operator-runbook"
+          ],
+          "description": "Start with `vrooli scenario start seo-optimizer`, then call `vrooli scenario wait seo-optimizer` once.",
+          "audience": [
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "runbook",
+            "operator-procedures",
+            "incident-response"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "deployable"
+          ],
+          "completion": "required",
+          "ownerSkills": [
+            "deployment-coordinator"
+          ],
+          "validation": {
+            "requiredHeadings": [
+              "Start / Stop / Status",
+              "Common Incidents",
+              "Backup / Restore",
+              "Maintenance Tasks",
+              "Escalation",
+              "Cross-References"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "operations/OBSERVABILITY.md",
+          "docType": "observability",
+          "title": "Operational signals",
+          "aliases": [
+            "telemetry",
+            "monitoring",
+            "health-signals"
+          ],
+          "description": "Distinguish API availability, workspace access, capture quality and downstream success.",
+          "audience": [
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "observability",
+            "telemetry",
+            "health-signals",
+            "alerts"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "deployable",
+            "monetizable"
+          ],
+          "completion": "required",
+          "ownerSkills": [
+            "deployment-coordinator",
+            "performance"
+          ],
+          "validation": {
+            "requiredHeadings": [
+              "Signals",
+              "Logs",
+              "Metrics",
+              "Alerts / Health",
+              "Telemetry Gaps",
+              "Cross-References"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "guides",
+      "title": "Guides",
+      "icon": "book-open",
+      "description": "Task-oriented walkthroughs",
+      "purpose": "Explain repeatable procedures that are too operational for concepts and too narrative for reference material.",
+      "extensionPolicy": "Add a guide when a user, operator, developer, or agent needs step-by-step instructions for a recurring task.",
+      "documents": [
+        {
+          "path": "guides/troubleshooting.md",
+          "docType": "troubleshooting",
+          "title": "Diagnose a blocked workflow",
+          "aliases": [
+            "troubleshoot",
+            "common-failures"
+          ],
+          "description": "Use the ports reported by `vrooli scenario port seo-optimizer`.",
+          "audience": [
+            "users",
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "troubleshooting",
+            "common-failures"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "generated"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "Lifecycle and ports",
+              "API and CLI",
+              "Build and dependencies",
+              "Tests",
+              "Storage",
+              "Proto codegen",
+              "When to add a new entry here",
+              "Cross-references"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "guides/choosing-ui.md",
+          "docType": "guide",
+          "title": "Extend the Trace interface",
+          "aliases": [
+            "choose-ui",
+            "shell",
+            "adopt-components"
+          ],
+          "description": "Identify the visitor decision and the evidence a user needs to make it.",
+          "audience": [
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "ui-decision",
+            "shell-configuration",
+            "component-adoption"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "generated"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "1. Decide",
+              "2. Configure",
+              "3. Adopt",
+              "4. Build",
+              "Cross-references"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "guides/results.md",
+          "title": "Measure search results",
+          "docType": "seo-results",
+          "description": "Interpret reported days, import a CSV and bind an authorized Search Console property.",
+          "audience": [
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "results"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "Read a trend",
+              "Import measurements"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "guides/planning.md",
+          "title": "Planning and editorial work",
+          "docType": "seo-planning",
+          "description": "Plan review capacity and confirm handoffs to editorial and calendar owners.",
+          "audience": [
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "planning"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "Editorial",
+              "Storage and operations"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "guides/settings.md",
+          "title": "Workspace settings and access",
+          "docType": "seo-settings",
+          "description": "Manage site grants, connections, notifications and recovery.",
+          "audience": [
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "settings"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "Decide who can act",
+              "Find and recover work"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "workspace.md",
+          "title": "Project storage and access",
+          "docType": "seo-workspace",
+          "description": "Scope records to an owner, preserve revisions and recover a deleted site.",
+          "audience": [
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "workspace"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "Data boundaries",
+              "Local HTTP interface"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "public-page-checks.md",
+          "title": "Public page checks",
+          "docType": "seo-public-page-checks",
+          "description": "Compare declared routes with independent deployment and browser evidence.",
+          "audience": [
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "public-page-checks"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "North Star",
+              "How to verify"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "reference",
+      "title": "Reference",
+      "icon": "book",
+      "description": "Stable lookup material for APIs, CLI commands, and configuration",
+      "purpose": "Give agents and operators precise facts that should mirror generated manifests, code, and lifecycle metadata.",
+      "extensionPolicy": "Add reference docs for stable lookup tables, wire contracts, configuration keys, schemas, webhooks, or external protocol details. Do not place narrative design or implementation rationale here.",
+      "documents": [
+        {
+          "path": "reference/api-endpoints.md",
+          "docType": "api-reference",
+          "title": "API operations",
+          "aliases": [
+            "api",
+            "api-endpoints",
+            "endpoints"
+          ],
+          "description": "HTTP routes for projects, captures, strategy and private work.",
+          "audience": [
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "api-reference"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "generated",
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "System",
+              "Projects and workflows",
+              "Adding a new endpoint",
+              "Cross-references"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ],
+            "requiredLinks": [
+              "../workspace.md"
+            ]
+          }
+        },
+        {
+          "path": "reference/cli-commands.md",
+          "docType": "cli-reference",
+          "title": "Command-line operations",
+          "aliases": [
+            "cli",
+            "cli-commands",
+            "commands"
+          ],
+          "description": "Choose the API target, inspect a public page and retain the result.",
+          "audience": [
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "cli-reference"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "generated",
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "Global flags (provided by cli-core)",
+              "Built-in commands (auto-provided by `cli-core`)",
+              "Scenario commands",
+              "Output contracts",
+              "Adding a new command",
+              "Cross-references"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "reference/configuration.md",
+          "docType": "configuration-reference",
+          "title": "Runtime configuration",
+          "aliases": [
+            "config",
+            "configuration",
+            "environment"
+          ],
+          "description": "The lifecycle supplies API_PORT and UI_PORT.",
+          "audience": [
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "configuration-reference",
+            "runtime-configuration"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "generated",
+            "deployable"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "Environment variables",
+              "Service manifest (`.vrooli/service.json`)",
+              "Schema bootstrap",
+              "CLI config file",
+              "API-base resolution precedence",
+              "Test/CI configuration",
+              "Cross-references"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ],
+            "requiredLinks": [
+              ".vrooli/service.json"
+            ]
+          }
+        },
+        {
+          "path": "reference/ui-manifest.md",
+          "docType": "ui-manifest-reference",
+          "title": "Browser asset inventory",
+          "aliases": [
+            "ui-slots-reference",
+            "scenario-ui-manifest"
+          ],
+          "description": "The build script stages the HTML entry point, the app subtree and the iframe bridge.",
+          "audience": [
+            "developers",
+            "agents"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "generated"
+          ],
+          "completion": "optional",
+          "validation": {
+            "requiredHeadings": [
+              "Shared contract",
+              "Scenario details"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "reference/component-library-gaps.md",
+          "docType": "reference",
+          "title": "SEO Optimizer component-library gaps",
+          "aliases": [
+            "library-gaps",
+            "rcl-gaps"
+          ],
+          "description": "What this scenario needed from react-component-library and could not link: ejections with reasons, missing assets, and the follow-up owed by the library",
+          "audience": [
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "component-library-gaps",
+            "ui-ejections"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "oriented"
+          ],
+          "completion": "optional",
+          "validation": {
+            "requiredHeadings": [
+              "Ejections",
+              "Missing Assets",
+              "Cross-References"
+            ]
+          }
+        },
+        {
+          "path": "reference/due-work-projection.md",
+          "title": "SEO due-work source",
+          "docType": "seo-due-work-projection",
+          "description": "Inspect and reconcile the service-only ledger and preserve withdrawals.",
+          "audience": [
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "due-work-projection"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "Owner inspection and recovery"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "reference/page-audit-rechecks.md",
+          "title": "Public capture, page audits and scheduled rechecks",
+          "docType": "seo-page-audit-rechecks",
+          "description": "Inspect page responses, exercise section links and compare audit receipts.",
+          "audience": [
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "page-audit-rechecks"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "Capture a public page",
+              "Repeat the checks"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "reference/private-execution.md",
+          "title": "Private work and repair receipts",
+          "docType": "seo-private-execution",
+          "description": "Review permissions, run a private repair and verify the original failure against its replacement.",
+          "audience": [
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "private-execution"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "What changes",
+              "Execution API"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "reference/search-targeting.md",
+          "title": "Search targeting and opportunity comparison",
+          "docType": "seo-search-targeting",
+          "description": "Compare like-for-like evidence before rating search opportunities.",
+          "audience": [
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "search-targeting"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "Read an archived opportunity sheet",
+              "Evidence-backed targeting score"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "reference/strategy.md",
+          "title": "How Trace chooses work",
+          "docType": "seo-strategy",
+          "description": "Trace a recommendation to current evidence and trial a new rule.",
+          "audience": [
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "strategy"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "Decision contract",
+              "Private methods"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "internal",
+      "title": "Internal",
+      "icon": "wrench",
+      "description": "Developer-facing and agent-facing memory",
+      "visibility": "developers-only",
+      "purpose": "Preserve engineering memory that keeps future changes testable, maintainable, and aligned with the template.",
+      "extensionPolicy": "Add internal docs for durable developer/agent memory: seams, tests, errors, decisions, problems, progress, audits, and skill-specific findings. Do not place user-facing procedures here.",
+      "documents": [
+        {
+          "path": "internal/SEAMS.md",
+          "docType": "seams",
+          "title": "Extension and testing boundaries",
+          "aliases": [
+            "seam",
+            "boundaries",
+            "boundary-registry"
+          ],
+          "description": "HTTP JSON carries project requests.",
+          "audience": [
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "seams",
+            "test-substitution",
+            "boundary-registry"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "generated",
+            "implemented",
+            "validated"
+          ],
+          "completion": "required",
+          "ownerSkills": [
+            "architecture-lenses"
+          ],
+          "validation": {
+            "requiredHeadings": [
+              "Wire contracts",
+              "Workflow transitions",
+              "Current seams",
+              "Adding a new seam",
+              "Architecture Alignment Notes",
+              "UI-side seams",
+              "What is NOT a seam",
+              "API contract manifest",
+              "Cross-references"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ],
+            "requiredLinks": [
+              "../concepts/FLOWS.md"
+            ]
+          }
+        },
+        {
+          "path": "internal/ERROR-HANDLING.md",
+          "docType": "error-handling",
+          "title": "Error classification and recovery",
+          "aliases": [
+            "errors",
+            "error-semantics",
+            "recovery"
+          ],
+          "description": "Preserve a failed request's intended effect and keep the last confirmed state visible.",
+          "audience": [
+            "developers",
+            "agents"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "generated",
+            "validated"
+          ],
+          "completion": "required",
+          "ownerSkills": [
+            "resilience-lenses"
+          ],
+          "validation": {
+            "requiredHeadings": [
+              "Shared contract",
+              "Scenario details"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "internal/TESTING.md",
+          "docType": "testing",
+          "title": "Verify each customer workflow",
+          "aliases": [
+            "tests",
+            "test-strategy",
+            "qa"
+          ],
+          "description": "Use Test Genie to run the scenario phases.",
+          "audience": [
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "testing-strategy",
+            "local-test-examples"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "generated",
+            "validated"
+          ],
+          "completion": "required",
+          "ownerSkills": [
+            "test",
+            "unit-testing-architecture-steer"
+          ],
+          "validation": {
+            "requiredHeadings": [
+              "Shared guidance",
+              "Scenario-specific testing"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ],
+            "requiredLinks": [
+              "../concepts/FLOWS.md"
+            ]
+          }
+        },
+        {
+          "path": "internal/SECURITY.md",
+          "docType": "security",
+          "title": "Access and evidence handling",
+          "aliases": [
+            "security-posture",
+            "threat-model",
+            "secrets"
+          ],
+          "description": "Page contents, customer goals, queries, private drafts and exports can reveal sensitive information.",
+          "audience": [
+            "developers",
+            "agents",
+            "operators"
+          ],
+          "canonicalFor": [
+            "security",
+            "privacy",
+            "threat-model",
+            "secrets"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "deployable"
+          ],
+          "completion": "required",
+          "ownerSkills": [
+            "security-posture"
+          ],
+          "validation": {
+            "requiredHeadings": [
+              "Data Sensitivity",
+              "Auth And Authorization",
+              "Secrets",
+              "Threat Model",
+              "Security Gaps",
+              "Cross-References"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ],
+            "allowNotApplicable": true
+          }
+        },
+        {
+          "path": "internal/PERFORMANCE.md",
+          "docType": "performance",
+          "title": "Capture and reporting limits",
+          "aliases": [
+            "perf",
+            "performance-budgets"
+          ],
+          "description": "Check capture limits and reproduce concurrency and report-size tests.",
+          "audience": [
+            "developers",
+            "agents",
+            "operators"
+          ],
+          "canonicalFor": [
+            "performance",
+            "budgets",
+            "measurements"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "validated",
+            "deployable"
+          ],
+          "completion": "conditional",
+          "condition": "Required once the scenario has performance-sensitive UX, data, AI, or deployment targets.",
+          "ownerSkills": [
+            "performance"
+          ],
+          "validation": {
+            "requiredHeadings": [
+              "Budgets",
+              "Current Measurements",
+              "Known Constraints",
+              "Regression Procedure",
+              "Cross-References"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ],
+            "allowNotApplicable": true
+          }
+        },
+        {
+          "path": "internal/DECISIONS.md",
+          "docType": "decisions",
+          "title": "Product and implementation decisions",
+          "aliases": [
+            "decision-log",
+            "adr",
+            "tradeoffs"
+          ],
+          "description": "On 31 December 2026 the project became the unit of authorization and attribution.",
+          "audience": [
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "decision-log",
+            "tradeoffs"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "generated",
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "Decision Log",
+              "Superseded Decisions",
+              "Cross-References"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "internal/PROBLEMS.md",
+          "docType": "problems",
+          "title": "Qualification boundaries",
+          "aliases": [
+            "problem",
+            "issues",
+            "known-problems"
+          ],
+          "description": "Known issues, tech debt, and deferred work specific to this scenario",
+          "audience": [
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "known-problems",
+            "deferred-work",
+            "architecture-drift"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "generated",
+            "implemented",
+            "validated"
+          ],
+          "completion": "required",
+          "operations": {
+            "appendLog": {
+              "enabled": true,
+              "targetHeading": "Entries",
+              "format": "dated-markdown-section",
+              "emptyMarker": "_None yet._",
+              "fields": [
+                "title",
+                "body"
+              ],
+              "retention": {
+                "supportsReset": true,
+                "dateSource": "heading",
+                "keepMinimumEntries": 0
+              }
+            }
+          },
+          "validation": {
+            "requiredHeadings": [
+              "What belongs here",
+              "What does NOT belong here",
+              "Entry template",
+              "Entries",
+              "Architecture Drift",
+              "Cross-references"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        },
+        {
+          "path": "internal/PROGRESS.md",
+          "docType": "progress",
+          "title": "Implementation evidence",
+          "aliases": [
+            "progress-log",
+            "changelog",
+            "handoff-log"
+          ],
+          "description": "Dated implementation evidence with the scope and limits of each check.",
+          "audience": [
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "change-history",
+            "handoff-log"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "generated",
+            "implemented",
+            "validated"
+          ],
+          "completion": "required",
+          "operations": {
+            "appendLog": {
+              "enabled": true,
+              "targetHeading": "Progress Log",
+              "format": "markdown-table",
+              "emptyMarker": "_No progress entries yet._",
+              "fields": [
+                "date",
+                "author",
+                "status",
+                "notes"
+              ],
+              "retention": {
+                "supportsReset": true,
+                "dateSource": "first-column",
+                "keepMinimumEntries": 0
+              }
+            }
+          },
+          "validation": {
+            "requiredHeadings": [
+              "Progress Log"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "navigation": {
+    "primary": [
+      "getting-started",
+      "concepts",
+      "business",
+      "operations",
+      "guides",
+      "reference"
+    ],
+    "secondary": [
+      "internal"
+    ]
+  }
+}

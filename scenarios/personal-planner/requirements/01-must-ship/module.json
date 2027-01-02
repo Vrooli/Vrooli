@@ -1,0 +1,349 @@
+{
+  "_metadata": {
+    "description": "Requirement stubs scaffolded from the P0 operational targets.",
+    "last_validated_at": "2026-12-07T21:57:47-05:00",
+    "module": "P0-targets",
+    "priority": "P0",
+    "schema_version": "1.0.0"
+  },
+  "requirements": [
+    {
+      "id": "PLAN-P0-001",
+      "title": "Private persistent workspace",
+      "status": "complete",
+      "prd_ref": "OT-P0-001",
+      "criticality": "P0",
+      "description": "An individual opens an isolated workspace through an existing Vrooli connection without a separate Planner sign-in. Tasks, events and settings survive service and browser restart. Another identity cannot read them.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/workspace_runtime_test.go::TestPrivateWorkspaceReusesExistingUpstreamAccess",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Production Go middleware resolves verified upstream subjects and refuses ambient credentials relayed from a sibling Portal app."
+        },
+        {
+          "type": "test",
+          "ref": "api/workspace_runtime_test.go::TestPrivateWorkspaceUsesKernelVerifiedLocalBrowser",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "The established Desktop browser uses its kernel-attested owner proof and an ordinary HTTP request cannot forge the local role."
+        },
+        {
+          "type": "test",
+          "ref": "api/workspace_runtime_test.go::TestPrivateWorkspaceProductionRoutesAcrossRestart",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Two disposable subjects keep separate work and settings, stale workspace pins fail, and data survives restart."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/workspace/sqlite_test.go::TestSQLiteWorkspaceProfilesAndAvailabilityAreIsolatedByVerifiedOwner",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "SQLite keeps planning profiles and availability separate across verified owners and leaves legacy rows unowned."
+        },
+        {
+          "type": "test",
+          "ref": "api/search_runtime_test.go::TestWorkspaceSearchTitlesAndVisibility",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Signed searches expose literal titles and destinations only in the current private workspace, including its visible source intents."
+        },
+        {
+          "notes": "Each settings section opens with its own controls and Settings reopens on the last one used. Runs on routed test storage.",
+          "ref": "bas/cases/settings/panes-open-and-the-last-one-is-remembered.json",
+          "phase": "workflow",
+          "status": "implemented",
+          "type": "automation"
+        }
+      ]
+    },
+    {
+      "id": "PLAN-P0-002",
+      "title": "Correct time semantics",
+      "status": "complete",
+      "prd_ref": "OT-P0-002",
+      "criticality": "P0",
+      "description": "Civil dates, instants, named timezones, DST transitions, all-day boundaries, and recurrence identity are stored as distinct concepts and never collapsed into one field (plan REQ-05, INV-03; RFC 5545).",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/temporal_runtime_test.go::TestF12TemporalReviewAndRoutinesOnProductionWorkspace",
+          "status": "implemented",
+          "notes": "Signed F12/T23 replay publishes a resolved DST routine instant and separates the same session's elapsed work across the saved workspace's civil midnight."
+        }
+      ]
+    },
+    {
+      "id": "PLAN-P0-003",
+      "title": "Hybrid planning without double-counting",
+      "status": "complete",
+      "prd_ref": "OT-P0-003",
+      "criticality": "P0",
+      "description": "Fixed events, flexible timed sessions, date-assigned effort, and an unscheduled backlog coexist; splitting or moving an allocation conserves demand rather than cloning it (plan REQ-03/D02, INV-07).",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/calendar/schedule_integrity_test.go::TestScheduleDatedDemandSplitMoveCancelConservesEffort",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "F02 / T04. Convert 90 dated minutes to 60 dated and 30 timed, charge five setup minutes, move to Wednesday, cancel, and verify receipt rollback and replay."
+        },
+        {
+          "type": "test",
+          "ref": "api/schedule_runtime_test.go::TestAcceptedScheduleCommandsOnProductionWorkspace",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "F02 / T04. The production workspace routes conserve accepted effort across a dated split and reopen both records after restart."
+        },
+        {
+          "notes": "Calendar answers at /calendar with its title, range and Day, Week and Month switch.",
+          "ref": "bas/cases/experience-spec/calendar.json",
+          "phase": "workflow",
+          "status": "implemented",
+          "type": "automation"
+        },
+        {
+          "notes": "The desktop calendar offers Previous, Today, Next, the view switch, filters, display options, Routines and Try a change beside the month and the To schedule tray.",
+          "ref": "bas/cases/calendar/toolbar-offers-every-control.json",
+          "phase": "workflow",
+          "status": "implemented",
+          "type": "automation"
+        },
+        {
+          "notes": "On a phone, Day, Week and Month follow ?day= and ?pv= and name the range they show, without changing a setting.",
+          "ref": "bas/cases/calendar/phone-views-follow-the-address.json",
+          "phase": "workflow",
+          "status": "implemented",
+          "type": "automation"
+        }
+      ]
+    },
+    {
+      "id": "PLAN-P0-004",
+      "title": "Truthful interval-aware capacity",
+      "status": "complete",
+      "prd_ref": "OT-P0-004",
+      "criticality": "P0",
+      "description": "Capacity is both a budget and a set of intervals: overlapping busy events subtract their union, reserves count once, unknown estimates are listed separately, and no unqualified 'everything fits' claim is made (plan REQ-09, fixtures F01-F03).",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/capacity_runtime_test.go::TestF01CapacityOnProductionWorkspace",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "F01 / T03. Production Calendar proves interval union, reserve, physical room versus safe spare, overlapping transitions, and a configured cap."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/calendar/capacity_today_test.go::TestF01RemainingTodayDebitsEarlierAcceptedOccupancy",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "T03. The remaining-day projection debits 120 earlier accepted minutes from the same cap and preserves the reserve once."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/calendar/schedule_chunks_test.go::TestScheduleF03SixGapsHonorChunkAndSetupPolicies",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "F03 / T05. Six 15-minute gaps distinguish an indivisible task, useful 15-minute chunks and a blocked 25-minute minimum. Setup affects occupancy independently of work effort."
+        },
+        {
+          "type": "test",
+          "ref": "api/session_policy_runtime_test.go::TestSavedWorkSessionRulesDriveCalendarAcrossRestart",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Saved Work session rules are default Calendar inputs after restart. Editing an item's rules invalidates older previews for that item before any allocation can be accepted."
+        },
+        {
+          "type": "test",
+          "ref": "api/schedule_runtime_test.go::TestSignedScheduleConstraintsAcrossProposalModes",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "T07. Single, interactive and background proposals preserve fixed, protected, source-managed and explicitly locked reservations on the same day."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/calendar/sqlite_test.go::TestSQLiteListTodaySubtractsExternalBusyUnionWithoutDoubleCountingOverlap",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Overlapping accepted and imported intervals consume their union."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/forecasts/forecast_integration_test.go::TestForecastStaleCalendarAndUnknownWorkPreventFalseConfidence",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Unknown effort and stale provider coverage limit the Outlook fit claim."
+        },
+        {
+          "type": "test",
+          "ref": "api/dependencies_runtime_test.go::TestMixedPrerequisitesOnProductionWorkspace",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "F07 / T06 / T13. A signed workspace exercises native and passive prerequisite release; an unknown external answer blocks a booking and its forecast until it is observed."
+        },
+        {
+          "notes": "Today states how the day fits (fits, over by, or a day off), names Meetings, Planned, Buffer and Free, and counts Scheduled and Any time today without asserting any one workspace's figures.",
+          "ref": "bas/cases/today/fit-sentence-day-parts-and-groups.json",
+          "phase": "workflow",
+          "status": "implemented",
+          "type": "automation"
+        },
+        {
+          "notes": "Each day part opens an explanation of how it is counted; Open calendar and Start early lead on. Runs on routed test storage.",
+          "ref": "bas/cases/today/day-parts-explain-themselves.json",
+          "phase": "workflow",
+          "status": "implemented",
+          "type": "automation"
+        }
+      ]
+    },
+    {
+      "id": "PLAN-P0-005",
+      "title": "Honest Today experience",
+      "status": "planned",
+      "prd_ref": "OT-P0-005",
+      "criticality": "P0",
+      "description": "A Today view answers 'what can I usefully do now?' with a next-action surface, scoped capacity, and commitment notices — fully usable manually before any automation, provider, or model is configured (plan REQ-01/REQ-23).",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "ui/src/observatory/pages/today/TodayPage.test.tsx",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Today projects the engine's fit, sorts work into slipped, scheduled, any time and done, checks a row off with Undo on the server, and offers slipped work the gaps the engine says it fits."
+        },
+        {
+          "type": "manual",
+          "status": "planned",
+          "notes": "The comparative first-use journey is tracked separately from these Today component checks."
+        },
+        {
+          "notes": "Today answers at / with its long date heading, greeting kicker and fit sentence.",
+          "ref": "bas/cases/experience-spec/today.json",
+          "phase": "workflow",
+          "status": "implemented",
+          "type": "automation"
+        },
+        {
+          "notes": "On a phone Today opens on the List view and draws the agenda only when asked.",
+          "ref": "bas/cases/today/phone-opens-on-the-list.json",
+          "phase": "workflow",
+          "status": "implemented",
+          "type": "automation"
+        },
+        {
+          "notes": "On a phone the List and Agenda views swap, and the You sheet reaches Review. Runs on routed test storage.",
+          "ref": "bas/cases/today/phone-switches-between-list-and-agenda.json",
+          "phase": "workflow",
+          "status": "implemented",
+          "type": "automation"
+        }
+      ]
+    },
+    {
+      "id": "PLAN-P0-006",
+      "title": "Observatory day/night experience",
+      "status": "planned",
+      "prd_ref": "OT-P0-006",
+      "criticality": "P0",
+      "description": "The approved Observatory visual direction ships with coordinated day and night landscapes, Auto/Day/Night controls, truthful time geometry, and WCAG 2.2 AA accessibility as a visual release gate (plan REQ-02/REQ-22/D08, §6).",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "ui/src/observatory/model/model.test.ts",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Auto resolves day and night from NOAA sun times for the workspace's place and names the next change."
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/App.test.tsx",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Choosing Night in the top bar's sky control switches the document to the night theme."
+        },
+        {
+          "type": "manual",
+          "status": "planned",
+          "notes": "The visual release gate uses painted geometry, accessibility and device measurements from the Observatory experience matrix."
+        },
+        {
+          "notes": "Settings answers at /settings with its eight sections and one open.",
+          "ref": "bas/cases/experience-spec/settings.json",
+          "phase": "workflow",
+          "status": "implemented",
+          "type": "automation"
+        },
+        {
+          "notes": "An unknown settings section opens Settings and changes nothing.",
+          "ref": "bas/cases/settings/unknown-section-falls-back.json",
+          "phase": "workflow",
+          "status": "implemented",
+          "type": "automation"
+        },
+        {
+          "notes": "The old /plan*, /focus and /search addresses land on Calendar, Inbox and Today.",
+          "ref": "bas/cases/shell/old-addresses-land-on-their-new-home.json",
+          "phase": "workflow",
+          "status": "implemented",
+          "type": "automation"
+        },
+        {
+          "notes": "The desktop rail lists every destination and the Sky control offers Auto, Day and Night with one chosen.",
+          "ref": "bas/cases/shell/rail-offers-every-destination.json",
+          "phase": "workflow",
+          "status": "implemented",
+          "type": "automation"
+        },
+        {
+          "notes": "On a phone the tab bar replaces the rail and marks the current tab.",
+          "ref": "bas/cases/shell/phone-navigation.json",
+          "phase": "workflow",
+          "status": "implemented",
+          "type": "automation"
+        },
+        {
+          "notes": "The rail takes the owner to every destination and the Sky control switches the page between Night and Day. Runs on routed test storage.",
+          "ref": "bas/cases/shell/rail-and-sky-controls-work.json",
+          "phase": "workflow",
+          "status": "implemented",
+          "type": "automation"
+        }
+      ]
+    },
+    {
+      "id": "PLAN-P0-007",
+      "title": "One authoritative command surface",
+      "status": "complete",
+      "prd_ref": "OT-P0-007",
+      "criticality": "P0",
+      "description": "Every mutation flows through one application-command layer behind HTTP/CLI/tools/adapters with actor+workspace from authenticated context, idempotency keys, expected-revision checks, and atomic local writes (plan REQ-21, §20).",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/schedule_runtime_test.go::TestSignedScheduleConstraintsAcrossProposalModes",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "T07. Signed Calendar lock commands enforce optimistic revision and replay, deny moves and cancellation until explicit unlock, and prevent partial apply from selecting the locked reservation."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/calendar/schedule_preview_jobs_test.go::TestBackgroundScheduleProposalDiscardRevokesReadyDraftAndSurvivesPublicationLoss",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "T08. Background discard revokes a ready proposal atomically and persists the canceled receipt even if queue publication is interrupted."
+        },
+        {
+          "notes": "Capture reads a day, time and length from one sentence, shows where it would add the task without saving, and finds pages. Runs on routed test storage.",
+          "ref": "bas/cases/capture/palette-reads-a-sentence-and-finds-pages.json",
+          "phase": "workflow",
+          "status": "implemented",
+          "type": "automation"
+        }
+      ]
+    }
+  ]
+}

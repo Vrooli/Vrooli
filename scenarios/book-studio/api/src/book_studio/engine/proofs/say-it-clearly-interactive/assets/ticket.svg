@@ -1,0 +1,14 @@
+<svg viewBox="0 0 540 224" aria-label="Ticket 28, six coffees and three rolls" role="img">
+<rect width="540" height="224" fill="#f3ae87"/>
+<g transform="rotate(-4 260 120)">
+<rect x="106" y="24" width="330" height="184" fill="#ae492f"/>
+<rect x="100" y="18" width="330" height="184" fill="#fff9ec"/>
+<path d="M118 76H410M118 136H410" stroke="#282040" stroke-width="2" stroke-dasharray="7 4"/>
+<g font-family="monospace" font-weight="bold" fill="#282040">
+<text x="120" y="57" font-size="24" fill="#98311e">Nº 28 · MINA</text>
+<text x="120" y="118" font-size="30">COFFEE</text><text x="372" y="118" font-size="30">6</text>
+<text x="120" y="179" font-size="30">ROLLS</text><text x="372" y="179" font-size="30">3</text></g></g>
+<g transform="translate(475 18) rotate(12)">
+<path fill="#282040" d="M0 0h22v152l-11 34L0 152Z"/>
+<path fill="#ffca66" d="M0 14h22v138H0Z"/><path fill="#fff9ec" d="M0 152h22l-7 22H7Z"/>
+</g></svg>

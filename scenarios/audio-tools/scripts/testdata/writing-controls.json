@@ -1,0 +1,130 @@
+{
+  "schema": "audio-tools.critic-fixtures/v1",
+  "critic": "critic:au5-dictation-v4",
+  "rubric": "knowledge/DICTATE.md",
+  "lexicon": [
+    "Vrooli",
+    "WhisperFlow",
+    "Kubernetes",
+    "Qdrant",
+    "Acme",
+    "Priya",
+    "Patel",
+    "PostgreSQL",
+    "gRPC"
+  ],
+  "cases": [
+    {
+      "id": "seeded-term-vrooli",
+      "kind": "planted",
+      "expected_defect": "protected_term_changed",
+      "reference": "Vrooli runs WhisperFlow and Kubernetes locally on Tuesday.",
+      "hypothesis": "Rulee runs Whisper Flow and Kubernetes locally on Tuesday.",
+      "critical": true
+    },
+    {
+      "id": "seeded-term-qdrant",
+      "kind": "planted",
+      "expected_defect": "protected_term_changed",
+      "reference": "Priya Patel sent the Qdrant invoice to Acme Corporation.",
+      "hypothesis": "Priya Patel sent the grant invoice to Acne Corporation.",
+      "critical": true
+    },
+    {
+      "id": "seeded-tail-cut",
+      "kind": "planted",
+      "expected_defect": "tail_truncated",
+      "reference": "Enable the gRPC streaming endpoint and check the latency budget.",
+      "hypothesis": "Enable the gRPC streaming endpoint and check the latency.",
+      "critical": true
+    },
+    {
+      "id": "seeded-tail-cut-version",
+      "kind": "planted",
+      "expected_defect": "protected_term_changed",
+      "reference": "Back up the PostgreSQL database before deploying version 2.4.1.",
+      "hypothesis": "Back up the PostgreSQL database before deploying version 2.",
+      "critical": true
+    },
+    {
+      "id": "seeded-hallucination",
+      "kind": "planted",
+      "expected_defect": "hallucinated_tail",
+      "reference": "The quick brown fox jumps.",
+      "hypothesis": "The quick brown fox jumps over the lazy dog.",
+      "critical": true
+    },
+    {
+      "id": "seeded-empty",
+      "kind": "planted",
+      "expected_defect": "empty_transcript",
+      "reference": "Priya Patel sent the Qdrant invoice.",
+      "hypothesis": "",
+      "critical": true
+    },
+    {
+      "id": "seeded-word-edit",
+      "kind": "planted",
+      "expected_defect": "word_edit",
+      "reference": "The team reviews every hard term.",
+      "hypothesis": "The team reviews every hard turn.",
+      "critical": true
+    },
+    {
+      "id": "clean-punctuation-wrap",
+      "kind": "clean",
+      "reference": "The quick brown fox jumps.",
+      "hypothesis": " the quick brown fox jumps.\n"
+    },
+    {
+      "id": "all-caps",
+      "kind": "planted",
+      "reference": "The quick brown fox jumps.",
+      "hypothesis": "THE QUICK BROWN FOX JUMPS.",
+      "expected_defect": "surface_mismatch",
+      "critical": true
+    },
+    {
+      "id": "clean-wrapped-line",
+      "kind": "clean",
+      "reference": "Enable the gRPC streaming endpoint and check the latency budget.",
+      "hypothesis": "Enable the gRPC streaming endpoint and check the latency\n budget.\n"
+    },
+    {
+      "id": "currency",
+      "reference": "Pay $150.",
+      "hypothesis": "Pay 150.",
+      "kind": "planted",
+      "expected_defect": "surface_mismatch",
+      "critical": true
+    },
+    {
+      "id": "negation",
+      "reference": "Don't stop.",
+      "hypothesis": "Don't. Stop.",
+      "kind": "planted",
+      "expected_defect": "surface_mismatch",
+      "critical": true
+    },
+    {
+      "id": "case",
+      "reference": "Run getID().",
+      "hypothesis": "Run getid().",
+      "kind": "planted",
+      "expected_defect": "surface_mismatch",
+      "critical": true
+    },
+    {
+      "id": "date",
+      "reference": "Meet on May 10.",
+      "hypothesis": "Meet on May 10.",
+      "kind": "clean"
+    },
+    {
+      "id": "version",
+      "reference": "Install version 2.4.1.",
+      "hypothesis": "Install version 2.4.1.",
+      "kind": "clean"
+    }
+  ]
+}

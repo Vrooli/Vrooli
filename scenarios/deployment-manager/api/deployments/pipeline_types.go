@@ -3,6 +3,7 @@ package deployments
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 )
 
 // Local mirrors of scenario-to-desktop pipeline types.
@@ -10,14 +11,20 @@ import (
 
 // PipelineDeployResult mirrors the deploy stage's DeployResult.
 type PipelineDeployResult struct {
-	Artifacts []PipelineDeployArtifact `json:"artifacts,omitempty"`
-	UpdateURL string                   `json:"update_url,omitempty"`
+	ReleaseID          string                   `json:"release_id,omitempty"`
+	ReadinessReviewKey string                   `json:"readiness_review_key,omitempty"`
+	Artifacts          []PipelineDeployArtifact `json:"artifacts,omitempty"`
+	UpdateURL          string                   `json:"update_url,omitempty"`
 }
 
 // PipelineDeployArtifact mirrors a single uploaded artifact result.
 type PipelineDeployArtifact struct {
-	ArtifactID int64  `json:"artifact_id"`
-	Platform   string `json:"platform"`
+	CustodyObjectID   string `json:"custody_object_id,omitempty"`
+	SHA256            string `json:"sha256,omitempty"`
+	ArtifactID        int64  `json:"artifact_id"`
+	Platform          string `json:"platform"`
+	SHA512            string `json:"sha512,omitempty"`
+	DestinationObject string `json:"destination_object,omitempty"`
 }
 
 // PipelineBuildProvenance mirrors the git/version state from the pipeline.
@@ -75,6 +82,9 @@ func ExtractProvenance(status *PipelineStatus) (*PipelineBuildProvenance, error)
 	}
 	if status.Provenance == nil {
 		return nil, fmt.Errorf("pipeline status has no provenance")
+	}
+	if strings.TrimSpace(status.Provenance.Version) == "" || strings.TrimSpace(status.Provenance.GitCommitHash) == "" {
+		return nil, fmt.Errorf("pipeline provenance requires version and git commit hash")
 	}
 	return status.Provenance, nil
 }

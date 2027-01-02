@@ -1,0 +1,5 @@
+{
+  "Replace": {
+    "/home/operator/Vrooli-native-lighting/packages/platform-go/maturation_adversarial_test.go": "/home/operator/Vrooli-native-lighting/packages/platform-go/docs/native-launcher-maturation/adversarial_test.go.txt"
+  }
+}

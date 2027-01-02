@@ -1,0 +1,1 @@
+{"url":"fixture://healthy","profile":"standard","expect_text":"Ready","interaction":{"click":"Show details","expect_text":"Details"}}

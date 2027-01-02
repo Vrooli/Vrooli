@@ -1,3 +1,7 @@
+import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbox/1";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { DataTable, type DataTableColumn } from "@vrooli/react-component-library/DataTable/1";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
 import { useState, useMemo } from "react";
 import {
   RefreshCw,
@@ -11,17 +15,17 @@ import {
   Key,
   Copy,
   CheckCircle2,
-  X,
   AlertTriangle,
   XCircle,
   Info,
 } from "lucide-react";
-import { useVPSSecrets } from "../../../hooks/useVPSSecrets";
+import { useVPSSecrets, type VPSSecretEntry } from "../../../hooks/useVPSSecrets";
 import { useExpectedSecrets, type ExpectedSecret } from "../../../hooks/useExpectedSecrets";
 import { cn } from "../../../lib/utils";
-import { Button } from "../../ui/button";
-import { Input } from "../../ui/input";
-import { Alert } from "../../ui/alert";
+import { Button } from "../../ui/button-adapter";
+import { DeploymentInput } from "../../deployment/FieldControls";
+import { Alert } from "@vrooli/react-component-library/Alert/1";
+import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
 
 interface SecretsTabProps {
   deploymentId: string;
@@ -210,17 +214,48 @@ export function SecretsTab({ deploymentId }: SecretsTabProps) {
     refetchExpected();
   };
 
+  const secretColumns: DataTableColumn<VPSSecretEntry>[] = [
+    {
+      id: "key",
+      header: "Key",
+      accessor: secret => <code className="font-mono text-[color:var(--color-neutral-slate-200)]">{secret.key}</code>,
+      className: "font-mono",
+    },
+    {
+      id: "value",
+      header: "Value",
+      accessor: secret => {
+        const { value, masked } = getSecretValue(secret.key);
+        return <div className="flex items-center gap-2"><code className={cn("font-mono", masked ? "text-[color:var(--color-neutral-slate-500)]" : "text-[color:var(--color-success-emerald-400)]")}>{value}</code>{isRevealed(secret.key) && <span className="rounded bg-[color:var(--color-success-emerald-500)]/20 px-1.5 py-0.5 text-xs text-[color:var(--color-success-emerald-400)]">Revealed (30s)</span>}</div>;
+      },
+    },
+    {
+      id: "actions",
+      header: "Actions",
+      accessor: secret => {
+        const revealed = isRevealed(secret.key);
+        return <div className="flex items-center justify-end gap-1">
+          <RclButton aria-label={revealed ? "Hide value" : "Reveal value"} title={revealed ? "Hide value" : "Reveal value"} disabled={revealingKey === secret.key} className="p-2" onClick={() => void handleReveal(secret.key)}>{revealingKey === secret.key ? <Loader2 className="h-4 w-4 animate-spin" /> : revealed ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</RclButton>
+          <RclButton aria-label="Copy value" title="Copy value" className="p-2" onClick={() => void handleCopy(secret.key)}>{copiedKey === secret.key ? <CheckCircle2 className="h-4 w-4 text-[color:var(--color-success-emerald-400)]" /> : <Copy className="h-4 w-4" />}</RclButton>
+          <RclButton aria-label="Edit secret" title="Edit secret" className="p-2" onClick={() => { resetFormState(); setShowEditModal(secret.key); }}><Pencil className="h-4 w-4" /></RclButton>
+          <RclButton aria-label="Delete secret" title="Delete secret" className="p-2" onClick={() => { resetFormState(); setShowDeleteModal(secret.key); }}><Trash2 className="h-4 w-4" /></RclButton>
+        </div>;
+      },
+      className: "text-right",
+    },
+  ];
+
   if (isLoading || isLoadingExpected) {
     return (
       <div className="flex items-center justify-center py-12">
-        <Loader2 className="h-8 w-8 animate-spin text-blue-400" />
+        <Loader2 className="h-8 w-8 animate-spin text-[color:var(--color-primary-blue-400)]" />
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="p-4 rounded-lg border border-red-500/30 bg-red-500/10 text-red-400">
+      <div className="p-4 rounded-lg border border-[color:var(--color-danger-red-500)]/30 bg-[color:var(--color-danger-red-500)]/10 text-[color:var(--color-danger-red-400)]">
         <div className="flex items-center gap-2">
           <AlertCircle className="h-5 w-5" />
           <span>Failed to load secrets: {error.message}</span>
@@ -234,13 +269,13 @@ export function SecretsTab({ deploymentId }: SecretsTabProps) {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-lg font-medium text-white">Deployment Secrets</h3>
-          <p className="text-sm text-slate-400">
+          <h3 className="text-lg font-medium text-[color:var(--color-contrast-light)]">Deployment Secrets</h3>
+          <p className="text-sm text-[color:var(--color-neutral-slate-400)]">
             {summary ? (
               <>
                 {summary.configured}/{summary.total} expected secrets configured
                 {summary.missing > 0 && summary.required > 0 && (
-                  <span className="text-amber-400"> • {summary.required} required missing</span>
+                  <span className="text-[color:var(--color-warning-amber-400)]"> • {summary.required} required missing</span>
                 )}
               </>
             ) : (
@@ -272,17 +307,17 @@ export function SecretsTab({ deploymentId }: SecretsTabProps) {
 
       {/* Expected secrets error */}
       {expectedError && (
-        <Alert variant="warning" title="Could not load expected secrets">
+        <Alert tone="warning" title="Could not load expected secrets" descriptionAs="div" description={<>
           {expectedError.message}. Showing VPS secrets only.
-        </Alert>
+        </>} />
       )}
 
       {/* Expected Secrets Section */}
       {expectedSecretsWithStatus.length > 0 && (
         <div className="space-y-3">
           <div className="flex items-center gap-2">
-            <h4 className="text-sm font-medium text-slate-300">Expected Secrets</h4>
-            <span className="text-xs text-slate-500">
+            <h4 className="text-sm font-medium text-[color:var(--color-neutral-slate-300)]">Expected Secrets</h4>
+            <span className="text-xs text-[color:var(--color-neutral-slate-500)]">
               from service.json
             </span>
           </div>
@@ -304,134 +339,35 @@ export function SecretsTab({ deploymentId }: SecretsTabProps) {
       )}
 
       {/* Info alert */}
-      <Alert variant="info" title="Secrets are stored on the VPS">
-        Changes here directly modify <code className="text-blue-300">.vrooli/secrets.json</code> on the deployed server.
+      <Alert tone="info" title="Secrets are stored on the VPS" descriptionAs="div" description={<>
+        Changes here directly modify <code className="text-[color:var(--color-primary-blue-300)]">~/.vrooli/secrets.json</code> on the deployed server.
         Some secrets may require a scenario restart to take effect.
-      </Alert>
+      </>} />
 
       {/* Configured Secrets table */}
       {expectedSecretsWithStatus.length > 0 && (
         <div className="flex items-center gap-2 mt-2">
-          <h4 className="text-sm font-medium text-slate-300">
+          <h4 className="text-sm font-medium text-[color:var(--color-neutral-slate-300)]">
             {additionalSecrets.length > 0 ? "All VPS Secrets" : "Configured Secrets"}
           </h4>
-          <span className="text-xs text-slate-500">
+          <span className="text-xs text-[color:var(--color-neutral-slate-500)]">
             on VPS
           </span>
         </div>
       )}
       {secrets.length === 0 ? (
-        <div className="p-8 text-center border border-white/10 rounded-lg bg-slate-900/50">
-          <Key className="h-12 w-12 text-slate-500 mx-auto mb-3" />
-          <h4 className="font-medium text-slate-200">No secrets configured</h4>
-          <p className="text-sm text-slate-400 mt-1">
+        <div className="p-8 text-center border border-[color:var(--color-contrast-light)]/10 rounded-lg bg-[color:var(--color-neutral-slate-900)]/50">
+          <Key className="h-12 w-12 text-[color:var(--color-neutral-slate-500)] mx-auto mb-3" />
+          <h4 className="font-medium text-[color:var(--color-neutral-slate-200)]">No secrets configured</h4>
+          <p className="text-sm text-[color:var(--color-neutral-slate-400)] mt-1">
             {expectedSecretsWithStatus.length > 0
               ? "Use the 'Add' buttons above to configure expected secrets"
               : "Click 'Add Secret' to create your first secret"}
           </p>
         </div>
       ) : (
-        <div className="border border-white/10 rounded-lg overflow-hidden">
-          <table className="w-full">
-            <thead className="bg-slate-800/50">
-              <tr>
-                <th className="px-4 py-3 text-left text-xs font-medium text-slate-400 uppercase tracking-wider">
-                  Key
-                </th>
-                <th className="px-4 py-3 text-left text-xs font-medium text-slate-400 uppercase tracking-wider">
-                  Value
-                </th>
-                <th className="px-4 py-3 text-right text-xs font-medium text-slate-400 uppercase tracking-wider">
-                  Actions
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-white/5">
-              {secrets.map((secret) => {
-                const { value, masked } = getSecretValue(secret.key);
-                const revealed = isRevealed(secret.key);
-
-                return (
-                  <tr key={secret.key} className="hover:bg-white/5">
-                    <td className="px-4 py-3">
-                      <code className="text-sm font-mono text-slate-200">{secret.key}</code>
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-2">
-                        <code className={cn(
-                          "text-sm font-mono",
-                          masked ? "text-slate-500" : "text-emerald-400"
-                        )}>
-                          {value}
-                        </code>
-                        {revealed && (
-                          <span className="text-xs px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400">
-                            Revealed (30s)
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex items-center justify-end gap-1">
-                        {/* Reveal/Hide button */}
-                        <button
-                          onClick={() => handleReveal(secret.key)}
-                          disabled={revealingKey === secret.key}
-                          className="p-2 text-slate-400 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
-                          title={revealed ? "Hide value" : "Reveal value"}
-                        >
-                          {revealingKey === secret.key ? (
-                            <Loader2 className="h-4 w-4 animate-spin" />
-                          ) : revealed ? (
-                            <EyeOff className="h-4 w-4" />
-                          ) : (
-                            <Eye className="h-4 w-4" />
-                          )}
-                        </button>
-
-                        {/* Copy button */}
-                        <button
-                          onClick={() => handleCopy(secret.key)}
-                          className="p-2 text-slate-400 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
-                          title="Copy value"
-                        >
-                          {copiedKey === secret.key ? (
-                            <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-                          ) : (
-                            <Copy className="h-4 w-4" />
-                          )}
-                        </button>
-
-                        {/* Edit button */}
-                        <button
-                          onClick={() => {
-                            resetFormState();
-                            setShowEditModal(secret.key);
-                          }}
-                          className="p-2 text-slate-400 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
-                          title="Edit secret"
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </button>
-
-                        {/* Delete button */}
-                        <button
-                          onClick={() => {
-                            resetFormState();
-                            setShowDeleteModal(secret.key);
-                          }}
-                          className="p-2 text-slate-400 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
-                          title="Delete secret"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+        <div className="border border-[color:var(--color-contrast-light)]/10 rounded-lg overflow-hidden">
+          <DataTable rows={secrets} columns={secretColumns} getRowKey={secret => secret.key} caption="Configured VPS secrets" hideQueryControls hideDensityControl tableTestId="deployment-secrets-table" defaultDensity="compact" />
         </div>
       )}
 
@@ -443,7 +379,7 @@ export function SecretsTab({ deploymentId }: SecretsTabProps) {
           : null;
 
         return (
-          <Modal
+          <ResponsiveDialog open size="sm" contentPadding="comfortable" closeLabel="Close dialog"
             title={prefillKey ? `Add ${prefillKey}` : "Add Secret"}
             onClose={() => {
               setShowAddModal(false);
@@ -453,25 +389,25 @@ export function SecretsTab({ deploymentId }: SecretsTabProps) {
           >
             <div className="space-y-4">
               {formError && (
-                <Alert variant="error" title="Error">
+                <Alert tone="danger" title="Error" descriptionAs="div" description={<>
                   {formError}
-                </Alert>
+                </>} />
               )}
 
               {/* Show expected secret info when pre-filling */}
               {expectedInfo && (
-                <div className="p-3 rounded-lg border border-blue-500/30 bg-blue-500/10">
+                <div className="p-3 rounded-lg border border-[color:var(--color-primary-blue-500)]/30 bg-[color:var(--color-primary-blue-500)]/10">
                   <div className="flex items-start gap-2">
-                    <Info className="h-4 w-4 text-blue-400 mt-0.5 flex-shrink-0" />
+                    <Info className="h-4 w-4 text-[color:var(--color-primary-blue-400)] mt-0.5 flex-shrink-0" />
                     <div className="text-sm">
                       {expectedInfo.label && (
-                        <p className="font-medium text-blue-300">{expectedInfo.label}</p>
+                        <p className="font-medium text-[color:var(--color-primary-blue-300)]">{expectedInfo.label}</p>
                       )}
                       {expectedInfo.description && (
-                        <p className="text-blue-200/80 mt-0.5">{expectedInfo.description}</p>
+                        <p className="text-[color:var(--color-primary-blue-200)]/80 mt-0.5">{expectedInfo.description}</p>
                       )}
                       {expectedInfo.default_hint && (
-                        <p className="text-blue-200/60 mt-1 text-xs">{expectedInfo.default_hint}</p>
+                        <p className="text-[color:var(--color-primary-blue-200)]/60 mt-1 text-xs">{expectedInfo.default_hint}</p>
                       )}
                     </div>
                   </div>
@@ -479,8 +415,8 @@ export function SecretsTab({ deploymentId }: SecretsTabProps) {
               )}
 
               <div className="space-y-2">
-                <label className="text-sm font-medium text-slate-300">Key</label>
-                <Input
+                <label className="text-sm font-medium text-[color:var(--color-neutral-slate-300)]">Key</label>
+                <DeploymentInput
                   value={newKey}
                   onChange={(e) => setNewKey(e.target.value.toUpperCase())}
                   placeholder="MY_API_KEY"
@@ -488,15 +424,15 @@ export function SecretsTab({ deploymentId }: SecretsTabProps) {
                   disabled={!!prefillKey}
                 />
                 {!prefillKey && (
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-[color:var(--color-neutral-slate-500)]">
                     Uppercase letters, numbers, and underscores only
                   </p>
                 )}
               </div>
 
               <div className="space-y-2">
-                <label className="text-sm font-medium text-slate-300">Value</label>
-                <Input
+                <label className="text-sm font-medium text-[color:var(--color-neutral-slate-300)]">Value</label>
+                <DeploymentInput
                   type="password"
                   value={newValue}
                   onChange={(e) => setNewValue(e.target.value)}
@@ -528,13 +464,13 @@ export function SecretsTab({ deploymentId }: SecretsTabProps) {
                 </Button>
               </div>
             </div>
-          </Modal>
+          </ResponsiveDialog>
         );
       })()}
 
       {/* Edit Modal */}
       {showEditModal && (
-        <Modal
+        <ResponsiveDialog open size="sm" contentPadding="comfortable" closeLabel="Close dialog"
           title={`Edit ${showEditModal}`}
           onClose={() => {
             setShowEditModal(null);
@@ -543,14 +479,14 @@ export function SecretsTab({ deploymentId }: SecretsTabProps) {
         >
           <div className="space-y-4">
             {formError && (
-              <Alert variant="error" title="Error">
+              <Alert tone="danger" title="Error" descriptionAs="div" description={<>
                 {formError}
-              </Alert>
+              </>} />
             )}
 
             <div className="space-y-2">
-              <label className="text-sm font-medium text-slate-300">New Value</label>
-              <Input
+              <label className="text-sm font-medium text-[color:var(--color-neutral-slate-300)]">New Value</label>
+              <DeploymentInput
                 type="password"
                 value={editValue}
                 onChange={(e) => setEditValue(e.target.value)}
@@ -580,12 +516,12 @@ export function SecretsTab({ deploymentId }: SecretsTabProps) {
               </Button>
             </div>
           </div>
-        </Modal>
+        </ResponsiveDialog>
       )}
 
       {/* Delete Modal */}
       {showDeleteModal && (
-        <Modal
+        <ResponsiveDialog open size="sm" contentPadding="comfortable" closeLabel="Close dialog"
           title={`Delete ${showDeleteModal}`}
           onClose={() => {
             setShowDeleteModal(null);
@@ -594,20 +530,20 @@ export function SecretsTab({ deploymentId }: SecretsTabProps) {
         >
           <div className="space-y-4">
             {formError && (
-              <Alert variant="error" title="Error">
+              <Alert tone="danger" title="Error" descriptionAs="div" description={<>
                 {formError}
-              </Alert>
+              </>} />
             )}
 
-            <Alert variant="error" title="Warning">
+            <Alert tone="danger" title="Warning" descriptionAs="div" description={<>
               This action cannot be undone. The secret will be permanently removed from the VPS.
-            </Alert>
+            </>} />
 
             <div className="space-y-2">
-              <label className="text-sm font-medium text-slate-300">
-                Type <code className="text-red-400">DELETE</code> to confirm
+              <label className="text-sm font-medium text-[color:var(--color-neutral-slate-300)]">
+                Type <code className="text-[color:var(--color-danger-red-400)]">DELETE</code> to confirm
               </label>
-              <Input
+              <DeploymentInput
                 value={deleteConfirmation}
                 onChange={(e) => setDeleteConfirmation(e.target.value)}
                 placeholder="DELETE"
@@ -640,36 +576,8 @@ export function SecretsTab({ deploymentId }: SecretsTabProps) {
               </Button>
             </div>
           </div>
-        </Modal>
+        </ResponsiveDialog>
       )}
-    </div>
-  );
-}
-
-// Modal component
-function Modal({
-  title,
-  children,
-  onClose,
-}: {
-  title: string;
-  children: React.ReactNode;
-  onClose: () => void;
-}) {
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4">
-      <div className="w-full max-w-md rounded-lg border border-white/10 bg-slate-900 p-6 shadow-xl">
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="text-lg font-semibold text-white">{title}</h3>
-          <button
-            onClick={onClose}
-            className="text-slate-400 hover:text-white transition-colors"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-        {children}
-      </div>
     </div>
   );
 }
@@ -683,17 +591,16 @@ function RestartCheckbox({
   onChange: (checked: boolean) => void;
 }) {
   return (
-    <div className="flex items-start gap-3 p-3 rounded-lg border border-white/10 bg-slate-800/50">
-      <input
-        type="checkbox"
+    <div className="flex items-start gap-3 p-3 rounded-lg border border-[color:var(--color-contrast-light)]/10 bg-[color:var(--color-neutral-slate-800)]/50">
+      <RclCheckbox
         id="restart-scenario"
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}
-        className="mt-0.5 h-4 w-4 rounded border-white/20 bg-slate-700 text-blue-500 focus:ring-blue-500"
+        className="mt-0.5 h-4 w-4 rounded border-[color:var(--color-contrast-light)]/20 bg-[color:var(--color-neutral-slate-700)] text-[color:var(--color-primary-blue-500)] focus:ring-[color:var(--color-primary-blue-500)]"
       />
       <label htmlFor="restart-scenario" className="text-sm">
-        <span className="font-medium text-slate-200">Restart scenario after saving</span>
-        <p className="text-slate-400 mt-0.5">
+        <span className="font-medium text-[color:var(--color-neutral-slate-200)]">Restart scenario after saving</span>
+        <p className="text-[color:var(--color-neutral-slate-400)] mt-0.5">
           Some secrets require a restart to take effect (e.g., database passwords, API keys)
         </p>
       </label>
@@ -716,12 +623,12 @@ function ExpectedSecretRow({
   // Determine status: configured, optional-missing, required-missing
   const getStatus = () => {
     if (isConfigured) {
-      return { icon: CheckCircle2, color: "text-emerald-400", bg: "bg-emerald-500/10", border: "border-emerald-500/30" };
+      return { icon: CheckCircle2, color: "text-[color:var(--color-success-emerald-400)]", bg: "bg-[color:var(--color-success-emerald-500)]/10", border: "border-[color:var(--color-success-emerald-500)]/30" };
     }
     if (!secret.required) {
-      return { icon: AlertTriangle, color: "text-amber-400", bg: "bg-amber-500/10", border: "border-amber-500/30" };
+      return { icon: AlertTriangle, color: "text-[color:var(--color-warning-amber-400)]", bg: "bg-[color:var(--color-warning-amber-500)]/10", border: "border-[color:var(--color-warning-amber-500)]/30" };
     }
-    return { icon: XCircle, color: "text-red-400", bg: "bg-red-500/10", border: "border-red-500/30" };
+    return { icon: XCircle, color: "text-[color:var(--color-danger-red-400)]", bg: "bg-[color:var(--color-danger-red-500)]/10", border: "border-[color:var(--color-danger-red-500)]/30" };
   };
 
   const status = getStatus();
@@ -729,9 +636,9 @@ function ExpectedSecretRow({
 
   // Classification badge colors
   const classificationColors: Record<string, string> = {
-    infrastructure: "bg-purple-500/20 text-purple-300",
-    service: "bg-blue-500/20 text-blue-300",
-    user: "bg-green-500/20 text-green-300",
+    infrastructure: "bg-[color:var(--color-accent-purple-500)]/20 text-[color:var(--color-accent-purple-300)]",
+    service: "bg-[color:var(--color-primary-blue-500)]/20 text-[color:var(--color-primary-blue-300)]",
+    user: "bg-[color:var(--color-success-green-500)]/20 text-[color:var(--color-success-green-300)]",
   };
 
   return (
@@ -746,35 +653,35 @@ function ExpectedSecretRow({
       {/* Content */}
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 flex-wrap">
-          <code className="text-sm font-mono font-medium text-slate-200">
+          <code className="text-sm font-mono font-medium text-[color:var(--color-neutral-slate-200)]">
             {secret.secret_id}
           </code>
           {secret.label && (
-            <span className="text-sm text-slate-400">
+            <span className="text-sm text-[color:var(--color-neutral-slate-400)]">
               ({secret.label})
             </span>
           )}
           {secret.classification && (
             <span className={cn(
               "text-xs px-1.5 py-0.5 rounded",
-              classificationColors[secret.classification] || "bg-slate-500/20 text-slate-300"
+              classificationColors[secret.classification] || "bg-[color:var(--color-neutral-slate-500)]/20 text-[color:var(--color-neutral-slate-300)]"
             )}>
               {secret.classification}
             </span>
           )}
           {!secret.required && (
-            <span className="text-xs px-1.5 py-0.5 rounded bg-slate-500/20 text-slate-400">
+            <span className="text-xs px-1.5 py-0.5 rounded bg-[color:var(--color-neutral-slate-500)]/20 text-[color:var(--color-neutral-slate-400)]">
               optional
             </span>
           )}
         </div>
         {secret.description && (
-          <p className="text-sm text-slate-400 mt-1">
+          <p className="text-sm text-[color:var(--color-neutral-slate-400)] mt-1">
             {secret.description}
           </p>
         )}
         {secret.default_hint && !isConfigured && (
-          <p className="text-xs text-slate-500 mt-1 flex items-center gap-1">
+          <p className="text-xs text-[color:var(--color-neutral-slate-500)] mt-1 flex items-center gap-1">
             <Info className="h-3 w-3" />
             {secret.default_hint}
           </p>

@@ -1,9 +1,11 @@
+import "./websiteSetup.css";
 import { useCallback } from "react";
 import { Layout } from "./components/layout/Layout";
 import { Dashboard } from "./components/Dashboard";
 import { WizardContainer } from "./components/wizard";
 import { DeploymentsPage } from "./components/deployments/DeploymentsPage";
 import { DocsPage } from "./components/docs";
+import { websiteSetup } from "./hooks/websiteSetup";
 import { useHashRouter, View } from "./hooks/useHashRouter";
 
 export default function App() {
@@ -35,6 +37,14 @@ export default function App() {
     navigate("deployments");
   }, [navigate]);
 
+  if (window.location.pathname === "/website-setup") {
+    if (!websiteSetup(window.location.hash)) return <p role="alert">Open this setup from Website in Deployment Manager.</p>;
+    return (
+      <main className="website-setup min-h-screen bg-[color:var(--color-neutral-slate-950)] text-[color:var(--color-neutral-slate-50)] p-2 sm:p-5">
+        <WizardContainer key={window.location.hash} />
+      </main>
+    );
+  }
   return (
     <Layout currentView={view} onNavigate={handleNavigate}>
       {view === "dashboard" && (

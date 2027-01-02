@@ -7,10 +7,71 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
+	"strings"
 	"time"
 
 	"github.com/vrooli/api-core/discovery"
 )
+
+// HTTPDoer is the outbound request seam for handlers that proxy or forward
+// requests. Production wires a configured *http.Client; tests supply a fake.
+type HTTPDoer interface {
+	Do(*http.Request) (*http.Response, error)
+}
+
+// Logger is the API's injectable operation-log boundary.
+type Logger interface {
+	Printf(format string, args ...any)
+	Infof(format string, args ...any)
+}
+
+type discardLogger struct{}
+
+func (discardLogger) Printf(string, ...any) {}
+func (discardLogger) Infof(string, ...any)  {}
+
+func (s *Server) logf(format string, args ...any) {
+	if s != nil && s.Logger != nil {
+		s.Logger.Printf(format, args...)
+		return
+	}
+	discardLogger{}.Printf(format, args...)
+}
+
+// Internal owner APIs can redirect within the discovered origin. Credentials
+// and proxy requests must never follow a redirect to a different service.
+func ownerHTTPClient(timeout time.Duration) *http.Client {
+	return &http.Client{Timeout: timeout, CheckRedirect: func(req *http.Request, via []*http.Request) error {
+		if len(via) == 0 || len(via) >= 10 {
+			return http.ErrUseLastResponse
+		}
+		origin := via[0].URL
+		if req.URL.Scheme != origin.Scheme || !strings.EqualFold(req.URL.Host, origin.Host) || req.URL.User != nil {
+			return http.ErrUseLastResponse
+		}
+		return nil
+	}}
+}
+
+// ownerEndpoint combines trusted discovery output with a route built by the
+// caller. Reject authority-bearing and parent paths even after URL decoding.
+func ownerEndpoint(base, route string) (string, error) {
+	origin, err := url.Parse(base)
+	if err != nil || (origin.Scheme != "http" && origin.Scheme != "https") || origin.Host == "" || origin.User != nil || origin.RawQuery != "" || origin.Fragment != "" {
+		return "", fmt.Errorf("invalid service discovery origin")
+	}
+	rel, err := url.ParseRequestURI(route)
+	if err != nil || !strings.HasPrefix(route, "/") || strings.HasPrefix(route, "//") || rel.IsAbs() || rel.Host != "" {
+		return "", fmt.Errorf("invalid service route")
+	}
+	for _, segment := range strings.Split(rel.Path, "/") {
+		if segment == "." || segment == ".." {
+			return "", fmt.Errorf("invalid service route segment")
+		}
+	}
+	return strings.TrimRight(origin.String(), "/") + route, nil
+}
 
 // BaseClient provides shared HTTP helpers for service clients.
 type BaseClient struct {
@@ -22,7 +83,7 @@ type BaseClient struct {
 // NewBaseClient creates a BaseClient for the named service.
 func NewBaseClient(serviceName string, timeout time.Duration) BaseClient {
 	return BaseClient{
-		httpClient:  &http.Client{Timeout: timeout},
+		httpClient:  ownerHTTPClient(timeout),
 		serviceName: serviceName,
 	}
 }
@@ -40,13 +101,17 @@ func (b *BaseClient) doGet(ctx context.Context, path string, result interface{})
 		return fmt.Errorf("resolve %s url: %w", b.serviceName, err)
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, baseURL+path, nil)
+	target, err := ownerEndpoint(baseURL, path)
+	if err != nil {
+		return err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil) // #nosec G704 -- The origin comes from named service discovery and ownerEndpoint validates the route.
 	if err != nil {
 		return fmt.Errorf("create request: %w", err)
 	}
 	req.Header.Set("Accept", "application/json")
 
-	resp, err := b.httpClient.Do(req)
+	resp, err := b.httpClient.Do(req) // #nosec G704 -- Requests are bound to the discovered owner and the client restricts redirects to its origin.
 	if err != nil {
 		return fmt.Errorf("%s request failed: %w", b.serviceName, err)
 	}
@@ -73,14 +138,18 @@ func (b *BaseClient) doJSON(ctx context.Context, path string, body, result inter
 		return fmt.Errorf("marshal request: %w", err)
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, baseURL+path, bytes.NewReader(bodyBytes))
+	target, err := ownerEndpoint(baseURL, path)
+	if err != nil {
+		return err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, target, bytes.NewReader(bodyBytes)) // #nosec G704 -- The origin comes from named service discovery and ownerEndpoint validates the route.
 	if err != nil {
 		return fmt.Errorf("create request: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json")
 
-	resp, err := b.httpClient.Do(req)
+	resp, err := b.httpClient.Do(req) // #nosec G704 -- Requests are bound to the discovered owner and the client restricts redirects to its origin.
 	if err != nil {
 		return fmt.Errorf("%s request failed: %w", b.serviceName, err)
 	}
@@ -107,14 +176,18 @@ func (b *BaseClient) doJSONAccept(ctx context.Context, path string, body, result
 		return fmt.Errorf("marshal request: %w", err)
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, baseURL+path, bytes.NewReader(bodyBytes))
+	target, err := ownerEndpoint(baseURL, path)
+	if err != nil {
+		return err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, target, bytes.NewReader(bodyBytes)) // #nosec G704 -- The origin comes from named service discovery and ownerEndpoint validates the route.
 	if err != nil {
 		return fmt.Errorf("create request: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json")
 
-	resp, err := b.httpClient.Do(req)
+	resp, err := b.httpClient.Do(req) // #nosec G704 -- Requests are bound to the discovered owner and the client restricts redirects to its origin.
 	if err != nil {
 		return fmt.Errorf("%s request failed: %w", b.serviceName, err)
 	}

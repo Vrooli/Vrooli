@@ -1,0 +1,59 @@
+/* A recipient's read-only view of shared promises: the public /shared screen and the Settings preview. */
+.sharing-viewer {
+  inline-size: min(100%, 640px);
+  max-block-size: calc(100% - 32px);
+  overflow-y: auto;
+}
+
+.sharing-viewer h1 {
+  margin: 0;
+  font-size: 30px;
+}
+
+.sharing-retry {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+
+.sharing-projection {
+  display: grid;
+  gap: 12px;
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.sharing-commitment {
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+  color: var(--fg);
+  overflow-wrap: anywhere;
+}
+
+.sharing-commitment h3,
+.sharing-commitment dl {
+  margin: 0;
+}
+
+.sharing-commitment h3 {
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.sharing-commitment dt {
+  margin-block-start: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.sharing-commitment dd {
+  margin-inline-start: 0;
+}
+
+.sharing-commitment ul {
+  margin: 0;
+  padding-inline-start: 18px;
+}

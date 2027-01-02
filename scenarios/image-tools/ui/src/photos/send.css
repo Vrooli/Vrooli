@@ -1,0 +1,22 @@
+.tz-export{display:grid;border:0;padding:0;margin:0;min-width:0;gap:14px}
+.tz-output-settings{min-width:0}
+.tz-output-settings h3{font-size:1rem;font-weight:650;margin:10px 0 4px}
+.tz-size{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-block-end:10px}
+.tz-size button{display:grid;align-content:center;gap:1px;text-align:start;min-height:54px;background:var(--field);border-radius:11px;padding:8px 12px;overflow-wrap:anywhere}
+.tz-size button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--ruby);background:color-mix(in srgb,var(--ruby) 6%,var(--card))}
+.tz-size button b{font-weight:600}
+.tz-size small,.tz-check small{display:block;color:var(--soft);font-size:.875rem}
+.tz-check{display:flex;gap:12px;align-items:center;min-height:48px;padding-block:5px;justify-content:space-between;overflow-wrap:anywhere}
+.tz-check:has(input[type=checkbox]){cursor:pointer}
+.tz-check input[type=checkbox]{cursor:pointer;flex:none;margin:0 5px;width:21px;height:21px}
+.tz-check select,.tz-check input[type=number]{min-width:0;max-width:55%;padding:5px 8px;border-radius:9px;min-height:44px;border:1px solid var(--line);background:var(--field)}
+.tz-check input[aria-invalid=true]{border-color:var(--ruby)}
+.tz-check input[type=range]{min-width:0;max-width:55%;min-height:44px;margin:0}
+.tz-notice{display:flex;align-items:center;gap:10px;font-size:.875rem;color:var(--soft);padding-block:6px}
+.tz-notice[role=status]{color:var(--ink)}
+@media(hover:hover){
+ .tz-size button:hover{background:var(--press)}
+}
+@media(forced-colors:active){
+ .tz-size button[aria-pressed=true]{border:2px solid Highlight}
+}

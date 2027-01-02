@@ -1,0 +1,311 @@
+{
+  "$schema": "../../../.vrooli/schemas/design-aesthetics.schema.json",
+  "id": "futurisms",
+  "source": "~/.vrooli/research/work/design-intelligence-20261209/lists/12-aesthetics-isms-and-style-fusion.md",
+  "section": "Futurisms",
+  "records": [
+    {
+      "id": "futurisms-italian-futurism-speed-and-motion-1909",
+      "name": "Italian Futurism (\"Speed and motion, 1909\")",
+      "kind": "aesthetic",
+      "fields": {
+        "futurism_gloss": "**Italian Futurism** (\"Speed and motion, 1909\")",
+        "era": "1909–",
+        "traits_and_imagery": "fragmented motion paintings, faceted figures",
+        "type_colour": "see Historic movements"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "[▶ futurisms][v-futurisms]"
+      ],
+      "look": {
+        "picture": "fragmented motion paintings, faceted figures",
+        "ground": "see Historic movements",
+        "headlineFace": "see Historic movements",
+        "colors": "see Historic movements",
+        "repeatingDevice": "fragmented motion paintings, faceted figures"
+      }
+    },
+    {
+      "id": "futurisms-retrofuturism-the-1950s-future",
+      "name": "Retrofuturism (\"The 1950s' future\")",
+      "kind": "aesthetic",
+      "fields": {
+        "futurism_gloss": "**Retrofuturism** (\"The 1950s' future\")",
+        "era": "1950s view",
+        "traits_and_imagery": "tail-fin cars, Googie architecture, space-age pulp illustration, saucers, boomerangs, atomic motifs, vacuum and Nixie tubes",
+        "type_colour": "Audiowide, Bungee, Righteous, Monoton"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "[▶ futurisms][v-futurisms] · [web][web-cat]"
+      ],
+      "look": {
+        "picture": "tail-fin cars, Googie architecture, space-age pulp illustration, saucers, boomerangs, atomic motifs, vacuum and Nixie tubes",
+        "ground": "Audiowide, Bungee, Righteous, Monoton",
+        "headlineFace": "Audiowide, Bungee, Righteous, Monoton",
+        "colors": "Audiowide, Bungee, Righteous, Monoton",
+        "repeatingDevice": "tail-fin cars, Googie architecture, space-age pulp illustration, saucers, boomerangs, atomic motifs, vacuum and Nixie tubes"
+      }
+    },
+    {
+      "id": "futurisms-raygun-gothic",
+      "name": "Raygun Gothic",
+      "kind": "aesthetic",
+      "fields": {
+        "futurism_gloss": "**Raygun Gothic**",
+        "era": "1930s–50s",
+        "traits_and_imagery": "Googie + Streamline Moderne + Art Deco",
+        "type_colour": "Art Deco + retro-futurism"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "[web][web-cat]"
+      ],
+      "look": {
+        "picture": "Googie + Streamline Moderne + Art Deco",
+        "ground": "Art Deco + retro-futurism",
+        "headlineFace": "Art Deco + retro-futurism",
+        "colors": "Art Deco + retro-futurism",
+        "repeatingDevice": "Googie + Streamline Moderne + Art Deco"
+      }
+    },
+    {
+      "id": "futurisms-dieselpunk-decodence",
+      "name": "Dieselpunk / decodence",
+      "kind": "aesthetic",
+      "fields": {
+        "futurism_gloss": "**Dieselpunk / decodence**",
+        "era": "1920s–50s alt-history",
+        "traits_and_imagery": "noir, industrial",
+        "type_colour": ""
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "[web][web-cat]"
+      ],
+      "look": {
+        "picture": "noir, industrial",
+        "ground": "",
+        "headlineFace": "",
+        "colors": "",
+        "repeatingDevice": "noir, industrial"
+      }
+    },
+    {
+      "id": "futurisms-space-age",
+      "name": "Space Age",
+      "kind": "aesthetic",
+      "fields": {
+        "futurism_gloss": "**Space Age**",
+        "era": "Sputnik 1957 → Moon landing 1969 (Apollo 17, 1972)",
+        "traits_and_imagery": "real NASA photographs, mission patches, the Apollo 11 plaque, the NASA \"worm\" logotype, instrument marks, one red disc or planet",
+        "type_colour": "extended or mono type; grainy black-and-white; the tested recipe is under [poster looks](#poster-looks-tested-recipes)"
+      },
+      "distinctFrom": [
+        "american-dynamism",
+        "hard-tech",
+        "space-age"
+      ],
+      "failureModes": [],
+      "sources": [
+        "[▶ Space Age][v-spaceage] · [skill: looks.md][ea-looks]"
+      ],
+      "look": {
+        "picture": "real NASA photographs, mission patches, the Apollo 11 plaque, the NASA \"worm\" logotype, instrument marks, one red disc or planet",
+        "ground": "extended or mono type; grainy black-and-white; the tested recipe is under [poster looks](#poster-looks-tested-recipes)",
+        "headlineFace": "extended or mono type; grainy black-and-white; the tested recipe is under [poster looks](#poster-looks-tested-recipes)",
+        "colors": "extended or mono type; grainy black-and-white; the tested recipe is under [poster looks](#poster-looks-tested-recipes)",
+        "repeatingDevice": "real NASA photographs, mission patches, the Apollo 11 plaque, the NASA \"worm\" logotype, instrument marks, one red disc or planet"
+      }
+    },
+    {
+      "id": "futurisms-cassette-futurism-chunky-keys-green-screens",
+      "name": "Cassette futurism (\"Chunky keys, green screens\")",
+      "kind": "aesthetic",
+      "fields": {
+        "futurism_gloss": "**Cassette futurism** (\"Chunky keys, green screens\")",
+        "era": "1970s–80s view",
+        "traits_and_imagery": "CRT terminals with green/blue phosphor, cassette decks, Commodore-style keyboards, Walkman, Semiotic Standard pictograms (boxy, red/orange/blue on cream), LED indicator rows, beige plastic",
+        "type_colour": ""
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "[▶ futurisms][v-futurisms] · [web][web-cat]"
+      ],
+      "look": {
+        "picture": "CRT terminals with green/blue phosphor, cassette decks, Commodore-style keyboards, Walkman, Semiotic Standard pictograms (boxy, red/orange/blue on cream), LED indicator rows, beige plastic",
+        "ground": "",
+        "headlineFace": "",
+        "colors": "",
+        "repeatingDevice": "CRT terminals with green/blue phosphor, cassette decks, Commodore-style keyboards, Walkman, Semiotic Standard pictograms (boxy, red/orange/blue on cream), LED indicator rows, beige plastic"
+      }
+    },
+    {
+      "id": "futurisms-80s-synthwave-vhs",
+      "name": "80s synthwave / VHS",
+      "kind": "aesthetic",
+      "fields": {
+        "futurism_gloss": "**80s synthwave / VHS**",
+        "era": "1980s",
+        "traits_and_imagery": "cassette-box rainbow stripes, striped sunset, grid floor, tape grades such as E-180 and T-120 (real tape lengths); prismatic line-wave covers",
+        "type_colour": "condensed numerals"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "[skill: looks.md][ea-looks] · [▶ niche graphics][v-niche]"
+      ],
+      "look": {
+        "picture": "cassette-box rainbow stripes, striped sunset, grid floor, tape grades such as E-180 and T-120 (real tape lengths); prismatic line-wave covers",
+        "ground": "condensed numerals",
+        "headlineFace": "condensed numerals",
+        "colors": "condensed numerals",
+        "repeatingDevice": "cassette-box rainbow stripes, striped sunset, grid floor, tape grades such as E-180 and T-120 (real tape lengths); prismatic line-wave covers"
+      }
+    },
+    {
+      "id": "futurisms-moody-corporate-futurism",
+      "name": "Moody corporate futurism",
+      "kind": "aesthetic",
+      "fields": {
+        "futurism_gloss": "**Moody corporate futurism**",
+        "era": "1980s–90s",
+        "traits_and_imagery": "dim computer rooms, NASA control rooms with amber monitor walls, purple-black pyramid architecture with a monitor",
+        "type_colour": "dark, amber"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "[▶ niche graphics][v-niche]"
+      ],
+      "look": {
+        "picture": "dim computer rooms, NASA control rooms with amber monitor walls, purple-black pyramid architecture with a monitor",
+        "ground": "dark, amber",
+        "headlineFace": "dark, amber",
+        "colors": "dark, amber",
+        "repeatingDevice": "dim computer rooms, NASA control rooms with amber monitor walls, purple-black pyramid architecture with a monitor"
+      }
+    },
+    {
+      "id": "futurisms-y2k-futurism-y2k-chrome-later-cybercore",
+      "name": "Y2K futurism / Y2K chrome (later \"Cybercore\")",
+      "kind": "aesthetic",
+      "fields": {
+        "futurism_gloss": "**Y2K futurism / Y2K chrome** (later \"Cybercore\")",
+        "era": "c. 1997–2004",
+        "traits_and_imagery": "\"Clear, candy-coloured blobs\": translucent iMac G3 plastic, glossy blobs, chrome humanoid renders, Wipeout 2097, liquid or bevelled chrome type as big as the sheet, 3D bevels",
+        "type_colour": "lime, orange, hot pink, electric blue with white/silver; Audiowide, Orbitron, Syncopate, Michroma; The Designers Republic"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "[▶ futurisms][v-futurisms] · [web][web-cat] · [skill: looks.md][ea-looks]"
+      ],
+      "look": {
+        "picture": "\"Clear, candy-coloured blobs\": translucent iMac G3 plastic, glossy blobs, chrome humanoid renders, Wipeout 2097, liquid or bevelled chrome type as big as the sheet, 3D bevels",
+        "ground": "lime, orange, hot pink, electric blue with white/silver; Audiowide, Orbitron, Syncopate, Michroma; The Designers Republic",
+        "headlineFace": "lime, orange, hot pink, electric blue with white/silver; Audiowide, Orbitron, Syncopate, Michroma; The Designers Republic",
+        "colors": "lime, orange, hot pink, electric blue with white/silver; Audiowide, Orbitron, Syncopate, Michroma; The Designers Republic",
+        "repeatingDevice": "\"Clear, candy-coloured blobs\": translucent iMac G3 plastic, glossy blobs, chrome humanoid renders, Wipeout 2097, liquid or bevelled chrome type as big as the sheet, 3D bevels"
+      }
+    },
+    {
+      "id": "futurisms-neo-futurism-white-flowing-buildings",
+      "name": "Neo-futurism (\"White, flowing buildings\")",
+      "kind": "aesthetic",
+      "fields": {
+        "futurism_gloss": "**Neo-futurism** (\"White, flowing buildings\")",
+        "era": "contemporary",
+        "traits_and_imagery": "Zaha-style curves, Calatrava's white winged structures, parametric forms, blue-sky photography",
+        "type_colour": "white"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "[▶ futurisms][v-futurisms]"
+      ],
+      "look": {
+        "picture": "Zaha-style curves, Calatrava's white winged structures, parametric forms, blue-sky photography",
+        "ground": "white",
+        "headlineFace": "white",
+        "colors": "white",
+        "repeatingDevice": "Zaha-style curves, Calatrava's white winged structures, parametric forms, blue-sky photography"
+      }
+    },
+    {
+      "id": "futurisms-afrofuturism-space-gold-ancient-egypt",
+      "name": "Afrofuturism (\"Space, gold, ancient Egypt\")",
+      "kind": "aesthetic",
+      "fields": {
+        "futurism_gloss": "**Afrofuturism** (\"Space, gold, ancient Egypt\")",
+        "era": "",
+        "traits_and_imagery": "Sun Ra imagery, Wakanda costumes, Janelle Monáe's *ArchAndroid*, gold and cosmic motifs",
+        "type_colour": "gold"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "[▶ futurisms][v-futurisms]"
+      ],
+      "look": {
+        "picture": "Sun Ra imagery, Wakanda costumes, Janelle Monáe's *ArchAndroid*, gold and cosmic motifs",
+        "ground": "gold",
+        "headlineFace": "gold",
+        "colors": "gold",
+        "repeatingDevice": "Sun Ra imagery, Wakanda costumes, Janelle Monáe's *ArchAndroid*, gold and cosmic motifs"
+      }
+    },
+    {
+      "id": "futurisms-sinofuturism-china-s-future-already-here",
+      "name": "Sinofuturism (\"China's future, already here\")",
+      "kind": "aesthetic",
+      "fields": {
+        "futurism_gloss": "**Sinofuturism** (\"China's future, already here\")",
+        "era": "",
+        "traits_and_imagery": "neon megacity skylines (Chongqing, Shanghai), grid and laser light shows, dense signage",
+        "type_colour": "neon"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "[▶ futurisms][v-futurisms]"
+      ],
+      "look": {
+        "picture": "neon megacity skylines (Chongqing, Shanghai), grid and laser light shows, dense signage",
+        "ground": "neon",
+        "headlineFace": "neon",
+        "colors": "neon",
+        "repeatingDevice": "neon megacity skylines (Chongqing, Shanghai), grid and laser light shows, dense signage"
+      }
+    },
+    {
+      "id": "futurisms-gulf-futurism-desert-towers-man-made-islands",
+      "name": "Gulf futurism (\"Desert towers, man-made islands\")",
+      "kind": "aesthetic",
+      "fields": {
+        "futurism_gloss": "**Gulf futurism** (\"Desert towers, man-made islands\")",
+        "era": "",
+        "traits_and_imagery": "Burj Khalifa, Kuwait Towers, Palm Jumeirah from the air, glass supertall skylines",
+        "type_colour": "hazy sand tones"
+      },
+      "distinctFrom": [],
+      "failureModes": [],
+      "sources": [
+        "[▶ futurisms][v-futurisms]"
+      ],
+      "look": {
+        "picture": "Burj Khalifa, Kuwait Towers, Palm Jumeirah from the air, glass supertall skylines",
+        "ground": "hazy sand tones",
+        "headlineFace": "hazy sand tones",
+        "colors": "hazy sand tones",
+        "repeatingDevice": "Burj Khalifa, Kuwait Towers, Palm Jumeirah from the air, glass supertall skylines"
+      }
+    }
+  ]
+}

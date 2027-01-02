@@ -1,0 +1,76 @@
+{
+  "id": "merge-lora",
+  "display_name": "Merge LoRA into base",
+  "kind": "merge",
+  "engine": "merge-export",
+  "description": "Merge a trained adapter into the base weights to produce a standalone full model.",
+  "when_to_use": [
+    "the serving runtime cannot load adapters separately",
+    "you need a single artifact for distribution or quantization"
+  ],
+  "not_for": [
+    "keeping the base reusable across many adapters",
+    "runtime paths that support hot-loaded adapters and isolation"
+  ],
+  "inputs": {
+    "base_formats": [
+      "safetensors"
+    ],
+    "requires_dataset": false,
+    "requires_adapter": true,
+    "requires_teacher": false,
+    "requires_gpu": true
+  },
+  "parameters": {},
+  "outputs": {
+    "kind": "merged",
+    "format": "safetensors",
+    "serving": [
+      "llama-cpp-server"
+    ]
+  },
+  "requirements": {
+    "tools": [
+      "merge-tool"
+    ],
+    "min_vram_gb": 12,
+    "min_ram_gb": 16,
+    "min_disk_gb": 16,
+    "platforms": [
+      "linux/amd64"
+    ],
+    "notes": [
+      "Merge math changes numerics; re-run the held-out suite after merging."
+    ]
+  },
+  "evaluation": {
+    "required": true,
+    "suite_kinds": [
+      "heldout"
+    ],
+    "primary_metric": "pass_rate",
+    "min_delta": 0.0,
+    "tolerance": 0.05,
+    "require_fidelity": true,
+    "guardrail_cases": {
+      "pass_rate": 3,
+      "refusal_rate": 1
+    }
+  },
+  "rights": {
+    "redistribution": "allowed-with-obligations",
+    "obligations": [
+      "retain the base model license and notices",
+      "retain the adapter rights and lineage"
+    ],
+    "notes": [
+      "A merged model inherits both the base and adapter obligations."
+    ]
+  },
+  "provenance": {
+    "source_kind": "operator",
+    "source": "model-forge initial catalog",
+    "confidence": "high",
+    "observed_at": "2026-12-04"
+  }
+}

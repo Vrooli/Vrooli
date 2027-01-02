@@ -1,0 +1,99 @@
+{
+  "metadata": {
+    "name": "device-control-program-review",
+    "description": "Open a fresh browser draft and inspect its review without validating or dispatching an attempt.",
+    "requirement": "DVC-P1-008",
+    "version": "1",
+    "labels": {
+      "reset": "none",
+      "surface": "Library",
+      "requires_confirmation": "true",
+      "routed_isolation": "true"
+    },
+    "execution_mode": "EXECUTION_MODE_MUTATING"
+  },
+  "id": "c6a57a4e-24ec-4bd8-90ed-10c1ea21de9f",
+  "project_id": "device-control",
+  "name": "device-control-program-review",
+  "folder_path": "/bas/cases/02-operator",
+  "description": "Open a fresh browser draft and inspect its review without validating or dispatching an attempt.",
+  "version": 1,
+  "flow_definition": {
+    "settings": {
+      "viewport_width": 1440,
+      "viewport_height": 900
+    },
+    "nodes": [
+      {
+        "id": "open-route",
+        "action": {
+          "type": "ACTION_TYPE_NAVIGATE",
+          "navigate": {
+            "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+            "scenario": "@scenario/self",
+            "scenario_path": "/library?new=browser",
+            "wait_until": "NAVIGATE_WAIT_EVENT_DOMCONTENTLOADED",
+            "timeout_ms": 30000
+          },
+          "metadata": {
+            "label": "Open Library"
+          }
+        }
+      },
+      {
+        "id": "wait-editor",
+        "action": {
+          "type": "ACTION_TYPE_WAIT",
+          "wait": {
+            "selector": "@selector/pages.editor",
+            "state": "WAIT_STATE_VISIBLE",
+            "timeout_ms": 25000
+          },
+          "metadata": {
+            "label": "Open a browser draft"
+          }
+        }
+      },
+      {
+        "id": "click-reviewtest",
+        "action": {
+          "type": "ACTION_TYPE_CLICK",
+          "click": {
+            "selector": "@selector/pages.reviewTest"
+          },
+          "metadata": {
+            "label": "Review the steps"
+          }
+        }
+      },
+      {
+        "id": "wait-review",
+        "action": {
+          "type": "ACTION_TYPE_WAIT",
+          "wait": {
+            "selector": "@selector/pages.review",
+            "state": "WAIT_STATE_VISIBLE",
+            "timeout_ms": 25000
+          },
+          "metadata": {
+            "label": "Show validation requirements"
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "source": "open-route",
+        "target": "wait-editor"
+      },
+      {
+        "source": "wait-editor",
+        "target": "click-reviewtest"
+      },
+      {
+        "source": "click-reviewtest",
+        "target": "wait-review"
+      }
+    ]
+  }
+}

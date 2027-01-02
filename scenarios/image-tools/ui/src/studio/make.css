@@ -1,0 +1,51 @@
+.ts-portrait {display:block;position:relative;overflow:hidden}
+.ts-portrait img {position:absolute;inset:0;max-width:none;width:100%;height:100%;object-fit:cover}
+.app .scroll.tm-scroll {padding:0 24px 36px 6px}
+.tm-make {max-width:860px;padding-top:10px}
+.tm-make h2 {font-size:2em;font-weight:720;letter-spacing:-.035em;line-height:1.4;padding-bottom:14px}
+.tm-make h3 {font-size:1.2em;font-weight:660;letter-spacing:-.018em;padding-bottom:12px}
+.tm-make section {padding-top:34px}
+.app .tm-make .find {margin:0;max-width:100%;padding:6px;padding-inline-start:20px;min-height:64px;height:auto;border-radius:15px}
+.app .tm-make .find textarea {font-size:1.133em;flex:1;min-width:0;min-height:44px;max-height:24dvh;field-sizing:content;padding-block:10px;resize:none;border:0;background:none;outline:none}
+.app .tm-make .find button {min-width:48px;height:48px;border-radius:11px;padding-inline:16px 10px;gap:6px}
+.app .tm-make .find button:disabled {opacity:.55;cursor:default}
+.app .tm-make .find button svg {margin:0}
+.tm-device {display:flex;flex-wrap:wrap;align-items:center;gap:8px;color:var(--soft)}
+.tm-device+.tm-known,.tm-device+section {padding-top:18px}
+.tm-device .ts-file {font-weight:560;font-size:.9375rem}
+.tm-options button img {width:48px;height:48px;border-radius:9px;object-fit:cover}
+.tm-options button span {min-width:0;overflow-wrap:anywhere}
+.tm-options b {text-align:start;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+[dir=rtl] .tm-make .find svg {transform:scaleX(-1)}
+.tm-options {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:26px}
+.app .tm-options button {display:flex;align-items:center;gap:16px;line-height:1.3;color:var(--soft);text-align:start;padding:10px 5px;min-height:64px;border-top:1px solid var(--line)}
+.app .tm-options :is(svg,b) {flex:none}
+.app .tm-options b {color:var(--ink);font-weight:620}
+.tm-options button:hover {background:var(--press)}
+.tm-known:has(>div:empty) {display:none}
+.tm-known>div {display:flex;overflow:auto;gap:16px;padding:3px;scrollbar-width:thin}
+.app .tm-known button {display:grid;gap:5px;align-content:start;flex:0 0 122px;font-weight:610;text-align:start;overflow-wrap:anywhere}
+.tm-known .ts-portrait,.tm-known span {background:var(--field);border-radius:6px;width:122px;height:122px;object-fit:cover;display:grid;place-items:center;font-size:2.25em}
+.tm-known+section {padding-top:26px}
+.tm-known button:hover :is(.ts-portrait,span) {outline:2px solid var(--ink)}
+.tm-collage {background:white}
+.tm-collage img {width:100%;aspect-ratio:1;object-fit:contain}
+.ts-picker {display:grid;gap:12px}
+.ts-picker .ts-actions {position:sticky;top:0;background:var(--card);z-index:1;padding:5px}
+.ts-grid {display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:3px}
+.ts-grid button {position:relative;overflow:hidden;aspect-ratio:4/3;border-radius:4px}
+.ts-grid button img {display:block;width:100%;height:100%;object-fit:cover}
+.ts-grid button i {position:absolute;top:6px;inset-inline-end:6px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;box-shadow:0 0 0 1px white;background:#1115;color:#fff}
+.ts-grid button[aria-pressed=true] {outline:2px solid var(--ruby);outline-offset:-2px}
+.ts-grid button[aria-pressed=true] i {box-shadow:0 0 0 2px var(--onsolid);background:var(--solid);color:var(--onsolid);font-size:.8125rem;font-style:normal;font-weight:650;min-width:24px;width:auto;padding-inline:4px;border-radius:14px}
+@media(max-width:759px){
+  .app .scroll.tm-scroll {padding:0 16px 24px}
+  .tm-make h2 {font-size:1.66em}
+  .tm-options {grid-template-columns:minmax(0,1fr)}
+  .app .tm-make .find {padding-inline-start:14px}
+  .app .tm-make .find button {padding:0}
+  .tm-make .find button span {display:none}
+  .ts-grid {grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+.tm-paste {font-size:.875rem}
+@media (pointer:coarse) { .tm-paste {display:none} }

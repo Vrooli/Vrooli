@@ -1,0 +1,130 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "costs",
+    "title": "Costs",
+    "routes": [
+      "/costs"
+    ],
+    "purpose": "See the month by day and by computer, where each figure comes from, and what could be saved.",
+    "prd_refs": [
+      "OT-P1-005",
+      "OT-P1-006"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "The total so far and what the month will come to."
+    },
+    {
+      "statement": "Which part went on room nobody used."
+    },
+    {
+      "statement": "A figure is called ours until the provider agrees."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "description": "The month so far, its days, savings and where it went.",
+      "setup": {
+        "route": "/costs"
+      }
+    },
+    {
+      "id": "loading",
+      "description": "The space of the total and the days is held."
+    },
+    {
+      "id": "partial",
+      "description": "One provider's own figures are missing. Its rows are called our count."
+    },
+    {
+      "id": "empty",
+      "description": "Nothing was paid for this month."
+    },
+    {
+      "id": "stale",
+      "description": "The last figures, with their time."
+    },
+    {
+      "id": "request-error",
+      "description": "The month can't be read right now."
+    }
+  ],
+  "elements": [
+    {
+      "id": "so-far",
+      "name": "So far this month",
+      "role": "region",
+      "description": "The total, the forecast, and what went unused."
+    },
+    {
+      "id": "chart",
+      "name": "Each day",
+      "role": "slider",
+      "description": "One day at a time by touch or arrow keys, read out in words."
+    },
+    {
+      "id": "savings",
+      "name": "Savings",
+      "role": "region",
+      "description": "Each with its evidence, and its proof before it is agreed."
+    },
+    {
+      "id": "rows",
+      "name": "Where it went",
+      "role": "list",
+      "description": "Adds up to the total."
+    },
+    {
+      "id": "main",
+      "name": "The page",
+      "role": "main",
+      "description": "The page's own part of the screen."
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "so-far": {
+        "testid": "costs-so-far"
+      },
+      "chart": {
+        "testid": "costs-chart"
+      },
+      "savings": {
+        "testid": "costs-savings"
+      },
+      "rows": {
+        "testid": "costs-rows"
+      },
+      "main": {
+        "testid": "layout-main"
+      }
+    }
+  },
+  "claims": [
+    {
+      "id": "page-visible",
+      "type": "element-present",
+      "tier": "machine",
+      "statement": "The page opens directly at its address.",
+      "elements": [
+        "main"
+      ],
+      "states": [
+        "default"
+      ],
+      "rationale": "Activity and System Monitor link here."
+    },
+    {
+      "id": "adds-up",
+      "type": "custom",
+      "tier": "manual",
+      "statement": "The rows add up to the total, and so do the days.",
+      "rationale": "Two figures that disagree make both worthless."
+    }
+  ]
+}

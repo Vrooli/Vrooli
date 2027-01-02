@@ -1,0 +1,15 @@
+{
+  "at": "2026-12-04T16:21:31Z",
+  "decision": "feedback_only",
+  "deliverable_id": "a-chicken-built-a-road",
+  "judge": "operator",
+  "manifest_sha256": "44f9833c1322d4402d6a3b9e49408c53af8132edc4ca3d6f5cef79433a2a4ac2",
+  "note": "Even the Minecraft video I rated before was rated highly but only relative to the other videos created before it. I would not publish it in this condition.",
+  "publish_as_is": false,
+  "ref": "operator chat 2026-12-04 11:21 -0500: the 9/10 on the revised Minecraft cut was relative, not publishable as is",
+  "scale": "relative",
+  "schema_version": 1,
+  "sha256": "8a14798933be82bf54417ac1a2d6de65359953649e2140001a038c6b4438b5ae",
+  "source": "operator-chat",
+  "version": "cta-and-tile-revision-2026-11-27"
+}
